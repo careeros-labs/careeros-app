@@ -7831,6 +7831,18 @@
             "title": "Id",
             "type": "string"
           },
+          "last_checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checked At"
+          },
           "level": {
             "$ref": "#/components/schemas/LevelFact"
           },
@@ -8071,6 +8083,18 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "last_checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Checked At"
           },
           "level": {
             "$ref": "#/components/schemas/LevelFact"
@@ -8405,6 +8429,12 @@
           "approx_total": {
             "description": "Jobs that match, counted up to 1,000: 1,000 means that many or more.",
             "title": "Approx Total",
+            "type": "integer"
+          },
+          "hidden_applied": {
+            "default": 0,
+            "description": "With hide_applied, on the first page: matching jobs it hid (you applied, or were not selected), counted among the newest 1,000 (a lower bound when approx_total is that large). 0 without hide_applied.",
+            "title": "Hidden Applied",
             "type": "integer"
           },
           "hidden_below_floor": {

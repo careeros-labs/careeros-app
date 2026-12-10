@@ -1,0 +1,115 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { FilterBar } from "./filter-bar";
+import type { JobFilters } from "./filters";
+
+afterEach(cleanup);
+
+const FLOOR = { amount: "65", period: "hour" } as const;
+
+function bar(
+  filters: JobFilters = {},
+  lead: "tax" | "level" = "tax",
+  floor?: { amount: string; period: "hour" | "year" },
+) {
+  const onChange = vi.fn<(changed: JobFilters) => void>();
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <FilterBar filters={filters} onChange={onChange} lead={lead} floor={floor} />
+    </QueryClientProvider>,
+  );
+  return onChange;
+}
+
+const top = () => screen.getByRole("group", { name: "Quick filters" });
+
+describe("Filter bar", () => {
+  it("f3_top_row_is_short_tax_terms_remote_posted_and_filters", () => {
+    bar();
+    const names = within(top())
+      .getAllByRole("button")
+      .map((b) => b.textContent);
+    // Filters comes first: on a phone the row scrolls sideways and it must never be off screen.
+    expect(names).toEqual(["Filters", "C2C", "W2", "1099", "Remote"]);
+    expect(within(top()).getByRole("combobox", { name: "Posted within" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "More filters" })).toBeNull();
+  });
+
+  it("f3_a_student_sees_entry_level_instead_of_tax_terms", () => {
+    const onChange = bar({}, "level");
+    expect(within(top()).queryByRole("button", { name: "C2C" })).toBeNull();
+    fireEvent.click(within(top()).getByRole("button", { name: "Entry level" }));
+    expect(onChange).toHaveBeenCalledWith({ level: ["internship", "entry_level", "junior"] });
+  });
+
+  it("f3_filters_opens_the_rest_and_counts_what_is_on_there", () => {
+    const onChange = bar({
+      hide_staffing: true,
+      employment_type: ["contract"],
+      workplace: ["remote"],
+    });
+    const button = within(top()).getByRole("button", { name: "Filters (2)" });
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(button);
+    const more = screen.getByRole("region", { name: "More filters" });
+    fireEvent.click(within(more).getByRole("button", { name: "Likely ghost jobs" }));
+    expect(onChange).toHaveBeenCalledWith({ hide_ghost: true });
+  });
+
+  it("f3_each_active_filter_shows_as_a_pill_that_removes_it", () => {
+    const onChange = bar({ hide_staffing: true, employment_type: ["contract", "full_time"] });
+    const pills = screen.getByRole("list", { name: "Active filters" });
+    expect(
+      within(pills)
+        .getAllByRole("listitem")
+        .map((p) => p.textContent),
+    ).toEqual(["Contract✕", "Full-time✕", "Hide staffing agencies✕"]);
+    fireEvent.click(within(pills).getByRole("button", { name: "Remove Contract" }));
+    expect(onChange).toHaveBeenCalledWith({ employment_type: ["full_time"] });
+  });
+
+  it("f3_posted_within_is_one_choice", () => {
+    const onChange = bar();
+    fireEvent.change(within(top()).getByRole("combobox", { name: "Posted within" }), {
+      target: { value: "3" },
+    });
+    expect(onChange).toHaveBeenCalledWith({ posted_within: 3 });
+  });
+
+  it("f3_above_my_floor_is_a_top_chip_when_a_floor_is_saved", () => {
+    const onChange = bar({}, "tax", FLOOR);
+    fireEvent.click(within(top()).getByRole("button", { name: "Above my floor ($65/hr)" }));
+    expect(onChange).toHaveBeenCalledWith({ min_rate: 65, min_rate_unit: undefined });
+  });
+
+  it("f3_the_floor_chip_turns_the_floor_off_again", () => {
+    const onChange = bar({ min_rate: 65 }, "tax", FLOOR);
+    const chip = within(top()).getByRole("button", { name: /Above my floor/ });
+    expect(chip.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(chip);
+    expect(onChange).toHaveBeenCalledWith({ min_rate: undefined, min_rate_unit: undefined });
+    expect(screen.queryByRole("list", { name: "Active filters" })).toBeNull();
+  });
+
+  it("f3_another_amount_is_a_pill_and_no_floor_means_no_chip", () => {
+    const onChange = bar({ min_rate: 80 });
+    expect(within(top()).queryByRole("button", { name: /Above my floor/ })).toBeNull();
+    const pills = screen.getByRole("list", { name: "Active filters" });
+    fireEvent.click(within(pills).getByRole("button", { name: "Remove Above $80/hr" }));
+    expect(onChange).toHaveBeenCalledWith({ min_rate: undefined, min_rate_unit: undefined });
+  });
+
+  it("f3_a_filter_that_is_not_on_the_top_row_shows_as_a_pill", () => {
+    bar({ level: ["internship", "entry_level", "junior"] }, "tax");
+    const pills = screen.getByRole("list", { name: "Active filters" });
+    expect(within(pills).getByText("Entry level")).toBeTruthy();
+    expect(within(top()).getByRole("button", { name: "Filters (1)" })).toBeTruthy();
+    cleanup();
+    bar({ tax_terms: ["c2c"] }, "level");
+    expect(
+      within(screen.getByRole("list", { name: "Active filters" })).getByText("C2C"),
+    ).toBeTruthy();
+  });
+});

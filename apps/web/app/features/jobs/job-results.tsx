@@ -1,5 +1,6 @@
 import { ApiError, getSearchJobsQueryKey, searchJobs } from "@careeros/api-client";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 
 import { SecondaryButton } from "../../components/button";
 import { NoAccess, isForbidden } from "../../lib/no-access";
@@ -47,6 +48,8 @@ type JobResultsProps = {
   onClear: () => void;
   /** Stop hiding jobs below the minimum pay. */
   onShowBelow: () => void;
+  /** On a phone, the folded extras; they share the count's line. */
+  more?: ReactNode;
 };
 
 export function JobResults({
@@ -59,20 +62,37 @@ export function JobResults({
   onPick,
   onClear,
   onShowBelow,
+  more,
 }: JobResultsProps) {
   const pages = useJobPages(filters, onlyNew, newSince !== undefined);
   const since = newSince ? Date.parse(newSince) : null;
   const isNew = (job: { first_seen_at: string }) =>
     since !== null && Date.parse(job.first_seen_at) > since;
 
-  if (pages.isPending) return <Skeleton />;
-  if (isForbidden(pages.error)) return <NoAccess />;
+  // The folded extras stay reachable while loading, on errors and with no jobs.
+  if (pages.isPending)
+    return (
+      <>
+        {more}
+        <Skeleton />
+      </>
+    );
+  if (isForbidden(pages.error))
+    return (
+      <>
+        {more}
+        <NoAccess />
+      </>
+    );
   if (pages.isError) {
     return (
-      <div role="alert" className="flex flex-col items-start gap-2 py-6">
-        <p>{errorText(pages.error)}</p>
-        <SecondaryButton onClick={() => void pages.refetch()}>Try again</SecondaryButton>
-      </div>
+      <>
+        {more}
+        <div role="alert" className="flex flex-col items-start gap-2 py-6">
+          <p>{errorText(pages.error)}</p>
+          <SecondaryButton onClick={() => void pages.refetch()}>Try again</SecondaryButton>
+        </div>
+      </>
     );
   }
 
@@ -92,22 +112,30 @@ export function JobResults({
     </p>
   );
   if (jobs.length === 0) {
-    return hasFilters(filters) ? (
-      <div className="flex flex-col items-start gap-2 py-6">
-        <output>No jobs match. Try removing a filter.</output>
-        {hiddenLine}
-        <SecondaryButton onClick={onClear}>Clear filters</SecondaryButton>
-      </div>
-    ) : (
-      <output className="block py-6">Search for a job title or skill.</output>
+    return (
+      <>
+        {more}
+        {hasFilters(filters) ? (
+          <div className="flex flex-col items-start gap-2 py-6">
+            <output>No jobs match. Try removing a filter.</output>
+            {hiddenLine}
+            <SecondaryButton onClick={onClear}>Clear filters</SecondaryButton>
+          </div>
+        ) : (
+          <output className="block py-6">Search for a job title or skill.</output>
+        )}
+      </>
     );
   }
 
   return (
     <div className="flex min-w-0 flex-col gap-3">
-      <output className="block text-small text-muted">
-        About {total} {total === 1 ? "job" : "jobs"}
-      </output>
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <output className="block text-small text-muted">
+          About {total} {total === 1 ? "job" : "jobs"}
+        </output>
+        {more}
+      </div>
       {hiddenLine}
       {view === "cards" ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -121,20 +149,20 @@ export function JobResults({
       ) : (
         <ul aria-label="Jobs" className="flex flex-col gap-2">
           {jobs.map((job) => (
-            <li key={job.id} data-list-item={job.id} className="flex flex-col gap-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="min-w-0 flex-1">
-                  <JobRow
-                    job={job}
-                    href={jobHref(job.id)}
-                    selected={job.id === selected}
-                    onPick={onPick}
-                    isNew={isNew(job)}
-                  />
-                </div>
-                <PassButton job={job} />
-              </div>
-              <CompareToggle id={job.id} title={job.title} />
+            <li key={job.id} data-list-item={job.id}>
+              <JobRow
+                job={job}
+                href={jobHref(job.id)}
+                selected={job.id === selected}
+                onPick={onPick}
+                isNew={isNew(job)}
+                actions={
+                  <>
+                    <PassButton job={job} />
+                    <CompareToggle id={job.id} title={job.title} />
+                  </>
+                }
+              />
             </li>
           ))}
         </ul>
