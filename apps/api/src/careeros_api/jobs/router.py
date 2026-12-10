@@ -18,6 +18,7 @@ from careeros_api.jobs.schemas import (
     EmploymentType,
     JobCaptureIn,
     JobCard,
+    JobChipCountsOut,
     JobDetail,
     JobSearchOut,
     JobsVisitOut,
@@ -49,10 +50,7 @@ def _pool(request: Request) -> AsyncConnectionPool:
     return pool
 
 
-@router.get("/search", operation_id="searchJobs")
-async def search_jobs(
-    request: Request,
-    who: SignedIn,
+def search_filters(
     q: Annotated[
         str | None,
         Query(
@@ -122,25 +120,9 @@ async def search_jobs(
     min_rate_unit: Annotated[
         Literal["hour", "year"], Query(description="Whether min_rate is per hour or per year")
     ] = "hour",
-    since: Annotated[
-        Since | None,
-        Query(
-            description="last_visit: only jobs first seen after you last looked at the jobs list"
-            " before this visit (the `since` of visitJobs); none on a first visit."
-        ),
-    ] = None,
-    sort: Annotated[
-        JobSort,
-        Query(
-            description="newest (the default): newest first. quality: best job quality first"
-            " (JobCard.quality.score), then newest, among the newest"
-            f" {COUNT_CAP:,} jobs that match; a page link from one sort does not work in the other."
-        ),
-    ] = "newest",
-    limit: Annotated[int, Query(ge=1, le=100)] = 25,
-    cursor: Annotated[str | None, Query(max_length=300)] = None,
-) -> JobSearchOut:
-    filters = JobFilters(
+) -> JobFilters:
+    """The search's filters, shared by the list and its chip counts."""
+    return JobFilters(
         q=q.strip() or None if q else None,
         location=location.strip() or None if location else None,
         workplace=tuple(workplace or ()),
@@ -162,6 +144,34 @@ async def search_jobs(
         min_rate=min_rate,
         min_rate_unit=min_rate_unit,
     )
+
+
+SearchFilters = Annotated[JobFilters, Depends(search_filters)]
+
+
+@router.get("/search", operation_id="searchJobs")
+async def search_jobs(
+    request: Request,
+    who: SignedIn,
+    filters: SearchFilters,
+    since: Annotated[
+        Since | None,
+        Query(
+            description="last_visit: only jobs first seen after you last looked at the jobs list"
+            " before this visit (the `since` of visitJobs); none on a first visit."
+        ),
+    ] = None,
+    sort: Annotated[
+        JobSort,
+        Query(
+            description="newest (the default): newest first. quality: best job quality first"
+            " (JobCard.quality.score), then newest, among the newest"
+            f" {COUNT_CAP:,} jobs that match; a page link from one sort does not work in the other."
+        ),
+    ] = "newest",
+    limit: Annotated[int, Query(ge=1, le=100)] = 25,
+    cursor: Annotated[str | None, Query(max_length=300)] = None,
+) -> JobSearchOut:
     return await service.search(
         _pool(request),
         request.app.state.kek,
@@ -171,6 +181,21 @@ async def search_jobs(
         limit,
         since == "last_visit",
         sort,
+    )
+
+
+@router.get("/search/chips", operation_id="countJobChips")
+async def count_job_chips(
+    request: Request,
+    who: SignedIn,
+    filters: SearchFilters,
+    since: Annotated[Since | None, Query(description="As in searchJobs")] = None,
+) -> JobChipCountsOut:
+    """CO-SRCH-02: for the same search as searchJobs, how many jobs each on/off chip would leave
+    when turned on too. Each count stops at the same cap as approx_total; at_least says so. Ask
+    after the list: counts never hold up results."""
+    return await service.chip_counts(
+        _pool(request), request.app.state.kek, who, filters, since == "last_visit"
     )
 
 

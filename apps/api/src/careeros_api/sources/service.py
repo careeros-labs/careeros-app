@@ -69,6 +69,10 @@ MAX_WAIT = timedelta(hours=24)
 # One read of one board (Workday: 1 request a second, at most 120 a read).
 MAX_REQUESTS = 60  # Workday: 10 list pages and 50 job texts
 READ_SECONDS = 90.0  # checked before each request; each request also stops after 15 s
+# An ETag is sent only this long after the full read that gave it, so every board is read in
+# full at least daily: a reader fix or a missed change reaches it within a day.
+ETAG_FOR = timedelta(days=1)
+MAX_ETAG = 200
 PAUSE_SECONDS = 2.0  # at least, between two requests to one host, also across reads
 
 HTTP_WORDS = {
@@ -286,22 +290,17 @@ def make_read_board(
                 known = await jobs_repo.board_job_ids(
                     conn, board.id, reader.reread_textless, reader.known_open_only
                 )
-        fetch = fetcher(http, resolver, reader.max_bytes, spacing, reader.same_host)
         try:
             # No transaction is open while we wait on the network.
-            if reader.name == careers_site.NAME:
-                # Only a careers site says when a page changed (sitemap lastmod), so only it is
-                # told when the board was last read well.
-                got = await careers_site.read(fetch, slug, known, now, board.last_ok_at)
-            elif reader.paged is not None:
-                got = await reader.paged(fetch, slug, known, now)
-            else:
-                got = BoardRead(reader.parse(await fetch("GET", reader.api_url(slug), None), slug))
+            got, etag = await _read_once(http, resolver, spacing, board, (reader, slug), known, now)
         except (BoardReadError, BadExtractionError, AppError, httpx2.TransportError) as exc:
             await _record_failure(ingest_pool, board, exc)
             return
         except Exception as exc:  # untrusted board data: any surprise is a bad read, never a loop
             await _record_failure(ingest_pool, board, BadExtractionError(type(exc).__name__))
+            return
+        if got is None:
+            await _record_unchanged(ingest_pool, board, now)
             return
         async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
             counts = await jobs_repo.upsert_postings(
@@ -315,6 +314,7 @@ def make_read_board(
             if got.complete:
                 expired = await jobs_repo.expire_missing(conn, board.id, board.last_ok_at)
             await repo.record_ok(conn, board.id, now, READ_EVERY[board.tier])
+            await repo.keep_etag(conn, board.id, etag, now)
         logger.info(
             "board.read",
             extra={
@@ -328,6 +328,37 @@ def make_read_board(
         )
 
     return read_board
+
+
+async def _read_once(
+    http: httpx2.AsyncClient,
+    resolver: Resolver,
+    spacing: HostSpacing,
+    board: repo.Board,
+    reading: tuple[Reader, str],
+    known: frozenset[str],
+    now: datetime,
+) -> tuple[BoardRead | None, str | None]:
+    """(the read, the ETag worth keeping); no read when a one-answer board did not change."""
+    reader, slug = reading
+    fetch = fetcher(http, resolver, reader.max_bytes, spacing, reader.same_host)
+    if reader.name == careers_site.NAME:
+        # Only a careers site says when a page changed (sitemap lastmod), so only it is told when
+        # the board was last read well.
+        return await careers_site.read(fetch, slug, known, now, board.last_ok_at), None
+    if reader.paged is not None:
+        return await reader.paged(fetch, slug, known, now), None
+    etag = board.etag if board.etag_at and now - board.etag_at < ETAG_FOR else None
+    body, etag = await _one_answer(http, resolver, spacing, reader, reader.api_url(slug), etag)
+    return (None if body is None else BoardRead(reader.parse(body, slug))), etag
+
+
+async def _record_unchanged(pool: AsyncConnectionPool, board: repo.Board, now: datetime) -> None:
+    """The board answered 304 to our ETag: its jobs are as they were, and all were seen now."""
+    async with scoped_tx(pool, user_id=None, workspace_id=None) as conn:
+        seen = await jobs_repo.mark_board_seen(conn, board.id, now)
+        await repo.record_ok(conn, board.id, now, READ_EVERY[board.tier])
+    logger.info("board.read", extra={"board_id": str(board.id), "unchanged": seen})
 
 
 def failure_wait(exc: Exception, fail_count: int) -> tuple[str, timedelta]:
@@ -389,6 +420,41 @@ def fetcher(
         return found
 
     return fetch
+
+
+async def _one_answer(
+    http: httpx2.AsyncClient,
+    resolver: Resolver,
+    spacing: HostSpacing,
+    reader: Reader,
+    url: str,
+    etag: str | None,
+) -> tuple[bytes | None, str | None]:
+    """A one-answer board: (its body, the ETag worth keeping), or (None, etag) when it answered
+    304 to our ETag, so nothing changed and nothing was downloaded."""
+    await spacing.wait(httpx2.URL(url).host)
+    try:
+        fetched = await safe_fetch(
+            http,
+            url,
+            max_bytes=reader.max_bytes,
+            resolver=resolver,
+            same_host=reader.same_host,
+            if_none_match=etag,
+        )
+    except OffSiteRedirectError as exc:
+        raise BoardReadError("redirect_off_site") from exc
+    if fetched.status == 304 and etag:
+        return None, etag
+    return _body(fetched), _usable_etag(fetched.etag)
+
+
+def _usable_etag(etag: str | None) -> str | None:
+    """Only a short, plain ETag is kept: it is sent back to the site as a header."""
+    etag = (etag or "").strip()
+    if not etag or len(etag) > MAX_ETAG or not all(" " <= ch <= "~" for ch in etag):
+        return None
+    return etag
 
 
 def _body(fetched: Fetched) -> bytes:
