@@ -62,6 +62,14 @@ export const server = setupServer(
       note: "Fit is scored with your profile as it is now, not as it was when you applied.",
     }),
   ),
+  // No stories and no tracked jobs yet, unless a test says otherwise.
+  http.get("/api/v1/career-paths", () =>
+    HttpResponse.json({
+      paths: [{ path: "Backend", stories: 0, jobs: 0 }],
+      best: null,
+      sources: [],
+    }),
+  ),
   // The default split and no answers yet, unless a test says otherwise.
   http.get("/api/v1/insights/channels", () =>
     HttpResponse.json({

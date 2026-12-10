@@ -1333,6 +1333,45 @@
         "title": "CapturedPostingIn",
         "type": "object"
       },
+      "CareerPathsOut": {
+        "properties": {
+          "best": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first path, only when a story and a job both point there",
+            "title": "Best"
+          },
+          "paths": {
+            "description": "Paths with a story first, then by jobs",
+            "items": {
+              "$ref": "#/components/schemas/PathCount"
+            },
+            "title": "Paths",
+            "type": "array"
+          },
+          "sources": {
+            "description": "National pay and growth data, linked, never fetched",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "paths",
+          "best",
+          "sources"
+        ],
+        "title": "CareerPathsOut",
+        "type": "object"
+      },
       "CaseStudyIn": {
         "additionalProperties": false,
         "description": "Empty parts are filled from the confirmed stories it is built from.",
@@ -7558,6 +7597,31 @@
         "title": "PasteOut",
         "type": "object"
       },
+      "PathCount": {
+        "properties": {
+          "jobs": {
+            "description": "Your open tracked jobs that use this path's words",
+            "title": "Jobs",
+            "type": "integer"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "stories": {
+            "description": "Your confirmed stories that use this path's words",
+            "title": "Stories",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "stories",
+          "jobs"
+        ],
+        "title": "PathCount",
+        "type": "object"
+      },
       "PauseIn": {
         "additionalProperties": false,
         "properties": {
@@ -10683,6 +10747,24 @@
           "level"
         ],
         "title": "SkillToProve",
+        "type": "object"
+      },
+      "Source": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "url"
+        ],
+        "title": "Source",
         "type": "object"
       },
       "SourceHealth": {
@@ -15510,6 +15592,66 @@
         "summary": "Put Settings",
         "tags": [
           "autopilot"
+        ]
+      }
+    },
+    "/api/v1/career-paths": {
+      "get": {
+        "description": "Backend, data or applied AI: how many of your confirmed stories and open tracked jobs use\neach path's words, and the path both point to. A suggestion from counts, not career advice.",
+        "operationId": "getCareerPaths",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CareerPathsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Career Paths",
+        "tags": [
+          "insights"
         ]
       }
     },
