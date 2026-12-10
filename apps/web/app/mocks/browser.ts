@@ -277,6 +277,9 @@ export const worker = setupWorker(
         })
       : HttpResponse.json({ error: { code: "unauthenticated", message: "" } }, { status: 401 }),
   ),
+  // No live stream in the mocks (204 closes it): the screens poll for their answers, as they do
+  // whenever the real stream is down.
+  http.get("/api/v1/live", () => new HttpResponse(null, { status: 204 })),
   // shortcut: only the text and tax-term filters work here; the real API does the rest.
   http.get("/api/v1/jobs/search", ({ request }) => {
     const params = new URL(request.url).searchParams;

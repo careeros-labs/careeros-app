@@ -24,6 +24,7 @@ from careeros_api.profile.schemas import (
     Preferences,
     ProfileIn,
     ProfileOut,
+    ResumeEngagementsOut,
     ResumeLinesOut,
     ResumeOut,
     ResumeWarning,
@@ -185,3 +186,13 @@ async def list_resume_warnings(request: Request, who: Reader) -> list[ResumeWarn
 @router.get("/resumes/{resume_id}/lines", operation_id="getResumeLines")
 async def get_resume_lines(request: Request, who: Reader, resume_id: UUID) -> ResumeLinesOut:
     return await service.resume_lines(request.app.state.pool, request.app.state.kek, who, resume_id)
+
+
+@router.get("/resumes/{resume_id}/engagements", operation_id="getResumeEngagements")
+async def get_resume_engagements(
+    request: Request, who: Reader, resume_id: UUID
+) -> ResumeEngagementsOut:
+    """Contractor fields per experience entry (employer of record, client, vendor, implementation
+    partner, tax type, Environment tools), each cited by line; drafts for the person to confirm."""
+    state = request.app.state
+    return await service.resume_engagements(state.pool, state.kek, who, resume_id)

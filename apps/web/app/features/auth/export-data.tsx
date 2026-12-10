@@ -6,6 +6,7 @@ import {
 import { useState } from "react";
 
 import { SecondaryButton } from "../../components/button";
+import { LIVE_CHECK_MS, useLiveOpen } from "../../lib/live-events";
 import { errorCode } from "./query-client";
 import { SignInAgain } from "./sign-in-again";
 
@@ -23,12 +24,14 @@ const WORDS = {
 export function ExportData() {
   const [exportId, setExportId] = useState<string | null>(null);
   const start = useRequestAccountExport({ mutation: { onSuccess: (job) => setExportId(job.id) } });
+  // While the live stream is open, its task.done event refreshes the export; checks are a safety net.
+  const checkEvery = useLiveOpen() ? LIVE_CHECK_MS : CHECK_EVERY_MS;
   const job = useGetAccountExport(exportId ?? "", {
     query: {
       enabled: exportId !== null,
       // A failed check keeps the old "preparing" data, so stop on an error instead of polling forever.
       refetchInterval: (query) =>
-        query.state.data?.status === "preparing" && !query.state.error ? CHECK_EVERY_MS : false,
+        query.state.data?.status === "preparing" && !query.state.error ? checkEvery : false,
     },
   });
   const current = job.data ?? start.data;

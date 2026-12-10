@@ -142,6 +142,7 @@ async def change_stage(
     version: int,
     stage: str,
     data: dict[str, Any] | None = None,
+    actor: str = "user",
 ) -> str:
     """Returns "changed", "same", "stale" (version is old) or "missing". data: small facts kept
     on the timeline row, such as the mail the move came from."""
@@ -163,7 +164,7 @@ async def change_stage(
         " WHERE workspace_id = %s AND id = %s",
         (stage, stage, workspace_id, application_id),
     )
-    await _record(conn, workspace_id, application_id, current, stage, data=data)
+    await _record(conn, workspace_id, application_id, current, stage, actor, data)
     return "changed"
 
 
@@ -233,12 +234,15 @@ async def event_by_key(
 async def timeline(
     conn: AsyncConnection, workspace_id: UUID, application_id: UUID
 ) -> list[dict[str, Any]]:
+    """With the sender and date of the mail a move by mail came from, while that mail is kept
+    (the sender is read from the mail, never copied into the append-only log)."""
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
-            sql.SQL(
-                "SELECT {} FROM application_events"
-                " WHERE workspace_id = %s AND application_id = %s ORDER BY at DESC, id DESC"
-            ).format(_EVENT),
+            "SELECT e.id, e.type, e.at, e.actor, e.from_stage, e.to_stage, e.note_enc, e.data,"
+            " m.from_address AS mail_from, m.received_at AS mail_at FROM application_events e"
+            " LEFT JOIN mail_messages m ON e.actor = 'system' AND m.workspace_id = e.workspace_id"
+            " AND m.id = (e.data->>'mail_id')::uuid"
+            " WHERE e.workspace_id = %s AND e.application_id = %s ORDER BY e.at DESC, e.id DESC",
             (workspace_id, application_id),
         )
         return await cur.fetchall()

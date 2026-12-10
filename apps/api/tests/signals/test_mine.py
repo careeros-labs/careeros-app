@@ -38,7 +38,8 @@ def test_r_070_a_noted_signal_is_listed_as_yours_newest_first(world: World) -> N
     assert first.json()["happened_on"] == "2026-12-01"
     assert [s["company"] for s in listed["items"]] == ["Lina Health", "Example Bank"]
     assert mine["items"] == listed["items"]
-    assert awards == {"items": [], "next_cursor": None}  # awards come with the reader
+    assert {s["kind"] for s in awards["items"]} <= {"award"}  # never mixed with yours
+    assert made["id"] not in [s["id"] for s in awards["items"]]
 
 
 def test_r_070_signals_come_page_by_page(world: World) -> None:

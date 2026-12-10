@@ -5,6 +5,7 @@ Resume files and text, the work status, every contact value and every answer are
 with the owner's data key (platform/crypto.py) and opened only here, when the API needs them.
 """
 
+import dataclasses
 import hashlib
 import json
 from datetime import datetime
@@ -26,7 +27,7 @@ from careeros_api.platform.errors import (
     UrlNotAllowedError,
 )
 from careeros_api.platform.net import check_link
-from careeros_api.profile import answers, how_heard, repo
+from careeros_api.profile import answers, contract_lines, how_heard, repo
 from careeros_api.profile.resume_text import file_type, text_lines
 from careeros_api.profile.schemas import (
     CHOICE_FIELDS,
@@ -40,6 +41,8 @@ from careeros_api.profile.schemas import (
     MatchOut,
     Preferences,
     ProfileOut,
+    ResumeEngagementOut,
+    ResumeEngagementsOut,
     ResumeLine,
     ResumeLinesOut,
     ResumeOut,
@@ -172,6 +175,22 @@ async def resume_lines(
     if lines is None:
         raise NotFoundError
     return ResumeLinesOut(lines=[ResumeLine(n=n, text=line) for n, line in enumerate(lines, 1)])
+
+
+async def resume_engagements(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, resume_id: UUID
+) -> ResumeEngagementsOut:
+    """Drafts of the contractor fields, computed from the lines on each read; nothing is stored."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        lines = await open_resume_lines(conn, kek, who.workspace_id, resume_id)
+    if lines is None:
+        raise NotFoundError
+    return ResumeEngagementsOut(
+        items=[
+            ResumeEngagementOut.model_validate(dataclasses.asdict(e))
+            for e in contract_lines.engagements(lines)
+        ]
+    )
 
 
 async def open_resume_lines(
