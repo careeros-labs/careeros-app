@@ -96,13 +96,18 @@ export function SaveButton({ job }: { job: Pick<JobCard, "id" | "title" | "my_ap
       </span>
       {hasHistory && unsave.variables && (
         <SecondaryButton
+          aria-label={`Move ${job.title} to Withdrawn`}
           busy={withdraw.isPending}
           onClick={() => withdraw.mutate(unsave.variables.applicationId)}
         >
           Move to Withdrawn
         </SecondaryButton>
       )}
-      {withdraw.isError && <span role="alert">Could not move it. Try again.</span>}
+      {withdraw.isError && (
+        <span role="alert" className="text-danger">
+          Could not move it. Try again.
+        </span>
+      )}
     </>
   );
 

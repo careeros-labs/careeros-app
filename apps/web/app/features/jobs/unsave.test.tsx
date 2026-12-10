@@ -77,7 +77,7 @@ describe("Unsave", () => {
       }),
     );
     fireEvent.click(await screen.findByRole("button", { name: `Unsave ${job.title}` }));
-    fireEvent.click(await screen.findByRole("button", { name: "Move to Withdrawn" }));
+    fireEvent.click(await screen.findByRole("button", { name: `Move ${job.title} to Withdrawn` }));
     await waitFor(() => expect(moved).toEqual([{ match: '"3"', body: { stage: "withdrawn" } }]));
   });
 
