@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 
 import { PrimaryButton, SecondaryButton } from "./button";
 import { certaintyWord, type Truth } from "./truth-tag";
@@ -6,11 +6,16 @@ import { useCountdown } from "./use-countdown";
 
 export type Draft = { text: string; facts: { fact: string; from: string }[] };
 
+/** CO-UX-16: whether it can be undone, said before the action: until when, or why not. */
+export type UndoInfo = { until: string; onUndo: () => void } | { cannot: string };
+
 type Props = {
-  status: "prepared" | "sending" | "sent";
+  /** Only for a message CareerOS sends; any other item leaves it out (no Send). */
+  status?: "prepared" | "sending" | "sent";
   what: string;
   why: string;
-  source: string;
+  /** Plain words, or a link to the job or mail it came from. */
+  source: ReactNode;
   certainty: { kind: Truth; ownData?: boolean };
   ifNothing: string;
   draft?: Draft;
@@ -21,6 +26,9 @@ type Props = {
   onSend?: (text: string) => void;
   onUndo?: () => void;
   onSent?: () => void;
+  undo?: UndoInfo;
+  /** The item's own buttons (I applied, Skip, Review). */
+  actions?: ReactNode;
 };
 
 function Sending({ seconds, onSent, onUndo }: Pick<Props, "seconds" | "onSent" | "onUndo">) {
@@ -68,7 +76,22 @@ export function AutomaticItemCard(p: Props) {
             <dd className="inline">{p.ifNothing}</dd>
           </div>
         )}
+        {p.undo && (
+          <div>
+            <dt className="inline font-semibold">Undo: </dt>
+            {"cannot" in p.undo ? (
+              <dd className="inline">{`Cannot undo: ${p.undo.cannot}.`}</dd>
+            ) : (
+              <dd className="inline">{`until ${p.undo.until}`}</dd>
+            )}
+          </div>
+        )}
       </dl>
+      {p.undo && "until" in p.undo && (
+        <div>
+          <SecondaryButton onClick={p.undo.onUndo}>Undo</SecondaryButton>
+        </div>
+      )}
       {p.draft && (
         <section className="grid gap-2 rounded-xl bg-soft p-3">
           <p className="font-semibold">Draft by CareerOS AI</p>
@@ -93,6 +116,7 @@ export function AutomaticItemCard(p: Props) {
         </div>
       )}
       {p.status === "sending" && <Sending {...p} />}
+      {p.actions}
       {p.status === "sent" && (
         <p>
           <span className="font-semibold">{`Sent ${time ?? ""}`}</span>

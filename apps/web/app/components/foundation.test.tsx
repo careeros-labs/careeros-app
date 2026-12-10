@@ -50,6 +50,23 @@ function card(over = {}) {
 }
 
 describe("AutomaticItemCard", () => {
+  it("co_ux_16_says before the action whether it can be undone, and until when", () => {
+    const onUndo = vi.fn<() => void>();
+    render(card({ status: undefined, undo: { until: "5:30 PM", onUndo } }));
+    expect(screen.getByText("Undo:").nextElementSibling?.textContent).toBe("until 5:30 PM");
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(onUndo).toHaveBeenCalledOnce();
+    // No status: an item that is not a message has no Send.
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+    cleanup();
+
+    render(card({ status: undefined, undo: { cannot: "a closed run stays closed" } }));
+    expect(screen.getByText("Undo:").nextElementSibling?.textContent).toBe(
+      "Cannot undo: a closed run stays closed.",
+    );
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  });
+
   it("shows what, why, source, how sure and what happens if you do nothing", () => {
     render(card());
     for (const t of [

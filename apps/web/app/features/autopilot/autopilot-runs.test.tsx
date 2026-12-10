@@ -85,6 +85,28 @@ describe("Autopilot runs", () => {
     expect(sent[0]?.headers.get("If-Match")).toBe('"1"');
   });
 
+  it("co_ux_16_shows a run's six fields: what, why, source, how sure, if ignored, undo", async () => {
+    const api = autopilotApi({ settings: { ...SETTINGS, mode: "careful" }, runs: PREPARED });
+    server.use(...api.handlers);
+    open("/autopilot?tab=runs&state=ready_for_you");
+
+    const row = await screen.findByRole("listitem", { name: /Java Developer/ });
+    const field = (name: string) => within(row).getByText(name).nextElementSibling?.textContent;
+    expect(
+      within(row).getByRole("heading", { name: "Ready for you to apply: Java Developer" }),
+    ).toBeTruthy();
+    expect(field("Why:")).toBeTruthy();
+    expect(field("Source:")).toContain("Open the job");
+    // RunOut has no confidence yet, so it says so rather than guess.
+    expect(field("How sure:")).toBe("not stated");
+    expect(field("If you do nothing:")).toBe(
+      "Nothing is sent: CareerOS never applies for you. It stays here until you apply or skip it.",
+    );
+    expect(field("Undo:")).toBe(
+      "Cannot undo: once you mark it applied or skipped, it stays that way.",
+    );
+  });
+
   it("skips a run with the user's reason", async () => {
     const api = autopilotApi({ settings: { ...SETTINGS, mode: "careful" }, runs: PREPARED });
     server.use(...api.handlers);
