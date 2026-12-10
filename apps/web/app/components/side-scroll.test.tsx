@@ -19,7 +19,8 @@ function row() {
       <button type="button">Board</button>
     </SideScroll>,
   );
-  return screen.getByRole("button", { name: "C2C" }).parentElement!;
+  // The buttons sit in one content wrapper inside the scrolling box.
+  return screen.getByRole("button", { name: "C2C" }).parentElement!.parentElement!;
 }
 
 const hint = () => document.querySelector("[data-more-hint]");
@@ -59,9 +60,10 @@ describe("Side scroll", () => {
     } as unknown as typeof ResizeObserver;
     try {
       const box = row();
-      // Chips that arrive later grow the content, not the box: the content must be watched too.
-      expect(watched).toContain(box);
-      expect(watched).toContain(screen.getByRole("button", { name: "C2C" }));
+      // Content swapped in later grows the one wrapper, not the box: that wrapper is watched.
+      const content = screen.getByRole("button", { name: "C2C" }).parentElement!;
+      expect(content.parentElement).toBe(box);
+      expect(watched).toEqual([box, content]);
     } finally {
       globalThis.ResizeObserver = real;
     }

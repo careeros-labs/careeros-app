@@ -7,11 +7,12 @@ export function SideScroll({
   className = "",
   children,
 }: {
-  /** Classes for the scrolling box, e.g. "lg:overflow-visible" when a wide screen wraps instead. */
+  /** Classes for the content inside the scrolling box, e.g. "flex gap-1.5". */
   className?: string;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
   useEffect(() => {
     const box = ref.current;
@@ -22,8 +23,9 @@ export function SideScroll({
     box.addEventListener("scroll", check, { passive: true });
     const watch = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(check);
     watch?.observe(box);
-    // Content that loads or grows later changes scrollWidth, not the box: watch it too.
-    for (const child of box.children) watch?.observe(child);
+    // Content that loads, grows or is swapped in later changes this one wrapper's width, never
+    // the box: the wrapper is always the same element, so it is the one to watch.
+    if (content.current) watch?.observe(content.current);
     return () => {
       box.removeEventListener("scroll", check);
       watch?.disconnect();
@@ -31,8 +33,10 @@ export function SideScroll({
   }, []);
   return (
     <div className="relative min-w-0">
-      <div ref={ref} className={`overflow-x-auto ${className}`}>
-        {children}
+      <div ref={ref} className="overflow-x-auto">
+        <div ref={content} className={`w-max ${className}`}>
+          {children}
+        </div>
       </div>
       {more && (
         <span
