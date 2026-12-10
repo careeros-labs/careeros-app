@@ -4189,6 +4189,43 @@
         "title": "DocumentOut",
         "type": "object"
       },
+      "DraftRtrHolder": {
+        "properties": {
+          "end_client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Client"
+          },
+          "signed_at": {
+            "format": "date-time",
+            "title": "Signed At",
+            "type": "string"
+          },
+          "sure": {
+            "description": "True: the same job or opening; false: it only looks the same",
+            "title": "Sure",
+            "type": "boolean"
+          },
+          "vendor": {
+            "title": "Vendor",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendor",
+          "end_client",
+          "signed_at",
+          "sure"
+        ],
+        "title": "DraftRtrHolder",
+        "type": "object"
+      },
       "EmailStartIn": {
         "additionalProperties": false,
         "properties": {
@@ -8565,6 +8602,14 @@
               "$ref": "#/components/schemas/MailDraftHint"
             },
             "title": "Hints",
+            "type": "array"
+          },
+          "rtr_holders": {
+            "description": "Active RTRs the person gave for this job or one that looks the same; the mail may come from one of these vendors, so the person decides",
+            "items": {
+              "$ref": "#/components/schemas/DraftRtrHolder"
+            },
+            "title": "Rtr Holders",
             "type": "array"
           },
           "text": {

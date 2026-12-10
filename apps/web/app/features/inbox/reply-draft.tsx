@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { Checkbox } from "../../components/checkbox";
+import { RtrHolders } from "./rtr-holders";
 
 // CareerOS offers a reply draft only for these; the server decides again on every request.
 const DRAFTED = new Set<MailMessageOut["category"]>(["recruiter_outreach", "interview"]);
@@ -60,6 +61,7 @@ export function ReplyDraft({ mail }: { mail: MailMessageOut }) {
       )}
       {draft.data && (
         <>
+          <RtrHolders holders={draft.data.rtr_holders ?? []} />
           <label className="flex flex-col gap-1">
             Your reply (check every line and fill each “[please fill: …]”; CareerOS never sends it)
             <textarea

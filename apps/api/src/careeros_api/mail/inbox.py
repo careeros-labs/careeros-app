@@ -41,6 +41,7 @@ from careeros_api.mail.reader import (
 from careeros_api.mail.replies import ReplyFacts, reply_draft
 from careeros_api.mail.repo import Scope
 from careeros_api.mail.schemas import (
+    DraftRtrHolder,
     InterviewProposalOut,
     MailDraftHint,
     MailDraftOut,
@@ -70,6 +71,7 @@ from careeros_api.platform.errors import (
 from careeros_api.platform.pagination import read_cursor, write_cursor
 from careeros_api.profile import default_preferences
 from careeros_api.profile.schemas import Preferences
+from careeros_api.rtr import service as rtr_service
 from careeros_api.settings import Settings
 
 MAX_LINK_QUESTIONS = 3
@@ -251,9 +253,30 @@ async def draft(
             await default_preferences(conn, kek, who.workspace_id) or {}
         )
         _, name = await account_of(conn, who.user_id)
+        holders = await _rtr_holders(conn, who, job)
     found = reply_draft(replace(_reply_facts(row, mail, job, prefs, name), interested=interested))
     hints = [MailDraftHint(field=h.field, text=h.text) for h in found.hints]
-    return MailDraftOut(text=found.text, used=found.used, hints=hints)
+    return MailDraftOut(text=found.text, used=found.used, hints=hints, rtr_holders=holders)
+
+
+async def _rtr_holders(
+    conn: AsyncConnection, who: Principal, job: dict[str, Any] | None
+) -> list[DraftRtrHolder]:
+    """CO-RTR-02: the RTRs already given for the job this mail is about, shown before replying."""
+    if job is None:
+        return []
+    found = await rtr_service.holders_for_job(
+        conn, who.workspace_id, job["id"], job["title"], job["company"]
+    )
+    return [
+        DraftRtrHolder(
+            vendor=r["vendor"],
+            end_client=r["end_client"],
+            signed_at=r["signed_at"],
+            sure=how == "block",
+        )
+        for r, how in found
+    ]
 
 
 def _reply_facts(

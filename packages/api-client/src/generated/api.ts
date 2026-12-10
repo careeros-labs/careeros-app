@@ -1946,6 +1946,14 @@ export interface DocumentOut {
   version: number;
 }
 
+export interface DraftRtrHolder {
+  end_client: string | null;
+  signed_at: string;
+  /** True: the same job or opening; false: it only looks the same */
+  sure: boolean;
+  vendor: string;
+}
+
 export interface EmailStartIn {
   /**
      * @maxLength 254
@@ -3326,6 +3334,8 @@ export interface MailDraftIn {
 export interface MailDraftOut {
   /** Shown next to the draft to help fill a gap, e.g. the rate floor for the job's tax term; the draft never states the floor */
   hints: MailDraftHint[];
+  /** Active RTRs the person gave for this job or one that looks the same; the mail may come from one of these vendors, so the person decides */
+  rtr_holders?: DraftRtrHolder[];
   /** Gaps the person must fill read "[please fill: ...]"; nothing is guessed */
   text: string;
   /** What was filled in from the person's data, in plain words */
