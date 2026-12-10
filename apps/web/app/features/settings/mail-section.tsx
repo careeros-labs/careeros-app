@@ -1,9 +1,12 @@
 import {
   useConnectGmail,
   useDisconnectMail,
+  useGetDataCounts,
   useGetMailStatus,
   useSyncMailNow,
   useUpdateMail,
+  type MailAccuracyOut,
+  type MailCategoryAccuracy,
   type MailRunOut,
   type MailStatusOut,
 } from "@careeros/api-client";
@@ -12,6 +15,7 @@ import { useSearchParams } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { Checkbox } from "../../components/checkbox";
+import { focusOnOpen, useAskFirst, useFocusLater } from "../../lib/focus-later";
 import { errorCode } from "../auth/query-client";
 import { arrivedAgo, useNow } from "../jobs/from-mail";
 
@@ -55,6 +59,43 @@ function lastRunText(run: MailRunOut): string {
   return "Last run: all read.";
 }
 
+const TESTED_NAMES: Partial<Record<string, string>> = {
+  confirmation: "receipts",
+  interview: "interviews",
+  offer: "offers",
+  rejection: "rejections",
+};
+const and = new Intl.ListFormat("en", { type: "conjunction" });
+
+// How the mail rules did on made-up test mail written without seeing them (CO-MAIL-15), in plain
+// words: counts only for the categories with enough proof to move a stage on their own.
+function accuracyText({ mails, categories }: MailAccuracyOut): string[] {
+  const none = "Not enough proof yet, so every stage change asks you first.";
+  if (!mails) return [none]; // the blind test mail is not written yet
+  const name = (c: MailCategoryAccuracy) => TESTED_NAMES[c.category] ?? c.category;
+  const tested = `Tested on ${mails} made-up mails written without seeing the rules`;
+  const proven = categories.filter((c) => c.moves_on_its_own);
+  if (!proven.length) {
+    return [`${tested}. ${none}`];
+  }
+  const caught = proven.map((c) => `${c.caught} of ${c.mails} ${name(c)}`);
+  const wrong = proven.filter((c) => c.wrong > 0).map((c) => `${c.wrong} for ${name(c)}`);
+  const lines = [
+    `${tested}: caught ${and.format(caught)}. ` +
+      (wrong.length
+        ? `Other test mails taken for one of these: ${wrong.join(", ")}.`
+        : "No other test mail was taken for one of these."),
+  ];
+  const held = categories.filter((c) => !c.moves_on_its_own).map(name);
+  if (held.length) {
+    const words = and.format(held);
+    lines.push(
+      `${words[0]!.toUpperCase()}${words.slice(1)} always ask you first: not enough proof yet.`,
+    );
+  }
+  return lines;
+}
+
 function syncProblem(error: unknown): string {
   if (errorCode(error) === "rate_limited") {
     return "A sync was asked for less than a minute ago. Try again in a minute.";
@@ -71,10 +112,22 @@ function connectProblem(error: unknown): string {
 }
 
 /** Connect Gmail read-only, see which mailbox is connected, and disconnect it. */
+/** CO-UX-11: how much kept mail "delete the mail data" removes. */
+function KeptMail() {
+  const counts = useGetDataCounts();
+  const kept = counts.data?.items.find((c) => c.key === "mail_messages");
+  if (!kept) return null;
+  return (
+    <p className="text-small">
+      This deletes {kept.count} {kept.label} and the jobs that came only from them.
+    </p>
+  );
+}
+
 export function MailSection() {
   const status = useGetMailStatus();
   const [params] = useSearchParams();
-  const [confirming, setConfirming] = useState(false);
+  const ask = useAskFirst();
   const [deleteData, setDeleteData] = useState(false);
   // A full-page visit: Google's page cannot be shown inside the app.
   const connect = useConnectGmail({
@@ -83,10 +136,12 @@ export function MailSection() {
   const now = useNow();
   const sync = useSyncMailNow();
   const pause = useUpdateMail({ mutation: { onSuccess: () => void status.refetch() } });
+  // The confirm buttons go with the mailbox: Connect Gmail takes the focus when it shows.
+  const connected = useFocusLater();
   const disconnect = useDisconnectMail({
     mutation: {
       onSuccess: () => {
-        setConfirming(false);
+        connected.soon();
         void status.refetch();
       },
     },
@@ -112,7 +167,11 @@ export function MailSection() {
       needs_reconnect,
       counts,
       paused,
+      auto_move,
+      rejections_to_confirm,
+      rejections_warmup_total,
       last_run,
+      accuracy,
       reading_broken,
       skip_streak,
     } = status.data;
@@ -129,7 +188,7 @@ export function MailSection() {
               Google stopped CareerOS from reading this mailbox (the access was removed or has
               expired). Connect Gmail again to keep getting jobs from your mail.
             </p>
-            <PrimaryButton disabled={connect.isPending} onClick={() => connect.mutate()}>
+            <PrimaryButton busy={connect.isPending} onClick={() => connect.mutate()}>
               {connect.isPending ? "Opening Google…" : "Connect Gmail again"}
             </PrimaryButton>
           </>
@@ -141,6 +200,11 @@ export function MailSection() {
                 : "Not read yet: the first read takes a few minutes. "}
               {`${counts.jobs} job${counts.jobs === 1 ? "" : "s"} from ${counts.messages} job mail${counts.messages === 1 ? "" : "s"} so far.`}
             </p>
+            {status.data.unknown_share !== null && (
+              <p className="text-small text-muted">
+                {`${Math.round(status.data.unknown_share * 100)}% of kept mail could not be sorted.`}
+              </p>
+            )}
             {reading_broken && (
               <p role="alert" className="text-danger">
                 Some job mails could not be read in the last {skip_streak} checks. We are looking
@@ -175,6 +239,29 @@ export function MailSection() {
               checked={paused}
               onChange={(value) => pause.mutate({ data: { paused: value } })}
             />
+            <Checkbox
+              label="Move stages automatically when sure"
+              checked={auto_move}
+              onChange={(value) => pause.mutate({ data: { auto_move: value } })}
+            />
+            <p className="text-small text-muted">
+              Moves only sure, forward steps; you can Undo for 30 days. Off by default. When on,
+              CareerOS moves an application by itself only when the mail is in a conversation
+              already linked to it, its sender has no warnings, nothing else is waiting for you on
+              it, and it says “thank you for applying”, invites you to an interview, makes an offer,
+              or says no before any interview. Everything else stays a suggestion in your Inbox.
+            </p>
+            {accuracy.categories.length > 0 &&
+              accuracyText(accuracy).map((line) => (
+                <p key={line} className="text-small text-muted">
+                  {line}
+                </p>
+              ))}
+            {rejections_to_confirm > 0 && (
+              <p className="text-small text-muted">
+                {`Rejections still ask you until you have confirmed ${rejections_warmup_total} (${rejections_to_confirm} to go).`}
+              </p>
+            )}
             {pause.isError && (
               <p role="alert" className="text-danger">
                 Could not change this. Try again.
@@ -185,7 +272,7 @@ export function MailSection() {
             ) : sync.isSuccess ? (
               <output>Reading your mail now. New jobs show up on the Jobs page.</output>
             ) : (
-              <SecondaryButton disabled={sync.isPending} onClick={() => sync.mutate()}>
+              <SecondaryButton busy={sync.isPending} onClick={() => sync.mutate()}>
                 {sync.isPending ? "Asking…" : "Sync now"}
               </SecondaryButton>
             )}
@@ -196,7 +283,7 @@ export function MailSection() {
             )}
           </>
         )}
-        {confirming ? (
+        {ask.asking ? (
           <div className="flex flex-col items-start gap-2 rounded-lg border border-line p-3">
             <p>
               Disconnect Gmail? CareerOS stops reading this mailbox and asks Google to remove its
@@ -207,18 +294,24 @@ export function MailSection() {
               checked={deleteData}
               onChange={setDeleteData}
             />
+            {deleteData && <KeptMail />}
             <div className="flex flex-wrap gap-3">
               <PrimaryButton
-                disabled={disconnect.isPending}
+                busy={disconnect.isPending}
                 onClick={() => disconnect.mutate({ params: { delete_data: deleteData } })}
+                onKeyDown={ask.keepOnEscape}
               >
                 {disconnect.isPending ? "Disconnecting…" : "Yes, disconnect"}
               </PrimaryButton>
-              <SecondaryButton onClick={() => setConfirming(false)}>Cancel</SecondaryButton>
+              <SecondaryButton ref={focusOnOpen} onClick={ask.keep} onKeyDown={ask.keepOnEscape}>
+                Cancel
+              </SecondaryButton>
             </div>
           </div>
         ) : (
-          <SecondaryButton onClick={() => setConfirming(true)}>Disconnect Gmail</SecondaryButton>
+          <SecondaryButton ref={ask.askRef} onClick={ask.ask}>
+            Disconnect Gmail
+          </SecondaryButton>
         )}
         {disconnect.isError && (
           <p role="alert" className="text-danger">
@@ -230,7 +323,11 @@ export function MailSection() {
   } else if (status.data.can_connect) {
     body = (
       <>
-        <PrimaryButton disabled={connect.isPending} onClick={() => connect.mutate()}>
+        <PrimaryButton
+          ref={connected.ref}
+          busy={connect.isPending}
+          onClick={() => connect.mutate()}
+        >
           {connect.isPending ? "Opening Google…" : "Connect Gmail"}
         </PrimaryButton>
         {connect.isError && (

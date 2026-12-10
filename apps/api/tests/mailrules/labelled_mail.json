@@ -1,0 +1,2571 @@
+[
+ {
+  "name": "greenhouse receipt short",
+  "from": "Tidewater Labs <no-reply@us.greenhouse-mail.io>",
+  "subject": "Thank you for applying to Tidewater Labs",
+  "auto": "auto-generated",
+  "text": "Hi Ravi,\n\nThanks for applying to Tidewater Labs! We've received your application for Senior Data Engineer and our recruiting team will review it soon. If your experience is a match, someone will reach out to talk about next steps.\n\nAll the best,\nThe Tidewater Labs Talent Team",
+  "want": "confirmation"
+ },
+ {
+  "name": "lever receipt",
+  "from": "Quarry Street Software <no-reply@hire.lever.co>",
+  "subject": "Quarry Street Software - Application received",
+  "auto": "auto-generated",
+  "text": "Hello Meera,\n\nWe wanted to let you know that we received your application for the Platform Engineer (Remote, US) position. Thank you for your interest in Quarry Street.\n\nWe review every application carefully. Because of the volume we receive, it may take a couple of weeks before you hear from us.\n\nQuarry Street Recruiting",
+  "want": "confirmation"
+ },
+ {
+  "name": "workday receipt with req id",
+  "from": "Cobalt Ridge Health <cobaltridge@myworkday.com>",
+  "subject": "Your application for Business Systems Analyst (R-20931)",
+  "auto": "auto-generated",
+  "text": "Dear Arjun Mehta,\n\nThank you for your interest in Cobalt Ridge Health. Your application for Business Systems Analyst (R-20931) was submitted successfully on 03/02/2027.\n\nYou can follow the status of your application at any time in your Candidate Home account.\n\nSincerely,\nCobalt Ridge Health Talent Acquisition\n\nThis is a system-generated message. Please do not reply.",
+  "want": "confirmation"
+ },
+ {
+  "name": "icims html receipt",
+  "from": "Maple and Finch Insurance <careers@maplefinch.icims.com>",
+  "subject": "Maple and Finch Insurance - We have your application",
+  "auto": "auto-generated",
+  "html": "<table><tr><td><p>Dear Lina,</p><p>Thank you for submitting your application for <b>QA Automation Engineer</b>. A member of our talent team will review your qualifications.</p><p>Kind regards,<br>Maple &amp; Finch Careers</p></td></tr></table>",
+  "want": "confirmation"
+ },
+ {
+  "name": "ashby receipt casual",
+  "from": "Brightloop <no-reply@ashbyhq.com>",
+  "subject": "We got your application!",
+  "auto": "auto-generated",
+  "text": "Hey Sam 👋\n\nThanks for applying for the Backend Engineer, Payments role at Brightloop. Your application is in, and a real human will look at it.\n\nWe aim to reply to everyone within 10 business days, whatever the outcome.\n\nTeam Brightloop",
+  "want": "confirmation"
+ },
+ {
+  "name": "smartrecruiters receipt",
+  "from": "Ostrava Data Systems <noreply@smartrecruiters.com>",
+  "subject": "Application confirmation - Data Analyst II",
+  "auto": "auto-generated",
+  "text": "Dear Priya,\n\nThis email confirms that your application for Data Analyst II at Ostrava Data Systems has been received.\n\nWhat happens next? Our recruiters are reviewing applications and will contact shortlisted candidates directly.\n\nBest regards,\nOstrava Data Systems Recruitment Team",
+  "want": "confirmation"
+ },
+ {
+  "name": "workable receipt",
+  "from": "Fernhill Logistics <noreply@workablemail.com>",
+  "subject": "Your application to Fernhill Logistics",
+  "auto": "auto-generated",
+  "text": "Hi Ravi,\n\nThank you for your application to the DevOps Engineer job at Fernhill Logistics. We have received it and will be in touch once we have reviewed it.\n\nRegards,\nFernhill Logistics",
+  "want": "confirmation"
+ },
+ {
+  "name": "jobvite receipt formal",
+  "from": "Granite Bay Credit Union <notifications@jobvite.com>",
+  "subject": "Thank you for your interest in Granite Bay Credit Union",
+  "auto": "auto-generated",
+  "text": "Dear Meera Iyer,\n\nThank you for your interest in the Senior .NET Developer position. We have successfully received your application.\n\nShould your skills and experience match our needs, a member of our recruiting team will contact you. Please note that due to the high volume of applicants we may not be able to respond to everyone individually.\n\nGranite Bay Credit Union Human Resources",
+  "want": "confirmation"
+ },
+ {
+  "name": "company domain receipt no ats",
+  "from": "Careers at Pellucid Robotics <careers@pellucidrobotics.example>",
+  "subject": "Application submitted: Embedded Software Engineer",
+  "auto": "auto-generated",
+  "text": "Hi Arjun,\n\nYour application has been submitted. Here's what you sent us:\n\nRole: Embedded Software Engineer\nLocation: Austin, TX (hybrid)\nResume: Arjun_Mehta_Resume.pdf\n\nWe'll be in touch.",
+  "want": "confirmation"
+ },
+ {
+  "name": "receipt with long legal footer",
+  "from": "Example Bank Careers <talent@examplebank.example>",
+  "subject": "Example Bank: application received",
+  "auto": "auto-generated",
+  "text": "Dear Lina Ortiz,\n\nThank you for applying for the role of Risk Data Engineer (Job ID 77120). We confirm receipt of your application.\n\nOur hiring teams review applications on a rolling basis. If you are selected to move forward, a recruiter will contact you by email or phone.\n\nExample Bank is an equal opportunity employer. All qualified applicants will receive consideration for employment without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, disability, or veteran status. If you need an accommodation during the application process, please email accommodations@examplebank.example.\n\nThis mailbox is not monitored.",
+  "want": "confirmation"
+ },
+ {
+  "name": "receipt from vendor portal",
+  "from": "Summit Staffing Portal <portal@summitstaffing.example>",
+  "subject": "Submission received - Java Developer (C2C) #SS-4471",
+  "auto": "auto-generated",
+  "text": "Hello Sam,\n\nThanks for submitting your profile for requirement #SS-4471 (Java Developer, Charlotte NC, 12 months). Your resume has been received and is now with our recruitment desk.\n\nSummit Staffing",
+  "want": "confirmation"
+ },
+ {
+  "name": "greenhouse receipt with portal link",
+  "from": "Lumen Harbor <no-reply@us.greenhouse-mail.io>",
+  "subject": "Lumen Harbor – application update",
+  "auto": "auto-generated",
+  "text": "Hi Priya,\n\nThank you for applying to the Machine Learning Engineer role at Lumen Harbor. We've received your application and our team is reviewing it now.\n\nIn the meantime, feel free to learn more about our team at lumenharbor.example/about.\n\nThanks,\nLumen Harbor Recruiting",
+  "want": "confirmation"
+ },
+ {
+  "name": "short plain receipt",
+  "from": "jobs@westvale.example",
+  "subject": "Received: your application",
+  "auto": "auto-generated",
+  "text": "Thank you for applying. We received your application for Site Reliability Engineer and will contact you if there is a fit.",
+  "want": "confirmation"
+ },
+ {
+  "name": "receipt with spanish greeting",
+  "from": "Copperline Foods <no-reply@hire.lever.co>",
+  "subject": "Gracias / Thank you - Copperline Foods",
+  "auto": "auto-generated",
+  "text": "Hola Ravi,\n\nThank you for submitting your application for Supply Chain Data Analyst. We're excited to learn more about you. Our team reviews every application and will contact you if there is a potential match.\n\nSaludos,\nCopperline Foods People Team",
+  "want": "confirmation"
+ },
+ {
+  "name": "receipt subject only says application",
+  "from": "Orchard Point Health <orchardpoint@myworkday.com>",
+  "subject": "Orchard Point Health - Application",
+  "auto": "auto-generated",
+  "text": "Hi Meera,\n\nWe have received your application for Clinical Data Manager. Thank you for considering Orchard Point Health as your next employer.\n\nYou can review the status of your application in your candidate profile.",
+  "want": "confirmation"
+ },
+ {
+  "name": "receipt multiple roles",
+  "from": "Saltmarsh Energy <noreply@smartrecruiters.com>",
+  "subject": "Thanks for your applications",
+  "auto": "auto-generated",
+  "text": "Dear Arjun,\n\nThank you for applying to the following positions at Saltmarsh Energy:\n- Data Engineer\n- Analytics Engineer\n\nBoth applications were received. Each one is reviewed separately by its hiring team.\n\nSaltmarsh Energy Talent",
+  "want": "confirmation"
+ },
+ {
+  "name": "receipt british tone",
+  "from": "Kestrel & Vane <careers@kestrelvane.example>",
+  "subject": "Application acknowledgement",
+  "auto": "auto-generated",
+  "text": "Dear Lina,\n\nMany thanks for your application for the post of Software Developer. This is to acknowledge that your application has been received and will be considered by the shortlisting panel.\n\nYours sincerely,\nRecruitment Office, Kestrel & Vane",
+  "want": "confirmation"
+ },
+ {
+  "name": "receipt indeed apply",
+  "from": "Indeed Apply <indeedapply@indeed.com>",
+  "subject": "Application submitted: Python Developer at Rivermint Analytics",
+  "auto": "auto-generated",
+  "text": "Your application has been submitted\n\nPython Developer\nRivermint Analytics – Remote\n\nThe employer will review your application. Good luck, Sam!",
+  "want": "confirmation"
+ },
+ {
+  "name": "receipt with assessment later mention",
+  "from": "Harbor Line <no-reply@hire.lever.co>",
+  "subject": "We've received your application",
+  "auto": "auto-generated",
+  "text": "Hi Ravi,\n\nThanks for applying to Harbor Line. We've received your application for Data Platform Engineer.\n\nIf your profile matches the role, the next step is usually a 30-minute conversation with a recruiter. We'll reach out if that's the case.\n\nHarbor Line Talent",
+  "want": "confirmation"
+ },
+ {
+  "name": "receipt thank you for submitting",
+  "from": "Velvet Fern Studios <no-reply@ashbyhq.com>",
+  "subject": "Thanks for submitting your application",
+  "auto": "auto-generated",
+  "text": "Hi Priya,\n\nThank you for submitting your application for Product Designer. We read every application and will get back to you either way.\n\nVelvet Fern Studios",
+  "want": "confirmation"
+ },
+ {
+  "name": "receipt candidate portal account",
+  "from": "Ironwood Federal <noreply@ironwoodfederal.example>",
+  "subject": "Application Status: Submitted",
+  "auto": "auto-generated",
+  "text": "Dear Meera Iyer,\n\nYour application for Systems Administrator III (Req 2027-0193) has been received and is now in \"Submitted\" status.\n\nPlease do not reply to this message.",
+  "want": "confirmation"
+ },
+ {
+  "name": "receipt jobvite short",
+  "from": "Northgate Media <notifications@jobvite.com>",
+  "subject": "Application received – Northgate Media",
+  "auto": "auto-generated",
+  "text": "Hi Arjun, thanks for applying for Video Platform Engineer at Northgate Media. We received your application and will review it shortly.",
+  "want": "confirmation"
+ },
+ {
+  "name": "receipt recruiter personal",
+  "from": "Dana Whitlock <dana.whitlock@meridianpay.example>",
+  "subject": "Re: Senior QA Engineer application",
+  "text": "Hi Lina,\n\nThank you for your application for the Senior QA Engineer role, I received it this morning. I'll go through it this week together with the hiring manager.\n\nDana",
+  "want": "confirmation"
+ },
+ {
+  "name": "receipt icims plain",
+  "from": "Bluewater Freight <careers@bluewater.icims.com>",
+  "subject": "Thank you for applying",
+  "auto": "auto-generated",
+  "text": "Thank you for applying for the position of Logistics Analyst at Bluewater Freight. Your application has been received and will be reviewed by our recruiting team.",
+  "want": "confirmation"
+ },
+ {
+  "name": "receipt german-english",
+  "from": "Halde Systems <no-reply@us.greenhouse-mail.io>",
+  "subject": "Danke – your application to Halde Systems",
+  "auto": "auto-generated",
+  "text": "Hello Sam,\n\nThank you for your application for Cloud Engineer (US Remote). We have received your documents and will review them carefully.\n\nBest regards / Viele Grüße\nHalde Systems Recruiting",
+  "want": "confirmation"
+ },
+ {
+  "name": "receipt with survey",
+  "from": "Pinecrest University <hr-noreply@pinecrest.example>",
+  "subject": "Your Pinecrest University application has been received",
+  "auto": "auto-generated",
+  "text": "Dear Ravi,\n\nThank you for applying for the position Research Software Engineer (Posting #4410). Your application has been received.\n\nOptional: tell us how you heard about this position by answering a 1-minute survey.",
+  "want": "confirmation"
+ },
+ {
+  "name": "receipt workday no subject detail",
+  "from": "Marlowe Retail Group <marlowe@myworkday.com>",
+  "subject": "Marlowe Retail Group",
+  "auto": "auto-generated",
+  "text": "Thank you for applying to Marlowe Retail Group! We have received your application for Senior Data Analyst, Pricing.",
+  "want": "confirmation"
+ },
+ {
+  "name": "receipt of resume by agency",
+  "from": "Talent Desk <apply@crestviewtalent.example>",
+  "subject": "We received your resume",
+  "auto": "auto-generated",
+  "text": "Hi Priya,\n\nThanks for your application through Crestview Talent for the Salesforce Developer (contract) role. We received your application and a recruiter will review your resume within 2 business days.",
+  "want": "confirmation"
+ },
+ {
+  "name": "receipt nonprofit warm",
+  "from": "Open Fields Foundation <jobs@openfields.example>",
+  "subject": "Thank you, Meera",
+  "text": "Dear Meera,\n\nThank you so much for applying to be our Data and Evaluation Manager. We have received your application and are grateful for your interest in our mission.\n\nWe will be reviewing applications through March 20 and will be in touch after that.\n\nWarmly,\nOpen Fields Foundation",
+  "want": "confirmation"
+ },
+ {
+  "name": "receipt lever with portfolio",
+  "from": "Arcadia Grid <no-reply@hire.lever.co>",
+  "subject": "Arcadia Grid | Application received for Frontend Engineer",
+  "auto": "auto-generated",
+  "text": "Hi Arjun,\n\nWe've received your application for Frontend Engineer. Thanks for including your portfolio link.\n\nOur team will review your application and reach out within two weeks if we'd like to learn more.",
+  "want": "confirmation"
+ },
+ {
+  "name": "receipt smartrecruiters with number",
+  "from": "Riverside Clinics <noreply@smartrecruiters.com>",
+  "subject": "Application received - Ref 66231",
+  "auto": "auto-generated",
+  "text": "Dear Lina,\n\nYour application (reference 66231) for Healthcare Data Analyst has been received. Thank you for your interest in Riverside Clinics.",
+  "want": "confirmation"
+ },
+ {
+  "name": "receipt greenhouse internship-like",
+  "from": "Skyward Mobility <no-reply@us.greenhouse-mail.io>",
+  "subject": "Application Received: Software Engineer, New Grad",
+  "auto": "auto-generated",
+  "text": "Hi Sam,\n\nThank you for your application to Skyward Mobility! We have received your application for Software Engineer, New Grad and look forward to reviewing it.",
+  "want": "confirmation"
+ },
+ {
+  "name": "receipt via email apply",
+  "from": "Hiring Team <hiring@yellowpine.example>",
+  "subject": "Got it - thanks!",
+  "text": "Hi Ravi,\n\nJust a quick note to let you know your application for the Data Engineer role came through fine. We're reviewing applications over the next two weeks.\n\nCheers,\nYellow Pine Hiring Team",
+  "want": "confirmation"
+ },
+ {
+  "name": "receipt workable html",
+  "from": "Cinder Coffee Co <noreply@workablemail.com>",
+  "subject": "Thanks for applying to Cinder Coffee Co",
+  "auto": "auto-generated",
+  "html": "<div><p>Hi Priya,</p><p>Thanks for applying for <strong>E-commerce Analyst</strong>. Your application was received and our team will review it.</p><p>The Cinder Coffee team</p></div>",
+  "want": "confirmation"
+ },
+ {
+  "name": "receipt candidate home with login",
+  "from": "Stonebridge Utilities <stonebridge@myworkday.com>",
+  "subject": "Application Submitted Successfully",
+  "auto": "auto-generated",
+  "text": "Hi Meera,\n\nYour application for GIS Analyst was submitted successfully. To view your application, sign in to your candidate home account.\n\nStonebridge Utilities",
+  "want": "confirmation"
+ },
+ {
+  "name": "receipt promising a phone screen if matched",
+  "from": "Rivermint Analytics <no-reply@us.greenhouse-mail.io>",
+  "subject": "Thanks for applying to Rivermint Analytics",
+  "auto": "auto-generated",
+  "text": "Hi Sam,\n\nThanks for applying for Python Developer. If your background is a match, a recruiter will contact you to schedule a phone screen.\n\nRivermint Analytics Talent",
+  "want": "confirmation"
+ },
+ {
+  "name": "receipt describing the interview steps",
+  "from": "Granite Bay Credit Union <notifications@jobvite.com>",
+  "subject": "We received your application",
+  "auto": "auto-generated",
+  "text": "Dear Arjun,\n\nWe received your application for Senior Data Engineer. Should we decide to go further, the next step is a video interview with the hiring manager, followed by a technical interview with the team.\n\nGranite Bay Credit Union Human Resources",
+  "want": "confirmation"
+ },
+ {
+  "name": "receipt saying it will tell you either way",
+  "from": "Tidewater Labs <no-reply@hire.lever.co>",
+  "subject": "Application received – Analytics Engineer",
+  "auto": "auto-generated",
+  "text": "Hi Priya,\n\nYour application for Analytics Engineer was received. If we decide not to move forward with your application, we will let you know by email, so you are never left waiting.\n\nTidewater Labs",
+  "want": "confirmation"
+ },
+ {
+  "name": "linkedin style outreach",
+  "from": "Hannah Cole <hannah.cole@tidewaterlabs.example>",
+  "subject": "Data Engineer role at Tidewater Labs",
+  "text": "Hi Ravi,\n\nI came across your profile and was impressed by your work with Spark and Airflow. We're growing our data platform team and I think you could be a great fit for a Senior Data Engineer role.\n\nWould you be open to a quick chat this week?\n\nBest,\nHannah Cole\nTechnical Recruiter, Tidewater Labs",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "vendor c2c requirement",
+  "from": "Raj Kumar <raj@techsmart.example>",
+  "subject": "Urgent Requirement: Java Full Stack Developer - Charlotte, NC - C2C",
+  "text": "Hi,\n\nHope you are doing well. Please find the requirement below and let me know if you are interested.\n\nRole: Java Full Stack Developer\nLocation: Charlotte, NC (Hybrid, 3 days onsite)\nDuration: 12+ months\nRate: $62/hr on C2C\nVisa: GC, USC, H4-EAD\n\nMust have: Java 17, Spring Boot, React, AWS.\n\nPlease share your updated resume, rate and visa copy.\n\nThanks & Regards,\nRaj Kumar | Tech Smart Solutions",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "recruiter unfortunately missed call",
+  "from": "Lina Park <lina.park@brightpathtalent.example>",
+  "subject": "Sorry I missed you",
+  "text": "Hi Meera,\n\nUnfortunately I missed your call yesterday, I was in back-to-back meetings. I'm still very keen to tell you about the Analytics Engineer opening I have with a healthcare client in Boston.\n\nAre you free tomorrow at 2pm ET?\n\nLina",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "vendor w2 requirement",
+  "from": "Suresh Babu <suresh@nexaglobal.example>",
+  "subject": "Need: .NET Developer || Dallas, TX || W2 only",
+  "text": "Hello,\n\nMy name is Suresh and I am a recruiter at Nexa Global. I have an immediate need for a .NET Developer with one of our direct clients.\n\nJob title: .NET Developer\nLocation: Dallas, TX - onsite\nDuration: Long term\nTax term: W2 only (no C2C)\n\nIf you are comfortable, please reply with your updated resume and best time to talk.",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "in-house recruiter short",
+  "from": "Owen Brandt <owen@quarrystreet.example>",
+  "subject": "Quick question",
+  "text": "Hey Sam, are you open to new roles right now? We're hiring a Staff Backend Engineer at Quarry Street and your background in payments stood out. Happy to share details.",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "agency recruiter long",
+  "from": "Grace Liu <grace.liu@harborsearch.example>",
+  "subject": "Opportunity: Lead Data Scientist (Remote)",
+  "text": "Dear Priya,\n\nI hope this message finds you well. I'm a partner at Harbor Search, a boutique firm focused on data and AI leadership roles. I am working on a retained search for a Lead Data Scientist at a Series C climate-tech company.\n\nThe role leads a team of five, owns forecasting models end to end, and reports to the VP of Data. Base pay is $190k-$215k plus equity.\n\nYour published work on demand forecasting matches what they are looking for. If this is of interest, I would be glad to set up a call at your convenience. If not, I'd appreciate any referrals.\n\nKind regards,\nGrace Liu",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "vendor requirement with implementation partner",
+  "from": "Kiran Reddy <kiran@sunrisesys.example>",
+  "subject": "Sr. Salesforce Developer - Remote - Long Term Contract",
+  "text": "Hi Arjun,\n\nGreetings from Sunrise Systems!\n\nWe have an opening for a Sr. Salesforce Developer with our implementation partner. End client is a large insurance company.\n\nLocation: Remote (EST hours)\nDuration: 9 months, extension likely\nExperience: 10+ years\n\nKindly let me know your interest along with your expected rate.\n\nRegards,\nKiran",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "recruiter outreach with role details no question",
+  "from": "Talent at Lumen Harbor <talent@lumenharbor.example>",
+  "subject": "Your background + our ML team",
+  "text": "Hi Ravi,\n\nOur ML platform team is hiring and your experience building feature stores is exactly what they need. The role is remote within the US, and the team is small (6 engineers).\n\nHere's the job description: lumenharbor.example/jobs/ml-platform\n\nLet me know what you think.\n\nNoah, Talent Partner",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "recruiter follow-on new role after closing",
+  "from": "Priya Nair <priya@crestviewtalent.example>",
+  "subject": "Another role you might like",
+  "text": "Hi Lina,\n\nThe QA role we discussed earlier didn't open up after all, but I now have a Senior SDET position with a fintech client in Jersey City. It's hybrid, 2 days onsite, W2 or C2C.\n\nInterested? I can send the full description.\n\nPriya",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "vendor requirement table format",
+  "from": "Recruiter | Bluebird IT <jobs@bluebirdit.example>",
+  "subject": "Requirement: Data Engineer (Snowflake) | Remote | 6+ Months",
+  "text": "Job Title: Data Engineer (Snowflake, dbt)\nLocation: Remote\nDuration: 6+ months\nRate: DOE\nInterview: 2 rounds, video\n\nRequired: Snowflake, dbt, Python, Airflow.\nNice to have: Fivetran.\n\nPlease reply with resume and contact details if interested.",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "outreach friendly informal",
+  "from": "Maya <maya@sproutlane.example>",
+  "subject": "hello from Sprout Lane!",
+  "text": "hi Sam! I lead engineering at Sprout Lane (tiny edtech startup, 14 people). saw your talk at the PyData meetup and loved it. we're looking for our second backend engineer — would you want to grab a virtual coffee and hear about it? zero pressure.\n\nmaya",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "outreach for contract-to-hire",
+  "from": "Derek Shaw <dshaw@pinnacleworkforce.example>",
+  "subject": "Contract-to-hire DevOps role in Denver",
+  "text": "Hi Arjun,\n\nI'm reaching out about a contract-to-hire DevOps Engineer position with a client in Denver. Six months contract, then conversion to full-time. Terraform and Kubernetes are a must.\n\nWould you be interested in hearing more?\n\nDerek Shaw\nPinnacle Workforce",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "outreach referral from friend",
+  "from": "Elena Petrova <elena.petrova@copperlinefoods.example>",
+  "subject": "Referred by Meera Iyer",
+  "text": "Hi Ravi,\n\nMeera mentioned you might be looking for something new. We have an opening for a Data Engineer on my team at Copperline Foods, and she spoke very highly of you.\n\nIf you're interested, send me your resume and I'll pass it straight to the hiring manager.\n\nElena",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "vendor outreach mentions unfortunately previous role",
+  "from": "Vikram Shah <vikram@aspenitsolutions.example>",
+  "subject": "New C2C role: Python Developer, Phoenix AZ",
+  "text": "Hi Meera,\n\nUnfortunately, the Python role I sent last month got put on hold by the client. But I have a new one that fits you even better:\n\nPython Developer (FastAPI, AWS)\nPhoenix, AZ - hybrid\n12 months, C2C\n\nPlease let me know if I can submit your profile.\n\nVikram",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "outreach executive search",
+  "from": "Catherine Moreau <cmoreau@ellisonpartners.example>",
+  "subject": "Confidential search – Head of Data Engineering",
+  "text": "Dear Lina,\n\nI am leading a confidential search for a Head of Data Engineering for a well-funded logistics company. Given your background, I thought you might be interested, or might know someone who would be.\n\nWould you have 20 minutes next week to speak?\n\nWith best regards,\nCatherine Moreau",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "outreach text-message style",
+  "from": "Tom <tom.r@flexstaffing.example>",
+  "subject": "Java dev role",
+  "text": "Ravi - got a Java dev role in Charlotte, 70/hr C2C, 1 yr. You looking? Call me 555-0142",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "vendor requirement multiple positions",
+  "from": "Anil Varma <anil@cloudvistatech.example>",
+  "subject": "Multiple openings - AWS / Azure Cloud Engineers",
+  "text": "Hi Sam,\n\nWe have multiple openings with our end client for cloud engineers:\n\n1. AWS Cloud Engineer - Remote - 12 months\n2. Azure DevOps Engineer - Atlanta, GA - 6 months\n3. Cloud Security Engineer - Remote - 12 months\n\nIf you or your friends are available, please share resumes.\n\nThanks,\nAnil",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "outreach hiring manager direct",
+  "from": "Ben Okafor <ben.okafor@meridianpay.example>",
+  "subject": "Your open-source work",
+  "text": "Hi Arjun,\n\nI'm the engineering manager for the risk team at Meridian Pay. I've been using your rate-limiter library for a year and I'm curious whether you'd consider joining us. We have a senior engineer opening on my team.\n\nNo recruiter in the loop, just me. Happy to answer any questions.\n\nBen",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "outreach with salary and benefits",
+  "from": "Rachel Kim <rachel.kim@ironwoodfederal.example>",
+  "subject": "Cloud Engineer opening – clearance not required",
+  "text": "Hello Priya,\n\nI'm a recruiter with Ironwood Federal. We have a Cloud Engineer opening supporting a civilian agency. No clearance is required to start. Salary range: $130k–$150k, full benefits, 100% remote.\n\nYour profile looks like a strong match. Would you be available for an introductory call?\n\nRachel Kim",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "vendor requirement asks visa status",
+  "from": "Harish <harish.k@primeedgeinc.example>",
+  "subject": "Hot Requirement: ETL Developer (Informatica) - NJ",
+  "text": "Hi,\n\nHope you're doing great!\n\nPosition: ETL Developer (Informatica, Oracle)\nLocation: Iselin, NJ (Onsite from day 1)\nDuration: 12 Months\nClient: Banking\n\nNeed candidate with 9+ years. Please send me your resume along with visa status and current location.\n\nHarish",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "outreach portuguese greeting",
+  "from": "Bruno Lima <bruno@verdemar.example>",
+  "subject": "Olá Meera – Data role at Verdemar",
+  "text": "Olá Meera,\n\nI'm Bruno, I lead data at Verdemar (we build software for coffee exporters). We're looking for a senior analytics engineer who can work US hours remotely. I think your dbt experience is a great match.\n\nCan we talk this week?\n\nAbraços,\nBruno",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "outreach agency generic",
+  "from": "Staffing Team <team@rapidroster.example>",
+  "subject": "Are you still looking for work?",
+  "text": "Hi Sam,\n\nWe noticed your resume on our database. We are currently hiring for several remote software positions. Reply to this email if you are interested and we will send details.\n\nRapid Roster Staffing",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "outreach after meetup",
+  "from": "Jasmine Ortiz <jasmine@kestrelvane.example>",
+  "subject": "Great meeting you at the data meetup",
+  "text": "Hi Ravi,\n\nIt was great meeting you at the data meetup on Tuesday. As I mentioned, we're hiring a Data Engineer at Kestrel & Vane. I've attached the job description. If it sounds interesting, I'd love to introduce you to our hiring manager.\n\nJasmine",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "vendor outreach from gmail",
+  "from": "Arjun Rao <arjun.rao.staffing@gmail.com>",
+  "subject": "Sr Java Developer - Remote - C2C",
+  "text": "Hi,\n\nI have a Sr Java Developer requirement with my direct client. Remote. Long term. C2C ok.\n\nKindly share your updated resume if interested.\n\nArjun Rao\nSr. Technical Recruiter",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "outreach with polite no pressure",
+  "from": "Fiona Grant <fiona@arcadiagrid.example>",
+  "subject": "Frontend role at Arcadia Grid",
+  "text": "Hello Arjun,\n\nI hope you don't mind me reaching out. We're looking for a senior frontend engineer and your React work caught my attention. If now isn't a good time, no worries at all; I'd love to stay in touch for the future.\n\nBest wishes,\nFiona",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "recruiter reply about role details",
+  "from": "Lina Park <lina.park@brightpathtalent.example>",
+  "subject": "Re: Analytics Engineer role",
+  "text": "Hi Meera,\n\nThanks for getting back to me! The role is with a hospital network, fully remote, $75-85/hr on W2. The team uses dbt and Snowflake. The hiring manager is great to work with.\n\nLet me know if you'd like me to put your name forward.\n\nLina",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "vendor requirement with rate line",
+  "from": "Deepa Menon <deepa@zenithconsult.example>",
+  "subject": "Business Analyst - Healthcare - Columbus OH",
+  "text": "Hello Lina,\n\nBusiness Analyst (Healthcare, Medicaid)\nColumbus, OH - Hybrid\nRate: $55/hr C2C\nDuration: 12 months+\n\nDo let me know your availability for a quick call.\n\nRegards,\nDeepa",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "outreach startup founder",
+  "from": "Kai Moreno <kai@fieldnote.example>",
+  "subject": "Founding engineer?",
+  "text": "Sam,\n\nI'm the cofounder of Fieldnote. We just closed our seed round and are hiring our first two engineers. Your GitHub projects on offline sync are very close to what we're building.\n\nWould you be up for a 20-minute call to hear the pitch?\n\nKai",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "outreach recruiter second try",
+  "from": "Owen Brandt <owen@quarrystreet.example>",
+  "subject": "Re: Quick question",
+  "text": "Hey Sam, bumping this in case it got buried. The Staff Backend Engineer role is still open and the team would love to talk to you. Any interest?",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "vendor requirement plain text short",
+  "from": "Mohan <mohan@softpathgroup.example>",
+  "subject": "SAP FICO Consultant - Remote",
+  "text": "SAP FICO Consultant\nRemote\n6 months\nC2C/W2\n\nSend resume to mohan@softpathgroup.example",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "outreach with job link only",
+  "from": "Recruiting <recruiting@saltmarsh.example>",
+  "subject": "We think you'd be a good fit",
+  "text": "Hi Priya,\n\nBased on your profile, we think you'd be a good fit for our Senior Data Analyst opening. You can read more and apply here: saltmarsh.example/careers/4471\n\nSaltmarsh Energy Recruiting",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "outreach on behalf of client",
+  "from": "Natalie Brooks <natalie@keystonetalent.example>",
+  "subject": "Platform Engineer – client in Seattle",
+  "text": "Hi Ravi,\n\nI'm working with a client in Seattle that needs a Platform Engineer (Kubernetes, Go). It's a permanent role with a strong team and a good budget.\n\nWould you consider a move, or is remote a must for you?\n\nNatalie",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "outreach apologizes for long message",
+  "from": "Henry Walsh <henry.walsh@pellucidrobotics.example>",
+  "subject": "Embedded role at Pellucid Robotics",
+  "text": "Hi Arjun,\n\nSorry for the long message! I'm the hiring lead for Pellucid's firmware team. We build warehouse robots and we need someone who knows C++ and real-time systems. We saw your conference talk on RTOS scheduling and thought you might enjoy the problems we work on.\n\nThe role is in Austin, hybrid. We offer relocation help.\n\nIf you're curious, reply here and I'll set up time with the team.\n\nHenry",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "vendor requirement subject only role",
+  "from": "Pooja <pooja@trivikram-it.example>",
+  "subject": "Tableau Developer",
+  "text": "Hi Meera,\n\nHope you are well. We have a Tableau Developer contract with our client in Richmond, VA. Hybrid. Please reply if you are open to new projects.\n\nPooja",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "outreach career fair follow up",
+  "from": "Isabel Cruz <isabel.cruz@pinecrest.example>",
+  "subject": "Following our chat at the career fair",
+  "text": "Hi Sam,\n\nThanks for stopping by the Pinecrest University booth at the career fair. As promised, here's the Research Software Engineer posting we talked about: pinecrest.example/jobs/4410.\n\nI hope you'll apply!\n\nIsabel",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "outreach french signoff",
+  "from": "Claire Dubois <claire@ligneclaire.example>",
+  "subject": "Opportunité – Data Engineer (US remote)",
+  "text": "Hello Ravi,\n\nI'm a recruiter at Ligne Claire, a French software company opening a US office. We're hiring two Data Engineers who can work remotely from the US. Your profile caught my eye.\n\nWould you be interested in learning more?\n\nBien à vous,\nClaire",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "vendor requirement no greeting",
+  "from": "Venkat <venkat@infozensys.example>",
+  "subject": "Immediate Need: Kafka Engineer - Remote",
+  "text": "Kafka Engineer with Confluent experience. Remote. 6 months to start. Client is a retail company. Please call me at 555-0199 or send your resume if interested.",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "outreach polite decline acknowledged new",
+  "from": "Grace Liu <grace.liu@harborsearch.example>",
+  "subject": "Re: Opportunity: Lead Data Scientist (Remote)",
+  "text": "Dear Priya,\n\nThank you for letting me know that the timing isn't right. I completely understand. I have another search starting next month for a Principal Data Scientist at a healthcare company, would you like me to keep you in mind?\n\nGrace",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "outreach bilingual hindi greeting",
+  "from": "Rohit Sharma <rohit@vistaconsulting.example>",
+  "subject": "Namaste Arjun - Oracle DBA role",
+  "text": "Namaste Arjun ji,\n\nI have an Oracle DBA opening with a client in Chicago, onsite, 12 months. Since you worked with Oracle RAC, I thought of you first.\n\nPlease let me know if you're interested.\n\nDhanyavaad,\nRohit",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "outreach moving fast with other candidates",
+  "from": "Natalie Brooks <natalie@keystonetalent.example>",
+  "subject": "SRE role – client moving fast",
+  "text": "Hi Sam,\n\nI have an SRE role with a fintech client in Chicago, fully remote, $165k-$180k. They're moving quickly and already speaking with other candidates, so let me know by Friday if you'd like me to submit you.\n\nNatalie",
+  "want": "recruiter_outreach"
+ },
+ {
+  "name": "phone screen invite",
+  "from": "Hannah Cole <hannah.cole@tidewaterlabs.example>",
+  "subject": "Next steps – Senior Data Engineer",
+  "text": "Hi Ravi,\n\nThanks for applying! The hiring team reviewed your application and would like to set up a 30-minute phone screen with you. Could you share a few times that work next week?\n\nBest,\nHannah",
+  "want": "interview"
+ },
+ {
+  "name": "technical interview scheduled",
+  "from": "Quarry Street Recruiting <recruiting@quarrystreet.example>",
+  "subject": "Your technical interview is confirmed",
+  "text": "Hi Meera,\n\nYour technical interview for Platform Engineer is confirmed for Thursday, March 11 at 1:00 PM Eastern. You'll meet with two engineers from the platform team for 60 minutes.\n\nJoin link: meet.quarrystreet.example/xyz-123\n\nGood luck!",
+  "want": "interview"
+ },
+ {
+  "name": "onsite invitation",
+  "from": "Dana Whitlock <dana.whitlock@meridianpay.example>",
+  "subject": "Onsite invitation – Senior QA Engineer",
+  "text": "Hi Lina,\n\nGreat news: the team enjoyed speaking with you and would like to invite you to an onsite interview at our Jersey City office. The day will include four 45-minute conversations and lunch with the team.\n\nPlease let me know which of these dates work: March 15, 16 or 18.\n\nDana",
+  "want": "interview"
+ },
+ {
+  "name": "calendly link request",
+  "from": "Owen Brandt <owen@quarrystreet.example>",
+  "subject": "Let's talk – Staff Backend Engineer",
+  "text": "Hey Sam,\n\nThanks for your interest! Please grab a 30-minute slot on my calendar for an initial conversation: calendly.example/owen-brandt/30min\n\nTalk soon,\nOwen",
+  "want": "interview"
+ },
+ {
+  "name": "vendor client interview",
+  "from": "Raj Kumar <raj@techsmart.example>",
+  "subject": "Client interview scheduled - Java Full Stack Developer",
+  "text": "Hi Ravi,\n\nYour client interview is scheduled for tomorrow 11:30 AM EST with the hiring manager. It will be a 45-minute video call on Teams. Please join 5 minutes early.\n\nLink: teams.example/meet/883210\n\nThanks,\nRaj",
+  "want": "interview"
+ },
+ {
+  "name": "reschedule request",
+  "from": "Elena Petrova <elena.petrova@copperlinefoods.example>",
+  "subject": "Need to move our call",
+  "text": "Hi Ravi,\n\nI'm so sorry, something came up on Wednesday afternoon. Could we move our interview to Thursday at the same time? Let me know if that works for you.\n\nElena",
+  "want": "interview"
+ },
+ {
+  "name": "final round panel",
+  "from": "Talent at Lumen Harbor <talent@lumenharbor.example>",
+  "subject": "Final round – Machine Learning Engineer",
+  "text": "Hi Priya,\n\nCongratulations on making it to the final round! The final interview is a panel with the Head of ML, a product manager, and a senior engineer. It's 90 minutes over Zoom.\n\nHere are three options; reply with the one you prefer:\n- Tue Mar 9, 10:00–11:30 PT\n- Wed Mar 10, 13:00–14:30 PT\n- Fri Mar 12, 09:00–10:30 PT",
+  "want": "interview"
+ },
+ {
+  "name": "next round after screen",
+  "from": "Grace Liu <grace.liu@harborsearch.example>",
+  "subject": "Next round with the VP of Data",
+  "text": "Dear Priya,\n\nThe client was very pleased with your first conversation and would like you to meet the VP of Data next. She has availability on Monday or Tuesday afternoon. Which would suit you best?\n\nGrace",
+  "want": "interview"
+ },
+ {
+  "name": "hiring manager chat",
+  "from": "Fiona Grant <fiona@arcadiagrid.example>",
+  "subject": "Chat with our hiring manager",
+  "text": "Hello Arjun,\n\nThanks again for your time on Monday. Our hiring manager, Omar, would love to speak with you for 45 minutes about the Frontend Engineer role. Are you available Thursday between 1 and 4 PM PT?\n\nBest,\nFiona",
+  "want": "interview"
+ },
+ {
+  "name": "interview invite formal",
+  "from": "Kestrel & Vane Recruitment <recruitment@kestrelvane.example>",
+  "subject": "Invitation to interview: Software Developer",
+  "text": "Dear Lina,\n\nFollowing the shortlisting process, we are pleased to invite you to interview for the post of Software Developer. Interviews will take place on 22 March by video conference.\n\nPlease confirm your attendance by replying to this email.\n\nYours sincerely,\nRecruitment Office",
+  "want": "interview"
+ },
+ {
+  "name": "interview time zone confirm",
+  "from": "Bruno Lima <bruno@verdemar.example>",
+  "subject": "Our conversation on Friday",
+  "text": "Hi Meera,\n\nJust to confirm: our interview is on Friday at 9:00 your time (Chicago), which is 11:00 for me in São Paulo. I'll send a Google Meet link the day before.\n\nAbraços,\nBruno",
+  "want": "interview"
+ },
+ {
+  "name": "recruiter screening call",
+  "from": "Rachel Kim <rachel.kim@ironwoodfederal.example>",
+  "subject": "Screening call for Cloud Engineer",
+  "text": "Hello Priya,\n\nThank you for applying for the Cloud Engineer role. I'd like to schedule a 20-minute screening call to go over your background and the position. Are you free Tuesday at 10 AM ET or Wednesday at 3 PM ET?\n\nRachel",
+  "want": "interview"
+ },
+ {
+  "name": "interview via ats scheduler",
+  "from": "Brightloop <no-reply@ashbyhq.com>",
+  "subject": "Please pick a time for your interview with Brightloop",
+  "auto": "auto-generated",
+  "text": "Hi Sam,\n\nBrightloop would like to schedule an interview with you for the Backend Engineer, Payments role. Please choose a time that works for you using the link below.\n\nSchedule your interview: ashbyhq.example/schedule/abc123",
+  "want": "interview"
+ },
+ {
+  "name": "interview confirmation from ats",
+  "from": "Harbor Line <no-reply@us.greenhouse-mail.io>",
+  "subject": "Interview Confirmation: Data Platform Engineer",
+  "auto": "auto-generated",
+  "text": "Hi Ravi,\n\nYour interview has been scheduled.\n\nDate: Tuesday, March 16, 2027\nTime: 2:00 PM - 3:00 PM EDT\nInterviewers: Priya S., Tom W.\nLocation: Video call (link to follow)",
+  "want": "interview"
+ },
+ {
+  "name": "short yes lets do a call",
+  "from": "Kai Moreno <kai@fieldnote.example>",
+  "subject": "Re: Founding engineer?",
+  "text": "Great! How about Wednesday 4pm PT for the call? I'll send an invite.",
+  "want": "interview"
+ },
+ {
+  "name": "interview invite with prep notes",
+  "from": "Henry Walsh <henry.walsh@pellucidrobotics.example>",
+  "subject": "Your interview with the firmware team",
+  "text": "Hi Arjun,\n\nWe'd love to have you in for an interview with the firmware team. The day has three parts: a systems design discussion, a C++ coding session, and a chat with our CTO.\n\nCould you come in on March 19? We'll cover travel to Austin.\n\nHenry",
+  "want": "interview"
+ },
+ {
+  "name": "informal coffee chat",
+  "from": "Maya <maya@sproutlane.example>",
+  "subject": "Re: hello from Sprout Lane!",
+  "text": "yay! how's thursday 10am PT for that virtual coffee? i'll bring our CTO along so you can ask her anything. zoom link: zoom.example/j/5551234",
+  "want": "interview"
+ },
+ {
+  "name": "second interview",
+  "from": "Natalie Brooks <natalie@keystonetalent.example>",
+  "subject": "Second interview request",
+  "text": "Hi Ravi,\n\nThe client would like a second interview, this time in person at their Seattle office with the platform team lead. They suggested next Tuesday or Wednesday morning.\n\nNatalie",
+  "want": "interview"
+ },
+ {
+  "name": "vendor asks availability for client call",
+  "from": "Kiran Reddy <kiran@sunrisesys.example>",
+  "subject": "Client wants to talk - Sr Salesforce Developer",
+  "text": "Hi Arjun,\n\nGood news! The client reviewed your profile and wants to interview you. Please share your availability for tomorrow and day after, between 10 AM and 5 PM EST.\n\nRegards,\nKiran",
+  "want": "interview"
+ },
+ {
+  "name": "interview moved by company",
+  "from": "Cobalt Ridge Health <recruiting@cobaltridge.example>",
+  "subject": "Change of time: your interview on March 9",
+  "text": "Dear Arjun,\n\nWe need to change the time of your interview on March 9. The new time is 3:30 PM CT instead of 1:00 PM CT. Same video link. We apologize for the inconvenience.\n\nCobalt Ridge Health Recruiting",
+  "want": "interview"
+ },
+ {
+  "name": "interview invite html",
+  "from": "Ostrava Data Systems <talent@ostravadata.example>",
+  "subject": "Interview invitation – Data Analyst II",
+  "html": "<p>Dear Priya,</p><p>We would like to invite you to a video interview for the <b>Data Analyst II</b> position. Please use the button below to choose a time.</p><p><a href=\"https://ostravadata.example/schedule\">Choose a time</a></p><p>Kind regards,<br>Ostrava Data Systems</p>",
+  "want": "interview"
+ },
+ {
+  "name": "meet the team",
+  "from": "Jasmine Ortiz <jasmine@kestrelvane.example>",
+  "subject": "Meet the team?",
+  "text": "Hi Ravi,\n\nOur hiring manager read your resume and would like to meet you. Could you do a 45-minute video interview on Monday afternoon?\n\nJasmine",
+  "want": "interview"
+ },
+ {
+  "name": "interview loop details",
+  "from": "Recruiting Coordinator <coordinator@skywardmobility.example>",
+  "subject": "Skyward Mobility – interview loop details",
+  "text": "Hi Sam,\n\nHere are the details for your virtual interview loop on Friday, March 12:\n\n10:00 – 10:45 Coding (Alex)\n11:00 – 11:45 System design (Jordan)\n12:00 – 12:30 Hiring manager (Robin)\n\nAll sessions use the same Zoom link. Please test your camera beforehand.",
+  "want": "interview"
+ },
+ {
+  "name": "interview reminder",
+  "from": "Granite Bay Credit Union <talent@granitebay.example>",
+  "subject": "Reminder: interview tomorrow at 10 AM",
+  "text": "Dear Meera,\n\nThis is a friendly reminder of your interview tomorrow, March 4, at 10:00 AM with Carla Mendes, Development Manager. The interview will take place at our main office, 200 Harbor Road, 3rd floor.\n\nPlease bring a photo ID for the front desk.\n\nTalent Team",
+  "want": "interview"
+ },
+ {
+  "name": "vendor interview slot list",
+  "from": "Deepa Menon <deepa@zenithconsult.example>",
+  "subject": "Interview slots for Business Analyst role",
+  "text": "Hello Lina,\n\nClient has shared the following slots for the interview:\nMon 3/8 - 11 AM EST\nTue 3/9 - 2 PM EST\n\nKindly confirm one slot at the earliest.\n\nDeepa",
+  "want": "interview"
+ },
+ {
+  "name": "interview spanish closing",
+  "from": "Copperline Foods People Team <people@copperlinefoods.example>",
+  "subject": "Entrevista / Interview for Supply Chain Data Analyst",
+  "text": "Hola Ravi,\n\nWe'd like to invite you to a 45-minute video interview for the Supply Chain Data Analyst role. Please reply with your availability for next week.\n\n¡Gracias!\nCopperline Foods People Team",
+  "want": "interview"
+ },
+ {
+  "name": "interview after assessment passed",
+  "from": "Velvet Fern Studios <hiring@velvetfern.example>",
+  "subject": "Portfolio review conversation",
+  "text": "Hi Priya,\n\nThanks for sending your portfolio. The design team would like to invite you to a 60-minute portfolio review interview where you'll walk us through two projects. Does next Wednesday work?",
+  "want": "interview"
+ },
+ {
+  "name": "outreach that is a call to discuss role",
+  "from": "Isabel Cruz <isabel.cruz@pinecrest.example>",
+  "subject": "Phone interview – Research Software Engineer",
+  "text": "Hi Sam,\n\nThe search committee would like to do a phone interview with you for the Research Software Engineer position. It will last about 30 minutes. Please let me know when you're available next week.\n\nIsabel",
+  "want": "interview"
+ },
+ {
+  "name": "interview invite with ics",
+  "from": "Westvale Recruiting <recruiting@westvale.example>",
+  "subject": "Invitation: Interview – Site Reliability Engineer @ Mon Mar 15 11am – 12pm (CT)",
+  "text": "You have been invited to the following event.\n\nInterview – Site Reliability Engineer\nWhen: Monday March 15, 2027 11am – 12pm Central Time\nVideo call: meet.westvale.example/sre-int\n\nGoing? Yes - Maybe - No",
+  "want": "interview"
+ },
+ {
+  "name": "interview for contract role vendor",
+  "from": "Vikram Shah <vikram@aspenitsolutions.example>",
+  "subject": "Interview confirmed - Python Developer",
+  "text": "Hi Meera,\n\nYour interview with the client is confirmed for Wednesday 3 PM MST. It's a technical round with their lead developer, about one hour. All the best!\n\nVikram",
+  "want": "interview"
+ },
+ {
+  "name": "interview bring work sample",
+  "from": "Open Fields Foundation <jobs@openfields.example>",
+  "subject": "Interview for Data and Evaluation Manager",
+  "text": "Dear Meera,\n\nWe were impressed with your application and would like to invite you to an interview with our Director of Programs. Please let us know your availability during the week of March 22.\n\nWarmly,\nOpen Fields Foundation",
+  "want": "interview"
+ },
+ {
+  "name": "terse interview time",
+  "from": "Ben Okafor <ben.okafor@meridianpay.example>",
+  "subject": "tomorrow",
+  "text": "Arjun - does 10:30 tomorrow work for a call with me and two folks from the risk team? 45 mins.",
+  "want": "interview"
+ },
+ {
+  "name": "interview in german-english",
+  "from": "Halde Systems Recruiting <recruiting@haldesystems.example>",
+  "subject": "Einladung / invitation to interview – Cloud Engineer",
+  "text": "Hello Sam,\n\nThank you for your application. We would like to invite you to a first interview via Microsoft Teams. Would Tuesday, 16:00 CET (10:00 ET) work for you?\n\nViele Grüße\nHalde Systems",
+  "want": "interview"
+ },
+ {
+  "name": "interview confirmation reply",
+  "from": "Hannah Cole <hannah.cole@tidewaterlabs.example>",
+  "subject": "Re: Next steps – Senior Data Engineer",
+  "text": "Perfect, I've booked you for Tuesday at 11 AM ET. You'll get a calendar invite shortly with the phone number we'll call.\n\nHannah",
+  "want": "interview"
+ },
+ {
+  "name": "interview with take home discussion",
+  "from": "Fernhill Logistics <hiring@fernhill.example>",
+  "subject": "Next step: interview with our DevOps lead",
+  "text": "Hi Ravi,\n\nThanks for your patience. Next step is a 1-hour interview with our DevOps lead, Marta. You'll talk through a past project and some infrastructure questions. Can you share three times that work this week?\n\nFernhill Logistics",
+  "want": "interview"
+ },
+ {
+  "name": "interview after referral",
+  "from": "Elena Petrova <elena.petrova@copperlinefoods.example>",
+  "subject": "Hiring manager would like to meet",
+  "text": "Hi Ravi,\n\nI passed your resume to Daniel, our hiring manager, and he'd like to meet you for an interview this week. Could you do Thursday or Friday afternoon?\n\nElena",
+  "want": "interview"
+ },
+ {
+  "name": "hackerrank invite",
+  "from": "Tidewater Labs <no-reply@codetrial.example>",
+  "subject": "Tidewater Labs has invited you to take a test",
+  "auto": "auto-generated",
+  "text": "Hi Ravi,\n\nTidewater Labs has invited you to take the \"Data Engineer - SQL & Python\" test on CodeTrial.\n\nTest duration: 90 minutes\nExpires: March 14, 2027\n\nClick the link below to start when you are ready.",
+  "want": "assessment"
+ },
+ {
+  "name": "codility invite",
+  "from": "Brightloop Recruiting <recruiting@brightloop.example>",
+  "subject": "Next step: online coding assessment",
+  "text": "Hi Sam,\n\nThanks for your interest in Brightloop. The next step is a short online coding assessment on Codility (2 tasks, about 70 minutes). Please complete it within 5 days.\n\nGood luck!",
+  "want": "assessment"
+ },
+ {
+  "name": "take home assignment",
+  "from": "Velvet Fern Studios <hiring@velvetfern.example>",
+  "subject": "Design exercise for Product Designer",
+  "text": "Hi Priya,\n\nWe'd like you to complete a small take-home design exercise. You'll find the brief attached. Please spend no more than 4 hours on it and send it back by next Friday.",
+  "want": "assessment"
+ },
+ {
+  "name": "sql test request",
+  "from": "Ostrava Data Systems <talent@ostravadata.example>",
+  "subject": "Data Analyst II – SQL exercise",
+  "text": "Dear Priya,\n\nAs the next step, please complete our SQL skills test. It contains 12 questions and takes about 45 minutes. You can take it at any time this week using the link below.",
+  "want": "assessment"
+ },
+ {
+  "name": "testgorilla personality and skills",
+  "from": "Fernhill Logistics <hiring@fernhill.example>",
+  "subject": "Please complete your TestGorilla assessment",
+  "text": "Hi Ravi,\n\nFernhill Logistics uses TestGorilla to assess candidates. Please complete the assessment (Linux, Networking and a short cognitive test) within 72 hours.",
+  "want": "assessment"
+ },
+ {
+  "name": "codesignal general coding",
+  "from": "Skyward Mobility <recruiting@skywardmobility.example>",
+  "subject": "CodeSignal General Coding Assessment",
+  "text": "Hi Sam,\n\nThanks for applying to Skyward Mobility! As a first step, we ask all candidates for Software Engineer, New Grad to complete the CodeSignal General Coding Assessment. You have 70 minutes once you start.",
+  "want": "assessment"
+ },
+ {
+  "name": "vendor asks client test",
+  "from": "Raj Kumar <raj@techsmart.example>",
+  "subject": "Client test link - Java Full Stack",
+  "text": "Hi Ravi,\n\nThe client sent an online test before the interview. 60 minutes, Java and Spring questions. Please complete it today if possible.\n\nRaj",
+  "want": "assessment"
+ },
+ {
+  "name": "case study for analyst",
+  "from": "Saltmarsh Energy <talent@saltmarsh.example>",
+  "subject": "Case study – Senior Data Analyst",
+  "text": "Hello Priya,\n\nWe'd like to invite you to complete a case study. You'll receive a dataset of energy usage and a few business questions. Please prepare a short written answer and 3-5 slides. You'll have 5 days.",
+  "want": "assessment"
+ },
+ {
+  "name": "pair programming exercise",
+  "from": "Quarry Street Recruiting <recruiting@quarrystreet.example>",
+  "subject": "Coding exercise before your onsite",
+  "text": "Hi Meera,\n\nBefore the onsite, we ask candidates to do a small coding exercise at home. It's a log-parsing problem in the language of your choice; expect around 2 hours. Send us a link to your repo when done.",
+  "want": "assessment"
+ },
+ {
+  "name": "assessment reminder",
+  "from": "Tidewater Labs <no-reply@codetrial.example>",
+  "subject": "Reminder: your test expires in 24 hours",
+  "auto": "auto-generated",
+  "text": "Hi Ravi,\n\nThis is a reminder that your Tidewater Labs test expires in 24 hours. Please complete it before March 14, 2027, 11:59 PM UTC.",
+  "want": "assessment"
+ },
+ {
+  "name": "technical assessment platform generic",
+  "from": "Cobalt Ridge Health <recruiting@cobaltridge.example>",
+  "subject": "Technical assessment for Business Systems Analyst",
+  "text": "Dear Arjun,\n\nThank you for your interest. The next stage of our process is a technical assessment covering SQL, process mapping and requirements writing. The assessment link will remain active for 7 days.",
+  "want": "assessment"
+ },
+ {
+  "name": "data science take-home",
+  "from": "Lumen Harbor <talent@lumenharbor.example>",
+  "subject": "ML take-home challenge",
+  "text": "Hi Priya,\n\nAttached is our take-home challenge for the Machine Learning Engineer role. Train a simple model on the provided dataset and write up your approach. We expect it to take 3-4 hours. Please return it within one week.",
+  "want": "assessment"
+ },
+ {
+  "name": "skills test for designer",
+  "from": "Arcadia Grid <hiring@arcadiagrid.example>",
+  "subject": "Frontend skills check",
+  "text": "Hello Arjun,\n\nNext step: a short frontend skills test. You'll build a small React component from a spec. The test runs in your browser and takes about 60 minutes.",
+  "want": "assessment"
+ },
+ {
+  "name": "excel assessment",
+  "from": "Granite Bay Credit Union <talent@granitebay.example>",
+  "subject": "Excel and SQL test for Senior .NET Developer",
+  "text": "Dear Meera,\n\nPlease complete the attached technical questionnaire and the online test linked below. Both are required before we can schedule interviews.",
+  "want": "assessment"
+ },
+ {
+  "name": "assessment from vendor portal",
+  "from": "Summit Staffing Portal <portal@summitstaffing.example>",
+  "subject": "Action required: complete skills assessment for #SS-4471",
+  "auto": "auto-generated",
+  "text": "Hello Sam,\n\nTo move your submission forward for requirement #SS-4471, please complete the Java skills assessment. It takes 40 minutes.",
+  "want": "assessment"
+ },
+ {
+  "name": "writing sample request",
+  "from": "Open Fields Foundation <jobs@openfields.example>",
+  "subject": "Short written exercise",
+  "text": "Dear Meera,\n\nAs part of our process, we ask finalists to complete a short written exercise: an evaluation plan for a fictional after-school program (max 2 pages). Please send it within 4 days.",
+  "want": "assessment"
+ },
+ {
+  "name": "coding challenge in subject",
+  "from": "Pellucid Robotics <hiring@pellucidrobotics.example>",
+  "subject": "Your coding challenge",
+  "text": "Hi Arjun,\n\nHere's your coding challenge for the Embedded Software Engineer role. It's a C++ exercise on a ring buffer with unit tests. Please submit within 3 days.",
+  "want": "assessment"
+ },
+ {
+  "name": "asynchronous video assessment",
+  "from": "Marlowe Retail Group <recruiting@marlowe.example>",
+  "subject": "Recorded video questions – Senior Data Analyst",
+  "text": "Hi Meera,\n\nThe next step is a recorded video assessment: you'll answer 4 questions on camera, 2 minutes each. You can complete it whenever you like in the next 5 days.",
+  "want": "assessment"
+ },
+ {
+  "name": "cognitive test",
+  "from": "Example Bank Careers <talent@examplebank.example>",
+  "subject": "Online assessment – Risk Data Engineer",
+  "text": "Dear Lina,\n\nThank you for your application. We invite you to complete our online assessment, which includes a numerical reasoning test and a short coding section. Please complete it within 5 days.",
+  "want": "assessment"
+ },
+ {
+  "name": "assessment results pending reply short",
+  "from": "Hiring Team <hiring@yellowpine.example>",
+  "subject": "Quick test for the Data Engineer role",
+  "text": "Hi Ravi, before we schedule a call could you do a quick 30-minute Python test? Link below. Thanks!",
+  "want": "assessment"
+ },
+ {
+  "name": "devops lab test",
+  "from": "Westvale Recruiting <recruiting@westvale.example>",
+  "subject": "Hands-on lab for Site Reliability Engineer",
+  "text": "Hi Sam,\n\nWe'd like you to complete a hands-on lab: debug a broken Kubernetes deployment in a sandbox environment. It's timed at 90 minutes. Use the link to begin.",
+  "want": "assessment"
+ },
+ {
+  "name": "assessment homework spanish",
+  "from": "Copperline Foods People Team <people@copperlinefoods.example>",
+  "subject": "Ejercicio práctico / practical exercise",
+  "text": "Hola Ravi,\n\nFor the next step, please complete a short practical exercise: analyze the attached supply data and answer five questions. Please send your answers within three days.",
+  "want": "assessment"
+ },
+ {
+  "name": "vendor test link mcq",
+  "from": "Harish <harish.k@primeedgeinc.example>",
+  "subject": "Pre-screen test - ETL Developer",
+  "text": "Hi,\n\nClient requires a pre-screen MCQ test before interview. Total 30 questions, 45 minutes. Please take it today and confirm.\n\nHarish",
+  "want": "assessment"
+ },
+ {
+  "name": "assessment with accommodation note",
+  "from": "Riverside Clinics <talent@riversideclinics.example>",
+  "subject": "Healthcare Data Analyst – skills assessment",
+  "text": "Dear Lina,\n\nYou have been invited to complete a skills assessment for the Healthcare Data Analyst role. If you need extra time or other accommodations, just reply to this email.",
+  "want": "assessment"
+ },
+ {
+  "name": "system design written",
+  "from": "Meridian Pay <hiring@meridianpay.example>",
+  "subject": "Written system design exercise",
+  "text": "Hi Lina,\n\nInstead of a live system design interview, we'd like you to write a short design document (2-3 pages) for a payment retry service. Please send it within a week.",
+  "want": "assessment"
+ },
+ {
+  "name": "assessment third party platform",
+  "from": "Northgate Media <recruiting@northgatemedia.example>",
+  "subject": "Next step in your application: technical test",
+  "text": "Hi Arjun,\n\nThanks for applying. The next step is a technical test on our assessment platform covering video encoding basics and Python. You'll receive the login details in a separate email.",
+  "want": "assessment"
+ },
+ {
+  "name": "portfolio task for analyst",
+  "from": "Stonebridge Utilities <hr@stonebridge.example>",
+  "subject": "GIS Analyst – mapping task",
+  "text": "Hi Meera,\n\nPlease complete the attached mapping task using the sample data. We expect it to take about 2 hours. Return your map and a one-paragraph explanation by Monday.",
+  "want": "assessment"
+ },
+ {
+  "name": "assessment link resent",
+  "from": "Brightloop Recruiting <recruiting@brightloop.example>",
+  "subject": "Re: Next step: online coding assessment",
+  "text": "Hi Sam, here's the Codility link again in case the first email went to spam. Let me know if you run into any issues.",
+  "want": "assessment"
+ },
+ {
+  "name": "leetcode style challenge",
+  "from": "Kai Moreno <kai@fieldnote.example>",
+  "subject": "small exercise",
+  "text": "Sam - after our call, we'd like you to try a small exercise: build a tiny offline-first todo sync in any language. Should take an evening. No deadline pressure, just send a repo link when ready.",
+  "want": "assessment"
+ },
+ {
+  "name": "personality questionnaire",
+  "from": "Bluewater Freight <talent@bluewater.example>",
+  "subject": "Logistics Analyst – online questionnaire",
+  "text": "Hello,\n\nPlease complete the online work-style questionnaire and the logistics math test for the Logistics Analyst role. Together they take about 40 minutes.",
+  "want": "assessment"
+ },
+ {
+  "name": "vendor asks last four ssn",
+  "from": "Raj Kumar <raj@techsmart.example>",
+  "subject": "Re: Java Full Stack Developer - details for submission",
+  "text": "Hi Ravi,\n\nTo submit your profile to the client I need the following:\n- Last 4 digits of SSN\n- Date of birth (MM/DD)\n- Current location\n\nPlease send at the earliest.\n\nRaj",
+  "want": "info_request"
+ },
+ {
+  "name": "passport copy request",
+  "from": "Harish <harish.k@primeedgeinc.example>",
+  "subject": "Documents needed",
+  "text": "Hi,\n\nPlease share a copy of your passport and your visa copy so we can complete the client onboarding form.\n\nHarish",
+  "want": "info_request"
+ },
+ {
+  "name": "i-94 request",
+  "from": "Kiran Reddy <kiran@sunrisesys.example>",
+  "subject": "Need I-94 for submission",
+  "text": "Hi Arjun,\n\nThe client is asking for your I-94 record along with the resume. Kindly email it today.\n\nKiran",
+  "want": "info_request"
+ },
+ {
+  "name": "bank details for payroll pre offer",
+  "from": "Payroll Desk <payroll@rapidroster.example>",
+  "subject": "Payroll setup",
+  "text": "Hi Sam,\n\nTo set you up for payroll please send your bank account details (routing number and account number) and a voided check.\n\nRapid Roster HR",
+  "want": "info_request"
+ },
+ {
+  "name": "green card copy request",
+  "from": "Deepa Menon <deepa@zenithconsult.example>",
+  "subject": "Re: Business Analyst - Healthcare - Columbus OH",
+  "text": "Hello Lina,\n\nThanks for your interest. Can you please share your green card copy (front and back) and your driver's license? The client needs them for the submission.\n\nDeepa",
+  "want": "info_request"
+ },
+ {
+  "name": "ead card request",
+  "from": "Pooja <pooja@trivikram-it.example>",
+  "subject": "EAD copy",
+  "text": "Hi Meera, please send me a scan of your EAD card so I can verify work authorization before submitting you to the client. Thanks, Pooja",
+  "want": "info_request"
+ },
+ {
+  "name": "dob and ssn for background",
+  "from": "Background Team <verify@nexaglobal.example>",
+  "subject": "Background check information",
+  "text": "Hello,\n\nTo start the background check for the .NET Developer position, we need your full legal name, date of birth and Social Security number.\n\nNexa Global Onboarding",
+  "want": "info_request"
+ },
+ {
+  "name": "photo id request",
+  "from": "Venkat <venkat@infozensys.example>",
+  "subject": "ID proof",
+  "text": "Hi,\n\nPlease share a copy of your photo ID (driver's license or state ID) for the client's identity verification step.\n\nVenkat",
+  "want": "info_request"
+ },
+ {
+  "name": "rate and availability ask",
+  "from": "Vikram Shah <vikram@aspenitsolutions.example>",
+  "subject": "Re: New C2C role: Python Developer, Phoenix AZ",
+  "text": "Hi Meera,\n\nBefore I submit, please confirm:\n1. Your expected rate on C2C\n2. Your earliest start date\n3. Are you open to relocating to Phoenix?\n\nThanks,\nVikram",
+  "want": "info_request"
+ },
+ {
+  "name": "updated resume ask",
+  "from": "Lina Park <lina.park@brightpathtalent.example>",
+  "subject": "Updated resume?",
+  "text": "Hi Meera,\n\nThe hiring manager liked your profile. Could you send me an updated resume in Word format, with your most recent project at the top? I'd like to submit it today.\n\nLina",
+  "want": "info_request"
+ },
+ {
+  "name": "visa status question",
+  "from": "Natalie Brooks <natalie@keystonetalent.example>",
+  "subject": "Quick question on work authorization",
+  "text": "Hi Ravi,\n\nQuick question before I present you to the client: are you authorized to work in the US without sponsorship now and in the future?\n\nNatalie",
+  "want": "info_request"
+ },
+ {
+  "name": "references request",
+  "from": "Granite Bay Credit Union <talent@granitebay.example>",
+  "subject": "References for Senior .NET Developer",
+  "text": "Dear Meera,\n\nAs we move toward the final stage, please send us the names and contact details of two professional references, preferably former managers.\n\nTalent Team",
+  "want": "info_request"
+ },
+ {
+  "name": "salary expectation ask",
+  "from": "Rachel Kim <rachel.kim@ironwoodfederal.example>",
+  "subject": "Salary expectations",
+  "text": "Hello Priya,\n\nTo make sure we're aligned before the next step, could you share your salary expectations for the Cloud Engineer role?\n\nRachel",
+  "want": "info_request"
+ },
+ {
+  "name": "availability for calls ask",
+  "from": "Derek Shaw <dshaw@pinnacleworkforce.example>",
+  "subject": "Your availability",
+  "text": "Hi Arjun,\n\nCould you let me know your notice period and when you could start if things move forward? Also, which time zone are you in?\n\nDerek",
+  "want": "info_request"
+ },
+ {
+  "name": "skills matrix request",
+  "from": "Anil Varma <anil@cloudvistatech.example>",
+  "subject": "Skill matrix - AWS Cloud Engineer",
+  "text": "Hi Sam,\n\nPlease fill the attached skill matrix (years of experience per skill) and send it back with your updated resume. The client asks for it for every submission.\n\nAnil",
+  "want": "info_request"
+ },
+ {
+  "name": "i-797 request",
+  "from": "Rohit Sharma <rohit@vistaconsulting.example>",
+  "subject": "Re: Namaste Arjun - Oracle DBA role",
+  "text": "Arjun ji,\n\nFor the client submission I also need your I-797 and the last 4 of your SSN. Please send by evening.\n\nRohit",
+  "want": "info_request"
+ },
+ {
+  "name": "linkedin and two references vendor",
+  "from": "Mohan <mohan@softpathgroup.example>",
+  "subject": "Profile details",
+  "text": "Hi,\n\nPlease send your LinkedIn URL, two manager references and your current location with zip code. Client mandatory for submission.\n\nMohan",
+  "want": "info_request"
+ },
+ {
+  "name": "passport number request",
+  "from": "Suresh Babu <suresh@nexaglobal.example>",
+  "subject": "Passport number for client portal",
+  "text": "Hello,\n\nThe client portal requires your passport number and country of issue. Kindly provide them so I can complete the submission.\n\nSuresh",
+  "want": "info_request"
+ },
+ {
+  "name": "dob only",
+  "from": "Pooja <pooja@trivikram-it.example>",
+  "subject": "DOB",
+  "text": "Hi Meera, could you share your DOB (month and day only) for the client's VMS profile? Thanks!",
+  "want": "info_request"
+ },
+ {
+  "name": "rtr and rate ask",
+  "from": "Kiran Reddy <kiran@sunrisesys.example>",
+  "subject": "Rate confirmation and RTR",
+  "text": "Hi Arjun,\n\nPlease confirm your rate for this position ($70/hr C2C) and reply with \"I agree\" to the right to represent below so I can submit you.\n\nKiran",
+  "want": "info_request"
+ },
+ {
+  "name": "employer info for c2c",
+  "from": "Venkat <venkat@infozensys.example>",
+  "subject": "Employer details",
+  "text": "Hi,\n\nSince this is C2C, please send your employer's company name, contact person, phone and email, and the employer's FEIN.\n\nVenkat",
+  "want": "info_request"
+ },
+ {
+  "name": "transcripts request",
+  "from": "Pinecrest University HR <hr@pinecrest.example>",
+  "subject": "Transcripts for Research Software Engineer",
+  "text": "Dear Ravi,\n\nAs part of the final review, please send unofficial copies of your university transcripts.\n\nPinecrest University HR",
+  "want": "info_request"
+ },
+ {
+  "name": "work samples ask",
+  "from": "Fiona Grant <fiona@arcadiagrid.example>",
+  "subject": "Could you share some work?",
+  "text": "Hello Arjun,\n\nBefore the next conversation, could you share two or three examples of frontend work you're proud of? Links to live sites or repos are perfect.\n\nFiona",
+  "want": "info_request"
+ },
+ {
+  "name": "direct deposit form",
+  "from": "Onboarding <onboarding@summitstaffing.example>",
+  "subject": "Direct deposit form",
+  "text": "Hello Sam,\n\nPlease fill in the attached direct deposit form with your bank details and send it back.\n\nSummit Staffing Onboarding",
+  "want": "info_request"
+ },
+ {
+  "name": "address and phone ask",
+  "from": "Talent at Lumen Harbor <talent@lumenharbor.example>",
+  "subject": "A few details",
+  "text": "Hi Priya,\n\nCould you confirm your current home address and the best phone number to reach you? We need them for our records before scheduling.\n\nNoah",
+  "want": "info_request"
+ },
+ {
+  "name": "visa copy and ssn last four mixed",
+  "from": "Arjun Rao <arjun.rao.staffing@gmail.com>",
+  "subject": "Re: Sr Java Developer - Remote - C2C",
+  "text": "Hi,\n\nThanks for the resume. Please also send your visa copy, the last four of your SSN and your DL copy. Without these the client won't accept the submission.\n\nArjun Rao",
+  "want": "info_request"
+ },
+ {
+  "name": "notice period and current ctc",
+  "from": "Claire Dubois <claire@ligneclaire.example>",
+  "subject": "Some questions",
+  "text": "Hello Ravi,\n\nThank you for your interest. Could you tell me your notice period and your current compensation? It helps me prepare the next step.\n\nClaire",
+  "want": "info_request"
+ },
+ {
+  "name": "certification copy ask",
+  "from": "Deepa Menon <deepa@zenithconsult.example>",
+  "subject": "Certification copy",
+  "text": "Hello Lina,\n\nCan you send a copy of your CBAP certificate? The client lists it as mandatory.\n\nDeepa",
+  "want": "info_request"
+ },
+ {
+  "name": "confirm interest and resume format",
+  "from": "Priya Nair <priya@crestviewtalent.example>",
+  "subject": "Re: Another role you might like",
+  "text": "Hi Lina,\n\nGreat, thank you! Please send me your resume in Word and confirm the following so I can submit you:\n- Rate\n- Visa status\n- Earliest start\n\nPriya",
+  "want": "info_request"
+ },
+ {
+  "name": "social security card copy",
+  "from": "HR Desk <hr@flexstaffing.example>",
+  "subject": "I-9 documents",
+  "text": "Hi Ravi,\n\nFor the I-9 we need a copy of your social security card and your passport or driver's license.\n\nFlex Staffing HR",
+  "want": "info_request"
+ },
+ {
+  "name": "standard ats rejection",
+  "from": "Tidewater Labs <no-reply@us.greenhouse-mail.io>",
+  "subject": "Your application to Tidewater Labs",
+  "auto": "auto-generated",
+  "text": "Hi Ravi,\n\nThank you for your interest in the Senior Data Engineer role at Tidewater Labs. After careful consideration, we have decided to move forward with other candidates whose experience more closely matches our current needs.\n\nWe wish you the best in your search.\n\nTidewater Labs Recruiting",
+  "want": "rejection"
+ },
+ {
+  "name": "workday rejection no longer under consideration",
+  "from": "Cobalt Ridge Health <cobaltridge@myworkday.com>",
+  "subject": "Update on your application (R-20931)",
+  "auto": "auto-generated",
+  "text": "Dear Arjun Mehta,\n\nThank you for your interest in the Business Systems Analyst position. We regret to inform you that you are no longer under consideration for this role.\n\nWe encourage you to apply for future openings.",
+  "want": "rejection"
+ },
+ {
+  "name": "position filled",
+  "from": "Kestrel & Vane Recruitment <recruitment@kestrelvane.example>",
+  "subject": "Software Developer vacancy",
+  "text": "Dear Lina,\n\nThank you for your interest in the post of Software Developer. We wish to inform you that the position has now been filled.\n\nWe will keep your details on file for six months.\n\nRecruitment Office",
+  "want": "rejection"
+ },
+ {
+  "name": "polite after interview rejection",
+  "from": "Dana Whitlock <dana.whitlock@meridianpay.example>",
+  "subject": "Senior QA Engineer – update",
+  "text": "Hi Lina,\n\nThank you so much for the time you spent with our team last week. It was a difficult decision, but we've decided not to move forward with your candidacy for this role.\n\nThe team especially enjoyed your testing strategy discussion, and I'd be glad to keep in touch for future roles.\n\nAll the best,\nDana",
+  "want": "rejection"
+ },
+ {
+  "name": "lever rejection unfortunately",
+  "from": "Quarry Street Software <no-reply@hire.lever.co>",
+  "subject": "Your application to Quarry Street Software",
+  "auto": "auto-generated",
+  "text": "Hi Meera,\n\nThanks for taking the time to apply for the Platform Engineer position. Unfortunately, we won't be moving forward with your application at this time.\n\nWe appreciate your interest and wish you luck.\n\nQuarry Street Recruiting",
+  "want": "rejection"
+ },
+ {
+  "name": "vendor client rejected",
+  "from": "Raj Kumar <raj@techsmart.example>",
+  "subject": "Re: Client interview - Java Full Stack Developer",
+  "text": "Hi Ravi,\n\nThe client got back to me. Unfortunately they decided to go with another candidate who has more banking experience. I'll keep you posted on other roles.\n\nRaj",
+  "want": "rejection"
+ },
+ {
+  "name": "rejection pursue other applicants",
+  "from": "Ostrava Data Systems <noreply@smartrecruiters.com>",
+  "subject": "Data Analyst II at Ostrava Data Systems",
+  "auto": "auto-generated",
+  "text": "Dear Priya,\n\nThank you for applying for Data Analyst II. We received many strong applications. At this time we have decided to pursue other applicants for this position.\n\nBest regards,\nOstrava Data Systems Recruitment Team",
+  "want": "rejection"
+ },
+ {
+  "name": "not selected",
+  "from": "Ironwood Federal <noreply@ironwoodfederal.example>",
+  "subject": "Application Status: Not Selected",
+  "auto": "auto-generated",
+  "text": "Dear Meera Iyer,\n\nYour application for Systems Administrator III (Req 2027-0193) has been reviewed. You were not selected for this position.\n\nPlease do not reply to this message.",
+  "want": "rejection"
+ },
+ {
+  "name": "rejection after assessment",
+  "from": "Brightloop Recruiting <recruiting@brightloop.example>",
+  "subject": "Your Brightloop application",
+  "text": "Hi Sam,\n\nThank you for completing the coding assessment. After reviewing the results, we've decided not to progress your application further for the Backend Engineer, Payments role.\n\nWe appreciate the effort you put in.\n\nBrightloop",
+  "want": "rejection"
+ },
+ {
+  "name": "role cancelled",
+  "from": "Fernhill Logistics <hiring@fernhill.example>",
+  "subject": "DevOps Engineer role update",
+  "text": "Hi Ravi,\n\nI wanted to let you know personally that we've had to close the DevOps Engineer role due to a budget change. I'm sorry for the news after you invested time in our process.\n\nMarta",
+  "want": "rejection"
+ },
+ {
+  "name": "short sorry note",
+  "from": "Kai Moreno <kai@fieldnote.example>",
+  "subject": "update",
+  "text": "Sam - I'm sorry to say we've decided to hire someone with more mobile experience for this role. Really enjoyed our chats and your exercise was great. Hope we cross paths again.",
+  "want": "rejection"
+ },
+ {
+  "name": "rejection with feedback",
+  "from": "Velvet Fern Studios <hiring@velvetfern.example>",
+  "subject": "Product Designer – decision",
+  "text": "Hi Priya,\n\nThank you for the portfolio review. The team appreciated your research process, but we're looking for someone with more experience in design systems, so we won't be continuing with your application.\n\nWe'd love to hear from you again in the future.",
+  "want": "rejection"
+ },
+ {
+  "name": "rejection talent pool",
+  "from": "Example Bank Careers <talent@examplebank.example>",
+  "subject": "Example Bank: your application for Risk Data Engineer",
+  "auto": "auto-generated",
+  "text": "Dear Lina Ortiz,\n\nThank you for your application for Risk Data Engineer (Job ID 77120). We have carefully reviewed your application and regret that we are unable to offer you a position at this time.\n\nWith your permission, we will keep your profile in our talent pool.",
+  "want": "rejection"
+ },
+ {
+  "name": "rejection html",
+  "from": "Maple and Finch Insurance <careers@maplefinch.icims.com>",
+  "subject": "Your application status",
+  "auto": "auto-generated",
+  "html": "<p>Dear Lina,</p><p>Thank you for your interest in the <b>QA Automation Engineer</b> position. After reviewing your qualifications, we have decided to proceed with other candidates.</p><p>Maple &amp; Finch Careers</p>",
+  "want": "rejection"
+ },
+ {
+  "name": "vendor says client closed with you",
+  "from": "Kiran Reddy <kiran@sunrisesys.example>",
+  "subject": "Feedback - Sr Salesforce Developer",
+  "text": "Hi Arjun,\n\nClient feedback: they are not proceeding with your profile, they wanted stronger Lightning Web Components experience.\n\nRegards,\nKiran",
+  "want": "rejection"
+ },
+ {
+  "name": "rejection ghost apology",
+  "from": "Hannah Cole <hannah.cole@tidewaterlabs.example>",
+  "subject": "Sorry for the delay",
+  "text": "Hi Ravi,\n\nI'm sorry it took so long to get back to you. The hiring team has decided to go in a different direction for this role. I really appreciated your patience throughout the process.\n\nHannah",
+  "want": "rejection"
+ },
+ {
+  "name": "rejection very short ats",
+  "from": "Westvale <no-reply@hire.lever.co>",
+  "subject": "Site Reliability Engineer",
+  "auto": "auto-generated",
+  "text": "Hi Sam, we have decided not to move forward with your application. Thanks for your interest in Westvale.",
+  "want": "rejection"
+ },
+ {
+  "name": "rejection german style",
+  "from": "Halde Systems Recruiting <recruiting@haldesystems.example>",
+  "subject": "Your application – Cloud Engineer",
+  "text": "Hello Sam,\n\nThank you very much for your interest in Halde Systems. Unfortunately we have to tell you that we cannot consider your application further.\n\nWe wish you all the best for the future.\n\nViele Grüße\nHalde Systems",
+  "want": "rejection"
+ },
+ {
+  "name": "rejection by hiring manager after onsite",
+  "from": "Henry Walsh <henry.walsh@pellucidrobotics.example>",
+  "subject": "After your visit",
+  "text": "Hi Arjun,\n\nThanks again for coming to Austin. The team met yesterday and, after a lot of discussion, we have decided to extend an offer to another candidate. This was a close call.\n\nI'll reach out if a similar role opens later this year.\n\nHenry",
+  "want": "rejection"
+ },
+ {
+  "name": "rejection overqualified",
+  "from": "Marlowe Retail Group <recruiting@marlowe.example>",
+  "subject": "Senior Data Analyst, Pricing",
+  "text": "Hi Meera,\n\nThank you for your application. We have reviewed your profile and feel that the role would not be the right match for your level of experience, so we will not be taking it forward.\n\nMarlowe Retail Group",
+  "want": "rejection"
+ },
+ {
+  "name": "rejection internal candidate",
+  "from": "Cinder Coffee Co <noreply@workablemail.com>",
+  "subject": "Update from Cinder Coffee Co",
+  "auto": "auto-generated",
+  "text": "Hi Priya,\n\nThanks for applying for E-commerce Analyst. We wanted to let you know we've filled the role with an internal candidate. We truly appreciate your interest.",
+  "want": "rejection"
+ },
+ {
+  "name": "rejection pipeline closed",
+  "from": "Granite Bay Credit Union <talent@granitebay.example>",
+  "subject": "Senior .NET Developer – application closed",
+  "text": "Dear Meera,\n\nThank you for your patience. We have completed our selection for the Senior .NET Developer role and will not be able to offer you the position.\n\nTalent Team",
+  "want": "rejection"
+ },
+ {
+  "name": "rejection we will not be proceeding",
+  "from": "Riverside Clinics <noreply@smartrecruiters.com>",
+  "subject": "Your application for Healthcare Data Analyst",
+  "auto": "auto-generated",
+  "text": "Dear Lina,\n\nThank you for your application. Following a review of your experience, we will not be proceeding with your application on this occasion.",
+  "want": "rejection"
+ },
+ {
+  "name": "rejection after phone screen recruiter",
+  "from": "Rachel Kim <rachel.kim@ironwoodfederal.example>",
+  "subject": "Following up on our call",
+  "text": "Hello Priya,\n\nThank you for speaking with me on Tuesday. I shared your background with the hiring manager, and at this point they've chosen to move ahead with candidates who have more federal experience.\n\nI'll be in touch if something more aligned comes up.\n\nRachel",
+  "want": "rejection"
+ },
+ {
+  "name": "rejection with reapply note",
+  "from": "Skyward Mobility <no-reply@us.greenhouse-mail.io>",
+  "subject": "Your application to Skyward Mobility",
+  "auto": "auto-generated",
+  "text": "Hi Sam,\n\nThank you for applying to Software Engineer, New Grad. We've reviewed your application and we're unable to move forward at this time. You're welcome to apply again in 6 months.",
+  "want": "rejection"
+ },
+ {
+  "name": "rejection spanish closing",
+  "from": "Copperline Foods People Team <people@copperlinefoods.example>",
+  "subject": "Supply Chain Data Analyst – resultado",
+  "text": "Hola Ravi,\n\nThank you for interviewing with us. After much thought, we've decided to offer the position to another candidate. We were impressed by your analysis and hope you'll consider Copperline Foods in the future.\n\nUn saludo,\nCopperline Foods People Team",
+  "want": "rejection"
+ },
+ {
+  "name": "rejection by vendor position on hold then closed",
+  "from": "Deepa Menon <deepa@zenithconsult.example>",
+  "subject": "Business Analyst position - update",
+  "text": "Hello Lina,\n\nThe client has informed us that the position has been filled internally, so your submission will not move forward.\n\nDeepa",
+  "want": "rejection"
+ },
+ {
+  "name": "rejection terse recruiter",
+  "from": "Natalie Brooks <natalie@keystonetalent.example>",
+  "subject": "Platform Engineer update",
+  "text": "Hi Ravi, quick update: the client passed on your profile. They want someone with more Go in production. Sorry about that!",
+  "want": "rejection"
+ },
+ {
+  "name": "rejection with warm tone nonprofit",
+  "from": "Open Fields Foundation <jobs@openfields.example>",
+  "subject": "Thank you, Meera",
+  "text": "Dear Meera,\n\nThank you for interviewing for our Data and Evaluation Manager role. This was a hard decision, as we met many talented people. In the end, we have offered the role to another candidate.\n\nWe hope our paths cross again.\n\nWarmly,\nOpen Fields Foundation",
+  "want": "rejection"
+ },
+ {
+  "name": "rejection not a fit at this time",
+  "from": "Northgate Media <notifications@jobvite.com>",
+  "subject": "Northgate Media – your application",
+  "auto": "auto-generated",
+  "text": "Hi Arjun,\n\nThank you for your interest in Video Platform Engineer. We have reviewed your application and determined that it is not a fit for our needs at this time.",
+  "want": "rejection"
+ },
+ {
+  "name": "rejection after final round",
+  "from": "Talent at Lumen Harbor <talent@lumenharbor.example>",
+  "subject": "Machine Learning Engineer – final decision",
+  "text": "Hi Priya,\n\nThank you for completing the final round with us. I'm sorry to share that we won't be extending an offer this time. The panel was impressed by your modeling work, but felt another candidate had more production experience.\n\nNoah",
+  "want": "rejection"
+ },
+ {
+  "name": "rejection subject only says thank you",
+  "from": "Stonebridge Utilities <stonebridge@myworkday.com>",
+  "subject": "Thank you for your interest",
+  "auto": "auto-generated",
+  "text": "Hi Meera,\n\nThank you for applying for GIS Analyst. While your background is impressive, we have selected another candidate whose skills better match the position.",
+  "want": "rejection"
+ },
+ {
+  "name": "rejection position eliminated",
+  "from": "Bluewater Freight <talent@bluewater.example>",
+  "subject": "Logistics Analyst requisition closed",
+  "text": "Hello,\n\nWe are writing to let you know that the Logistics Analyst requisition has been cancelled, and we are no longer hiring for this role. Thank you for your time.",
+  "want": "rejection"
+ },
+ {
+  "name": "rejection with no further steps",
+  "from": "Saltmarsh Energy <talent@saltmarsh.example>",
+  "subject": "Senior Data Analyst – outcome",
+  "text": "Hello Priya,\n\nThank you for your case study. We have reviewed it carefully and decided not to invite you to the next stage.\n\nSaltmarsh Energy Talent",
+  "want": "rejection"
+ },
+ {
+  "name": "rejection pinecrest committee",
+  "from": "Isabel Cruz <isabel.cruz@pinecrest.example>",
+  "subject": "Research Software Engineer search",
+  "text": "Hi Sam,\n\nThe search committee has finished interviews and has chosen another finalist for the Research Software Engineer position. Thank you for your interest in Pinecrest University.\n\nIsabel",
+  "want": "rejection"
+ },
+ {
+  "name": "rejection brief from jobs inbox",
+  "from": "jobs@westvale.example",
+  "subject": "Re: your application",
+  "text": "Thanks for applying. We've reviewed your application and will not be moving to the interview stage.",
+  "want": "rejection"
+ },
+ {
+  "name": "classic offer letter",
+  "from": "Hannah Cole <hannah.cole@tidewaterlabs.example>",
+  "subject": "Offer – Senior Data Engineer",
+  "text": "Hi Ravi,\n\nI'm delighted to extend you an offer to join Tidewater Labs as a Senior Data Engineer! Your offer letter is attached, with a base salary of $172,000, a 10% target bonus and equity.\n\nPlease review it and let me know if you have any questions. We'd love to hear back by Friday.\n\nHannah",
+  "want": "offer"
+ },
+ {
+  "name": "verbal offer call follow up",
+  "from": "Dana Whitlock <dana.whitlock@meridianpay.example>",
+  "subject": "Great news",
+  "text": "Hi Lina,\n\nAs we discussed on the phone, we'd like you to join Meridian Pay as our Senior QA Engineer. I'll send the written offer later today. Congratulations!\n\nDana",
+  "want": "offer"
+ },
+ {
+  "name": "vendor offer rate",
+  "from": "Raj Kumar <raj@techsmart.example>",
+  "subject": "Selected - Java Full Stack Developer",
+  "text": "Hi Ravi,\n\nCongratulations! The client has selected you for the Java Full Stack Developer position. The rate is $62/hr C2C, start date March 22. I'll send the paperwork shortly.\n\nRaj",
+  "want": "offer"
+ },
+ {
+  "name": "offer of employment formal",
+  "from": "Kestrel & Vane Recruitment <recruitment@kestrelvane.example>",
+  "subject": "Offer of employment",
+  "text": "Dear Lina,\n\nFollowing your recent interview, I am pleased to offer you the post of Software Developer at Kestrel & Vane, starting on 3 May 2027, at a salary of $118,000 per year.\n\nYour formal contract is enclosed. Please sign and return it within 10 days.\n\nYours sincerely,\nRecruitment Office",
+  "want": "offer"
+ },
+ {
+  "name": "docusign offer",
+  "from": "Brightloop via DocuSign <dse@docusign.example>",
+  "subject": "Please DocuSign: Brightloop Offer Letter – Sam",
+  "auto": "auto-generated",
+  "text": "Brightloop sent you a document to review and sign.\n\nOffer Letter – Backend Engineer, Payments\n\nPlease review and sign by March 19, 2027.",
+  "want": "offer"
+ },
+ {
+  "name": "startup offer casual",
+  "from": "Kai Moreno <kai@fieldnote.example>",
+  "subject": "we'd love you to join!",
+  "text": "Sam!! the team unanimously wants you as our founding engineer. offer: $165k + 1.2% equity, full remote. formal letter coming tomorrow. so excited, let me know what you think 🙌",
+  "want": "offer"
+ },
+ {
+  "name": "offer contract extension style",
+  "from": "Kiran Reddy <kiran@sunrisesys.example>",
+  "subject": "Offer - Sr Salesforce Developer",
+  "text": "Hi Arjun,\n\nGreat news, the client has approved your selection. Offer details: $70/hr C2C, 9 months, remote. Please confirm acceptance so we can start onboarding.\n\nKiran",
+  "want": "offer"
+ },
+ {
+  "name": "offer with deadline",
+  "from": "Talent at Lumen Harbor <talent@lumenharbor.example>",
+  "subject": "Your offer from Lumen Harbor",
+  "text": "Hi Priya,\n\nWe're thrilled to offer you the Machine Learning Engineer position! Attached you'll find your offer letter with salary, equity and benefits. The offer is valid until March 20.\n\nLet's set up a call to walk through it.\n\nNoah",
+  "want": "offer"
+ },
+ {
+  "name": "offer approved by hiring manager",
+  "from": "Fiona Grant <fiona@arcadiagrid.example>",
+  "subject": "Frontend Engineer – offer",
+  "text": "Hello Arjun,\n\nI'm happy to tell you that we'd like to offer you the Frontend Engineer role at Arcadia Grid. I'll send the detailed offer over email within the hour; the base is $150,000.\n\nBest wishes,\nFiona",
+  "want": "offer"
+ },
+ {
+  "name": "federal offer tentative",
+  "from": "Ironwood Federal HR <hr@ironwoodfederal.example>",
+  "subject": "Tentative offer – Cloud Engineer",
+  "text": "Hello Priya,\n\nWe are pleased to extend a tentative offer of employment for the Cloud Engineer position, subject to a background check. Please review the attached letter and reply to accept.\n\nIronwood Federal HR",
+  "want": "offer"
+ },
+ {
+  "name": "offer in spanish tone",
+  "from": "Copperline Foods People Team <people@copperlinefoods.example>",
+  "subject": "¡Felicidades! Offer for Supply Chain Data Analyst",
+  "text": "Hola Ravi,\n\nCongratulations! We are excited to offer you the role of Supply Chain Data Analyst at Copperline Foods. Your offer letter is attached.\n\nUn abrazo,\nCopperline Foods People Team",
+  "want": "offer"
+ },
+ {
+  "name": "recruiter agency offer",
+  "from": "Lina Park <lina.park@brightpathtalent.example>",
+  "subject": "You got it!",
+  "text": "Hi Meera,\n\nThe hospital network wants to bring you on as an Analytics Engineer! The offer is $82/hr on W2, 12-month contract, starting April 5. Can you confirm you accept so I can tell them today?\n\nLina",
+  "want": "offer"
+ },
+ {
+  "name": "offer ats system generated",
+  "from": "Harbor Line <no-reply@us.greenhouse-mail.io>",
+  "subject": "Harbor Line – Offer for Data Platform Engineer",
+  "auto": "auto-generated",
+  "text": "Hi Ravi,\n\nYour offer from Harbor Line is ready to view. Please log in to review and accept your offer letter.",
+  "want": "offer"
+ },
+ {
+  "name": "offer letter attached formal us",
+  "from": "Granite Bay Credit Union <talent@granitebay.example>",
+  "subject": "Employment offer – Senior .NET Developer",
+  "text": "Dear Meera,\n\nOn behalf of Granite Bay Credit Union, I am pleased to offer you the position of Senior .NET Developer. The attached letter outlines your compensation, benefits and start date.\n\nPlease sign and return the letter by March 18.\n\nTalent Team",
+  "want": "offer"
+ },
+ {
+  "name": "nonprofit offer",
+  "from": "Open Fields Foundation <jobs@openfields.example>",
+  "subject": "We'd love you to join Open Fields",
+  "text": "Dear Meera,\n\nI'm so happy to offer you the position of Data and Evaluation Manager! The salary is $92,000 with full benefits. A formal offer letter will follow from our HR team.\n\nWarmly,\nDirector of Programs",
+  "want": "offer"
+ },
+ {
+  "name": "offer extended after negotiation",
+  "from": "Natalie Brooks <natalie@keystonetalent.example>",
+  "subject": "Revised offer",
+  "text": "Hi Ravi,\n\nGood news: the client agreed to your counter. The revised offer is $185k base with a $15k signing bonus. I'll forward the updated offer letter shortly.\n\nNatalie",
+  "want": "offer"
+ },
+ {
+  "name": "offer vendor gmail",
+  "from": "Arjun Rao <arjun.rao.staffing@gmail.com>",
+  "subject": "Congrats - Selected for Sr Java Developer",
+  "text": "Hi,\n\nYou are selected for the Sr Java Developer role with my client. Rate $68/hr C2C, start in 2 weeks. Please confirm so we can do the paperwork.\n\nArjun Rao",
+  "want": "offer"
+ },
+ {
+  "name": "university offer",
+  "from": "Pinecrest University HR <hr@pinecrest.example>",
+  "subject": "Offer letter – Research Software Engineer",
+  "text": "Dear Sam,\n\nWe are pleased to offer you the position of Research Software Engineer in the Department of Earth Sciences. Your appointment letter, including salary and start date, is attached.\n\nPinecrest University HR",
+  "want": "offer"
+ },
+ {
+  "name": "offer subject vague",
+  "from": "Henry Walsh <henry.walsh@pellucidrobotics.example>",
+  "subject": "Good news from Pellucid",
+  "text": "Hi Arjun,\n\nAfter your second visit, the team is excited to offer you the Embedded Software Engineer role. We'll include relocation support of $10,000. Your offer packet is attached.\n\nHenry",
+  "want": "offer"
+ },
+ {
+  "name": "contract to hire offer",
+  "from": "Derek Shaw <dshaw@pinnacleworkforce.example>",
+  "subject": "Offer details – DevOps contract-to-hire",
+  "text": "Hi Arjun,\n\nThe client in Denver has made you an offer: $75/hr for six months, then conversion to full-time at $145k. Let me know if you accept.\n\nDerek",
+  "want": "offer"
+ },
+ {
+  "name": "offer in html",
+  "from": "Saltmarsh Energy <talent@saltmarsh.example>",
+  "subject": "Your Saltmarsh Energy offer",
+  "html": "<p>Hello Priya,</p><p>We are delighted to offer you the position of <b>Senior Data Analyst</b>. Please find your offer letter attached and sign it by <b>March 25</b>.</p><p>Saltmarsh Energy Talent</p>",
+  "want": "offer"
+ },
+ {
+  "name": "offer short to the point",
+  "from": "Ben Okafor <ben.okafor@meridianpay.example>",
+  "subject": "offer",
+  "text": "Arjun - we want you on the risk team. Rachel from HR will send the paperwork today. Congrats!",
+  "want": "offer"
+ },
+ {
+  "name": "offer verbal then written",
+  "from": "Elena Petrova <elena.petrova@copperlinefoods.example>",
+  "subject": "Written offer attached",
+  "text": "Hi Ravi,\n\nAs promised on our call, here is your written offer for the Data Engineer position. Please read through and sign by next Wednesday.\n\nElena",
+  "want": "offer"
+ },
+ {
+  "name": "offer german english",
+  "from": "Halde Systems Recruiting <recruiting@haldesystems.example>",
+  "subject": "Your contract offer – Cloud Engineer",
+  "text": "Hello Sam,\n\nWe are happy to offer you the position of Cloud Engineer (US remote). Please find the employment contract attached for your review.\n\nViele Grüße\nHalde Systems",
+  "want": "offer"
+ },
+ {
+  "name": "offer vendor w2 start",
+  "from": "Suresh Babu <suresh@nexaglobal.example>",
+  "subject": "Offer confirmation - .NET Developer",
+  "text": "Hello,\n\nHappy to inform you that the client has confirmed your selection for the .NET Developer role. W2 rate: $60/hr. Start date: April 1. Please reply with your acceptance.\n\nSuresh",
+  "want": "offer"
+ },
+ {
+  "name": "offer from ats workday",
+  "from": "Orchard Point Health <orchardpoint@myworkday.com>",
+  "subject": "Action Required: Review your offer",
+  "auto": "auto-generated",
+  "text": "Hi Meera,\n\nOrchard Point Health has extended an offer for Clinical Data Manager. Sign in to your candidate home account to review and respond.",
+  "want": "offer"
+ },
+ {
+  "name": "offer with relocation",
+  "from": "Natalie Brooks <natalie@keystonetalent.example>",
+  "subject": "Seattle client wants you",
+  "text": "Hi Ravi,\n\nThey loved you! The Seattle client is offering $178k base plus relocation for the Platform Engineer role. They'd like an answer early next week.\n\nNatalie",
+  "want": "offer"
+ },
+ {
+  "name": "offer congratulations british",
+  "from": "Kestrel & Vane Recruitment <recruitment@kestrelvane.example>",
+  "subject": "Congratulations – Software Developer",
+  "text": "Dear Lina,\n\nFurther to my telephone call, I am delighted to confirm that we would like to offer you the post. Formal paperwork will follow by post and email.\n\nRecruitment Office",
+  "want": "offer"
+ },
+ {
+  "name": "offer pending background",
+  "from": "Example Bank Careers <talent@examplebank.example>",
+  "subject": "Conditional offer – Risk Data Engineer",
+  "text": "Dear Lina Ortiz,\n\nWe are pleased to make you a conditional offer for the Risk Data Engineer role, subject to satisfactory references and background screening. The details are in the attached letter.",
+  "want": "offer"
+ },
+ {
+  "name": "offer equity details",
+  "from": "Owen Brandt <owen@quarrystreet.example>",
+  "subject": "Offer details: Staff Backend Engineer",
+  "text": "Hey Sam,\n\nExcited to share your offer for Staff Backend Engineer: $210k base, 0.15% equity over 4 years, and a $20k sign-on bonus. Full letter attached. Happy to hop on a call to talk it through.\n\nOwen",
+  "want": "offer"
+ },
+ {
+  "name": "offer from small agency selected",
+  "from": "Tom <tom.r@flexstaffing.example>",
+  "subject": "you're in",
+  "text": "Ravi - client said yes! 70/hr C2C, start Monday. Call me to confirm.",
+  "want": "offer"
+ },
+ {
+  "name": "workday verify email",
+  "from": "Cobalt Ridge Health <cobaltridge@myworkday.com>",
+  "subject": "Verify your candidate account",
+  "auto": "auto-generated",
+  "text": "Hi Arjun,\n\nPlease verify your email address to finish creating your candidate account. Click the link below. The link expires in 24 hours.",
+  "want": "otp"
+ },
+ {
+  "name": "greenhouse security code",
+  "from": "Greenhouse <no-reply@greenhouse.io>",
+  "subject": "Your security code",
+  "auto": "auto-generated",
+  "text": "Your security code is 482913. Copy and paste this code into the application form to submit your application.\n\nThis code will expire in 10 minutes.",
+  "want": "otp"
+ },
+ {
+  "name": "ashby one time code",
+  "from": "Ashby <no-reply@ashbyhq.com>",
+  "subject": "Your Brightloop application verification code",
+  "auto": "auto-generated",
+  "text": "Use the code below to verify your email and continue your application to Brightloop.\n\n731 004\n\nIf you didn't request this, you can ignore this email.",
+  "want": "otp"
+ },
+ {
+  "name": "icims email confirmation",
+  "from": "Maple and Finch Insurance <careers@maplefinch.icims.com>",
+  "subject": "Confirm your email address",
+  "auto": "auto-generated",
+  "text": "Hello Lina,\n\nThank you for creating a profile. Please confirm your email address by clicking the link below.",
+  "want": "otp"
+ },
+ {
+  "name": "smartrecruiters login code",
+  "from": "SmartRecruiters <noreply@smartrecruiters.com>",
+  "subject": "Your login code",
+  "auto": "auto-generated",
+  "text": "Your one-time login code is 5523. It is valid for 15 minutes.",
+  "want": "otp"
+ },
+ {
+  "name": "vendor portal otp",
+  "from": "Summit Staffing Portal <portal@summitstaffing.example>",
+  "subject": "OTP for Summit Staffing Portal",
+  "auto": "auto-generated",
+  "text": "Dear Sam,\n\nYour OTP to log in is 902117. Do not share it with anyone.",
+  "want": "otp"
+ },
+ {
+  "name": "password reset ats",
+  "from": "Orchard Point Health <orchardpoint@myworkday.com>",
+  "subject": "Reset your password",
+  "auto": "auto-generated",
+  "text": "Hi Meera,\n\nWe received a request to reset the password for your candidate account. Use the link below to choose a new password. If you didn't ask for this, ignore this email.",
+  "want": "otp"
+ },
+ {
+  "name": "two step code job board",
+  "from": "Indeed <no-reply@indeed.com>",
+  "subject": "Your Indeed verification code",
+  "auto": "auto-generated",
+  "text": "Your verification code is 284 650. Enter it to sign in.",
+  "want": "otp"
+ },
+ {
+  "name": "activate account",
+  "from": "Ironwood Federal Careers <noreply@ironwoodfederal.example>",
+  "subject": "Activate your account",
+  "auto": "auto-generated",
+  "text": "Dear Meera Iyer,\n\nThank you for registering on the Ironwood Federal Careers site. Please activate your account using the link below within 48 hours.",
+  "want": "otp"
+ },
+ {
+  "name": "lever verify email",
+  "from": "Lever <no-reply@hire.lever.co>",
+  "subject": "Verify your email to continue",
+  "auto": "auto-generated",
+  "text": "Hi Ravi, enter this code to verify your email: 663201. It expires in 30 minutes.",
+  "want": "otp"
+ },
+ {
+  "name": "vms login code",
+  "from": "VMS Notifications <notifications@vmshub.example>",
+  "subject": "Your sign-in code",
+  "auto": "auto-generated",
+  "text": "Your sign-in code for VMS Hub is 117845. If you didn't try to sign in, please change your password.",
+  "want": "otp"
+ },
+ {
+  "name": "jobvite magic link",
+  "from": "Jobvite <notifications@jobvite.com>",
+  "subject": "Your sign-in link",
+  "auto": "auto-generated",
+  "text": "Click the link below to sign in to your Jobvite candidate account. The link works once and expires in 15 minutes.",
+  "want": "otp"
+ },
+ {
+  "name": "background check portal code",
+  "from": "Background Screening <noreply@clearcheck.example>",
+  "subject": "Verification code for your background check portal",
+  "auto": "auto-generated",
+  "text": "Hello,\n\nYour verification code is 390112. Enter it to access your background check portal.",
+  "want": "otp"
+ },
+ {
+  "name": "taleo style registration",
+  "from": "Example Bank Careers <talent@examplebank.example>",
+  "subject": "Confirm your registration",
+  "auto": "auto-generated",
+  "text": "Dear Lina,\n\nYou have registered on the Example Bank careers site. Please confirm your email address by clicking the link below to activate your profile.",
+  "want": "otp"
+ },
+ {
+  "name": "code with security warning",
+  "from": "Skyward Mobility <no-reply@us.greenhouse-mail.io>",
+  "subject": "Security code for your application",
+  "auto": "auto-generated",
+  "text": "Here's your security code: 840271\n\nEnter this code to confirm it's you. Never share this code.",
+  "want": "otp"
+ },
+ {
+  "name": "workable verify",
+  "from": "Workable <noreply@workablemail.com>",
+  "subject": "Please verify your email",
+  "auto": "auto-generated",
+  "text": "Hi Priya,\n\nPlease verify your email address to keep track of your applications. Verification code: 4471-2290",
+  "want": "otp"
+ },
+ {
+  "name": "otp html",
+  "from": "Hiring Hub <no-reply@hiringhub.example>",
+  "subject": "Your code",
+  "auto": "auto-generated",
+  "html": "<div style=\"font-size:24px\">Your code is <b>661 902</b></div><p>Use this code to finish signing in. It expires in 10 minutes.</p>",
+  "want": "otp"
+ },
+ {
+  "name": "assessment platform login code",
+  "from": "CodeTrial <no-reply@codetrial.example>",
+  "subject": "Your CodeTrial login OTP",
+  "auto": "auto-generated",
+  "text": "Your one-time password is 905512. It is valid for 5 minutes.",
+  "want": "otp"
+ },
+ {
+  "name": "new device sign in code",
+  "from": "Northgate Media Careers <careers@northgatemedia.example>",
+  "subject": "New sign-in to your candidate account",
+  "auto": "auto-generated",
+  "text": "We noticed a sign-in from a new device. If this was you, enter code 223398 to continue. If not, reset your password.",
+  "want": "otp"
+ },
+ {
+  "name": "confirm subscription to job alerts",
+  "from": "Pinecrest University Jobs <hr-noreply@pinecrest.example>",
+  "subject": "Please confirm your job alert subscription",
+  "auto": "auto-generated",
+  "text": "Hi Sam,\n\nPlease confirm that you want to receive job alerts from Pinecrest University by clicking the link below.",
+  "want": "otp"
+ },
+ {
+  "name": "mfa code docusign",
+  "from": "DocuSign <dse@docusign.example>",
+  "subject": "Your access code",
+  "auto": "auto-generated",
+  "text": "Your access code to view the document is 7720. Enter it on the signing page.",
+  "want": "otp"
+ },
+ {
+  "name": "dice verification",
+  "from": "Dice <noreply@dice.com>",
+  "subject": "Verify your email address",
+  "auto": "auto-generated",
+  "text": "Hello Arjun, please verify your email address to activate your Dice profile.",
+  "want": "otp"
+ },
+ {
+  "name": "linkedin pin",
+  "from": "LinkedIn <security-noreply@linkedin.com>",
+  "subject": "Ravi, here's your PIN",
+  "auto": "auto-generated",
+  "text": "Hi Ravi,\n\nPlease use this verification code to complete your sign-in: 618 273\n\nIf you didn't try to sign in, change your password.",
+  "want": "otp"
+ },
+ {
+  "name": "otp from vendor gmail-like system",
+  "from": "Talent Cloud <otp@talentcloud.example>",
+  "subject": "OTP verification",
+  "auto": "auto-generated",
+  "text": "Dear Candidate,\n\nYour OTP for applying to Data Engineer (Ref TC-1188) is 448190. Valid for 10 minutes.",
+  "want": "otp"
+ },
+ {
+  "name": "email change verification",
+  "from": "Brightloop Careers <careers@brightloop.example>",
+  "subject": "Confirm your new email",
+  "auto": "auto-generated",
+  "text": "You asked to change the email on your candidate profile. Confirm the change with this link. If you didn't ask, contact us.",
+  "want": "otp"
+ },
+ {
+  "name": "account created code",
+  "from": "Westvale Careers <careers@westvale.example>",
+  "subject": "Welcome! Verify your account",
+  "auto": "auto-generated",
+  "text": "Welcome to Westvale Careers. Your verification code is 300417. Enter it on the website to finish setting up your account.",
+  "want": "otp"
+ },
+ {
+  "name": "ziprecruiter code",
+  "from": "ZipRecruiter <no-reply@ziprecruiter.com>",
+  "subject": "Your ZipRecruiter one-time code",
+  "auto": "auto-generated",
+  "text": "Your one-time code is 552018. Do not share this code.",
+  "want": "otp"
+ },
+ {
+  "name": "sms-like code short",
+  "from": "noreply@applyfast.example",
+  "subject": "Code: 119922",
+  "auto": "auto-generated",
+  "text": "119922 is your ApplyFast code.",
+  "want": "otp"
+ },
+ {
+  "name": "monster verify",
+  "from": "Monster <noreply@monster.com>",
+  "subject": "Confirm your email",
+  "auto": "auto-generated",
+  "text": "Confirm your email to start applying. Click the button below.",
+  "want": "otp"
+ },
+ {
+  "name": "id verification link",
+  "from": "IdentityCheck <verify@idcheck.example>",
+  "subject": "Complete your identity verification",
+  "auto": "auto-generated",
+  "text": "Hello Lina,\n\nYour employer asked us to verify your identity. Please complete the verification by following the secure link below. The link expires in 72 hours.",
+  "want": "otp"
+ },
+ {
+  "name": "recruiter checking in after submit",
+  "from": "Lina Park <lina.park@brightpathtalent.example>",
+  "subject": "Checking in",
+  "text": "Hi Meera,\n\nJust checking in: I haven't heard back from the hospital network yet about your submission. I'll nudge them again tomorrow and let you know as soon as I hear anything.\n\nLina",
+  "want": "follow_up"
+ },
+ {
+  "name": "still under review",
+  "from": "Quarry Street Recruiting <recruiting@quarrystreet.example>",
+  "subject": "Platform Engineer – still reviewing",
+  "text": "Hi Meera,\n\nI wanted to give you a quick update: the team is still reviewing candidates for the Platform Engineer role. We expect to have news by the end of next week. Thanks for your patience!",
+  "want": "follow_up"
+ },
+ {
+  "name": "vendor following up on resume",
+  "from": "Harish <harish.k@primeedgeinc.example>",
+  "subject": "Following up",
+  "text": "Hi,\n\nFollowing up on my previous email regarding the ETL Developer role in Iselin, NJ. Please let me know if you're interested.\n\nHarish",
+  "want": "follow_up"
+ },
+ {
+  "name": "thanks for interview no decision",
+  "from": "Hannah Cole <hannah.cole@tidewaterlabs.example>",
+  "subject": "Thanks for today",
+  "text": "Hi Ravi,\n\nThanks for taking the time to talk with the team today. They're meeting on Friday to compare notes, and I'll get back to you early next week.\n\nHannah",
+  "want": "follow_up"
+ },
+ {
+  "name": "reminder to reply about details",
+  "from": "Vikram Shah <vikram@aspenitsolutions.example>",
+  "subject": "Re: New C2C role: Python Developer, Phoenix AZ",
+  "text": "Hi Meera, just a gentle reminder about my email below. The client wants to close submissions by Thursday. Thanks!",
+  "want": "follow_up"
+ },
+ {
+  "name": "delayed decision apology",
+  "from": "Dana Whitlock <dana.whitlock@meridianpay.example>",
+  "subject": "Quick update",
+  "text": "Hi Lina,\n\nSorry for the silence. Our VP was traveling, so decisions on the Senior QA Engineer role are delayed by about a week. You're still very much in the running.\n\nDana",
+  "want": "follow_up"
+ },
+ {
+  "name": "following up on assessment completion",
+  "from": "Brightloop Recruiting <recruiting@brightloop.example>",
+  "subject": "Did you get a chance?",
+  "text": "Hi Sam,\n\nJust following up to see whether you had a chance to look at the coding exercise I sent last week. No rush, just let me know if you have questions.",
+  "want": "follow_up"
+ },
+ {
+  "name": "vendor status update client feedback pending",
+  "from": "Kiran Reddy <kiran@sunrisesys.example>",
+  "subject": "Status update",
+  "text": "Hi Arjun,\n\nYour profile is with the client. Feedback is pending; I'll update you as soon as I hear back.\n\nKiran",
+  "want": "follow_up"
+ },
+ {
+  "name": "recruiter nudge on offer decision",
+  "from": "Hannah Cole <hannah.cole@tidewaterlabs.example>",
+  "subject": "Any thoughts?",
+  "text": "Hi Ravi,\n\nJust wanted to see if you've had a chance to review everything we sent last week and if you have any questions I can help with. Happy to set up a call with the hiring manager if that helps.\n\nHannah",
+  "want": "follow_up"
+ },
+ {
+  "name": "thank you note reply",
+  "from": "Fiona Grant <fiona@arcadiagrid.example>",
+  "subject": "Re: Thank you",
+  "text": "Hello Arjun,\n\nThank you for your kind note! I've shared it with the team. We'll be in touch soon about next steps.\n\nFiona",
+  "want": "follow_up"
+ },
+ {
+  "name": "hiring timeline",
+  "from": "Open Fields Foundation <jobs@openfields.example>",
+  "subject": "Our hiring timeline",
+  "text": "Dear Meera,\n\nA quick note to let you know that we're still reviewing applications and expect to contact candidates by April 2. Thank you for your patience.\n\nWarmly,\nOpen Fields Foundation",
+  "want": "follow_up"
+ },
+ {
+  "name": "did you receive my email",
+  "from": "Grace Liu <grace.liu@harborsearch.example>",
+  "subject": "Did my last note reach you?",
+  "text": "Dear Priya,\n\nI wanted to make sure my message from last week reached you. If you've already decided, no problem at all; a short reply either way would be very helpful.\n\nGrace",
+  "want": "follow_up"
+ },
+ {
+  "name": "touching base after a month",
+  "from": "Natalie Brooks <natalie@keystonetalent.example>",
+  "subject": "Touching base",
+  "text": "Hi Ravi,\n\nTouching base to see how your search is going. Are you still looking, or have you found something? Let me know so I can update my notes.\n\nNatalie",
+  "want": "follow_up"
+ },
+ {
+  "name": "client still deciding",
+  "from": "Raj Kumar <raj@techsmart.example>",
+  "subject": "Re: Client interview - Java Full Stack Developer",
+  "text": "Hi Ravi, client said they will share the feedback by Monday. They have two more interviews this week. Will keep you posted.",
+  "want": "follow_up"
+ },
+ {
+  "name": "reply to candidate question",
+  "from": "Rachel Kim <rachel.kim@ironwoodfederal.example>",
+  "subject": "Re: Question about the team",
+  "text": "Hello Priya,\n\nGreat question. The team is 8 people, split between Virginia and Colorado. I'll ask the hiring manager about on-call and get back to you.\n\nRachel",
+  "want": "follow_up"
+ },
+ {
+  "name": "ats status check reminder",
+  "from": "Stonebridge Utilities <stonebridge@myworkday.com>",
+  "subject": "Your application is in review",
+  "auto": "auto-generated",
+  "text": "Hi Meera,\n\nYour application for GIS Analyst is currently in review. We will contact you when there's an update.",
+  "want": "follow_up"
+ },
+ {
+  "name": "received your documents thanks",
+  "from": "Deepa Menon <deepa@zenithconsult.example>",
+  "subject": "Re: Certification copy",
+  "text": "Hello Lina, received the certificate, thank you. I'll submit everything to the client today.",
+  "want": "follow_up"
+ },
+ {
+  "name": "follow up after career fair no ask",
+  "from": "Isabel Cruz <isabel.cruz@pinecrest.example>",
+  "subject": "Did you apply?",
+  "text": "Hi Sam,\n\nJust following up after the career fair. Did you get a chance to apply? The posting closes Friday.\n\nIsabel",
+  "want": "follow_up"
+ },
+ {
+  "name": "recruiter going on vacation handover",
+  "from": "Lina Park <lina.park@brightpathtalent.example>",
+  "subject": "Heads up: I'm out next week",
+  "text": "Hi Meera,\n\nQuick heads up that I'll be out next week. My colleague Sam Patel will keep an eye on your submission and reach out if the client responds.\n\nLina",
+  "want": "follow_up"
+ },
+ {
+  "name": "feedback coming",
+  "from": "Henry Walsh <henry.walsh@pellucidrobotics.example>",
+  "subject": "Thanks for visiting",
+  "text": "Hi Arjun,\n\nThanks for making the trip to Austin. The team really enjoyed meeting you. We're wrapping up conversations with other candidates and will share news next week.\n\nHenry",
+  "want": "follow_up"
+ },
+ {
+  "name": "hiring paused temporarily",
+  "from": "Elena Petrova <elena.petrova@copperlinefoods.example>",
+  "subject": "Small delay",
+  "text": "Hi Ravi,\n\nThe Data Engineer hiring is paused for two weeks while we finish our budget planning. Your application is safe and we'll pick it up as soon as we can.\n\nElena",
+  "want": "follow_up"
+ },
+ {
+  "name": "vendor nudge for rtr reply",
+  "from": "Kiran Reddy <kiran@sunrisesys.example>",
+  "subject": "Re: Rate confirmation and RTR",
+  "text": "Hi Arjun, waiting for your confirmation on the RTR. Please reply when you get a moment.",
+  "want": "follow_up"
+ },
+ {
+  "name": "following up on voicemail",
+  "from": "Derek Shaw <dshaw@pinnacleworkforce.example>",
+  "subject": "Left you a voicemail",
+  "text": "Hi Arjun,\n\nI left you a voicemail earlier today about the Denver role. Give me a call back when you get a chance.\n\nDerek",
+  "want": "follow_up"
+ },
+ {
+  "name": "second nudge final",
+  "from": "Owen Brandt <owen@quarrystreet.example>",
+  "subject": "Last note from me",
+  "text": "Hey Sam, I'll stop bugging you after this one :) If the timing is ever better, just reply and we'll pick it up.",
+  "want": "follow_up"
+ },
+ {
+  "name": "ats application update no change",
+  "from": "Saltmarsh Energy <noreply@smartrecruiters.com>",
+  "subject": "An update on your application",
+  "auto": "auto-generated",
+  "text": "Dear Arjun,\n\nThanks for your patience. Your application for Data Engineer is still being considered and we'll be in touch when there's news.",
+  "want": "follow_up"
+ },
+ {
+  "name": "recruiter got your reply",
+  "from": "Bruno Lima <bruno@verdemar.example>",
+  "subject": "Re: Olá Meera – Data role at Verdemar",
+  "text": "Olá Meera, thanks for the quick reply! I'm sharing your notes with our CTO and will come back to you on Monday.",
+  "want": "follow_up"
+ },
+ {
+  "name": "portal status moved",
+  "from": "Summit Staffing Portal <portal@summitstaffing.example>",
+  "subject": "Submission status changed",
+  "auto": "auto-generated",
+  "text": "Hello Sam,\n\nThe status of your submission #SS-4471 changed to \"Client Review\".",
+  "want": "follow_up"
+ },
+ {
+  "name": "after reference check",
+  "from": "Granite Bay Credit Union <talent@granitebay.example>",
+  "subject": "References received",
+  "text": "Dear Meera,\n\nThank you, we've received both references and will contact them this week. We'll be in touch once that's complete.",
+  "want": "follow_up"
+ },
+ {
+  "name": "vendor asks if still available",
+  "from": "Mohan <mohan@softpathgroup.example>",
+  "subject": "Still available?",
+  "text": "Hi, are you still available for new projects? Please confirm so I can keep your profile active.",
+  "want": "follow_up"
+ },
+ {
+  "name": "following up on our conversation",
+  "from": "Claire Dubois <claire@ligneclaire.example>",
+  "subject": "Following up on our conversation",
+  "text": "Hello Ravi,\n\nThank you again for our conversation on Tuesday. I've shared your profile internally and expect feedback this week.\n\nBien à vous,\nClaire",
+  "want": "follow_up"
+ },
+ {
+  "name": "thanks for your interview on monday",
+  "from": "Copperline Foods People Team <people@copperlinefoods.example>",
+  "subject": "Thank you!",
+  "text": "Hi Ravi,\n\nThanks for your interview on Monday with Daniel and the team. They're still talking to a couple of people, and we'll get back to you by the end of next week.\n\nCopperline Foods People Team",
+  "want": "follow_up"
+ },
+ {
+  "name": "recruiter after the interview today",
+  "from": "Grace Liu <grace.liu@harborsearch.example>",
+  "subject": "How did it go?",
+  "text": "Dear Priya,\n\nThanks for the interview today! The VP mentioned she enjoyed the conversation. I'll call you once I've had the debrief with her.\n\nGrace",
+  "want": "follow_up"
+ },
+ {
+  "name": "newsletter interview tips",
+  "from": "CareerCraft Weekly <newsletter@careercraft.example>",
+  "subject": "7 interview tips that actually work",
+  "list": true,
+  "text": "Hi Ravi,\n\nThis week: how to prepare for a technical interview, what to say when they ask about your weaknesses, and how to schedule your interview prep so you don't burn out.\n\nPlus: our favorite questions to ask at the end of a final interview.\n\nUnsubscribe | Manage preferences",
+  "want": "unknown"
+ },
+ {
+  "name": "marketing exclusive offer",
+  "from": "Cloud Academy Pro <deals@cloudacademypro.example>",
+  "subject": "An exclusive offer just for you: 50% off certifications",
+  "list": true,
+  "text": "Hi Sam,\n\nWe're pleased to offer you 50% off any certification course this week only. This exclusive offer expires Sunday.\n\nUnsubscribe",
+  "want": "unknown"
+ },
+ {
+  "name": "order receipt",
+  "from": "Desk Supply Co <orders@desksupply.example>",
+  "subject": "Thank you for your order #20931",
+  "auto": "auto-generated",
+  "text": "Hi Meera,\n\nThank you for your order! We've received it and will ship it within 2 business days.\n\nOrder #20931\n1 x Ergonomic keyboard - $89.00",
+  "want": "unknown"
+ },
+ {
+  "name": "payment receipt for resume service",
+  "from": "ResumeRight <billing@resumeright.example>",
+  "subject": "Your receipt from ResumeRight",
+  "auto": "auto-generated",
+  "text": "Thanks for your payment of $29.00 for the Resume Review Basic plan. This is your receipt.\n\nReceipt #RR-55120",
+  "want": "unknown"
+ },
+ {
+  "name": "hotlist from vendor",
+  "from": "Bench Sales Team <bench@quickstaffers.example>",
+  "subject": "Hotlist - Available Consultants for C2C",
+  "text": "Hi Partner,\n\nPlease find our updated hotlist of available consultants:\n1. Java Developer - 10 yrs - Dallas, TX\n2. Data Engineer - 8 yrs - Remote\n3. DevOps Engineer - 12 yrs - Open to relocate\n\nPlease share your C2C requirements.",
+  "want": "unknown"
+ },
+ {
+  "name": "out of office",
+  "from": "Dana Whitlock <dana.whitlock@meridianpay.example>",
+  "subject": "Automatic reply: Senior QA Engineer",
+  "auto": "auto-replied",
+  "text": "I'm out of the office until March 15 with limited access to email. For urgent matters, please contact recruiting@meridianpay.example.",
+  "want": "unknown"
+ },
+ {
+  "name": "bounce",
+  "from": "Mail Delivery Subsystem <mailer-daemon@mail.example>",
+  "subject": "Delivery Status Notification (Failure)",
+  "auto": "auto-replied",
+  "text": "Your message to hiring@closedco.example couldn't be delivered. The address was not found.",
+  "want": "unknown"
+ },
+ {
+  "name": "linkedin job alert",
+  "from": "LinkedIn Job Alerts <jobalerts-noreply@linkedin.com>",
+  "subject": "25 new jobs for \"data engineer\" in United States",
+  "list": true,
+  "text": "Ravi, here are new jobs matching your preferences:\n\nData Engineer - Tidewater Labs - Remote\nSenior Data Engineer - Harbor Line - New York, NY\nData Platform Engineer - Lumen Harbor - Remote\n\nSee all jobs",
+  "want": "unknown"
+ },
+ {
+  "name": "indeed alert",
+  "from": "Indeed <alert@indeed.com>",
+  "subject": "12 new Python Developer jobs in Austin, TX",
+  "list": true,
+  "text": "New jobs for you:\n\nPython Developer - Rivermint Analytics\nBackend Engineer (Python) - Pellucid Robotics\n\nUnsubscribe from this job alert",
+  "want": "unknown"
+ },
+ {
+  "name": "webinar invite interview masterclass",
+  "from": "TechCareers Live <events@techcareerslive.example>",
+  "subject": "Live webinar: the final interview masterclass",
+  "list": true,
+  "text": "Join us Thursday for a free live webinar on acing the final interview round. Our panel of hiring managers will share what they look for.\n\nReserve your seat now. Unsubscribe anytime.",
+  "want": "unknown"
+ },
+ {
+  "name": "personal mail dinner",
+  "from": "Mom <mom@family.example>",
+  "subject": "Sunday dinner",
+  "text": "Hi beta, are you coming for dinner on Sunday? Your uncle is visiting. Let me know.",
+  "want": "unknown"
+ },
+ {
+  "name": "bank statement",
+  "from": "Example Bank <alerts@examplebank.example>",
+  "subject": "Your statement is ready",
+  "auto": "auto-generated",
+  "text": "Your monthly statement for account ending 4412 is ready to view online.",
+  "want": "unknown"
+ },
+ {
+  "name": "newsletter rejection story",
+  "from": "The Hiring Lens <hello@hiringlens.example>",
+  "subject": "Why companies move forward with other candidates",
+  "list": true,
+  "text": "This week's essay: why hiring teams so often \"decide to move forward with other candidates\" and what you can do about it.\n\nRead more on our site. You're receiving this because you subscribed. Unsubscribe.",
+  "want": "unknown"
+ },
+ {
+  "name": "salary report marketing",
+  "from": "PayScope <insights@payscope.example>",
+  "subject": "Your 2027 salary report is here",
+  "list": true,
+  "text": "See what data engineers in your area earn. Our 2027 report compares offers across 40,000 roles.\n\nUnsubscribe",
+  "want": "unknown"
+ },
+ {
+  "name": "glassdoor style community digest",
+  "from": "Glassdoor Community <noreply@glassdoor.com>",
+  "subject": "Trending in your community: \"How I negotiated my offer\"",
+  "list": true,
+  "text": "Top posts this week:\n- How I negotiated my offer up by 15%\n- What to wear to an onsite interview\n- Got rejected after the final round, now what?\n\nUnsubscribe",
+  "want": "unknown"
+ },
+ {
+  "name": "recruiting platform promotion",
+  "from": "TalentBoost <marketing@talentboost.example>",
+  "subject": "Get noticed by recruiters 3x faster",
+  "list": true,
+  "text": "Upgrade to TalentBoost Premium and get your resume in front of recruiters. Special offer: first month free.\n\nUnsubscribe",
+  "want": "unknown"
+ },
+ {
+  "name": "coworker personal congrats",
+  "from": "Sam Patel <sam.patel@family.example>",
+  "subject": "congrats!!",
+  "text": "heard you finished your marathon, congrats!! drinks on me this weekend",
+  "want": "unknown"
+ },
+ {
+  "name": "conference ticket receipt",
+  "from": "DataConf 2027 <tickets@dataconf.example>",
+  "subject": "Your ticket for DataConf 2027",
+  "auto": "auto-generated",
+  "text": "Thanks for registering for DataConf 2027! Your ticket is attached. See you in Denver on May 4.",
+  "want": "unknown"
+ },
+ {
+  "name": "course enrollment confirmation",
+  "from": "LearnFast <no-reply@learnfast.example>",
+  "subject": "You're enrolled: System Design Interview Prep",
+  "auto": "auto-generated",
+  "text": "Thanks for enrolling in System Design Interview Prep. Your course starts Monday. Access your lessons anytime.",
+  "want": "unknown"
+ },
+ {
+  "name": "dice alert",
+  "from": "Dice Alerts <alerts@dice.com>",
+  "subject": "New jobs matching your saved search: Java C2C",
+  "list": true,
+  "text": "3 new jobs match your saved search \"Java C2C\":\n\nSr Java Developer - Charlotte, NC - Contract\nJava Full Stack Developer - Remote - Contract\n\nManage alerts | Unsubscribe",
+  "want": "unknown"
+ },
+ {
+  "name": "utility bill",
+  "from": "City Power <billing@citypower.example>",
+  "subject": "Your bill is ready",
+  "auto": "auto-generated",
+  "text": "Your March bill of $84.12 is ready. Payment is due April 2.",
+  "want": "unknown"
+ },
+ {
+  "name": "hotlist with bench words",
+  "from": "Ravi Teja <ravi.teja@benchpros.example>",
+  "subject": "Our bench consultants available immediately",
+  "text": "Hello Recruiter,\n\nWe have bench consultants available immediately for C2C projects:\n- Salesforce Developer (9 yrs)\n- Tableau Developer (7 yrs)\n\nKindly share suitable requirements.",
+  "want": "unknown"
+ },
+ {
+  "name": "marketing with 'congratulations'",
+  "from": "Lucky Draw Rewards <promo@luckyrewards.example>",
+  "subject": "Congratulations! You've been selected",
+  "list": true,
+  "text": "Congratulations! You've been selected for an exclusive reward. Click to claim your gift card before it expires.\n\nUnsubscribe",
+  "want": "unknown"
+ },
+ {
+  "name": "github notification",
+  "from": "CodeHub <notifications@codehub.example>",
+  "subject": "[ravi/pipeline-tools] New issue: build fails on Python 3.14",
+  "auto": "auto-generated",
+  "text": "A new issue was opened by a contributor: build fails on Python 3.14. View it on CodeHub.",
+  "want": "unknown"
+ },
+ {
+  "name": "calendar notification personal",
+  "from": "Calendar <calendar-notification@calendar.example>",
+  "subject": "Reminder: Dentist appointment @ Thu Mar 11 9am",
+  "auto": "auto-generated",
+  "text": "This is a reminder for: Dentist appointment, Thursday March 11, 9:00 AM.",
+  "want": "unknown"
+ },
+ {
+  "name": "newsletter about offers negotiation",
+  "from": "Offer Coach <coach@offercoach.example>",
+  "subject": "How to respond to a job offer letter",
+  "list": true,
+  "text": "This week: what to say when you receive an offer letter, how to ask for more time, and three mistakes that cost candidates money.\n\nUnsubscribe",
+  "want": "unknown"
+ },
+ {
+  "name": "school newsletter",
+  "from": "Lincoln Elementary <news@lincolnelem.example>",
+  "subject": "Weekly newsletter: science fair next week",
+  "list": true,
+  "text": "Dear families, the science fair is on Thursday. Volunteers are welcome!\n\nUnsubscribe",
+  "want": "unknown"
+ },
+ {
+  "name": "shipping notice",
+  "from": "ParcelGo <tracking@parcelgo.example>",
+  "subject": "Your package is on the way",
+  "auto": "auto-generated",
+  "text": "Your package from Desk Supply Co has shipped and will arrive Wednesday.",
+  "want": "unknown"
+ },
+ {
+  "name": "ziprecruiter alert",
+  "from": "ZipRecruiter <alerts@ziprecruiter.com>",
+  "subject": "Jobs for you: DevOps Engineer",
+  "list": true,
+  "text": "We found new jobs that match your profile:\n\nDevOps Engineer - Fernhill Logistics - Remote\nSite Reliability Engineer - Westvale - Chicago, IL\n\nUnsubscribe",
+  "want": "unknown"
+ },
+ {
+  "name": "friend asks for referral",
+  "from": "Priya Shah <priya.shah@family.example>",
+  "subject": "quick favor?",
+  "text": "Hey! My cousin is applying to your company. Could you tell me who to talk to? No pressure. Also, are we still on for Saturday?",
+  "want": "unknown"
+ },
+ {
+  "name": "spam fake job scam style",
+  "from": "HR Department <hr.department.global@freemail.example>",
+  "subject": "Work from home - earn $5000 weekly",
+  "text": "Earn $5000 weekly from home! No experience needed. Pay a small training fee to start. Reply with your WhatsApp number.",
+  "want": "unknown"
+ },
+ {
+  "name": "account security alert",
+  "from": "Example Bank <security@examplebank.example>",
+  "subject": "New sign-in to your account",
+  "auto": "auto-generated",
+  "text": "We noticed a new sign-in to your online banking from a Mac in Austin, TX. If this was you, no action is needed.",
+  "want": "unknown"
+ },
+ {
+  "name": "event rsvp meetup",
+  "from": "Meetup Hub <info@meetuphub.example>",
+  "subject": "New event: Data Engineering Night – March 18",
+  "list": true,
+  "text": "Data Engineering Night is happening March 18. Talks on streaming, dbt and hiring trends. RSVP now.\n\nUnsubscribe",
+  "want": "unknown"
+ },
+ {
+  "name": "survey request after interview course",
+  "from": "LearnFast <no-reply@learnfast.example>",
+  "subject": "How was your mock interview?",
+  "list": true,
+  "text": "We hope you enjoyed your mock interview session. Please rate it from 1 to 5. It takes 30 seconds.\n\nUnsubscribe",
+  "want": "unknown"
+ },
+ {
+  "name": "wellfound weekly",
+  "from": "Wellfound <noreply@wellfound.com>",
+  "subject": "Startups hiring this week",
+  "list": true,
+  "text": "Startups hiring backend engineers this week:\n- Fieldnote (seed) – Founding Engineer\n- Sprout Lane – Backend Engineer\n\nUnsubscribe",
+  "want": "unknown"
+ },
+ {
+  "name": "landlord message",
+  "from": "Building Manager <manager@oakapartments.example>",
+  "subject": "Water shut-off on Friday",
+  "text": "Hello residents, the water will be shut off on Friday from 9 to 11 AM for repairs. Thank you for your patience.",
+  "want": "unknown"
+ },
+ {
+  "name": "professional association renewal",
+  "from": "Data Professionals Guild <members@dpguild.example>",
+  "subject": "Your membership renewal",
+  "auto": "auto-generated",
+  "text": "Your annual membership expires on April 1. Renew now to keep access to the member job board and events.",
+  "want": "unknown"
+ },
+ {
+  "name": "invoice from freelancer platform",
+  "from": "GigBoard <billing@gigboard.example>",
+  "subject": "Invoice for March",
+  "auto": "auto-generated",
+  "text": "Your invoice for March is available. Total: $12.00 for the Pro plan.",
+  "want": "unknown"
+ },
+ {
+  "name": "podcast newsletter about rejections",
+  "from": "Career Pivot Podcast <show@careerpivot.example>",
+  "subject": "Episode 42: Bouncing back from rejection",
+  "list": true,
+  "text": "In this episode we talk about how to handle \"we will not be moving forward\" emails and keep your motivation up.\n\nUnsubscribe",
+  "want": "unknown"
+ },
+ {
+  "name": "recruiting firm newsletter market update",
+  "from": "Harbor Search Insights <insights@harborsearch.example>",
+  "subject": "Q1 data hiring market update",
+  "list": true,
+  "text": "Our quarterly update: demand for data engineers rose 8% this quarter, and contract rates held steady. Read the full report on our website.\n\nUnsubscribe",
+  "want": "unknown"
+ },
+ {
+  "name": "thank you for your donation receipt",
+  "from": "Open Fields Foundation <donate@openfields.example>",
+  "subject": "Thank you for your donation",
+  "auto": "auto-generated",
+  "text": "Thank you for your gift of $50 to Open Fields Foundation. This email is your receipt for tax purposes.",
+  "want": "unknown"
+ },
+ {
+  "name": "password changed notice personal",
+  "from": "StreamFlix <account@streamflix.example>",
+  "subject": "Your password was changed",
+  "auto": "auto-generated",
+  "text": "The password for your StreamFlix account was changed. If you didn't do this, contact support.",
+  "want": "unknown"
+ },
+ {
+  "name": "hotlist html",
+  "from": "Prime Bench Team <bench@primebench.example>",
+  "subject": "Daily Hotlist - Prime Bench",
+  "html": "<p>Dear Partner,</p><p>Below is our <b>hot list</b> of consultants available for new projects:</p><ul><li>QA Engineer – 6 yrs – NJ</li><li>Python Developer – 8 yrs – Remote</li></ul>",
+  "want": "unknown"
+ },
+ {
+  "name": "monster career advice",
+  "from": "Monster Career Advice <advice@monster.com>",
+  "subject": "Phone screen tips from recruiters",
+  "list": true,
+  "text": "Recruiters share their top tips for your next phone screen. Plus: how to follow up after an interview.\n\nUnsubscribe",
+  "want": "unknown"
+ },
+ {
+  "name": "friend birthday",
+  "from": "Arjun's Friends <party@family.example>",
+  "subject": "Surprise party Saturday!",
+  "text": "Don't tell Arjun! Surprise party at 7pm Saturday. Bring snacks.",
+  "want": "unknown"
+ },
+ {
+  "name": "advert whose offer is valid",
+  "from": "Cloud Academy Pro <deals@cloudacademypro.example>",
+  "subject": "Last chance, Arjun",
+  "list": true,
+  "text": "Hi Arjun,\n\nYour exclusive offer is still waiting: the Kubernetes certification bundle for $99. The offer is valid until Sunday at midnight.\n\nUnsubscribe",
+  "want": "unknown"
+ }
+]

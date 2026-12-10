@@ -39,6 +39,8 @@ class RawJob:
     pay: Pay | None = None
     posted_at: datetime | None = None
     raw: dict[str, Any] = field(default_factory=dict)
+    # The employer a feed of many companies names; None means the board's own company.
+    company: str | None = None
 
 
 # What the API sends. An unknown fact has value null: never a guess.
@@ -176,6 +178,33 @@ class QualityFlagOut(BaseModel):
     quote: str  # the posting's exact words (at most 120 characters), or the apply link
 
 
+QualityPart = Literal[
+    "days_open",
+    "reposts",
+    "always_open",
+    "scam_signs",
+    "check_signs",
+    "pay",
+    "place",
+    "poster",
+    "copies",
+    "description",
+]
+
+
+class QualityPartOut(BaseModel):
+    code: QualityPart
+    points: int  # 0 for a good fact, below 0 for a bad one
+    reason: str  # one plain fact, e.g. "Open 41 days"; the UI shows this, never the points
+
+
+class JobQualityOut(BaseModel):
+    """Rules only, computed on read (CO-ING-06). The score is for ranking, not for showing."""
+
+    score: int = Field(ge=0, le=100)
+    parts: list[QualityPartOut]
+
+
 class FitReason(BaseModel):
     fact: FitFact
     status: Literal["match", "miss", "check"]
@@ -198,6 +227,33 @@ class RequisitionOut(BaseModel):
     repost_count: int  # times it came back after every copy had closed
 
 
+PassReason = Literal[
+    "not_my_field",
+    "too_junior",
+    "too_senior",
+    "wrong_place",
+    "pay_too_low",
+    "no_c2c",
+    "bad_company",
+    "other",
+]
+MAX_PASS_NOTE = 200
+
+
+class PassIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: PassReason | None = None
+    note: str | None = Field(default=None, max_length=MAX_PASS_NOTE)
+
+
+class PassedOut(BaseModel):
+    """You said this job is not for you. Search and Today hide it from you until you undo."""
+
+    reason: PassReason | None
+    note: str | None
+    at: datetime
+
+
 class FromMailOut(BaseModel):
     """A private job read from the person's own job mail (a vendor requirement or a board alert)."""
 
@@ -212,6 +268,24 @@ class FromMailOut(BaseModel):
         description="An alert job's own board page: read (its text and facts are in), or"
         " not_readable (gone, blocked or not a job page; not tried again). Null until then",
     )
+
+
+SAME_OPENING_CAP = 20
+
+
+class OpeningCopyOut(BaseModel):
+    """Another copy of the same opening that you may see, with what it states. Unknown is null."""
+
+    job_id: UUID
+    match: Literal["req", "likely"] = Field(
+        description="req: the same requisition or the same Req ID for the end client (proof);"
+        " likely: only the same title, named end client and duration (a guess, show it as one)"
+    )
+    source_kind: Literal["vendor_mail", "job_board", "company_site"]
+    poster: str | None = Field(description="The vendor's name as its mail gave it, or the company")
+    pay: PayOut | None  # as stated: never converted between hourly and yearly
+    tax_terms: list[TaxTerm]
+    first_seen_at: datetime  # when its mail arrived, or when we first saw the posting
 
 
 class JobCard(BaseModel):
@@ -236,6 +310,8 @@ class JobCard(BaseModel):
     apply_url: str | None
     quality_flags: list[QualityFlagOut]  # high first; empty when there are none
     requisition: RequisitionOut | None = None  # None for a private job
+    passed: PassedOut | None = None  # only ever your own pass
+    quality: JobQualityOut | None = None
     from_mail: FromMailOut | None = None  # None unless the job came from the person's mail
     watching: list[str] = Field(
         default=[],
@@ -278,12 +354,45 @@ class JobDetail(JobCard):
         " employer's own board, with the evidence; null when none is found",
     )
     skills: JobSkillsOut
+    same_opening: list[OpeningCopyOut] = Field(
+        default=[],
+        description="Other copies of this opening (other vendors' mail, the company's own posting),"
+        f" newest first, at most {SAME_OPENING_CAP}. Copies join on a requisition id for the end"
+        " client, a board's proof, or (mail only, match likely) the same title, named end client"
+        " and duration in months.",
+    )
+
+
+# Search counts stop here: counting every match of a broad search takes seconds at a million jobs.
+COUNT_CAP = 1000
+
+# "last_visit": only jobs first seen after the person last looked at the jobs list.
+Since = Literal["last_visit"]
+
+
+class JobsVisitOut(BaseModel):
+    since: datetime | None = Field(
+        description="When you last looked at the jobs list before this visit; jobs first seen"
+        " later are new. Null on a first visit."
+    )
+    count: int = Field(
+        description="Open jobs first seen after `since` (passed jobs left out), counted up to"
+        f" {COUNT_CAP:,}: {COUNT_CAP:,} means that many or more."
+    )
 
 
 class JobSearchOut(BaseModel):
     items: list[JobCard]
     next_cursor: str | None
-    approx_total: int
+    approx_total: int = Field(
+        description=f"Jobs that match, counted up to {COUNT_CAP:,}: {COUNT_CAP:,} means that many"
+        " or more."
+    )
+
+
+class PassedJobsOut(BaseModel):
+    items: list[JobCard]  # the latest pass first
+    next_cursor: str | None
 
 
 # Capture: everything here came from a page the person was reading, so all of it is untrusted.

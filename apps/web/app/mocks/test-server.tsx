@@ -1,4 +1,4 @@
-import type { MailStatusOut, MeOut } from "@careeros/api-client";
+import type { MailStatusOut, MeOut, UsageOut } from "@careeros/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
@@ -33,10 +33,23 @@ export const NO_MAILBOX: MailStatusOut = {
   paused: false,
   keep_mail: "until_deleted",
   older_mail: null,
+  auto_move: false,
+  rejections_to_confirm: 10,
+  rejections_warmup_total: 10,
   last_run: null,
   skip_streak: 0,
   reading_broken: false,
   counts: { messages: 0, jobs: 0, by_category: [] },
+  unknown_share: null,
+  accuracy: { mails: 0, categories: [] },
+};
+// No AI used yet, and AI is on.
+export const NO_AI_USE: UsageOut = {
+  ai_paused: false,
+  items: [
+    { feature: "tailor", period: "day", used: 0, limit: 5, resets_at: "2026-12-10T00:00:00Z" },
+    { feature: "tailor", period: "month", used: 0, limit: 100, resets_at: "2027-01-01T00:00:00Z" },
+  ],
 };
 export const server = setupServer(
   http.get("/api/v1/me", () => HttpResponse.json(ravi)),
@@ -56,11 +69,139 @@ export const server = setupServer(
   http.get("/api/v1/applications/views", () => HttpResponse.json([])),
   // Nothing watched, unless a test says otherwise.
   http.get("/api/v1/watches", () => HttpResponse.json({ items: [] })),
+  // No referral asks, unless a test says otherwise.
+  http.get("/api/v1/referrals", () => HttpResponse.json({ items: [] })),
+  // No applications, unless a test says otherwise.
+  http.get("/api/v1/applications", () => HttpResponse.json({ items: [], next_cursor: null })),
+  // No case studies, unless a test says otherwise.
+  http.get("/api/v1/case-studies", () => HttpResponse.json({ items: [] })),
+  // No saved searches, unless a test says otherwise.
+  http.get("/api/v1/saved-searches", () => HttpResponse.json([])),
+  // No warnings about the resumes, unless a test says otherwise.
+  http.get("/api/v1/resumes/warnings", () => HttpResponse.json([])),
+  // No contract details read from a resume, unless a test says otherwise.
+  http.get("/api/v1/resumes/:id/engagements", () => HttpResponse.json({ items: [] })),
+  // No proof kept, unless a test says otherwise.
+  http.get("/api/v1/applications/:id/receipts", () => HttpResponse.json({ items: [] })),
+  // No applications sent, unless a test says otherwise.
+  http.get("/api/v1/insights/signals", ({ request }) =>
+    HttpResponse.json({
+      days: Number(new URL(request.url).searchParams.get("days") ?? 90),
+      applications: 0,
+      signals: [
+        { signal: "fit", title: "Fit", groups: [] },
+        { signal: "sponsorship", title: "Sponsorship in the posting", groups: [] },
+        { signal: "poster", title: "Who posted it", groups: [] },
+      ],
+      note: "Fit is scored with your profile as it is now, not as it was when you applied.",
+    }),
+  ),
+  // Nothing shared yet and no check-in due, unless a test says otherwise.
+  http.get("/api/v1/me/bench-card/shares", () =>
+    HttpResponse.json({ items: [], still_looking_needed: false }),
+  ),
+  // An empty submit card, unless a test says otherwise.
+  http.get("/api/v1/me/bench-card", () =>
+    HttpResponse.json({
+      name: null,
+      title: null,
+      years_experience: null,
+      work_status: null,
+      available_from: null,
+      notice: null,
+      location: null,
+      workplace: null,
+      relocate: null,
+      skills: [],
+      highlights: [],
+      links: [],
+      missing: [],
+    }),
+  ),
+  // No records to count before a delete, unless a test says otherwise.
+  http.get("/api/v1/me/data-counts", () => HttpResponse.json({ items: [] })),
+  // Nothing hidden from search yet, unless a test says otherwise.
+  http.get("/api/v1/search-excludes", () => HttpResponse.json({ items: [] })),
+  // No events yet, unless a test says otherwise.
+  http.get("/api/v1/events", () => HttpResponse.json({ items: [] })),
+  // A posting that names nothing we know, unless a test says otherwise.
+  http.get("/api/v1/jobs/:jobId/rubric", () =>
+    HttpResponse.json({ role: null, priorities: [], note: "Rules only." }),
+  ),
+  // No project briefs yet, unless a test says otherwise.
+  http.get("/api/v1/projects/briefs", () => HttpResponse.json({ items: [] })),
+  // No stories and no tracked jobs yet, unless a test says otherwise.
+  http.get("/api/v1/career-paths", () =>
+    HttpResponse.json({
+      paths: [{ path: "Backend", stories: 0, jobs: 0 }],
+      best: null,
+      sources: [],
+    }),
+  ),
+  // No work status yet, unless a test says otherwise.
+  http.get("/api/v1/bridge-work", () =>
+    HttpResponse.json({ items: [], work_status_set: false, note: "Not legal advice." }),
+  ),
+  // The default split and no answers yet, unless a test says otherwise.
+  http.get("/api/v1/insights/channels", () =>
+    HttpResponse.json({
+      window_days: 56,
+      rows: ["direct_employer", "staffing_vendor", "vendor_mail", "referral", "other"].map(
+        (channel) => ({
+          channel,
+          label:
+            channel === "direct_employer"
+              ? "Direct employer"
+              : channel === "staffing_vendor"
+                ? "Staffing vendor"
+                : channel === "vendor_mail"
+                  ? "Vendor email"
+                  : channel === "referral"
+                    ? "Referral"
+                    : "Other",
+          applications: 0,
+          answers: 0,
+          rate: {
+            numerator: 0,
+            denominator: 0,
+            rate: null,
+            wilson_low: null,
+            wilson_high: null,
+            enough_data: false,
+            maturity: "still_open",
+            text: "0 of 0",
+          },
+        }),
+      ),
+      plan: {
+        shares: {
+          direct_employer: 40,
+          staffing_vendor: 25,
+          vendor_mail: 15,
+          referral: 15,
+          other: 5,
+        },
+        approved_at: null,
+      },
+      suggestion: null,
+      why: ["Too few applications to compare channels (each needs 5 in the last 56 days)."],
+      history: [],
+    }),
+  ),
+  // Nothing to widen, unless a test says otherwise.
+  http.get("/api/v1/insights/what-if", () =>
+    HttpResponse.json({ days: 7, matches: 0, changes: [] }),
+  ),
   // No account deletion waiting.
   http.get("/api/v1/me/deletion", () => HttpResponse.json(null)),
   http.get("/api/v1/mail/status", () => HttpResponse.json(NO_MAILBOX)),
-  // No referral asks, unless a test says otherwise.
-  http.get("/api/v1/referrals", () => HttpResponse.json({ items: [] })),
+  // No pinned resume versions, unless a test says otherwise.
+  http.get("/api/v1/jobs/:jobId/resume-pins", () => HttpResponse.json([])),
+  http.get("/api/v1/usage", () => HttpResponse.json(NO_AI_USE)),
+  // No resumes, so a job shows "Add a resume" instead of "Tailor my resume".
+  http.get("/api/v1/resumes", () => HttpResponse.json([])),
+  // A first visit to the jobs list: nothing new, unless a test says otherwise.
+  http.post("/api/v1/jobs/visit", () => HttpResponse.json({ since: null, count: 0 })),
 );
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => {

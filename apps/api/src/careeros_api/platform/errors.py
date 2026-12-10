@@ -263,6 +263,26 @@ class RateLimitedError(AppError):
     message = "Too many requests. Please wait a little and try again."
 
 
+class UsageLimitReachedError(AppError):
+    """A daily or monthly count limit is used up; details.resets_at says when it starts again."""
+
+    status = 429
+    code = "usage_limit_reached"
+    message = "You have used your limit for this. Settings shows when it starts again."
+
+
+class AiPausedError(AppError):
+    """The person paused AI; nothing calls the AI until they turn it back on."""
+
+    status = 409
+    code = "ai_paused"
+    message = "AI is paused. Turn it back on in Settings first."
+
+
+class AiNotConfiguredError(NotConfiguredError):
+    message = "This is not switched on on the server yet (it needs an AI key)."
+
+
 RETRY_AFTER = {
     "Retry-After": {"description": "Seconds to wait first", "schema": {"type": "integer"}}
 }
@@ -349,6 +369,14 @@ class MailGoneError(AppError):
     status = 404
     code = "mail_gone"
     message = "This mail is no longer in your Gmail."
+
+
+class DraftNotAllowedError(AppError):
+    """details.reason says why in plain words (for example: it mentions the person's passport)."""
+
+    status = 409
+    code = "draft_not_allowed"
+    message = "CareerOS offers no reply draft for this mail; answer it yourself."
 
 
 class UpstreamUnavailableError(AppError):

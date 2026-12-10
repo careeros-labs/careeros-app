@@ -24,7 +24,10 @@ import type {
   JobDetail,
   MeOut,
   MeUpdateIn,
-  PlanIn,
+  WeeklyPlanIn,
+  PassIn,
+  PassedJobsOut,
+  PassedOut,
   PreferencesInput,
   PreferencesOutput,
   ProfileOut,
@@ -36,28 +39,30 @@ import type {
   SourceUpdateIn,
   WatchIn,
   SkillIn,
+  UsageOut,
 } from "@careeros/api-client";
 import { HttpResponse, http } from "msw";
 import { setupWorker } from "msw/browser";
 
 import { ANSWER_KEYS } from "../features/profile/answers";
-import { applicationPage, makeApplication } from "./applications";
+import { applicationPage, importHandlers, makeApplication } from "./applications";
 import { autopilotApi } from "./autopilot";
 import { callsApi } from "./calls";
 import { peopleApi } from "./contacts";
 import { referralsApi } from "./referrals";
 import { INSIGHTS } from "./insights";
-import { moneyApi } from "./money";
+import { makeContract, moneyApi } from "./money";
 import { networkApi } from "./network";
 import { planApi } from "./plan";
-import { PROFILE } from "./profile";
+import { PROFILE, makeResume } from "./profile";
 import { roundsApi } from "./rounds";
 import { SOURCES, SUGGESTIONS, SYSTEM_HEALTH } from "./sources";
+import { makeDocument, tailorApi } from "./tailor";
 import { makeSavedSearch } from "./saved-searches";
 import { makeEvent, timelineApi } from "./timeline";
 import { makeToday } from "./today";
 import { watchesApi } from "./watches";
-import { CONTRACT_JOB, JOBS as TEST_JOBS, makeJob, searchPage, toCard } from "./jobs";
+import { CONTRACT_JOB, JOB_RUBRIC, JOBS as TEST_JOBS, makeJob, searchPage, toCard } from "./jobs";
 
 const JOBS = [...TEST_JOBS, CONTRACT_JOB];
 
@@ -95,6 +100,9 @@ function bulkChange(body: BulkUpdateIn, item: BulkUpdateIn["items"][number]): Bu
   return { id: item.id, outcome: "changed", application: changed };
 }
 
+// Passes too: only in this page's memory.
+const passes = new Map<string, PassedOut>();
+
 // An e2e test sets this key to start as a new person who still has to accept the terms.
 const NEW_PERSON = "careeros.mock.new-person";
 let accepted = localStorage.getItem(NEW_PERSON) !== "1";
@@ -104,13 +112,120 @@ const ADMIN = localStorage.getItem("careeros.mock.admin") === "1";
 let boards: SourceHealth[] = [...SOURCES];
 // A suggestion leaves the list once its board is added or it is dismissed.
 let suggestions = [...SUGGESTIONS];
+// An e2e test sets this key to see the Google button; the demo has no Google, so it is off.
+const GOOGLE_ON = localStorage.getItem("careeros.mock.google") === "1";
 // Signed in until Sign out; a reload signs in again.
 let signedIn = true;
 const NOTICE = "draft-2026-12";
 // Like the API: until accepted, every other /api/v1 route answers 403.
-const OPEN_ROUTES = ["/api/v1/health", "/api/v1/me", "/api/v1/me/acceptance"];
+const OPEN_ROUTES = [
+  "/api/v1/health",
+  "/api/v1/me",
+  "/api/v1/me/acceptance",
+  "/api/v1/auth/options",
+];
 
+const statusDates = new Map<string, { kind: string; ends_on: string }>();
+let optStart: string | null = null;
+// Like the API without contracts: every day from the start counts, the start day is day 1.
+function optCounter(start: string) {
+  const today = Date.parse(new Date().toISOString().slice(0, 10));
+  const used = Math.max(0, Math.round((today - Date.parse(start)) / 86_400_000) + 1);
+  const limit = statusDates.has("stem_opt_end") ? 150 : 90;
+  return {
+    id: "0193b0a0-0000-7000-8000-0000000000e9",
+    opt_start: start,
+    days_used: used,
+    limit,
+    days_left: Math.max(0, limit - used),
+    from_sevis: false,
+    sevis_days: null,
+    sevis_as_of: null,
+    warning:
+      used >= limit - 30 ? `Day ${used} of ${limit} without a job. Talk to your DSO now.` : null,
+    note: "Your estimate, counted from the contracts in Money. Your DSO's SEVIS count is official: type it here and it wins.",
+    source: "CareerOS book idea/people.md",
+    needs_confirm: false,
+    confirmed_at: new Date().toISOString(),
+    version: 1,
+  };
+}
+const STATUS_LABELS: Record<string, string> = {
+  ead_end: "EAD ends",
+  opt_end: "OPT ends",
+  stem_opt_end: "STEM OPT ends",
+};
+function statusClock({ kind, ends_on }: { kind: string; ends_on: string }) {
+  const today = Date.parse(new Date().toISOString().slice(0, 10));
+  const days = Math.round((Date.parse(ends_on) - today) / 86_400_000);
+  const ead = kind === "ead_end";
+  return {
+    id: `0193b0a0-0000-7000-8000-${kind === "ead_end" ? "0000000000e1" : kind === "opt_end" ? "0000000000e2" : "0000000000e3"}`,
+    kind,
+    label: STATUS_LABELS[kind] ?? kind,
+    ends_on,
+    days_left: days,
+    act:
+      ead && days >= 0 && days <= 180
+        ? "You can file to renew now. For most renewals filed on or after 30 Oct 2025 there is no automatic extension (TPS and a STEM OPT extension differ), so file early."
+        : null,
+    source: ead
+      ? "Federal Register 2025-19702 (30 Oct 2025) and 2026-20955 (14 Oct 2026)"
+      : "Your school's DSO",
+    needs_confirm: false,
+    confirmed_at: new Date().toISOString(),
+    version: 1,
+  };
+}
+const receipts = new Map<string, { id: string }[]>();
+const receiptsOf = (applicationId: string) => receipts.get(applicationId) ?? [];
+
+let channelPlan: Record<string, number> | null = null;
+type DemoEvidence = { id: string; verified: boolean; version: number } & Record<string, unknown>;
+let evidence: DemoEvidence[] = [];
+let caseStudies: { id: string }[] = [];
+let cardShares: ({ id: string; withdrawn_at: string | null } & Record<string, unknown>)[] = [];
+let searchExcludes: { id: string; kind: string; value: string; created_at: string }[] = [];
+let events: ({ id: string; on: unknown } & Record<string, unknown>)[] = [];
+type DemoBrief = { id: string; skill: string; status: string; version: number } & Record<
+  string,
+  unknown
+>;
+let briefs: DemoBrief[] = [];
+function evidenceItem(over: Record<string, unknown>): DemoEvidence {
+  const now = new Date().toISOString();
+  return {
+    id: crypto.randomUUID(),
+    origin: "typed",
+    from_interview: false,
+    verified: true,
+    source_line: null,
+    version: 1,
+    created_at: now,
+    updated_at: now,
+    situation: null,
+    action: null,
+    built: null,
+    tools: [],
+    result: null,
+    metrics: [],
+    collaboration: null,
+    challenge: null,
+    resolution: null,
+    skills: [],
+    where: null,
+    ...over,
+  };
+}
 let profiles: ProfileOut[] = [];
+// AI use: a little used, AI on; Pause lives only in this page's memory.
+const usage: UsageOut = {
+  ai_paused: false,
+  items: [
+    { feature: "tailor", period: "day", used: 1, limit: 5, resets_at: "2026-12-10T00:00:00Z" },
+    { feature: "tailor", period: "month", used: 12, limit: 100, resets_at: "2027-01-01T00:00:00Z" },
+  ],
+};
 const jobOfApplication = (id: string) => [...saved.values()].find((a) => a.id === id)?.job;
 const rounds = roundsApi(jobOfApplication);
 const people = peopleApi(jobOfApplication);
@@ -199,6 +314,7 @@ function withApplication(job: JobDetail): JobDetail {
     my_application: application ? { id: application.id, stage: application.stage } : null,
     watching: watches.watching(job),
     skills: withMySkills(job.skills),
+    passed: passes.get(job.id) ?? null,
   };
 }
 
@@ -240,6 +356,7 @@ export const worker = setupWorker(
     return new HttpResponse(null, { status: 204 });
   }),
   http.get("/api/v1/health", () => HttpResponse.json<Health>({ status: "ok", version: "mock" })),
+  http.get("/api/v1/auth/options", () => HttpResponse.json({ google: GOOGLE_ON })),
   http.get("/api/v1/me", () =>
     signedIn
       ? HttpResponse.json<MeOut>(me())
@@ -250,14 +367,19 @@ export const worker = setupWorker(
     timezone = ((await request.json()) as MeUpdateIn).timezone;
     return HttpResponse.json<MeOut>(me());
   }),
+  // No live stream in the mocks (204 closes it): the screens poll for their answers, as they do
+  // whenever the real stream is down.
+  http.get("/api/v1/live", () => new HttpResponse(null, { status: 204 })),
   // shortcut: only the text and tax-term filters work here; the real API does the rest.
   http.get("/api/v1/jobs/search", ({ request }) => {
     const params = new URL(request.url).searchParams;
     const q = params.get("q")?.toLowerCase() ?? "";
     const terms = params.getAll("tax_terms");
     const onlyWatched = params.get("watched") === "true";
+    const withPassed = params.get("include_passed") === "true";
     const found = JOBS.map(withApplication).filter(
       (job) =>
+        (withPassed || !passes.has(job.id)) &&
         job.title.toLowerCase().includes(q) &&
         (terms.length === 0 || terms.some((t) => job.tax_terms.value?.some((v) => v === t))) &&
         (!onlyWatched || (job.watching ?? []).length > 0),
@@ -300,6 +422,25 @@ export const worker = setupWorker(
       ? new HttpResponse(null, { status: 204 })
       : HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 }),
   ),
+  // Last looked on 8 Dec: the jobs first seen later count as new.
+  http.post("/api/v1/jobs/visit", () =>
+    HttpResponse.json({ since: "2026-12-08T09:05:00Z", count: 1 }),
+  ),
+  http.get("/api/v1/jobs/passed", () => {
+    const items = JOBS.filter((job) => passes.has(job.id)).map(withApplication);
+    return HttpResponse.json<PassedJobsOut>({ items: items.map(toCard), next_cursor: null });
+  }),
+  http.post("/api/v1/jobs/:jobId/pass", async ({ request, params }) => {
+    const { reason = null, note = null } = (await request.json()) as PassIn;
+    passes.set(String(params.jobId), { reason, note, at: new Date().toISOString() });
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.delete("/api/v1/jobs/:jobId/pass", ({ params }) => {
+    passes.delete(String(params.jobId));
+    return new HttpResponse(null, { status: 204 });
+  }),
+  // shortcut: every job shows the same fictional data-job rubric.
+  http.get("/api/v1/jobs/:jobId/rubric", () => HttpResponse.json(JOB_RUBRIC)),
   http.get("/api/v1/jobs/:jobId", ({ params }) => {
     const job = JOBS.find((j) => j.id === params.jobId);
     return job
@@ -365,6 +506,7 @@ export const worker = setupWorker(
       ? new HttpResponse(null, { status: 204 })
       : HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 }),
   ),
+  ...importHandlers,
   http.get("/api/v1/applications/:id", ({ params }) => {
     const current = [...saved.values()].find((a) => a.id === params.id);
     return current
@@ -457,7 +599,7 @@ export const worker = setupWorker(
     return HttpResponse.json(
       makeToday({
         new_matches: JOBS.map(withApplication)
-          .filter((job) => job.fit?.label === "excellent" && !job.my_application)
+          .filter((job) => job.fit?.label === "excellent" && !job.my_application && !job.passed)
           .slice(0, 5),
         interviews_soon: soon.flatMap((r) => {
           const job = [...saved.values()].find((a) => a.id === r.application_id)?.job;
@@ -468,11 +610,621 @@ export const worker = setupWorker(
   }),
   http.get("/api/v1/plan", () => HttpResponse.json(plan.get())),
   http.put("/api/v1/plan", async ({ request }) =>
-    HttpResponse.json(plan.put((await request.json()) as PlanIn)),
+    HttpResponse.json(plan.put((await request.json()) as WeeklyPlanIn)),
   ),
   http.post("/api/v1/plan/findable", async ({ request }) =>
     HttpResponse.json(plan.findable((await request.json()) as FindableIn)),
   ),
+  // Work permit dates: kept in this page only; days left counted like the API, in UTC.
+  http.get("/api/v1/me/status", () =>
+    HttpResponse.json({
+      clocks: [...statusDates.values()].map(statusClock),
+      unemployment: optStart ? optCounter(optStart) : null,
+      checked: "2026-12-09",
+      rules_may_have_changed: false,
+      note: "General information, not legal advice. Your school's DSO or an immigration lawyer decides your case.",
+    }),
+  ),
+  http.put("/api/v1/me/status/unemployment", async ({ request }) => {
+    const body = (await request.json()) as { opt_start: string; consent: boolean };
+    optStart = body.opt_start;
+    return HttpResponse.json(optCounter(body.opt_start));
+  }),
+  http.put("/api/v1/me/status/:kind", async ({ request, params }) => {
+    const body = (await request.json()) as { ends_on: string; consent: boolean };
+    if (!body.consent) {
+      return HttpResponse.json(
+        { error: { code: "consent_required", message: "", details: { field: "consent" } } },
+        { status: 422 },
+      );
+    }
+    statusDates.set(String(params.kind), { kind: String(params.kind), ends_on: body.ends_on });
+    return HttpResponse.json(statusClock({ kind: String(params.kind), ends_on: body.ends_on }));
+  }),
+  http.delete("/api/v1/me/status/:kind", ({ params }) => {
+    statusDates.delete(String(params.kind));
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.delete("/api/v1/me/status", () => {
+    statusDates.clear();
+    optStart = null;
+    return new HttpResponse(null, { status: 204 });
+  }),
+  // Fixed demo numbers; the API scores the week's jobs with a looser copy of the preferences.
+  http.get("/api/v1/insights/what-if", () =>
+    HttpResponse.json({
+      days: 7,
+      matches: 3,
+      changes: [
+        {
+          key: "any_tax_term",
+          text: "If any tax term were fine",
+          more: 2,
+          examples: ["Data Engineer (W2)", "Analytics Engineer"],
+        },
+        { key: "lower_pay", text: "If your lowest pay were 10% lower", more: 0, examples: [] },
+      ],
+    }),
+  ),
+  // Proof per application: kept in this page only.
+  http.get("/api/v1/applications/:id/receipts", ({ params }) =>
+    HttpResponse.json({ items: receiptsOf(String(params.id)) }),
+  ),
+  http.post("/api/v1/applications/:id/receipts/:what", ({ params }) => {
+    const what = String(params.what);
+    const kind = what === "posting" ? "posting" : what === "text" ? "confirmation_text" : "file";
+    const now = new Date().toISOString();
+    const receipt = {
+      id: crypto.randomUUID(),
+      kind,
+      content_type:
+        kind === "posting" ? "application/json" : kind === "file" ? "image/png" : "text/plain",
+      size_bytes: 1,
+      automatic: false,
+      happened_at: now,
+      created_at: now,
+    };
+    receipts.set(String(params.id), [receipt, ...receiptsOf(String(params.id))]);
+    return HttpResponse.json(receipt, { status: 201 });
+  }),
+  http.delete("/api/v1/applications/:id/receipts/:receiptId", ({ params }) => {
+    receipts.set(
+      String(params.id),
+      receiptsOf(String(params.id)).filter((r) => r.id !== params.receiptId),
+    );
+    return new HttpResponse(null, { status: 204 });
+  }),
+  // LinkedIn check: a fixed demo answer; the real API compares with the newest resume.
+  http.post("/api/v1/linkedin-check", () =>
+    HttpResponse.json({
+      mismatches: ["LinkedIn lists Example Health; your resume does not name it."],
+      linkedin_roles: 2,
+      resume_roles: 2,
+      note: "Rules only, no AI: dated job lines are compared by employer. Nothing you paste is stored. Advice only: change your resume or LinkedIn yourself.",
+    }),
+  ),
+  // Signal outcomes: fixed demo numbers.
+  http.get("/api/v1/insights/signals", ({ request }) =>
+    HttpResponse.json({
+      days: Number(new URL(request.url).searchParams.get("days") ?? 90),
+      applications: 9,
+      signals: [
+        {
+          signal: "fit",
+          title: "Fit",
+          groups: [
+            {
+              value: "excellent",
+              label: "Excellent fit",
+              sent: 5,
+              reply: {
+                numerator: 3,
+                denominator: 5,
+                rate: null,
+                wilson_low: null,
+                wilson_high: null,
+                enough_data: false,
+                maturity: "still_open",
+                text: "3 of 5",
+              },
+              interview: {
+                numerator: 2,
+                denominator: 5,
+                rate: null,
+                wilson_low: null,
+                wilson_high: null,
+                enough_data: false,
+                maturity: "still_open",
+                text: "2 of 5",
+              },
+              offer: {
+                numerator: 0,
+                denominator: 5,
+                rate: null,
+                wilson_low: null,
+                wilson_high: null,
+                enough_data: false,
+                maturity: "still_open",
+                text: "0 of 5",
+              },
+            },
+            {
+              value: "fair",
+              label: "Fair fit",
+              sent: 4,
+              reply: {
+                numerator: 1,
+                denominator: 4,
+                rate: null,
+                wilson_low: null,
+                wilson_high: null,
+                enough_data: false,
+                maturity: "still_open",
+                text: "1 of 4",
+              },
+              interview: {
+                numerator: 0,
+                denominator: 4,
+                rate: null,
+                wilson_low: null,
+                wilson_high: null,
+                enough_data: false,
+                maturity: "still_open",
+                text: "0 of 4",
+              },
+              offer: {
+                numerator: 0,
+                denominator: 4,
+                rate: null,
+                wilson_low: null,
+                wilson_high: null,
+                enough_data: false,
+                maturity: "still_open",
+                text: "0 of 4",
+              },
+            },
+          ],
+        },
+        { signal: "sponsorship", title: "Sponsorship in the posting", groups: [] },
+        { signal: "poster", title: "Who posted it", groups: [] },
+      ],
+      note: "Fit is scored with your profile as it is now, not as it was when you applied.",
+    }),
+  ),
+  // Channel shares: fixed demo answers; approving keeps the split in this page only.
+  http.get("/api/v1/insights/channels", () =>
+    HttpResponse.json({
+      window_days: 56,
+      rows: ["direct_employer", "staffing_vendor", "vendor_mail", "referral", "other"].map(
+        (channel) => ({
+          channel,
+          label:
+            channel === "direct_employer"
+              ? "Direct employer"
+              : channel === "staffing_vendor"
+                ? "Staffing vendor"
+                : channel === "vendor_mail"
+                  ? "Vendor email"
+                  : channel === "referral"
+                    ? "Referral"
+                    : "Other",
+          applications: channel === "direct_employer" ? 10 : channel === "staffing_vendor" ? 10 : 0,
+          answers: 0,
+          rate: {
+            numerator: 0,
+            denominator: 0,
+            rate: null,
+            wilson_low: null,
+            wilson_high: null,
+            enough_data: false,
+            maturity: "still_open",
+            text: "0 of 0",
+          },
+        }),
+      ),
+      plan: {
+        shares: channelPlan ?? {
+          direct_employer: 40,
+          staffing_vendor: 25,
+          vendor_mail: 15,
+          referral: 15,
+          other: 5,
+        },
+        approved_at: channelPlan ? new Date().toISOString() : null,
+      },
+      suggestion: channelPlan
+        ? null
+        : {
+            ...{
+              direct_employer: 40,
+              staffing_vendor: 25,
+              vendor_mail: 15,
+              referral: 15,
+              other: 5,
+            },
+            direct_employer: 14,
+            staffing_vendor: 51,
+          },
+      why: [
+        "Direct employer: 1 answer from 10 applications",
+        "Staffing vendor: 6 answers from 10 applications",
+      ],
+      history: channelPlan ? [{ shares: channelPlan, approved_at: new Date().toISOString() }] : [],
+    }),
+  ),
+  // Submit card shares: kept in this page only, newest first; no check-in is due in the demo.
+  http.get("/api/v1/me/bench-card/shares", () =>
+    HttpResponse.json({ items: cardShares, still_looking_needed: false }),
+  ),
+  http.post("/api/v1/me/bench-card/shares", async ({ request }) => {
+    const body = (await request.json()) as Record<string, unknown>;
+    const made = {
+      id: crypto.randomUUID(),
+      ...body,
+      shared_at: new Date().toISOString(),
+      withdrawn_at: null,
+    };
+    cardShares = [made, ...cardShares];
+    return HttpResponse.json(made, { status: 201 });
+  }),
+  http.post("/api/v1/me/bench-card/shares/:id/withdraw", ({ params }) => {
+    cardShares = cardShares.map((s) =>
+      s.id === params.id ? { ...s, withdrawn_at: new Date().toISOString() } : s,
+    );
+    return HttpResponse.json(cardShares.find((s) => s.id === params.id));
+  }),
+  // Submit card: built from the demo profile, like the API (no work status, no private numbers).
+  http.get("/api/v1/me/bench-card", () => {
+    const name = [contact.first_name, contact.last_name].filter(Boolean).join(" ") || null;
+    const place = [contact.city, contact.state].filter(Boolean).join(", ") || null;
+    return HttpResponse.json({
+      name,
+      title: contact.current_title ?? preferences?.titles?.[0] ?? null,
+      years_experience: contact.years_experience ?? null,
+      work_status: null,
+      available_from: null,
+      notice: null,
+      location: place,
+      workplace: preferences?.workplace === "remote_only" ? "Remote only" : null,
+      relocate: null,
+      skills: (preferences?.skills ?? [])
+        .slice(0, 8)
+        .map((skill) => ({ skill, level: "mentioned" })),
+      highlights: [],
+      links: contact.linkedin_url ? [{ label: "LinkedIn", url: contact.linkedin_url }] : [],
+      missing: [
+        ...(name ? [] : ["your name"]),
+        "your start date (answer bank)",
+        "a confirmed story for a skill (Evidence)",
+      ],
+    });
+  }),
+  // Interview prep: a fixed demo plan that adds up to the time chosen; the API fills it from records.
+  http.get("/api/v1/rounds/:id/prep", ({ request }) => {
+    const minutes = Number(new URL(request.url).searchParams.get("minutes"));
+    return HttpResponse.json({
+      minutes,
+      hidden: false,
+      steps: [
+        {
+          minutes: minutes - 5,
+          step: "Go through the likely questions",
+          detail: "Note one real example from your own work for each.",
+        },
+        { minutes: 5, step: "Logistics", detail: "Check the time, the time zone and the link." },
+      ],
+      ask_them: ["What would I work on in the first month?"],
+      skills: [
+        { skill: "Spark", level: "proven" },
+        { skill: "Airflow", level: "mentioned" },
+      ],
+      stories: [],
+      say_for: minutes <= 10 ? "short" : minutes <= 30 ? "medium" : "long",
+      notes: [],
+    });
+  }),
+  // Counts before a delete: the demo counts its stories only.
+  http.get("/api/v1/me/data-counts", () =>
+    HttpResponse.json({
+      items: evidence.length
+        ? [
+            {
+              key: "evidence",
+              label: evidence.length === 1 ? "story" : "stories",
+              count: evidence.length,
+            },
+          ]
+        : [],
+    }),
+  ),
+  // Search exclude list: kept in this page only. (The demo search does not apply it.)
+  http.get("/api/v1/search-excludes", () => HttpResponse.json({ items: searchExcludes })),
+  http.post("/api/v1/search-excludes", async ({ request }) => {
+    const body = (await request.json()) as { kind: string; value: string };
+    const made = { id: crypto.randomUUID(), ...body, created_at: new Date().toISOString() };
+    searchExcludes = [...searchExcludes, made];
+    return HttpResponse.json(made, { status: 201 });
+  }),
+  http.delete("/api/v1/search-excludes/:id", ({ params }) => {
+    searchExcludes = searchExcludes.filter((e) => e.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  // Events radar: the events added in this page, plus one found in a demo job post.
+  http.get("/api/v1/events", () =>
+    HttpResponse.json({
+      items: [
+        ...events,
+        {
+          id: null,
+          title: "Hiring event: Senior Data Engineer",
+          on: "2027-03-02",
+          place: null,
+          online: true,
+          url: null,
+          source: "job",
+          source_text: "Job post: Senior Data Engineer",
+          mail_id: null,
+          job_id: null,
+        },
+      ],
+    }),
+  ),
+  http.post("/api/v1/events", async ({ request }) => {
+    const body = (await request.json()) as { on: string } & Record<string, unknown>;
+    const made = {
+      id: crypto.randomUUID(),
+      place: null,
+      online: false,
+      url: null,
+      ...body,
+      source: "typed",
+      source_text: "You added it",
+      mail_id: null,
+      job_id: null,
+    };
+    events = [...events, made].sort((a, b) => String(a.on).localeCompare(String(b.on)));
+    return HttpResponse.json(made, { status: 201 });
+  }),
+  http.delete("/api/v1/events/:id", ({ params }) => {
+    events = events.filter((e) => e.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  // Counter-offer draft: a fixed demo draft; the API builds it from the person's numbers.
+  http.get("/api/v1/offers/:id/counter-draft", ({ request }) => {
+    const ask = new URL(request.url).searchParams.get("ask") ?? "100";
+    return HttpResponse.json({
+      ask,
+      tax_term: "c2c",
+      period: "hour",
+      floor: "90.00",
+      floor_worked_out: false,
+      reasons: ["Built nightly pipelines in Spark for 40 teams."],
+      text: `Hello,\n\nThank you for the offer. I am glad to move forward.\n\nFor this role I am asking for $${ask}/hr C2C.\n\nHere is what I bring:\n- Built nightly pipelines in Spark for 40 teams.\n\nCan we agree on $${ask}/hr C2C?\n\nThank you,`,
+      walk_away: "Private: your lowest is $90/hr C2C. Keep this number to yourself.",
+    });
+  }),
+  http.get("/api/v1/career-paths", () =>
+    HttpResponse.json({
+      paths: [
+        { path: "Data", stories: 2, jobs: 5 },
+        { path: "Backend", stories: 1, jobs: 3 },
+        { path: "Applied AI", stories: 0, jobs: 1 },
+      ],
+      best: "Data",
+      sources: [
+        { name: "O*NET OnLine: occupation details", url: "https://www.onetonline.org/" },
+        { name: "BLS Occupational Outlook Handbook", url: "https://www.bls.gov/ooh/" },
+      ],
+    }),
+  ),
+  http.get("/api/v1/bridge-work", () =>
+    HttpResponse.json({
+      items: [
+        {
+          job: toCard(CONTRACT_JOB),
+          why: "Contract, C2C, remote. Your work status (Green card) fits this job's terms: C2C.",
+        },
+      ],
+      work_status_set: true,
+      note: "Based on the work status you gave and the posting's own words. General information, not legal advice: check with your DSO or an immigration attorney.",
+    }),
+  ),
+  http.post("/api/v1/insights/channels/plan", async ({ request }) => {
+    channelPlan = ((await request.json()) as { shares: Record<string, number> }).shares;
+    return HttpResponse.json(
+      { shares: channelPlan, approved_at: new Date().toISOString() },
+      { status: 201 },
+    );
+  }),
+  // LinkedIn check: a fixed demo answer; the real API compares with the newest resume.
+  http.post("/api/v1/linkedin-check", () =>
+    HttpResponse.json({
+      mismatches: ["LinkedIn lists Example Health; your resume does not name it."],
+      linkedin_roles: 2,
+      resume_roles: 2,
+      note: "Rules only, no AI: dated job lines are compared by employer. Nothing you paste is stored. Advice only: change your resume or LinkedIn yourself.",
+    }),
+  ),
+  // Case studies: kept in this page only; filled from the stories like the API.
+  http.get("/api/v1/case-studies", () => HttpResponse.json({ items: caseStudies })),
+  http.post("/api/v1/case-studies", async ({ request }) => {
+    const body = (await request.json()) as { title: string; evidence_ids: string[] };
+    const used = evidence.filter((e) => body.evidence_ids.includes(e.id));
+    const now = new Date().toISOString();
+    const study = {
+      id: crypto.randomUUID(),
+      title: body.title,
+      problem: used.map((e) => e.situation).find(Boolean) ?? null,
+      approach: null,
+      built:
+        used
+          .map((e) => e.action ?? e.built)
+          .filter(Boolean)
+          .join("\n") || null,
+      result:
+        used
+          .map((e) => e.result)
+          .filter(Boolean)
+          .join("\n") || null,
+      learned: null,
+      skills: [],
+      url: null,
+      evidence_ids: body.evidence_ids,
+      version: 1,
+      created_at: now,
+      updated_at: now,
+    };
+    caseStudies.push(study);
+    return HttpResponse.json(study, { status: 201 });
+  }),
+  http.delete("/api/v1/case-studies/:id", ({ params }) => {
+    caseStudies = caseStudies.filter((c) => c.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  // Evidence bank: kept in this page only.
+  http.get("/api/v1/evidence", () =>
+    HttpResponse.json({
+      items: evidence,
+      proof: evidence.some((e) => e.verified)
+        ? [{ skill: "Spark", level: "proven" }]
+        : [{ skill: "Spark", level: "mentioned" }],
+      drafts: evidence.filter((e) => !e.verified).length,
+    }),
+  ),
+  http.post("/api/v1/evidence", async ({ request }) => {
+    const body = (await request.json()) as Record<string, unknown>;
+    const made = evidenceItem({ ...body, origin: "typed", verified: true });
+    evidence.push(made);
+    return HttpResponse.json(made, { status: 201 });
+  }),
+  http.post("/api/v1/evidence/import-resume", () => {
+    evidence.push(
+      evidenceItem({
+        origin: "resume",
+        verified: false,
+        source_line: 4,
+        action: "Built nightly pipelines in Spark for 40 teams.",
+        where: "Example Bank",
+      }),
+    );
+    return HttpResponse.json({
+      made: 1,
+      message: "1 draft made. Check them: none count until you confirm.",
+    });
+  }),
+  http.get("/api/v1/evidence/interview", () =>
+    HttpResponse.json({
+      skills: evidence.some((e) => (e.skills as string[] | undefined)?.includes("Kafka"))
+        ? []
+        : [{ skill: "Kafka", jobs: 3, level: "mentioned" }],
+      questions: [
+        { key: "built", text: "What did you build or change with {skill}?", required: true },
+        { key: "tools_how", text: "Which tools did you use, and how?", required: true },
+        {
+          key: "result",
+          text: "What changed after? Give a number only if you know it.",
+          required: true,
+        },
+        { key: "collaboration", text: "Who did you work with?", required: false },
+        { key: "challenge", text: "What was hard, and how did you solve it?", required: false },
+      ],
+    }),
+  ),
+  http.post("/api/v1/evidence/interview", async ({ request }) => {
+    const body = (await request.json()) as Record<string, string>;
+    const made = evidenceItem({
+      origin: "typed",
+      from_interview: true,
+      verified: false,
+      built: body.built,
+      tools: [{ tool: body.skill, how_used: body.tools_how }],
+      result: body.result,
+      skills: [body.skill],
+    });
+    evidence.push(made);
+    return HttpResponse.json(made, { status: 201 });
+  }),
+  // Project briefs: kept in this page only; one fixed template, like the API's data family.
+  http.get("/api/v1/projects/briefs", () => HttpResponse.json({ items: briefs })),
+  http.post("/api/v1/projects/briefs", async ({ request }) => {
+    const { skill } = (await request.json()) as { skill: string };
+    const now = new Date().toISOString();
+    const made: DemoBrief = {
+      id: crypto.randomUUID(),
+      skill,
+      status: "planned",
+      goal: `Build a small data pipeline with ${skill} that loads a public data set and answers one question.`,
+      steps: [
+        "Pick a free public data set and write down the one question it should answer.",
+        `Load the raw files with ${skill}, keeping the raw copy unchanged.`,
+        "Write a short README: how to run it and one number it produced.",
+      ],
+      show: "A public repository with the pipeline and the README.",
+      hours: 12,
+      evidence_id: null,
+      version: 1,
+      created_at: now,
+      updated_at: now,
+    };
+    briefs = [made, ...briefs];
+    return HttpResponse.json(made, { status: 201 });
+  }),
+  http.patch("/api/v1/projects/briefs/:id", async ({ request, params }) => {
+    const body = (await request.json()) as { status: string };
+    briefs = briefs.map((b) =>
+      b.id === params.id ? { ...b, status: body.status, version: b.version + 1 } : b,
+    );
+    return HttpResponse.json(briefs.find((b) => b.id === params.id));
+  }),
+  http.delete("/api/v1/projects/briefs/:id", ({ params }) => {
+    briefs = briefs.filter((b) => b.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post("/api/v1/projects/briefs/:id/done", async ({ request, params }) => {
+    const body = (await request.json()) as Record<string, string>;
+    const brief = briefs.find((b) => b.id === params.id);
+    if (!brief) return new HttpResponse(null, { status: 404 });
+    const story = evidenceItem({
+      verified: false,
+      from_interview: true,
+      built: body.built,
+      tools: [{ tool: brief.skill, how_used: body.tools_how }],
+      result: body.result,
+      skills: [brief.skill],
+    });
+    evidence.push(story);
+    briefs = briefs.map((b) =>
+      b.id === brief.id
+        ? { ...b, status: "done", evidence_id: story.id, version: b.version + 1 }
+        : b,
+    );
+    return HttpResponse.json(briefs.find((b) => b.id === brief.id));
+  }),
+  http.patch("/api/v1/evidence/:id", async ({ request, params }) => {
+    const body = (await request.json()) as Record<string, unknown>;
+    const at = evidence.findIndex((e) => e.id === params.id);
+    const current = evidence[at];
+    if (!current) return new HttpResponse(null, { status: 404 });
+    const next = { ...current, ...body, version: current.version + 1 };
+    evidence[at] = next;
+    return HttpResponse.json(next);
+  }),
+  http.delete("/api/v1/evidence/:id", ({ params }) => {
+    evidence = evidence.filter((e) => e.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  // Pasted job posts: a fixed demo answer; the API reads the post like vendor mail.
+  http.post("/api/v1/pasted-jobs", async ({ request }) => {
+    const body = (await request.json()) as { text: string };
+    const title = /Role:\s*(.+)/i.exec(body.text)?.[1]?.trim();
+    if (!title) {
+      return HttpResponse.json({ error: { code: "no_job_found", message: "" } }, { status: 422 });
+    }
+    return HttpResponse.json(
+      { job_id: "0193b0a0-0000-7000-8000-00000000a001", created: true, title },
+      { status: 201 },
+    );
+  }),
   http.get("/api/v1/insights", ({ request }) => {
     const days = new URL(request.url).searchParams.get("days");
     return HttpResponse.json(
@@ -519,6 +1271,28 @@ export const worker = setupWorker(
     contact = (await request.json()) as ContactDetails;
     return HttpResponse.json(contact);
   }),
+  // One resume, so a job's "Tailor my resume" can be tried here.
+  http.get("/api/v1/resumes", () => HttpResponse.json([makeResume()])),
+  http.get("/api/v1/resumes/warnings", () => HttpResponse.json([])),
+  http.get("/api/v1/resumes/:id/lines", () => HttpResponse.json({ lines: makeDocument().lines })),
+  // A fictional contractor entry read from the demo resume, waiting for the person to confirm.
+  http.get("/api/v1/resumes/:id/engagements", () =>
+    HttpResponse.json({
+      items: [
+        {
+          line: 4,
+          employer_of_record: null,
+          client: { value: "Client A Bank", line: 4 },
+          vendor: { value: "Vendor Y Staffing", line: 4 },
+          implementation_partner: null,
+          tax_type: null,
+          environment_tools: [{ value: "Python", line: 6 }],
+          confirmed: null,
+        },
+      ],
+    }),
+  ),
+  ...tailorApi().handlers,
   http.get("/api/v1/profiles/:id/answers", () =>
     HttpResponse.json({ items: [...answers.values()].sort((a, b) => a.key.localeCompare(b.key)) }),
   ),
@@ -550,6 +1324,11 @@ export const worker = setupWorker(
     return new HttpResponse(null, { status: 204 });
   }),
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
+  http.get("/api/v1/usage", () => HttpResponse.json(usage)),
+  http.patch("/api/v1/usage", async ({ request }) => {
+    usage.ai_paused = ((await request.json()) as { ai_paused: boolean }).ai_paused;
+    return HttpResponse.json(usage);
+  }),
   // Mocks cannot reach Google, so connecting Gmail is shown as not open to this person.
   http.get("/api/v1/mail/status", () =>
     HttpResponse.json({
@@ -562,10 +1341,12 @@ export const worker = setupWorker(
       last_sync_at: null,
       needs_reconnect: false,
       paused: false,
+      still_looking_due: false,
       last_run: null,
       skip_streak: 0,
       reading_broken: false,
       counts: { messages: 0, jobs: 0, by_category: [] },
+      unknown_share: null,
     }),
   ),
   http.get("/api/v1/sources/health", () => HttpResponse.json(boards)),
@@ -648,7 +1429,8 @@ export const worker = setupWorker(
   }),
   ...rounds.handlers,
   ...networkApi().handlers,
-  ...moneyApi().handlers,
+  // One contract to open, so its page can be checked without accepting an offer first.
+  ...moneyApi([], [makeContract()]).handlers,
   ...people.handlers,
   ...calls.handlers,
   ...referrals.handlers,

@@ -2,7 +2,10 @@ import { ApiError, useGetMailMessage } from "@careeros/api-client";
 import { Link } from "react-router";
 
 import { LoadError } from "../../lib/load-error";
+import { InterviewCard, asksForLink } from "./interview-card";
 import { MailWarnings } from "./mail-card";
+import { MailLink } from "./mail-link";
+import { ReplyDraft } from "./reply-draft";
 import { shownTime } from "./inbox-words";
 
 // Most mail is read again from Gmail when opened, so Gmail's answer decides what can be shown.
@@ -34,12 +37,15 @@ export function MailView({ mailId, closeHref }: { mailId: string; closeHref: str
           {shownTime(mail.data.received_at)}
         </p>
         <MailWarnings mail={mail.data} />
+        {!asksForLink(mail.data) && <MailLink mail={mail.data} />}
+        <InterviewCard mail={mail.data} />
         <pre
           aria-label="Mail text"
           className="overflow-auto whitespace-pre-wrap break-words font-sans"
         >
           {mail.data.body}
         </pre>
+        <ReplyDraft key={mail.data.id} mail={mail.data} />
       </>
     );
   }

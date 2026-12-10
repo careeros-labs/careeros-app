@@ -162,9 +162,13 @@ async def test_co_int_03_required_fields_cannot_be_cleared_and_results_need_a_pa
 ) -> None:
     marker = await seed(ingest_pool)
     past = datetime.now(UTC) - timedelta(hours=3)
+    # Relative to now, so "a round that has not started" stays true on any day the test runs.
+    soon = datetime.now(UTC) + timedelta(days=30)
     with signed_in_client("ravi@example.com") as client:
         app = applications(client, marker)[0]
-        future = add(client, app["id"])
+        future = add(
+            client, app["id"], starts_at=at(soon), ends_at=at(soon + timedelta(minutes=30))
+        )
         held = add(client, app["id"], starts_at=at(past), ends_at=at(past + timedelta(hours=1)))
         cleared = client.patch(
             f"/api/v1/rounds/{future['id']}", json={"starts_at": None}, headers={"If-Match": "1"}
@@ -174,7 +178,7 @@ async def test_co_int_03_required_fields_cannot_be_cleared_and_results_need_a_pa
         )
         moved_early = client.patch(
             f"/api/v1/rounds/{future['id']}",
-            json={"ends_at": "2027-03-16T09:59:00-05:00"},
+            json={"ends_at": at(soon - timedelta(minutes=1))},
             headers={"If-Match": "1"},
         )
         clash = client.patch(

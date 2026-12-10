@@ -3,6 +3,7 @@ import {
   VendorInKind,
   useCreateVendor,
   useGetVendor,
+  useGetVendorTrust,
   useListVendors,
   useUpdateVendor,
 } from "@careeros/api-client";
@@ -28,6 +29,14 @@ function Scorecard({ card }: { card: VendorOut["scorecard"] }) {
         rateText(card.min_rate_per_hour, card.max_rate_per_hour ?? undefined),
     ],
     ["End clients", card.end_clients.join(", ") || null],
+    // The API decides when there are enough for a percent (30); below that only "x of n".
+    [
+      "Answers",
+      card.submissions > 0
+        ? `${card.replies} of ${card.submissions} submission${card.submissions === 1 ? "" : "s"} answered` +
+          (card.reply_rate.enough_data ? ` · ${card.reply_rate.text}` : "")
+        : null,
+    ],
     [
       "First and last RTR",
       card.first_rtr_at &&
@@ -177,7 +186,7 @@ function VendorForm({ vendor, onDone }: { vendor?: VendorOut; onDone: () => void
         </p>
       )}
       <div className="flex gap-2 sm:col-span-2">
-        <PrimaryButton type="submit" disabled={saving}>
+        <PrimaryButton type="submit" busy={saving}>
           Save vendor
         </PrimaryButton>
         <SecondaryButton onClick={onDone}>Cancel</SecondaryButton>
@@ -228,6 +237,19 @@ const skeleton = (
   />
 );
 
+/** Signs for and against the vendor, from the person's own mail, jobs and RTRs: a warning only. */
+function TrustLine({ vendorId }: { vendorId: string }) {
+  const trust = useGetVendorTrust(vendorId);
+  if (trust.isError) return <p className="text-small text-muted">Trust could not be checked.</p>;
+  if (!trust.data) return null;
+  const risky = trust.data.level === "risky";
+  return (
+    <p className={risky ? "text-small font-medium text-warn" : "text-small text-muted"}>
+      {trust.data.summary}
+    </p>
+  );
+}
+
 function VendorPanel({ vendorId }: { vendorId: string }) {
   const vendor = useGetVendor(vendorId);
   const [editing, setEditing] = useState(false);
@@ -248,6 +270,7 @@ function VendorPanel({ vendorId }: { vendorId: string }) {
       </h2>
       {v.kind && <p className="text-small text-muted">{KIND_LABELS[v.kind]}</p>}
       <AvoidLine vendor={v} />
+      <TrustLine vendorId={v.id} />
       {v.notes && <p className="whitespace-pre-wrap">{v.notes}</p>}
       <Scorecard card={v.scorecard} />
       {editing ? (

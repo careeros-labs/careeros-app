@@ -69,6 +69,9 @@ class ChangeOut(BaseModel):
 class DocumentLine(BaseModel):
     n: int
     text: str
+    # A cover letter sentence: the resume lines it is based on (empty for a sentence about the
+    # job). Always empty on a tailored resume, whose proof is on each change.
+    proof: list[ProofOut]
 
 
 class DocumentOut(BaseModel):
@@ -79,6 +82,9 @@ class DocumentOut(BaseModel):
     status: Literal["draft", "approved", "sent"]
     version: int
     fact_check: Literal["passed", "failed"]  # every line traced to evidence, or not
+    # Proposed changes the fact check threw away (a claim the cited lines do not support).
+    # They are never shown; the count tells the person some were dropped.
+    refused_changes: int
     lines: list[DocumentLine]  # the text with accepted changes applied
     changes: list[ChangeOut]
     frozen: bool  # a sent copy never changes again
@@ -90,3 +96,55 @@ class DocumentOut(BaseModel):
 class ChangeUpdateIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     status: ChangeStatus  # "proposed" again is the undo
+
+
+PinnedFor = Literal["company", "end_client"]
+
+
+class VersionOut(BaseModel):
+    """An approved tailored resume: the copy that can be downloaded, sent and pinned."""
+
+    document_id: UUID
+    job_id: UUID
+    job_title: str
+    company: str | None
+    end_client: str | None  # when the posting names one ("End client: Example Bank")
+    status: Literal["approved", "sent"]
+    approved_at: datetime
+    pinned_for: list[PinnedFor]
+
+
+class VersionListOut(BaseModel):
+    items: list[VersionOut]
+    next_cursor: str | None
+
+
+class PinIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    on: PinnedFor  # pin it for this version's company, or for its end client
+
+
+class PinOut(BaseModel):
+    document_id: UUID
+    on: PinnedFor
+    name: str  # the company or end client as this job names it
+
+
+class UsageItem(BaseModel):
+    feature: Literal["tailor"]
+    period: Literal["day", "month"]  # today (UTC) or this calendar month (UTC)
+    used: int
+    limit: int
+    resets_at: datetime
+
+
+class UsageOut(BaseModel):
+    """Counts and dates only: never credits, money or tokens."""
+
+    ai_paused: bool
+    items: list[UsageItem]
+
+
+class AiPauseIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ai_paused: bool

@@ -19,7 +19,7 @@ import { useApplicationKeys } from "./application-keys";
 import { ApplicationsBoard, ApplicationsTable } from "./application-views";
 import { BulkBar } from "./bulk-bar";
 import { InterviewsTab } from "./interviews-tab";
-import { FollowUps } from "./follow-ups";
+import { FollowUps, SilenceIsNormal } from "./follow-ups";
 import { type ListSettings, readSettings } from "./list-settings";
 import { ListFilters } from "./list-filters";
 import { SavedViews } from "./saved-views";
@@ -151,6 +151,9 @@ export function ApplicationsPage() {
             Board
           </Chip>
         </fieldset>
+        <Link to="/applications/import" className="font-medium text-primary underline">
+          Import from a spreadsheet
+        </Link>
       </div>
       {!interviews && <ListFilters key={settings.tag} settings={settings} choose={choose} />}
       {!interviews && view === "table" && (
@@ -181,6 +184,11 @@ export function ApplicationsPage() {
         </p>
       )}
       {!interviews && tab === "active" && <FollowUps onMoved={showMoved} />}
+      {!interviews && items.some((a) => a.stage === "rejected" || a.stage === "ghosted") && (
+        <div className="mb-4">
+          <SilenceIsNormal />
+        </div>
+      )}
       {interviews ? (
         <InterviewsTab />
       ) : pages.isPending ? (
@@ -221,7 +229,7 @@ export function ApplicationsPage() {
       {!interviews && pages.hasNextPage && (
         <div className="mt-4">
           <SecondaryButton
-            disabled={pages.isFetchingNextPage}
+            busy={pages.isFetchingNextPage}
             onClick={() => void pages.fetchNextPage()}
           >
             Show more

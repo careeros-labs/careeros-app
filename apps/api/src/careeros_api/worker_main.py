@@ -1,14 +1,22 @@
 """Background processes.
 
-python -m careeros_api.worker_main worker      # boards, mail, digests, account exports, deletions
+python -m careeros_api.worker_main worker      # boards, mail, digests, account data, tailoring
 python -m careeros_api.worker_main scheduler   # queue all of that when due; one leader at a time
+python -m careeros_api.worker_main relay       # number new live events, wake the API; one leader
 python -m careeros_api.worker_main add-board https://jobs.lever.co/example --company "Example"
+python -m careeros_api.worker_main add-board https://careers.example.com --company X --careers-site
+python -m careeros_api.worker_main add-board https://careers.example.com/feed --company X --feed
+python -m careeros_api.worker_main add-board https://jobs.example.com --company X --bullhorn
 python -m careeros_api.worker_main add-boards infra/seed/boards.json   # a list of {company, url}
+python -m careeros_api.worker_main export-boards boards.json   # with reader, tier and status
 python -m careeros_api.worker_main read-now    # every board due now (after fact rules change)
 python -m careeros_api.worker_main re-enrich   # stored jobs get the current fact rules
 python -m careeros_api.worker_main encrypt-existing   # seal resumes/work status stored before
 python -m careeros_api.worker_main shred-key <user-id> --yes   # that person's sealed data: gone
 python -m careeros_api.worker_main legal-log-export --since 2027-02-01 --until 2027-02-02 [--json]
+python -m careeros_api.worker_main support-tickets   # questions waiting, no text
+python -m careeros_api.worker_main support-ticket <ticket-id>   # one question and its replies
+python -m careeros_api.worker_main support-reply <ticket-id> answer.txt [--solved]   # by email too
 """
 
 import argparse
@@ -16,9 +24,13 @@ import asyncio
 import csv
 import json
 import logging
+import re
 import sys
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from time import monotonic
 from uuid import UUID
 
 import httpx2
@@ -27,19 +39,30 @@ import psycopg
 from careeros_api.account import tasks as account_tasks
 from careeros_api.jobs import re_enrich
 from careeros_api.jobs.saved import alerts
+from careeros_api.live import repo as live_events
 from careeros_api.mail import pages as alert_pages
 from careeros_api.mail import sync as mail_sync
 from careeros_api.platform import clock, crypto, legal_log
 from careeros_api.platform.db import make_pool, scoped_tx
-from careeros_api.platform.mail import mailer_for
+from careeros_api.platform.mail import Email, Mailer, mailer_for
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.runner import new_worker_id, work
 from careeros_api.profile.service import encrypt_existing
 from careeros_api.settings import get_settings
+from careeros_api.signals import reading as award_reading
 from careeros_api.sources import service
+from careeros_api.support_tickets import team as support
+from careeros_api.tailor import service as tailoring
+from careeros_api.tailor.ai import AnthropicModel
 
 SCHEDULER_EVERY = timedelta(seconds=10)
 LEADER_LEASE = timedelta(seconds=30)
+# Live events reach open pages within about this long after their transaction commits.
+RELAY_EVERY = timedelta(milliseconds=250)
+FORGET_EVERY = timedelta(hours=1)
+# A person's text printed to a founder's terminal: escape codes, carriage returns and C1 controls
+# could rewrite what the screen shows. Only tab and line feed stay.
+_TERMINAL_UNSAFE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +89,14 @@ async def run_worker() -> None:
             re_enrich.TASK_KIND: re_enrich.make_handler(ingest_pool, queue_pool),
             mail_sync.TASK_KIND: sync_mail,
             alert_pages.TASK_KIND: alert_pages.make_read_alert_pages(app_pool),
+            award_reading.TASK_KIND: award_reading.make_read_awards(ingest_pool),
         }
+        if settings.anthropic_api_key is not None:
+            model = AnthropicModel(settings.anthropic_api_key.get_secret_value())
+            kek = crypto.load_kek(settings)
+            handlers[tailoring.TASK_KIND] = tailoring.make_run_tailoring(
+                app_pool, kek, model, settings
+            )
         try:
             await work(queue_pool, handlers)
         finally:
@@ -94,6 +124,7 @@ async def run_scheduler() -> None:
                     leading = await queue.lead(conn, "scheduler", me, LEADER_LEASE) is not None
                 if leading:
                     await service.enqueue_due_boards(ingest_pool, queue_pool)
+                    await award_reading.enqueue_due(ingest_pool, queue_pool)
                     await alerts.enqueue_due_digests(app_pool, queue_pool)
                     await account_tasks.enqueue_due(queue_pool)
                     await mail_sync.forget_old(queue_pool)
@@ -110,10 +141,49 @@ async def run_scheduler() -> None:
             await asyncio.sleep(SCHEDULER_EVERY.total_seconds())
 
 
-async def run_add_board(url: str, company: str, tier: str) -> None:
+async def run_relay() -> None:
+    """Whoever holds the relay lease numbers committed live events every 250 ms (one NOTIFY per
+    batch wakes the API processes) and forgets week-old ones every hour."""
+    settings = get_settings()
+    me = new_worker_id()
+    async with (
+        make_pool(settings.queue_database_url, max_size=1) as queue_pool,
+        make_pool(settings.relay_database_url, max_size=1) as relay_pool,
+    ):
+        leading, renew_at, forget_at = False, 0.0, 0.0
+        while True:
+            try:
+                if monotonic() >= renew_at:
+                    async with queue_pool.connection() as conn:
+                        leading = await queue.lead(conn, "live_relay", me, LEADER_LEASE) is not None
+                    renew_at = monotonic() + SCHEDULER_EVERY.total_seconds()
+                if leading:
+                    async with relay_pool.connection() as conn:
+                        await live_events.number_new(conn)
+                        if monotonic() >= forget_at:
+                            await live_events.forget_old(conn)
+                            forget_at = monotonic() + FORGET_EVERY.total_seconds()
+            except (psycopg.Error, OSError) as exc:  # e.g. the database restarts; keep going
+                leading, renew_at = False, 0.0
+                logger.warning("relay.loop_error", extra={"error": type(exc).__name__})
+            await asyncio.sleep(RELAY_EVERY.total_seconds())
+
+
+async def run_add_board(url: str, company: str, tier: str, reader: str | None = None) -> None:
     async with make_pool(get_settings().ingest_database_url, max_size=1) as pool:
-        board_id = await service.add_board(pool, url, company, tier)
+        board_id = await service.add_board(pool, url, company, tier, reader)
     sys.stdout.write(f"Board added: {board_id}\n")
+
+
+async def run_export_boards(path: str | None) -> None:
+    async with make_pool(get_settings().ingest_database_url, max_size=1) as pool:
+        pack = await service.export_boards(pool)
+    text = json.dumps(pack, indent=2) + "\n"
+    if path:
+        Path(path).write_text(text)
+        sys.stdout.write(f"Boards written: {len(pack)}\n")
+    else:
+        sys.stdout.write(text)
 
 
 async def run_add_boards(path: str, tier: str) -> None:
@@ -161,12 +231,8 @@ async def run_shred_key(user_id: UUID) -> None:
 async def run_legal_log_export(since: datetime, until: datetime, as_json: bool) -> None:
     """For an investigation or a regulator: who did what, when, from where, as CSV or JSON. Logs
     in as the migrator and acts as the owner, the only role allowed to read the legal log."""
-    settings = get_settings()
-    key = legal_log.load_key(settings)
-    async with await psycopg.AsyncConnection.connect(
-        settings.migrate_database_url, autocommit=True
-    ) as conn:
-        await conn.execute("SET ROLE careeros_owner")
+    key = legal_log.load_key(get_settings())
+    async with _as_owner() as conn:
         rows = await legal_log.export(conn, key, since, until)
     if as_json:
         sys.stdout.write(json.dumps(rows, default=str, indent=1) + "\n")
@@ -174,6 +240,62 @@ async def run_legal_log_export(since: datetime, until: datetime, as_json: bool) 
     writer = csv.DictWriter(sys.stdout, fieldnames=legal_log.EXPORT_COLUMNS, lineterminator="\n")
     writer.writeheader()
     writer.writerows(rows)
+
+
+@asynccontextmanager
+async def _as_owner() -> AsyncIterator[psycopg.AsyncConnection]:
+    """The founders' commands: the migrator login, acting as the owner, in one transaction."""
+    async with await psycopg.AsyncConnection.connect(
+        get_settings().migrate_database_url, options="-c TimeZone=UTC"
+    ) as conn:
+        await conn.execute("SET ROLE careeros_owner")
+        yield conn
+
+
+async def run_support_tickets() -> None:
+    async with _as_owner() as conn:
+        rows = await support.waiting(conn)
+    for row in rows:
+        when = f"{row['updated_at']:%Y-%m-%d %H:%M}"
+        line = f"{row['id']}  {row['state']:<15}  {when}  {row['page'] or ''}"
+        sys.stdout.write(_TERMINAL_UNSAFE.sub("", line) + "\n")
+    sys.stdout.write(f"{len(rows)} waiting.\n")
+
+
+async def run_support_ticket(ticket_id: UUID) -> None:
+    async with _as_owner() as conn:
+        ticket = await support.show(conn, ticket_id)
+    if ticket is None:
+        sys.stdout.write("No such ticket.\n")
+        return
+    records = ", ".join(str(r) for r in ticket["record_ids"]) or "none"
+    text = (
+        f"{ticket['state']}, asked {ticket['created_at']:%Y-%m-%d %H:%M} on "
+        f"{ticket['page'] or 'no page'}, records: {records}\n\n{ticket['question']}\n"
+    )
+    for reply in ticket["replies"]:
+        who = "Team" if reply["from_team"] else "Person"
+        text += f"\n{who}, {reply['created_at']:%Y-%m-%d %H:%M}:\n{reply['body']}\n"
+    sys.stdout.write(_TERMINAL_UNSAFE.sub("", text))
+
+
+async def run_support_reply(ticket_id: UUID, path: Path, solved: bool, mailer: Mailer) -> None:
+    body = path.read_text().strip()
+    async with _as_owner() as conn:
+        to = await support.reply(conn, ticket_id, body, solved)
+    if to is None:
+        sys.stdout.write("No such ticket.\n")
+        return
+    link = f"{get_settings().public_url}/settings/support/{ticket_id}"
+    mailer.send(
+        Email(
+            to=to,
+            subject="CareerOS support answered your question",
+            body=f"Hello,\n\n{body}\n\nSee the whole conversation or answer here: {link}\n\n"
+            "CareerOS support",
+        )
+    )
+    sys.stdout.write("Answer kept and sent.\n")
 
 
 def _moment(text: str) -> datetime:
@@ -188,6 +310,7 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("worker", help="read boards from the queue")
     commands.add_parser("scheduler", help="queue due boards")
+    commands.add_parser("relay", help="send live events on to the API processes")
     add = commands.add_parser(
         "add-board",
         help="add a Greenhouse, Lever, Ashby, Workday, Workable, Recruitee or SmartRecruiters link",
@@ -195,9 +318,50 @@ def main() -> None:
     add.add_argument("url")
     add.add_argument("--company", required=True)
     add.add_argument("--tier", default="normal", choices=sorted(service.READ_EVERY))
-    many = commands.add_parser("add-boards", help="add a JSON list of {company, url} boards")
+    own = add.add_mutually_exclusive_group()
+    own.add_argument(
+        "--careers-site",
+        dest="reader",
+        action="store_const",
+        const="careers_site",
+        help="the company's own https site, by its sitemaps",
+    )
+    own.add_argument(
+        "--feed",
+        dest="reader",
+        action="store_const",
+        const="job_feed",
+        help="the company's own RSS or Atom job feed",
+    )
+    own.add_argument(
+        "--bullhorn",
+        dest="reader",
+        action="store_const",
+        const="bullhorn",
+        help="a staffing firm's Bullhorn career portal",
+    )
+    own.add_argument(
+        "--jobicy",
+        dest="reader",
+        action="store_const",
+        const="jobicy",
+        help="Jobicy's remote jobs (https://jobicy.com/api/jobs?geo=usa), company Jobicy",
+    )
+    own.add_argument(
+        "--himalayas",
+        dest="reader",
+        action="store_const",
+        const="himalayas",
+        help="one Himalayas remote-jobs search (.../jobs/api/search?country=US&q=python)",
+    )
+    many = commands.add_parser(
+        "add-boards",
+        help="add a JSON list of {company, url, reader?, tier?, status?} (a board pack)",
+    )
     many.add_argument("path")
     many.add_argument("--tier", default="normal", choices=sorted(service.READ_EVERY))
+    pack = commands.add_parser("export-boards", help="write every board as a JSON board pack")
+    pack.add_argument("path", nargs="?", help="file to write; standard output when left out")
     commands.add_parser("read-now", help="make every active board due now")
     commands.add_parser("re-enrich", help="give stored jobs the current fact rules")
     commands.add_parser("encrypt-existing", help="seal resumes and work status stored in plain")
@@ -208,25 +372,40 @@ def main() -> None:
     export.add_argument("--since", type=_moment, required=True, help="from (ISO; UTC if no zone)")
     export.add_argument("--until", type=_moment, required=True, help="up to, not including")
     export.add_argument("--json", action="store_true", help="JSON instead of CSV")
+    commands.add_parser("support-tickets", help="list questions waiting for the team (no text)")
+    show = commands.add_parser("support-ticket", help="show one question and its replies")
+    show.add_argument("ticket_id", type=UUID)
+    answer = commands.add_parser("support-reply", help="answer a question; emails the person")
+    answer.add_argument("ticket_id", type=UUID)
+    answer.add_argument("path", type=Path, help="a text file with the answer")
+    answer.add_argument("--solved", action="store_true", help="also mark the question solved")
     args = parser.parse_args()
-    if args.command == "worker":
-        asyncio.run(run_worker())
-    elif args.command == "scheduler":
-        asyncio.run(run_scheduler())
+    no_arguments = {
+        "worker": run_worker,
+        "scheduler": run_scheduler,
+        "relay": run_relay,
+        "read-now": run_read_now,
+        "re-enrich": run_re_enrich,
+        "encrypt-existing": run_encrypt_existing,
+        "support-tickets": run_support_tickets,
+    }
+    if args.command in no_arguments:
+        asyncio.run(no_arguments[args.command]())
     elif args.command == "add-boards":
         asyncio.run(run_add_boards(args.path, args.tier))
-    elif args.command == "read-now":
-        asyncio.run(run_read_now())
-    elif args.command == "re-enrich":
-        asyncio.run(run_re_enrich())
-    elif args.command == "encrypt-existing":
-        asyncio.run(run_encrypt_existing())
+    elif args.command == "export-boards":
+        asyncio.run(run_export_boards(args.path))
     elif args.command == "shred-key":
         asyncio.run(run_shred_key(args.user_id))
     elif args.command == "legal-log-export":
         asyncio.run(run_legal_log_export(args.since, args.until, args.json))
+    elif args.command == "support-ticket":
+        asyncio.run(run_support_ticket(args.ticket_id))
+    elif args.command == "support-reply":
+        mailer = mailer_for(get_settings())
+        asyncio.run(run_support_reply(args.ticket_id, args.path, args.solved, mailer))
     else:
-        asyncio.run(run_add_board(args.url, args.company, args.tier))
+        asyncio.run(run_add_board(args.url, args.company, args.tier, args.reader))
 
 
 if __name__ == "__main__":

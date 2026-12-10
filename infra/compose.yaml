@@ -1,7 +1,7 @@
 # Production-like stack for one VM (Stage 0: one Oracle Always Free ARM VM). Runbook: docs/deploy.md.
 # The only way in is the Cloudflare Tunnel: no service publishes a port, so the VM needs no open inbound port.
 # Limits add up to under 11 GB, so the stack fits a 2-core/12 GB VM as well as a 4-core/24 GB one.
-# Start order on every `up`: postgres -> db-setup (roles) -> migrate -> api, worker, scheduler -> cloudflared.
+# Start order on every `up`: postgres -> db-setup (roles) -> migrate -> api, worker, scheduler, relay -> cloudflared.
 name: careeros
 
 x-defaults: &defaults
@@ -27,6 +27,11 @@ x-app-env: &app-env
   CAREEROS_API_URL: ${CAREEROS_API_URL:?set it in infra/.env}
   CAREEROS_ALLOWED_EMAILS: ${CAREEROS_ALLOWED_EMAILS:?set it in infra/.env}
   CAREEROS_EXTENSION_REDIRECTS: ${CAREEROS_EXTENSION_REDIRECTS:-}
+  CAREEROS_OAUTH_REQUIRE_DPOP: ${CAREEROS_OAUTH_REQUIRE_DPOP:-false}
+  # Empty = off: no Google button, and nobody can connect Gmail.
+  CAREEROS_GOOGLE_CLIENT_ID: ${CAREEROS_GOOGLE_CLIENT_ID:-}
+  CAREEROS_GOOGLE_CLIENT_SECRET: ${CAREEROS_GOOGLE_CLIENT_SECRET:-}
+  CAREEROS_GMAIL_ALLOWED_EMAILS: ${CAREEROS_GMAIL_ALLOWED_EMAILS:-}
   CAREEROS_SMTP_HOST: ${CAREEROS_SMTP_HOST:?set it in infra/.env}
   CAREEROS_SMTP_PORT: ${CAREEROS_SMTP_PORT:-587}
   CAREEROS_SMTP_USER: ${CAREEROS_SMTP_USER:?set it in infra/.env}
@@ -37,7 +42,10 @@ x-app-env: &app-env
   CAREEROS_TRUSTED_PROXIES: 172.28.0.0/24
   CAREEROS_DATABASE_URL: postgresql://careeros_app:${APP_DB_PASSWORD:?set it in infra/.env}@postgres:5432/${POSTGRES_DB:-careeros}
   CAREEROS_QUEUE_DATABASE_URL: postgresql://careeros_queue:${QUEUE_DB_PASSWORD:?set it in infra/.env}@postgres:5432/${POSTGRES_DB:-careeros}
+  # Optional: without it tailoring answers 503 not_configured.
+  CAREEROS_ANTHROPIC_API_KEY: ${CAREEROS_ANTHROPIC_API_KEY:-}
   CAREEROS_INGEST_DATABASE_URL: postgresql://careeros_ingest:${INGEST_DB_PASSWORD:?set it in infra/.env}@postgres:5432/${POSTGRES_DB:-careeros}
+  CAREEROS_RELAY_DATABASE_URL: postgresql://careeros_relay:${RELAY_DB_PASSWORD:?set it in infra/.env}@postgres:5432/${POSTGRES_DB:-careeros}
 
 x-app: &app
   <<: [*defaults, *hardened]
@@ -88,7 +96,10 @@ services:
       MIGRATOR_DB_PASSWORD: ${MIGRATOR_DB_PASSWORD:?set it in infra/.env}
       QUEUE_DB_PASSWORD: ${QUEUE_DB_PASSWORD:?set it in infra/.env}
       INGEST_DB_PASSWORD: ${INGEST_DB_PASSWORD:?set it in infra/.env}
+      RELAY_DB_PASSWORD: ${RELAY_DB_PASSWORD:?set it in infra/.env}
     # $$ = read inside the container, so no password is written into the compose config.
+    # careeros_matcher (roles.sql) gets no password yet because nothing logs in as it. A service
+    # that starts using it needs its password here, in .env.example and in settings.
     command:
       - sh
       - -euc
@@ -96,11 +107,12 @@ services:
         psql -q -v ON_ERROR_STOP=1 -f /roles.sql
         psql -q -v ON_ERROR_STOP=1 -v db="$$PGDATABASE" -v app="$$APP_DB_PASSWORD" \
           -v migrator="$$MIGRATOR_DB_PASSWORD" -v queue="$$QUEUE_DB_PASSWORD" \
-          -v ingest="$$INGEST_DB_PASSWORD" <<'SQL'
+          -v ingest="$$INGEST_DB_PASSWORD" -v relay="$$RELAY_DB_PASSWORD" <<'SQL'
         ALTER ROLE careeros_app PASSWORD :'app';
         ALTER ROLE careeros_migrator PASSWORD :'migrator';
         ALTER ROLE careeros_queue PASSWORD :'queue';
         ALTER ROLE careeros_ingest PASSWORD :'ingest';
+        ALTER ROLE careeros_relay PASSWORD :'relay';
         ALTER DATABASE :"db" OWNER TO careeros_owner;
         CREATE EXTENSION IF NOT EXISTS vector;
         SQL
@@ -139,6 +151,17 @@ services:
   scheduler:
     <<: *app
     command: ["python", "-m", "careeros_api.worker_main", "scheduler"]
+    healthcheck: { disable: true }
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 256m }
+
+  # Numbers new live events and wakes the API (GET /api/v1/live). Safe even if two run: only the
+  # lease holder works. Data network only: it never talks to the outside.
+  relay:
+    <<: *app
+    command: ["python", "-m", "careeros_api.worker_main", "relay"]
+    networks: [data]
     healthcheck: { disable: true }
     deploy:
       resources:

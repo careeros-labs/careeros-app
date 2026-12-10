@@ -18,7 +18,7 @@ from careeros_api.mailjobs.message import sender_of
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 
-MAIL_SOURCE = "mail"
+MAIL_SOURCE = jobs_repo.MAIL_SOURCE
 
 
 @dataclass(frozen=True)
@@ -260,6 +260,61 @@ async def keep(
     return row_id
 
 
+async def auto_move(conn: AsyncConnection, user_id: UUID) -> bool:
+    """The person's "move stages automatically when sure"; off until they turn it on."""
+    cur = await conn.execute(
+        "SELECT coalesce((settings->>'mail_auto_move')::boolean, false) FROM users WHERE id = %s",
+        (user_id,),
+    )
+    row = await cur.fetchone()
+    return bool(row and row[0])
+
+
+async def confirmed_rejections(conn: AsyncConnection, who: Scope) -> int:
+    """Rejection suggestions the person confirmed since they last undid a rejection CareerOS
+    made on its own or said a rejection suggestion was not one."""
+    # shortcut: a suggestion is deleted with its mail after 90 days, so old "yes" answers stop
+    # counting and rejections ask again; keep a lasting count on the person if that annoys.
+    cur = await conn.execute(
+        "SELECT count(*) FROM mail_suggestions WHERE workspace_id = %(ws)s AND user_id = %(user)s"
+        " AND kind = 'stage' AND proposed_stage = 'rejected' AND status = 'confirmed'"
+        " AND decided_at > coalesce(greatest((SELECT max(e.at) FROM application_events e"
+        "  JOIN applications a ON a.workspace_id = e.workspace_id AND a.id = e.application_id"
+        "  WHERE a.workspace_id = %(ws)s AND a.user_id = %(user)s AND e.type = 'stage_changed'"
+        "  AND e.from_stage = 'rejected' AND e.data ? 'undo_of'),"
+        " (SELECT max(decided_at) FROM mail_suggestions WHERE workspace_id = %(ws)s"
+        "  AND user_id = %(user)s AND kind = 'stage' AND proposed_stage = 'rejected'"
+        "  AND status = 'dismissed')), '-infinity')",
+        {"ws": who.workspace_id, "user": who.user_id},
+    )
+    row = await cur.fetchone()
+    return row[0] if row else 0
+
+
+async def unsure(
+    conn: AsyncConnection, who: Scope, application_id: UUID, thread_id: str, mail_id: UUID
+) -> bool:
+    """The application has a stage move still waiting for the person, or an earlier mail of the
+    thread is an interview (its move or round, confirmed or not)."""
+    cur = await conn.execute(
+        "SELECT EXISTS (SELECT 1 FROM mail_suggestions WHERE workspace_id = %(ws)s"
+        "  AND user_id = %(user)s AND application_id = %(app)s AND kind = 'stage'"
+        "  AND status = 'proposed')"
+        " OR EXISTS (SELECT 1 FROM mail_messages WHERE workspace_id = %(ws)s"
+        "  AND user_id = %(user)s AND thread_id = %(thread)s AND id <> %(mail)s"
+        "  AND category = 'interview')",
+        {
+            "ws": who.workspace_id,
+            "user": who.user_id,
+            "app": application_id,
+            "thread": thread_id,
+            "mail": mail_id,
+        },
+    )
+    row = await cur.fetchone()
+    return bool(row and row[0])
+
+
 async def application_stage(
     conn: AsyncConnection, workspace_id: UUID, application_id: UUID
 ) -> str | None:
@@ -310,15 +365,19 @@ async def delete_data(conn: AsyncConnection, who: Scope) -> None:
     )
 
 
-async def counts(conn: AsyncConnection, who: Scope) -> tuple[int, int]:
+async def counts(conn: AsyncConnection, who: Scope) -> tuple[int, int, int]:
+    """Kept mails, jobs from mail, and kept mails the rules could not sort (a job site's alert
+    is sorted by its kind, so it does not count there)."""
     cur = await conn.execute(
-        "SELECT (SELECT count(*) FROM mail_messages WHERE workspace_id = %s AND user_id = %s),"
+        "SELECT count(*), count(*) FILTER (WHERE coalesce(category, 'unknown') = 'unknown'"
+        "  AND kind IS DISTINCT FROM 'job_alert'),"
         " (SELECT count(DISTINCT job_id) FROM mail_job_sources"
-        "  WHERE workspace_id = %s AND user_id = %s)",
-        (who.workspace_id, who.user_id, who.workspace_id, who.user_id),
+        "  WHERE workspace_id = %(ws)s AND user_id = %(user)s)"
+        " FROM mail_messages WHERE workspace_id = %(ws)s AND user_id = %(user)s",
+        {"ws": who.workspace_id, "user": who.user_id},
     )
     row = await cur.fetchone()
-    return (int(row[0]), int(row[1])) if row else (0, 0)
+    return (int(row[0]), int(row[2]), int(row[1])) if row else (0, 0, 0)
 
 
 async def _job(conn: AsyncConnection, who: Scope, job: MailJob) -> UUID:
@@ -336,10 +395,14 @@ async def _job(conn: AsyncConnection, who: Scope, job: MailJob) -> UUID:
             "confidence": 1.0,
         }
     raw: dict[str, Any] = {"kind": job.kind, "board": job.source, "alert_only": job.alert_only}
+    # shortcut: the first mail's keys only; a later vendor's "Req ID" is not added (the app role
+    # cannot update jobs). Add an update path if copies are missed.
+    if job.opening_keys:
+        raw["opening_keys"] = list(job.opening_keys)
     # The mail's own text stays sealed in mail_messages; the job keeps only the fields read from it.
     posting = replace(job.job, text=_summary(job), posted_at=job.arrived_at)
     return await jobs_repo.add_private_job(
-        conn, who.workspace_id, posting, facts, raw, source=MAIL_SOURCE
+        conn, who.workspace_id, who.user_id, posting, facts, raw, source=MAIL_SOURCE
     )
 
 
@@ -409,6 +472,23 @@ async def one(conn: AsyncConnection, who: Scope, mail_id: UUID) -> dict[str, Any
         return await cur.fetchone()
 
 
+async def reply_job(
+    conn: AsyncConnection, who: Scope, provider_id: str, application_id: UUID | None
+) -> dict[str, Any] | None:
+    """The job a mail is about: its application's job, else the job its vendor mail sent."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "SELECT j.title, coalesce(c.name, f.facts->'company_as_given'->>'value') AS company,"
+            " f.facts FROM jobs j LEFT JOIN companies c ON c.id = j.company_id"
+            " LEFT JOIN job_facts f ON f.job_id = j.id WHERE j.id = coalesce("
+            " (SELECT job_id FROM applications WHERE workspace_id = %s AND id = %s),"
+            " (SELECT job_id FROM mail_job_sources WHERE workspace_id = %s AND user_id = %s"
+            "  AND provider_id = %s ORDER BY job_id LIMIT 1))",
+            (who.workspace_id, application_id, who.workspace_id, who.user_id, provider_id),
+        )
+        return await cur.fetchone()
+
+
 async def category_counts(conn: AsyncConnection, who: Scope) -> dict[str, int]:
     cur = await conn.execute(
         "SELECT coalesce(category, 'unknown'), count(*) FROM mail_messages"
@@ -456,8 +536,43 @@ async def decide(conn: AsyncConnection, who: Scope, suggestion_id: UUID, status:
     )
 
 
-async def link(conn: AsyncConnection, who: Scope, mail_id: UUID, application_id: UUID) -> None:
-    """Links the mail, and dismisses its other "is it about this application?" questions."""
+# A move a mail of this person made on its own, still undoable: at most 30 days old and still
+# its application's last move (an undo or any later move ends it).
+_MOVE = (
+    "SELECT e.id AS event_id, e.application_id, e.from_stage, e.to_stage, e.at, m.id AS mail_id"
+    " FROM mail_messages m JOIN application_events e ON e.workspace_id = m.workspace_id"
+    " AND e.application_id = m.application_id AND (e.data->>'mail_id')::uuid = m.id"
+    " WHERE m.workspace_id = %(ws)s AND m.user_id = %(user)s AND e.actor = 'system'"
+    " AND e.type = 'stage_changed' AND e.at > now() - interval '30 days'"
+    " AND NOT EXISTS (SELECT 1 FROM application_events l WHERE l.workspace_id = e.workspace_id"
+    "  AND l.application_id = e.application_id AND l.type = 'stage_changed'"
+    "  AND (l.at, l.id) > (e.at, e.id))"
+)
+
+
+async def moves(conn: AsyncConnection, who: Scope, mail_ids: list[UUID]) -> list[dict[str, Any]]:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            _MOVE + " AND m.id = ANY(%(mails)s)",
+            {"ws": who.workspace_id, "user": who.user_id, "mails": mail_ids},
+        )
+        return await cur.fetchall()
+
+
+async def move(conn: AsyncConnection, who: Scope, event_id: UUID) -> dict[str, Any] | None:
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            _MOVE + " AND e.id = %(event)s",
+            {"ws": who.workspace_id, "user": who.user_id, "event": event_id},
+        )
+        return await cur.fetchone()
+
+
+async def link(
+    conn: AsyncConnection, who: Scope, mail_id: UUID, application_id: UUID | None
+) -> None:
+    """Links the mail (None unlinks it), and dismisses its "is it about this application?"
+    questions and any move suggested for another application."""
     await conn.execute(
         "UPDATE mail_messages SET application_id = %s"
         " WHERE workspace_id = %s AND user_id = %s AND id = %s",
@@ -465,9 +580,9 @@ async def link(conn: AsyncConnection, who: Scope, mail_id: UUID, application_id:
     )
     await conn.execute(
         "UPDATE mail_suggestions SET status = 'dismissed', decided_at = now()"
-        " WHERE workspace_id = %s AND user_id = %s AND mail_id = %s AND kind = 'link'"
-        " AND status = 'proposed'",
-        (who.workspace_id, who.user_id, mail_id),
+        " WHERE workspace_id = %s AND user_id = %s AND mail_id = %s AND status = 'proposed'"
+        " AND (kind = 'link' OR (kind = 'stage' AND application_id IS DISTINCT FROM %s))",
+        (who.workspace_id, who.user_id, mail_id, application_id),
     )
 
 

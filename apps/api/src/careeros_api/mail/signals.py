@@ -9,10 +9,13 @@ about. Pure rules: no database, no network, no AI.
   or a vendor that sent the job) and every word of the job title must both be in the mail.
 """
 
+import json
+import math
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Literal
+from pathlib import Path
+from typing import Any, Literal
 from uuid import UUID
 
 from careeros_api import mailrules
@@ -32,7 +35,8 @@ MailCategory = Literal[
     "unknown",
 ]
 # A vendor's requirement is a recruiter reaching out about a role. A board's alert is not mail
-# from a person: it is kept only for the jobs it holds (kind "job_alert").
+# from a person: it is kept only for the jobs it holds (kind "job_alert"). A hotlist offers a
+# vendor's own consultants, not a job for the person: "unknown", so it is never kept.
 CATEGORY: dict[mailrules.Category, MailCategory] = {
     "confirmation": "confirmation",
     "recruiter_outreach": "recruiter_outreach",
@@ -43,6 +47,7 @@ CATEGORY: dict[mailrules.Category, MailCategory] = {
     "rejection": "rejection",
     "offer": "offer",
     "document_request": "info_request",
+    "hotlist": "unknown",
     "unknown": "unknown",
 }
 # Mail of these categories suggests moving its application; the person confirms every move.
@@ -52,6 +57,73 @@ STAGE_FOR: dict[str, ApplicationStage] = {
     "offer": "offer",
     "rejection": "rejected",
 }
+# With "move stages automatically" on, only these moves may happen without the person.
+SURE_MOVES: dict[str, ApplicationStage] = {
+    "confirmation": "applied",
+    "interview": "interview",
+    "offer": "offer",
+    "rejection": "rejected",
+}
+# ...and only a category with enough proof on made-up mail written without reading the rules,
+# and never used to fix them (tests/mailrules/blind3_mail.json, `make mail-accuracy-gate`): the
+# Wilson 95% lower bound of "named right / named" must reach this. A wrong rejection hides a live
+# job, so it needs more. The earlier sets shaped the rules, so they are reports only.
+ACCURACY_FILE = Path(__file__).resolve().parents[3] / "rules" / "mail_accuracy_gate.json"
+
+
+def load_accuracy(path: Path) -> dict[str, Any]:
+    """The gate's results; no file or an empty one proves nothing, so nothing moves."""
+    text = path.read_text() if path.exists() else ""
+    return json.loads(text) if text.strip() else {"mails": 0, "categories": {}}
+
+
+ACCURACY: dict[str, Any] = load_accuracy(ACCURACY_FILE)
+SURE_BOUND = {"confirmation": 0.80, "interview": 0.80, "offer": 0.80, "rejection": 0.90}
+# Even with it on, a rejection asks until the person has confirmed this many rejection
+# suggestions since they last undid an automatic rejection or dismissed a rejection
+# suggestion: a wrong one hides a live job.
+WARMUP_REJECTIONS = 10
+OPEN_STAGES: tuple[ApplicationStage, ...] = (
+    "saved",
+    "applied",
+    "submitted_by_vendor",
+    "screening",
+    "assessment",
+    "interview",
+    "offer",
+    "negotiating",
+)
+
+
+def moves_on_its_own(current: str, category: str) -> ApplicationStage | None:
+    """The stage a mail of this category moves an application to without asking, or None:
+    only forward, only from an open stage, and a rejection only before an interview (a
+    rejection after an invite goes to the person)."""
+    target = SURE_MOVES.get(category)
+    if target is None or current not in OPEN_STAGES or not tested_sure(category):
+        return None
+    limit = "interview" if target == "rejected" else target
+    return target if OPEN_STAGES.index(current) < OPEN_STAGES.index(limit) else None
+
+
+def lower_bound(right: int, named: int, z: float = 1.96) -> float:
+    """The Wilson score interval's lower end for right / named: with few named mails even a
+    perfect score proves little (12 of 12 gives 0.757). 0 when nothing was named."""
+    if not named:
+        return 0.0
+    p, zz = right / named, z * z / named
+    return (p + zz / 2 - z * math.sqrt(p * (1 - p) / named + zz / (4 * named))) / (1 + zz)
+
+
+def tested_sure(category: str) -> bool:
+    """On the blind test mail, the proof for this category reaches its bound."""
+    row = ACCURACY["categories"].get(category)
+    needed = SURE_BOUND.get(category)
+    if row is None or needed is None:
+        return False
+    return lower_bound(row["caught"], row["called"]) >= needed
+
+
 THREAD_REPLY = "A reply in a conversation you already have in CareerOS."
 MailDirection = Literal["received", "sent"]
 FLAG_WORDS = {
@@ -83,6 +155,7 @@ class Signals:
     sender_flags: tuple[str, ...]
     document_item: str | None  # a key of mailrules.ITEM_NAMES
     interview: mailrules.InterviewProposal | None
+    mailing: bool = False  # sent to a list: never moves a stage on its own
 
 
 def read(message: mailrules.Message) -> Signals:
@@ -97,6 +170,7 @@ def read(message: mailrules.Message) -> Signals:
         sender_flags=tuple(flags)[:MAX_FLAGS],
         document_item=mentions[0].item if mentions else None,
         interview=proposal,
+        mailing=mailrules.is_mailing(message),
     )
 
 

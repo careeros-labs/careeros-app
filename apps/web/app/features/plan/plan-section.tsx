@@ -1,4 +1,4 @@
-import type { PlanOut, WeekOut } from "@careeros/api-client";
+import type { WeeklyPlanOut, WeekOut } from "@careeros/api-client";
 import { useState } from "react";
 
 import { SecondaryButton } from "../../components/button";
@@ -32,7 +32,13 @@ function WeekLine({ week }: { week: WeekOut }) {
   );
 }
 
-function Findable({ plan, onAnswer }: { plan: PlanOut; onAnswer: (a: "done" | "snooze") => void }) {
+function Findable({
+  plan,
+  onAnswer,
+}: {
+  plan: WeeklyPlanOut;
+  onAnswer: (a: "done" | "snooze") => void;
+}) {
   const { due, snoozed_until: snoozed } = plan.findable;
   if (!due) {
     return snoozed ? (

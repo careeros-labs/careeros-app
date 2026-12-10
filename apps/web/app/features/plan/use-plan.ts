@@ -1,7 +1,7 @@
 import {
   type FindableInAction,
-  type PlanIn,
-  type PlanOut,
+  type WeeklyPlanIn,
+  type WeeklyPlanOut,
   getGetPlanQueryKey,
   useGetPlan,
   useMarkFindable,
@@ -25,13 +25,13 @@ export function usePlan() {
   const plan = useGetPlan(params);
   const put = usePutPlan();
   const findable = useMarkFindable();
-  const keep = (next: PlanOut) => queryClient.setQueryData(getGetPlanQueryKey(params), next);
+  const keep = (next: WeeklyPlanOut) => queryClient.setQueryData(getGetPlanQueryKey(params), next);
 
   /** True once saved; false when it failed (the error shows in `failed`). */
-  async function save(changes: Partial<PlanIn>) {
+  async function save(changes: Partial<WeeklyPlanIn>) {
     const now = plan.data;
     if (!now) return false;
-    const data: PlanIn = {
+    const data: WeeklyPlanIn = {
       applications_target: now.week.applications_target,
       messages_target: now.week.messages_target,
       day_minutes: now.day.minutes,

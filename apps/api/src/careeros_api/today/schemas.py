@@ -4,8 +4,9 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from careeros_api.applications import ApplicationStage
-from careeros_api.interviews.schemas import InterviewOut
+from careeros_api.interviews.schemas import InterviewOut, QuestionReview
 from careeros_api.jobs.schemas import JobCard
+from careeros_api.profile.schemas import LegalReconfirmOut
 
 
 class TodayApplication(BaseModel):
@@ -34,6 +35,8 @@ class TodayCounts(BaseModel):
         description="Applications the follow-ups rule calls maybe ghosted (GET /follow-ups, "
         "reason maybe_ghosted); they are not in follow_ups_due"
     )
+    debriefs_due: int = 0
+    reviews_due: int = 0
 
 
 class TodayOut(BaseModel):
@@ -51,5 +54,21 @@ class TodayOut(BaseModel):
     interviews_soon: list[InterviewOut] = Field(
         description="Interview rounds not ended yet that start within 7 days; soonest first; at "
         "most 7"
+    )
+    debriefs_due: list[InterviewOut] = Field(
+        default=[],
+        description="Rounds that ended 2 hours to 7 days ago with no questions written down: "
+        "ask 'which questions did they ask?'; latest first; at most 7",
+    )
+    reviews_due: list[QuestionReview] = Field(
+        default=[],
+        description="Questions that felt weak, back for review 1, 3, 7 and 14 days after their "
+        "round; oldest due first; at most 7. Mark one done with markQuestionReviewed",
+    )
+    legal_reconfirm: LegalReconfirmOut | None = Field(
+        default=None,
+        description="Legal answers or the work status not confirmed for 90 days (or since a new"
+        " work status): no filler uses them until the person taps 'still true'"
+        " (confirmLegalCore). null when all are fresh (CO-ANS-09)",
     )
     counts: TodayCounts

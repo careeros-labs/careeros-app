@@ -8,7 +8,7 @@ EXT_API := WXT_API_BASE=https://api.careeros.example
 UV := env -u VIRTUAL_ENV uv --directory $(API)
 PG_PORT ?= 5433
 
-.PHONY: setup db api web gen check check-api check-web check-packages check-extension check-contract check-licenses audit report e2e e2e-extension migrate
+.PHONY: setup db api web gen mail-accuracy mail-accuracy-unseen mail-accuracy-gate check check-api check-web check-packages check-extension check-contract check-licenses audit report e2e e2e-extension migrate
 
 setup:            ## install everything and turn on the git hooks in .githooks
 	$(UV) sync
@@ -34,7 +34,19 @@ gen:              ## write the API contract from FastAPI, then regenerate the ty
 	$(UV) run python -m careeros_api.export_openapi ../../packages/schema/openapi.json
 	pnpm --dir packages/api-client gen
 
-check: check-api check-web check-packages check-extension check-contract check-licenses   ## the gate: must pass before every commit
+mail-accuracy:    ## measure the mail rules on the labelled made-up mail; writes apps/api/rules/mail_accuracy.json
+	$(UV) run python -m tests.mailrules.accuracy
+
+mail-accuracy-unseen: ## report only: the same measure on a second set written without reading the rules
+	$(UV) run python -m tests.mailrules.accuracy unseen
+
+mail-accuracy-gate: ## the gate: the same measure on a third blind set only; writes apps/api/rules/mail_accuracy_gate.json
+	$(UV) run python -m tests.mailrules.accuracy gate
+
+check: check-markers check-api check-web check-packages check-extension check-contract check-licenses   ## the gate: must pass before every commit
+
+check-markers:    ## fails when a merge left a conflict marker in any tracked file
+	! git grep -nE '^(<<<<<<<|>>>>>>>) ' -- .
 
 check-api:
 	$(UV) run ruff check .

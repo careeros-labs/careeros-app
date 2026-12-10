@@ -49,6 +49,10 @@ class MailPauseIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     paused: bool | None = None
     keep_mail: KeepMail | None = Field(None, description="How long kept job mail stays")
+    auto_move: bool | None = Field(
+        None,
+        description="Move stages automatically when sure: needs no mailbox to change",
+    )
 
 
 class MailOlderOut(BaseModel):
@@ -56,6 +60,30 @@ class MailOlderOut(BaseModel):
 
     read: int = Field(description="Mails of the 12-month listing looked at so far")
     total: int = Field(description="Mails in the 12-month listing (at most the newest 20,000)")
+
+
+class MailCategoryAccuracy(BaseModel):
+    category: MailCategory
+    mails: int = Field(description="Test mails of this category")
+    caught: int = Field(description="Of those, how many the rules named rightly")
+    wrong: int = Field(description="Other test mails the rules wrongly named this category")
+    moves_on_its_own: bool = Field(
+        description="Enough proof to move a stage on its own: the Wilson 95% lower bound of"
+        " named right / named reaches 0.90 for rejection, 0.80 for the others"
+    )
+
+
+class MailAccuracyOut(BaseModel):
+    """How the mail rules did on labelled made-up test mail written without reading the rules."""
+
+    mails: int = Field(
+        description="Made-up test mails in all, written without reading the rules and never used"
+        " to fix them. 0 while that blind set is not written yet: nothing moves on its own"
+    )
+    categories: list[MailCategoryAccuracy] = Field(
+        description="The categories that can move a stage on their own: receipt, interview,"
+        " offer, rejection"
+    )
 
 
 class MailStatusOut(BaseModel):
@@ -81,6 +109,21 @@ class MailStatusOut(BaseModel):
     older_mail: MailOlderOut | None = Field(
         description="Set while older mail is still being read; null when there is none left"
     )
+    auto_move: bool = Field(
+        description="Move stages automatically when sure (off by default): a receipt, interview,"
+        " offer or rejection in a thread already linked to an application, from a sender with no"
+        " warnings, moves it forward with an Undo; anything else stays a suggestion. Only"
+        " categories whose accuracy.categories[].moves_on_its_own is true move"
+    )
+    rejections_to_confirm: int = Field(
+        description="How many more rejection suggestions the person must confirm before a"
+        " rejection moves on its own (0 when done); undoing an automatic rejection or dismissing"
+        " a rejection suggestion starts again"
+    )
+    rejections_warmup_total: int = Field(
+        description="How many rejection suggestions the person confirms in all before a rejection"
+        " moves on its own"
+    )
     last_run: MailRunOut | None
     skip_streak: int = Field(
         description="How many reads in a row left out a mail they could not read; 0 after a clean"
@@ -90,6 +133,13 @@ class MailStatusOut(BaseModel):
         description="skip_streak reached the alert threshold: some job mail is not being read"
     )
     counts: MailCountsOut
+    unknown_share: float | None = Field(
+        ge=0,
+        le=1,
+        description="Share of kept job mail (0 to 1) the rules could not sort (category unknown;"
+        " a job site's alert is sorted by its kind and does not count); null when none is kept",
+    )
+    accuracy: MailAccuracyOut
 
 
 class InterviewProposalOut(BaseModel):
@@ -118,6 +168,16 @@ class MailSuggestionOut(BaseModel):
     interview: InterviewProposalOut | None
 
 
+class MailMoveOut(BaseModel):
+    """A stage move CareerOS made from this mail; Undo within 30 days, while it is still the
+    application's last move."""
+
+    event_id: UUID
+    from_stage: ApplicationStage
+    to_stage: ApplicationStage
+    at: datetime
+
+
 class MailMessageOut(BaseModel):
     """One kept job mail. Subject and sender are the mail's own words: plain text."""
 
@@ -141,6 +201,16 @@ class MailMessageOut(BaseModel):
     )
     application: ApplicationOut | None = Field(description="The application this mail is about")
     suggestions: list[MailSuggestionOut] = Field(description="Open suggestions, oldest first")
+    moved: MailMoveOut | None = Field(
+        description="The stage move this mail made on its own, while it can still be undone"
+    )
+
+
+class MailLinkIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    application_id: UUID | None = Field(
+        description="One of the person's own applications; null removes the link"
+    )
 
 
 class MailMessageListOut(BaseModel):
@@ -152,4 +222,32 @@ class MailMessageDetailOut(MailMessageOut):
     body: str = Field(
         description="The mail as plain text (a job alert: its short preview). Untrusted: show it"
         " as text, never as HTML, and never turn its addresses into links"
+    )
+    interview_unclear: str | None = Field(
+        None,
+        description="An interview mail whose time CareerOS could not read clearly: why, in plain"
+        " words. CareerOS never guesses a time, so such a mail proposes no round. Null otherwise",
+    )
+
+
+class MailDraftIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    interested: bool = Field(True, description="False: a polite no that shares nothing else")
+
+
+class MailDraftHint(BaseModel):
+    field: Literal["rate"]
+    text: str = Field(description="For the person only, e.g. their floor; never in the draft")
+
+
+class MailDraftOut(BaseModel):
+    """A reply to copy; CareerOS never sends it and does not keep it. Plain text."""
+
+    text: str = Field(
+        description='Gaps the person must fill read "[please fill: ...]"; nothing is guessed'
+    )
+    used: list[str] = Field(description="What was filled in from the person's data, in plain words")
+    hints: list[MailDraftHint] = Field(
+        description="Shown next to the draft to help fill a gap, e.g. the rate floor for the job's"
+        " tax term; the draft never states the floor"
     )
