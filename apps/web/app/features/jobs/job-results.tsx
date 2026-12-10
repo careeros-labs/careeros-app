@@ -194,7 +194,13 @@ export function JobResults({
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {jobs.map((job) => (
             <div key={job.id} data-list-item={job.id} className="flex flex-col gap-1">
-              <JobCard job={job} detailsHref={jobHref(job.id)} isNew={isNew(job)} />
+              <JobCard
+                job={job}
+                detailsHref={jobHref(job.id)}
+                isNew={isNew(job)}
+                floors={floors}
+                compact={compact}
+              />
               <CompareToggle id={job.id} title={job.title} />
             </div>
           ))}

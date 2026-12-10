@@ -287,7 +287,7 @@ export function EvidencePage() {
         title="Evidence bank"
         purpose="True stories about your work. A skill is proven only by a story you confirmed."
       />
-      <div className="flex max-w-3xl flex-col gap-5">{body}</div>
+      <div className="flex flex-col gap-5">{body}</div>
     </>
   );
 }

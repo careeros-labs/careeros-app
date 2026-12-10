@@ -61,6 +61,33 @@ const OPEN: Record<NonNullable<JobCard["open_to_you"]>["state"], string> = {
   not_open: "Not open to you",
 };
 
+type Reason = NonNullable<ReturnType<typeof shownFit>>["reasons"][number];
+
+/** One mark per fact the API judged (match, miss or check), never invented match parts. */
+export function FactMarks({ reasons }: { reasons: Reason[] }) {
+  return (
+    <>
+      <span className="sr-only">
+        {`Match facts: ${reasons.map((r) => `${r.fact} ${r.status}`).join(", ")}`}
+      </span>
+      <span aria-hidden="true" className="inline-flex gap-0.5">
+        {reasons.map((r) => (
+          <span
+            key={r.fact}
+            className={`h-1.5 w-2.5 rounded-sm ${
+              r.status === "match"
+                ? "bg-primary"
+                : r.status === "miss"
+                  ? "bg-warn"
+                  : "bg-line-strong"
+            }`}
+          />
+        ))}
+      </span>
+    </>
+  );
+}
+
 const COLUMNS: { label: string; key?: SortKey }[] = [
   { label: "Select" },
   { label: "Title · end client", key: "title" },
@@ -267,23 +294,7 @@ function Row({
           {fit ? (
             <span className="inline-flex items-center gap-2">
               <span className="font-semibold">{fit.score}</span>
-              <span className="sr-only">
-                {`Match facts: ${fit.reasons.map((r) => `${r.fact} ${r.status}`).join(", ")}`}
-              </span>
-              <span aria-hidden="true" className="inline-flex gap-0.5">
-                {fit.reasons.map((r) => (
-                  <span
-                    key={r.fact}
-                    className={`h-1.5 w-2.5 rounded-sm ${
-                      r.status === "match"
-                        ? "bg-primary"
-                        : r.status === "miss"
-                          ? "bg-warn"
-                          : "bg-line-strong"
-                    }`}
-                  />
-                ))}
-              </span>
+              <FactMarks reasons={fit.reasons} />
             </span>
           ) : (
             <span className="text-muted">—</span>
