@@ -64,11 +64,20 @@ SURE_MOVES: dict[str, ApplicationStage] = {
     "offer": "offer",
     "rejection": "rejected",
 }
-# ...and only a category with enough proof on made-up mail written without reading the rules
-# (tests/mailrules/unseen_mail.json, `make mail-accuracy-unseen`): the Wilson 95% lower bound of
-# "named right / named" must reach this. A wrong rejection hides a live job, so it needs more.
-ACCURACY_FILE = Path(__file__).resolve().parents[3] / "rules" / "mail_accuracy_unseen.json"
-ACCURACY: dict[str, Any] = json.loads(ACCURACY_FILE.read_text())
+# ...and only a category with enough proof on made-up mail written without reading the rules,
+# and never used to fix them (tests/mailrules/blind3_mail.json, `make mail-accuracy-gate`): the
+# Wilson 95% lower bound of "named right / named" must reach this. A wrong rejection hides a live
+# job, so it needs more. The earlier sets shaped the rules, so they are reports only.
+ACCURACY_FILE = Path(__file__).resolve().parents[3] / "rules" / "mail_accuracy_gate.json"
+
+
+def load_accuracy(path: Path) -> dict[str, Any]:
+    """The gate's results; no file or an empty one proves nothing, so nothing moves."""
+    text = path.read_text() if path.exists() else ""
+    return json.loads(text) if text.strip() else {"mails": 0, "categories": {}}
+
+
+ACCURACY: dict[str, Any] = load_accuracy(ACCURACY_FILE)
 SURE_BOUND = {"confirmation": 0.80, "interview": 0.80, "offer": 0.80, "rejection": 0.90}
 # Even with it on, a rejection asks until the person has confirmed this many rejection
 # suggestions since they last undid an automatic rejection or dismissed a rejection
@@ -86,15 +95,34 @@ OPEN_STAGES: tuple[ApplicationStage, ...] = (
 )
 
 
-def moves_on_its_own(current: str, category: str) -> ApplicationStage | None:
+# A vendor's "I have submitted your profile to the client" is a receipt too, but it says more.
+VENDOR_SUBMITTED: ApplicationStage = "submitted_by_vendor"
+
+
+def moves_on_its_own(
+    current: str, category: str, vendor_submission: bool = False
+) -> ApplicationStage | None:
     """The stage a mail of this category moves an application to without asking, or None:
     only forward, only from an open stage, and a rejection only before an interview (a
     rejection after an invite goes to the person)."""
-    target = SURE_MOVES.get(category)
+    target = VENDOR_SUBMITTED if vendor_submission else SURE_MOVES.get(category)
     if target is None or current not in OPEN_STAGES or not tested_sure(category):
         return None
     limit = "interview" if target == "rejected" else target
     return target if OPEN_STAGES.index(current) < OPEN_STAGES.index(limit) else None
+
+
+def stage_to_suggest(
+    current: str | None, category: str, vendor_submission: bool = False
+) -> ApplicationStage | None:
+    """The move a mail suggests. An ordinary receipt suggests none; a vendor submission suggests
+    submitted_by_vendor, and only forward from an open stage."""
+    if not vendor_submission:
+        return STAGE_FOR.get(category)
+    ahead = current in OPEN_STAGES and OPEN_STAGES.index(current) < OPEN_STAGES.index(
+        VENDOR_SUBMITTED
+    )
+    return VENDOR_SUBMITTED if ahead else None
 
 
 def lower_bound(right: int, named: int, z: float = 1.96) -> float:
@@ -142,6 +170,7 @@ class Signals:
     document_item: str | None  # a key of mailrules.ITEM_NAMES
     interview: mailrules.InterviewProposal | None
     mailing: bool = False  # sent to a list: never moves a stage on its own
+    vendor_submission: bool = False  # a receipt from a vendor that sent the profile to its client
 
 
 def read(message: mailrules.Message) -> Signals:
@@ -157,6 +186,7 @@ def read(message: mailrules.Message) -> Signals:
         document_item=mentions[0].item if mentions else None,
         interview=proposal,
         mailing=mailrules.is_mailing(message),
+        vendor_submission=category == "confirmation" and mailrules.sent_to_client(message),
     )
 
 

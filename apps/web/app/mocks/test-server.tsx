@@ -7,6 +7,8 @@ import type { ComponentType } from "react";
 import { createRoutesStub, useLocation } from "react-router";
 import { afterAll, afterEach, beforeAll } from "vitest";
 
+import { makePlan } from "./plan";
+
 // Fake API for screen tests: Ravi is signed in; each test adds the handlers it needs. Fictional data only.
 const ravi: MeOut = {
   id: "0193b0a0-0000-7000-8000-000000000001",
@@ -56,6 +58,17 @@ export const server = setupServer(
     HttpResponse.json({ follow_up_days: 7, ghost_days: 21 }),
   ),
   http.get("/api/v1/sources/health", () => HttpResponse.json([])),
+  http.get("/api/v1/availability", () =>
+    HttpResponse.json({ time_zone: "UTC", weekly: [], dates: [] }),
+  ),
+  http.get("/api/v1/plan", () => HttpResponse.json(makePlan())),
+  http.get("/api/v1/admin/sources/suggestions", () => HttpResponse.json([])),
+  // No saved Applications views, unless a test says otherwise.
+  http.get("/api/v1/applications/views", () => HttpResponse.json([])),
+  // Nothing watched, unless a test says otherwise.
+  http.get("/api/v1/watches", () => HttpResponse.json({ items: [] })),
+  // No referral asks, unless a test says otherwise.
+  http.get("/api/v1/referrals", () => HttpResponse.json({ items: [] })),
   // No applications, unless a test says otherwise.
   http.get("/api/v1/applications", () => HttpResponse.json({ items: [], next_cursor: null })),
   // No case studies, unless a test says otherwise.
@@ -177,6 +190,8 @@ export const server = setupServer(
   http.get("/api/v1/insights/what-if", () =>
     HttpResponse.json({ days: 7, matches: 0, changes: [] }),
   ),
+  // No contracts, so Today shows no runway line, unless a test says otherwise.
+  http.get("/api/v1/contracts", () => HttpResponse.json({ items: [], next_cursor: null })),
   // No account deletion waiting.
   http.get("/api/v1/me/deletion", () => HttpResponse.json(null)),
   http.get("/api/v1/mail/status", () => HttpResponse.json(NO_MAILBOX)),

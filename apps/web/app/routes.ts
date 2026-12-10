@@ -16,6 +16,8 @@ const placesWithAScreen = new Set([
 ]);
 
 export default [
+  // Component gallery with fake data; exists only on the dev server.
+  ...(import.meta.env.DEV ? [route("dev/foundation", "routes/dev-foundation.tsx")] : []),
   route("sign-in", "routes/sign-in.tsx"),
   route("sign-in/link", "routes/sign-in-link.tsx"),
   route("terms", "routes/legal.tsx", { id: "terms" }),
@@ -29,7 +31,9 @@ export default [
     layout("routes/shell.tsx", [
       index("routes/today.tsx"),
       route("jobs", "routes/jobs.tsx"),
+      route("jobs/compare", "routes/compare.tsx"),
       route("jobs/passed", "routes/passed-jobs.tsx"),
+      route("jobs/before", "routes/before-posted.tsx"),
       route("jobs/paste", "routes/paste-job.tsx"),
       route("jobs/:jobId", "routes/job.tsx"),
       route("saved-searches", "routes/saved-searches.tsx"),
@@ -38,8 +42,11 @@ export default [
       route("network", "routes/network.tsx"),
       route("money", "routes/money.tsx"),
       route("money/contracts/:contractId", "routes/contract.tsx"),
+      route("network/contacts", "routes/contacts.tsx"),
+      route("network/contacts/:contactId", "routes/contact.tsx"),
       route("inbox", "routes/inbox.tsx"),
       route("me", "routes/me.tsx"),
+      route("me/journal", "routes/journal.tsx"),
       route("me/status", "routes/me-status.tsx"),
       route("me/versions", "routes/me-versions.tsx"),
       route("evidence", "routes/evidence.tsx"),

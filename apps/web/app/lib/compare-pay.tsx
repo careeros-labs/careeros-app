@@ -202,7 +202,7 @@ export function ComparePay({ initial }: { initial?: { amount: string; from: From
       <dialog
         ref={ref}
         aria-labelledby={`${id}-title`}
-        className="mx-auto mt-[8vh] max-h-[84vh] w-[min(44rem,calc(100%-2rem))] overflow-y-auto rounded-card border border-line bg-surface p-0 text-ink backdrop:bg-ink/40"
+        className="mx-auto mt-[8vh] max-h-[84vh] w-[min(44rem,calc(100%-2rem))] overflow-y-auto rounded-card border border-line bg-surface p-0 text-ink backdrop:bg-soft/80"
       >
         <div className="flex flex-col gap-4 p-5">
           <div className="flex items-start justify-between gap-3">

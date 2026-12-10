@@ -12,11 +12,10 @@ export function Layout({ children }: { children: ReactNode }) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        {/* Installable on a phone's home screen; the colours are the --primary and dark --page tokens. */}
+        {/* Installable on a phone's home screen; the colours are the --page token. */}
         <link rel="manifest" href="/manifest.webmanifest" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-        <meta name="theme-color" media="(prefers-color-scheme: light)" content="#1f3d2f" />
-        <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#121413" />
+        <meta name="theme-color" content="#faf8f4" />
         <Meta />
         <Links />
       </head>

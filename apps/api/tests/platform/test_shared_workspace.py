@@ -62,7 +62,14 @@ def sams_records(client: Any, marker: str) -> dict[str, Any]:
     vendor = client.post("/api/v1/network/vendors", json={"name": "Example Staffing"})
     assert vendor.status_code == 201, vendor.text
     rounds = client.get(f"/api/v1/applications/{filled['application']['id']}/rounds").json()
-    return {**filled, "round_id": rounds["items"][0]["id"], "rtr": rtr.json(), "offer": offer}
+    contact = client.get("/api/v1/contacts").json()["items"][0]
+    return {
+        **filled,
+        "round_id": rounds["items"][0]["id"],
+        "rtr": rtr.json(),
+        "offer": offer,
+        "contact_id": contact["id"],
+    }
 
 
 def ids(answer: Any) -> set[str]:
@@ -112,6 +119,10 @@ async def test_a_teammate_never_sees_or_opens_your_personal_rows(
         profiles = client.get("/api/v1/profiles")
         searches = client.get("/api/v1/saved-searches")
         vendors = client.get("/api/v1/network/vendors")
+        contacts = client.get("/api/v1/contacts")
+        referrals = client.get("/api/v1/referrals")
+        sams_contact = client.get(f"/api/v1/contacts/{sams['contact_id']}")
+        sams_calls = client.get(f"/api/v1/contacts/{sams['contact_id']}/calls")
     assert ids(rounds) == {added.json()["id"]}
     assert ids(applications) == {mine.json()["id"]}
     assert (timeline.status_code, sams_round.status_code) == (404, 404)
@@ -121,6 +132,9 @@ async def test_a_teammate_never_sees_or_opens_your_personal_rows(
     assert ids(profiles) == {profile.json()["id"]}
     assert ids(searches) == {fast.json()["id"]}
     assert ids(vendors) == {vendor.json()["id"]}
+    assert ids(contacts) == set()
+    assert ids(referrals) == set()
+    assert (sams_contact.status_code, sams_calls.status_code) == (404, 404)
 
 
 async def test_download_everything_holds_only_your_own_rows(
@@ -142,7 +156,8 @@ async def test_download_everything_holds_only_your_own_rows(
     assert file.status_code == 200, file.text
     data = json.loads(file.content)
     assert data["account"]["email"] == asha
-    for section in ("profiles", "resumes", "applications", "saved_searches", "captured_jobs"):
+    sections = ("profiles", "resumes", "applications", "saved_searches", "captured_jobs")
+    for section in (*sections, "contacts", "calls", "referrals", "journal"):
         assert data[section] == [], section
     text = file.content.decode()
     assert not [words for words in SAMS if words in text]
@@ -211,3 +226,24 @@ def test_existing_private_jobs_go_to_their_workspaces_only_member(admin_db: str)
             for job_id, _ in jobs
         ]
     assert owners == [(jobs[0][1][0],), (None,)]
+
+
+def test_teammates_may_use_the_same_idempotency_key_for_a_call(team: tuple[str, str]) -> None:
+    """A key is the person's own: a teammate's call with the same key is a new call, not a 500."""
+    key = str(uuid7())
+    made = []
+    for email in team:
+        with signed_in_client(email) as client:
+            contact = client.post(
+                "/api/v1/contacts", json={"name": "Priya Example", "role": "recruiter"}
+            )
+            assert contact.status_code == 201, contact.text
+            made.append(
+                client.post(
+                    f"/api/v1/contacts/{contact.json()['id']}/calls",
+                    json={"called_at": "2026-12-09T15:00:00Z"},
+                    headers={"Idempotency-Key": key},
+                )
+            )
+    assert [m.status_code for m in made] == [201, 201], [m.text for m in made]
+    assert made[0].json()["id"] != made[1].json()["id"]

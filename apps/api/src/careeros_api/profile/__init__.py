@@ -1,5 +1,6 @@
 """Profiles: target roles, preferences kept as versioned facts, and resumes."""
 
+from careeros_api.profile.schemas import Phone
 from careeros_api.profile.service import (
     default_preferences,
     export_engagements,
@@ -8,11 +9,13 @@ from careeros_api.profile.service import (
     legal_reconfirm,
     list_profiles,
     list_resumes,
+    own_preferences,
     resume_lines,
     work_status_waiting,
 )
 
 __all__ = [
+    "Phone",
     "default_preferences",
     "export_engagements",
     "get_contact",
@@ -20,6 +23,7 @@ __all__ = [
     "legal_reconfirm",
     "list_profiles",
     "list_resumes",
+    "own_preferences",
     "resume_lines",
     "work_status_waiting",
 ]

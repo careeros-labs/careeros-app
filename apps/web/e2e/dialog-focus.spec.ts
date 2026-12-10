@@ -129,7 +129,7 @@ for (const phone of [false, true]) {
       await expect(page.getByRole("button", { name: "Log an RTR" })).toBeFocused();
 
       await logRtr("Meera Tech");
-      const notice = page.getByRole("alertdialog", { name: "Another vendor holds this job" });
+      const notice = page.getByRole("alertdialog", { name: "Maybe the same job" });
       await expect(notice).toBeVisible();
       await expectTabStaysInside(page, notice);
       await page.keyboard.press("Escape");

@@ -24,6 +24,8 @@ export function savedFilters({
   employment_type,
   tax_terms,
   level,
+  // shortcut: a saved search cannot keep "Only watched" yet; add it to saved searches when asked.
+  watched: _watched,
   sponsors_visa: _sponsors,
   no_citizenship_required: _citizenship,
   hide_staffing: _staffing,
