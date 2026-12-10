@@ -1,0 +1,126 @@
+"""Two rounds of one person at overlapping times: saved anyway, each listing the other."""
+
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from psycopg_pool import AsyncConnectionPool
+
+from tests.conftest import World
+from tests.interviews.test_rounds import add, applications
+from tests.support.client import signed_in_client
+from tests.support.jobs import seed
+
+pytestmark = pytest.mark.anyio
+
+# 10:00-11:00 in Chicago (UTC-5 in June) = 15:00-16:00 UTC. Dates no other test uses.
+FIRST = {"starts_at": "2028-06-13T10:00:00-05:00", "ends_at": "2028-06-13T11:00:00-05:00"}
+
+
+def clash_ids(round_out: dict[str, Any]) -> list[str]:
+    return [c["id"] for c in round_out["clashes"]]
+
+
+def read(client: TestClient, round_id: str) -> dict[str, Any]:
+    body: dict[str, Any] = client.get(f"/api/v1/rounds/{round_id}").json()
+    return body
+
+
+async def test_g1_an_overlapping_round_is_saved_with_the_clash_on_both(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client("ravi@example.com") as client:
+        one, two = applications(client, marker)[:2]
+        first = add(client, one["id"], **FIRST)
+        # 11:30 in New York (UTC-4) = 15:30 UTC: inside the first round.
+        second = add(
+            client,
+            two["id"],
+            round_type="client_technical",
+            starts_at="2028-06-13T11:30:00-04:00",
+            ends_at="2028-06-13T12:30:00-04:00",
+        )
+        first_now = read(client, first["id"])
+        listed = client.get(f"/api/v1/applications/{one['id']}/rounds").json()["items"]
+        upcoming = client.get("/api/v1/interviews", params={"limit": 100}).json()["items"]
+    assert first["clashes"] == []
+    assert clash_ids(second) == [first["id"]]
+    clash = second["clashes"][0]
+    assert clash["application_id"] == one["id"]
+    assert clash["round_type"] == "vendor_screen"
+    assert clash["job"]["title"] == one["job"]["title"]
+    assert clash_ids(first_now) == [second["id"]]
+    assert clash_ids(next(r for r in listed if r["id"] == first["id"])) == [second["id"]]
+    assert clash_ids(next(r for r in upcoming if r["id"] == first["id"])) == [second["id"]]
+
+
+async def test_g1_touching_rounds_do_not_clash_and_a_round_without_end_lasts_an_hour(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client("ravi@example.com") as client:
+        app = applications(client, marker)[0]
+        first = add(client, app["id"], starts_at="2028-07-04T10:00:00Z", ends_at=None)
+        right_after = add(
+            client,
+            app["id"],
+            round_type="hr_final",
+            starts_at="2028-07-04T11:00:00Z",
+            ends_at="2028-07-04T11:30:00Z",
+        )
+        right_before = add(
+            client,
+            app["id"],
+            round_type="client_manager",
+            starts_at="2028-07-04T09:00:00Z",
+            ends_at="2028-07-04T10:00:00Z",
+        )
+        inside_the_hour = add(
+            client,
+            app["id"],
+            round_type="client_panel",
+            starts_at="2028-07-04T10:59:00Z",
+            ends_at="2028-07-04T11:00:00Z",
+        )
+    assert right_after["clashes"] == []
+    assert right_before["clashes"] == []
+    assert clash_ids(inside_the_hour) == [first["id"]]
+
+
+async def test_g1_a_change_can_make_a_clash_and_a_deleted_round_no_longer_clashes(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client("ravi@example.com") as client:
+        app = applications(client, marker)[0]
+        first = add(client, app["id"], starts_at="2028-08-01T15:00:00Z", ends_at=None)
+        later = add(
+            client, app["id"], round_type="hr_final", starts_at="2028-08-02T15:00:00Z", ends_at=None
+        )
+        moved = client.patch(
+            f"/api/v1/rounds/{later['id']}",
+            json={"starts_at": "2028-08-01T15:30:00Z"},
+            headers={"If-Match": "1"},
+        )
+        client.delete(f"/api/v1/rounds/{first['id']}", headers={"If-Match": "1"})
+        after = read(client, later["id"])
+    assert later["clashes"] == []
+    assert moved.status_code == 200, moved.text  # a clash is a warning, never a refusal
+    assert clash_ids(moved.json()) == [first["id"]]
+    assert after["clashes"] == []
+
+
+async def test_h7_rounds_of_another_workspace_never_clash(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = await seed(ingest_pool)
+    same_time = {"starts_at": "2028-09-05T15:00:00Z", "ends_at": None}
+    with signed_in_client("ravi@example.com") as ravi:
+        mine = add(ravi, applications(ravi, marker)[0]["id"], **same_time)
+    with signed_in_client("meera@example.com") as meera:
+        hers = add(meera, applications(meera, marker)[0]["id"], **same_time)
+    with signed_in_client("ravi@example.com") as ravi:
+        mine_now = read(ravi, mine["id"])
+    assert hers["clashes"] == []
+    assert mine_now["clashes"] == []
