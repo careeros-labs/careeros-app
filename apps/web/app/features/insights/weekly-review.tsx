@@ -144,7 +144,7 @@ export function WeeklyReview() {
       <fieldset className="flex gap-1.5">
         <legend className="sr-only">Period</legend>
         {PERIODS.map((p) => (
-          <Chip key={p} selected={p === days} onClick={() => choose(p)}>
+          <Chip kind="choice" key={p} selected={p === days} onClick={() => choose(p)}>
             {p} days
           </Chip>
         ))}

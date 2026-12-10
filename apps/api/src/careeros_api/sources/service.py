@@ -30,10 +30,16 @@ from careeros_api.platform.errors import (
     UnknownBoardError,
 )
 from careeros_api.platform.net import make_client, safe_fetch
-from careeros_api.platform.net.fetch import Fetched, OffSiteRedirectError, Resolver, resolve
+from careeros_api.platform.net.fetch import (
+    MAX_BYTES,
+    Fetched,
+    OffSiteRedirectError,
+    Resolver,
+    resolve,
+)
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.queue import NewTask, Task
-from careeros_api.sources import repo
+from careeros_api.sources import portfolio, repo
 from careeros_api.sources.readers import (
     BOARD_LINK_PATTERN,
     CHOSEN_READERS,
@@ -177,6 +183,26 @@ async def read_all_now(ingest_pool: AsyncConnectionPool) -> int:
     read re-writes stored jobs with the current rules. Boards resting after errors stay resting."""
     async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
         return await repo.make_all_due(conn)
+
+
+async def find_portfolio_boards(
+    ingest_pool: AsyncConnectionPool,
+    companies: list[str],
+    client: httpx2.AsyncClient | None = None,
+    resolver: Resolver = resolve,
+    pause: float = PAUSE_SECONDS,
+) -> list[portfolio.Found]:
+    """The public ATS boards of a portfolio's companies (plan row C10). Reads nothing into the
+    database; boards we already read are not asked for."""
+    async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
+        cur = await conn.execute("SELECT url FROM boards")
+        known = frozenset(row[0] for row in await cur.fetchall())
+    http = client or make_client()
+    spacing = HostSpacing(pause)
+    found: list[portfolio.Found] = []
+    for company in dict.fromkeys(name.strip() for name in companies if name.strip()):
+        found += await portfolio.find(fetcher(http, resolver, MAX_BYTES, spacing), company, known)
+    return found
 
 
 async def enqueue_due_boards(

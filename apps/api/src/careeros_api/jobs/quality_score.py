@@ -16,17 +16,24 @@ SCAM_SIGNS = -40  # any number of high flags
 CHECK_SIGN = -5  # each
 NO_PAY = -10
 NO_PLACE = -5
-MIDDLE_POSTER = -5
+# CO-FIX-02: by vendor layer, direct > prime > sub-vendor; a vendor's mail counts as a vendor,
+# never as no source. Ranking only: it never hides a job.
+ONE_LAYER, TWO_LAYERS = -3, -6
 MANY_COPIES, COPIES = 3, -5
 SHORT_WORDS, SHORT = 80, -10
 _POSTERS = {
     "employer": ("Posted by the employer", 0),
-    "staffing_agency": ("Posted by a staffing agency", MIDDLE_POSTER),
-    "prime_vendor": ("Posted by a prime vendor", MIDDLE_POSTER),
-    "implementation_partner": ("Posted by an implementation partner", MIDDLE_POSTER),
-    "consulting": ("Posted by a consulting firm", MIDDLE_POSTER),
+    "prime_vendor": ("Posted by a prime vendor, 1 layer from the client", ONE_LAYER),
+    "implementation_partner": (
+        "Posted by an implementation partner, 1 layer from the client",
+        ONE_LAYER,
+    ),
+    "staffing_agency": ("Posted by a staffing agency, often 2 layers from the client", TWO_LAYERS),
+    "consulting": ("Posted by a consulting firm, often 2 layers from the client", TWO_LAYERS),
 }
-MIDDLE_KINDS = [kind for kind, (_, points) in _POSTERS.items() if points]
+ONE_LAYER_KINDS = [kind for kind, (_, points) in _POSTERS.items() if points == ONE_LAYER]
+TWO_LAYER_KINDS = [kind for kind, (_, points) in _POSTERS.items() if points == TWO_LAYERS]
+BY_MAIL = ("Sent by a vendor by mail, 2 layers or more from the client", TWO_LAYERS)
 
 
 def opened_at(card: JobCard) -> datetime:
@@ -73,8 +80,11 @@ def quality_score(card: JobCard, words: int, now: datetime) -> JobQualityOut:
     part("pay", 0 if paid else NO_PAY, "Pay given" if paid else "No pay given")
     placed = bool(card.locations) or card.workplace is not None
     part("place", 0 if placed else NO_PLACE, "Place given" if placed else "No place given")
-    if card.company is not None and card.company.kind in _POSTERS:
-        reason, points = _POSTERS[card.company.kind]
+    kind = card.company.kind if card.company is not None else None
+    if card.from_mail is not None and card.from_mail.vendors and kind != "prime_vendor":
+        part("poster", BY_MAIL[1], BY_MAIL[0])
+    elif kind in _POSTERS:
+        reason, points = _POSTERS[kind]
         part("poster", points, reason)
     if card.requisition is not None and (copies := card.requisition.copies) >= MANY_COPIES:
         part("copies", COPIES, f"{copies} copies of this opening are open")

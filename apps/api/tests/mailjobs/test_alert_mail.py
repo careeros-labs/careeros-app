@@ -1,13 +1,24 @@
 """Board alert digests become one alert-only job per listed job, with clean board links."""
 
-import time
 from urllib.parse import urlsplit
 
 import pytest
 
 from careeros_api.mailjobs import Message, jobs_from_mail
 from careeros_api.mailjobs.alerts import canonical
-from tests.mailjobs.mails import ALERTS, T0, linkedin, mail, rows
+from tests.mailjobs.mails import (
+    ALERTS,
+    MONSTER_NOT_ALERTS,
+    MONSTER_PAY,
+    T0,
+    linkedin,
+    mail,
+    monster,
+    monster_link,
+    monster_text,
+    rows,
+)
+from tests.support.timing import best_cpu_seconds
 
 TRACKING = ("utm_", "trk", "refId", "trackingId", "tk=", "midToken", "from=", "pos=", "ao=", "tsid")
 HOSTS = {
@@ -18,6 +29,7 @@ HOSTS = {
     "ziprecruiter": "www.ziprecruiter.com",
     "wellfound": "wellfound.com",
     "hiringcafe": "hiring.cafe",
+    "monster": "www.monster.com",
 }
 
 
@@ -127,8 +139,88 @@ def test_e5_canonical_never_follows_and_strips_tracking() -> None:
     ids=["nested", "many-links", "one-mb", "angles", "big-digest", "long-query"],
 )
 def test_e5_hostile_alerts_are_fast(html: str) -> None:
-    # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
-    start = time.process_time()
-    jobs = jobs_from_mail(mail("jobalerts-noreply@linkedin.com", "Jobs", html=html))
-    assert time.process_time() - start < 0.5
+    message = mail("jobalerts-noreply@linkedin.com", "Jobs", html=html)
+    assert best_cpu_seconds(lambda: jobs_from_mail(message), limit=0.5) < 0.5
+    jobs = jobs_from_mail(message)
     assert len(jobs) <= 200
+
+
+def test_co_brd_04_monster_links_are_the_job_page_without_tracking() -> None:
+    jobs = jobs_from_mail(ALERTS[-1][1])
+    assert [j.job.url for j in jobs] == [
+        monster_link(n, title, place) for n, (title, _, place) in enumerate(rows(8))
+    ]
+    assert jobs[0].job.url == (
+        "https://www.monster.com/job-openings/backend-engineer-python-kansas-city-mo-remote"
+        "--5c1e7a20-9b3d-4f6a-8e2c-000000000000"
+    )
+
+
+def test_co_brd_04_monster_pay_is_read_only_where_the_alert_states_it() -> None:
+    jobs = jobs_from_mail(ALERTS[-1][1])
+    assert [j.pay_text for j in jobs[:4]] == [MONSTER_PAY[0], None, MONSTER_PAY[1], None]
+    hourly, yearly = jobs[0].facts["pay"]["value"], jobs[2].facts["pay"]["value"]
+    assert (hourly["min"], hourly["max"], hourly["period"]) == ("60", "70", "hour")
+    assert (yearly["min"], yearly["max"], yearly["period"]) == ("95000", "120000", "year")
+    assert jobs[1].facts["pay"] == {"value": "unknown"}
+    assert jobs[0].job.locations == ("Kansas City, MO (Remote)",)  # pay is not the place
+
+
+def test_co_brd_04_monster_job_listed_twice_is_one_job() -> None:
+    html = monster(rows(2)) + monster(rows(2))
+    jobs = jobs_from_mail(mail("Monster <jobalerts@monster.com>", "Jobs", html=html))
+    assert [j.job.title for j in jobs] == [title for title, _, _ in rows(2)]
+
+
+@pytest.mark.parametrize(
+    "message", MONSTER_NOT_ALERTS, ids=["newsletter", "hyphen", "suffix", "not"]
+)
+def test_co_brd_04_monster_newsletter_and_lookalike_senders_give_no_jobs(message: Message) -> None:
+    assert jobs_from_mail(message) == []
+
+
+def test_co_brd_04_monster_text_only_alert_gives_no_jobs_yet() -> None:
+    text_only = mail("Monster <jobalerts@monster.com>", "Jobs", monster_text(rows(3)))
+    assert jobs_from_mail(text_only) == []
+
+
+def test_co_brd_04_monster_canonical_link() -> None:
+    uid = "5c1e7a20-9b3d-4f6a-8e2c-000000000007"
+    clean = f"https://www.monster.com/job-openings/data-engineer-austin-tx--{uid}"
+    assert canonical("monster", f"{clean}?mstr_dist=true&utm_campaign=ja") == clean
+    assert (
+        canonical("monster", f"https://monster.com/job-openings/data-engineer-austin-tx--{uid}/")
+        == clean
+    )
+    assert canonical("monster", clean.replace("https:", "http:")) is None
+    assert (
+        canonical("monster", clean.replace("www.monster.com", "www.monster.com.evil.example"))
+        is None
+    )
+    assert canonical("monster", clean.replace(uid, "12345")) is None
+    assert canonical("monster", "https://www.monster.com/jobs/search?q=python") is None
+    assert canonical("monster", f"https://www.monster.com/job-openings/--{uid}") is None
+
+
+_MONSTER_TAG = (
+    "<a href='https://www.monster.com/job-openings/a--5c1e7a20-9b3d-4f6a-8e2c-000000000001?x=1'>"
+)
+
+
+@pytest.mark.parametrize(
+    "html",
+    [
+        "<div>" * 200_000,
+        _MONSTER_TAG * 3_000,
+        "<a href='https://www.monster.com/job-openings/" + "a-" * 100_000 + "'>t</a>",
+        "<a href='https://www.monster.com/job-openings/" + "-" * 1_000 + "'>t</a>" * 200,
+        "<td>$1 - </td>" * 20_000,
+        _MONSTER_TAG + "t</a><p>Co</p><p>" + "$1 - $2 " * 30_000 + "</p>",
+        monster(rows(20)) * 40,
+    ],
+    ids=["nested", "many-links", "long-slug", "dashes", "pay-like", "long-pay", "big-digest"],
+)
+def test_co_brd_04_hostile_monster_alerts_are_fast(html: str) -> None:
+    message = mail("Monster <jobalerts@monster.com>", "Jobs", html=html)
+    assert best_cpu_seconds(lambda: jobs_from_mail(message)) < 0.5
+    assert len(jobs_from_mail(message)) <= 200

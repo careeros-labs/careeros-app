@@ -1707,6 +1707,33 @@
         "title": "Body_addFileReceipt",
         "type": "object"
       },
+      "Body_checkVendorResume": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_checkVendorResume",
+        "type": "object"
+      },
       "Body_importLinkedin": {
         "properties": {
           "file": {
@@ -7824,6 +7851,16 @@
               }
             ]
           },
+          "open_to_you": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpenToYouOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "passed": {
             "anyOf": [
               {
@@ -8049,6 +8086,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/MyApplication"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "open_to_you": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpenToYouOut"
               },
               {
                 "type": "null"
@@ -8364,6 +8411,12 @@
             "default": 0,
             "description": "With min_rate: jobs the other filters keep that min_rate hides because their stated pay is below it, counted among the newest 1,000 jobs that match (a lower bound when approx_total is that large). 0 without min_rate.",
             "title": "Hidden Below Floor",
+            "type": "integer"
+          },
+          "hidden_not_open": {
+            "default": 0,
+            "description": "With hide_not_open: jobs left out because they are not open to your work status, found among the newest 1,000 matches only (a lower bound). 0 otherwise.",
+            "title": "Hidden Not Open",
             "type": "integer"
           },
           "items": {
@@ -9056,6 +9109,17 @@
             },
             "title": "Suggestions",
             "type": "array"
+          },
+          "understood": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MailUnderstoodOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A vendor requirement only: its tax terms, pay and client as the reader saw them"
           }
         },
         "required": [
@@ -9219,6 +9283,17 @@
             },
             "title": "Suggestions",
             "type": "array"
+          },
+          "understood": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MailUnderstoodOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A vendor requirement only: its tax terms, pay and client as the reader saw them"
           }
         },
         "required": [
@@ -9596,6 +9671,42 @@
           "interview"
         ],
         "title": "MailSuggestionOut",
+        "type": "object"
+      },
+      "MailUnderstoodOut": {
+        "description": "What the vendor-mail reader read from a requirement, each fact with the mail's own words\n(quote). Read by rules, not AI; the mail stays untrusted text.",
+        "properties": {
+          "end_client": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TextFact"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The client the mail names, if any"
+          },
+          "pay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PayOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tax_terms": {
+            "$ref": "#/components/schemas/TaxTermsFact"
+          }
+        },
+        "required": [
+          "tax_terms",
+          "pay",
+          "end_client"
+        ],
+        "title": "MailUnderstoodOut",
         "type": "object"
       },
       "MatchIn": {
@@ -10562,6 +10673,42 @@
         "title": "OfferValue",
         "type": "object"
       },
+      "OpenToYouOut": {
+        "description": "Can YOU take this job, from your saved work status and the posting's own words (the same\nrules as the fit's eligibility part; general information, never legal advice). Absent when you\nhave not saved a work status.",
+        "properties": {
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "check",
+              "not_open"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "reason",
+          "quote"
+        ],
+        "title": "OpenToYouOut",
+        "type": "object"
+      },
       "OpeningCopyOut": {
         "description": "Another copy of the same opening that you may see, with what it states. Unknown is null.",
         "properties": {
@@ -10641,6 +10788,129 @@
           "first_seen_at"
         ],
         "title": "OpeningCopyOut",
+        "type": "object"
+      },
+      "OpeningOriginCopyOut": {
+        "properties": {
+          "arrived_at": {
+            "format": "date-time",
+            "title": "Arrived At",
+            "type": "string"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The vendor's name as its mail gave it",
+            "title": "Vendor"
+          }
+        },
+        "required": [
+          "job_id",
+          "vendor",
+          "arrived_at"
+        ],
+        "title": "OpeningOriginCopyOut",
+        "type": "object"
+      },
+      "OpeningOriginOut": {
+        "properties": {
+          "copies": {
+            "description": "Vendor copies of this opening compared; under 2: nothing shown",
+            "title": "Copies",
+            "type": "integer"
+          },
+          "highest_rates": {
+            "description": "The highest hourly rate seen per tax term and currency (W2 and C2C are never compared); not the client's bill rate, which is likely higher",
+            "items": {
+              "$ref": "#/components/schemas/OpeningOriginRateOut"
+            },
+            "title": "Highest Rates",
+            "type": "array"
+          },
+          "likely_first": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpeningOriginCopyOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The copy likely closest to the client (a guess); null when the signals disagree, tie or are too weak"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "reasons": {
+            "description": "Plain reasons for the guess, e.g. \"arrived first\"",
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "copies",
+          "likely_first",
+          "reasons",
+          "highest_rates",
+          "note"
+        ],
+        "title": "OpeningOriginOut",
+        "type": "object"
+      },
+      "OpeningOriginRateOut": {
+        "description": "The highest hourly rate one vendor stated for this tax term. Never a client bill rate.",
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "tax_term": {
+            "enum": [
+              "w2",
+              "c2c",
+              "1099"
+            ],
+            "title": "Tax Term",
+            "type": "string"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          }
+        },
+        "required": [
+          "tax_term",
+          "amount",
+          "currency",
+          "vendor"
+        ],
+        "title": "OpeningOriginRateOut",
         "type": "object"
       },
       "PassIn": {
@@ -11506,6 +11776,141 @@
         ],
         "title": "PostedWithin",
         "type": "integer"
+      },
+      "PostingChangeOut": {
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Short value now; null: not stated",
+            "title": "After"
+          },
+          "after_quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The posting's own sentence now",
+            "title": "After Quote"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Short value when you applied; null: not stated",
+            "title": "Before"
+          },
+          "before_quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The posting's own sentence when you applied",
+            "title": "Before Quote"
+          },
+          "field": {
+            "enum": [
+              "pay",
+              "workplace",
+              "tax_terms",
+              "status"
+            ],
+            "title": "Field",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "before",
+          "after",
+          "before_quote",
+          "after_quote"
+        ],
+        "title": "PostingChangeOut",
+        "type": "object"
+      },
+      "PostingChangesOut": {
+        "properties": {
+          "applied_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied At"
+          },
+          "board_unchecked_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set while the job's board is paused, or after a resume until a good read no longer lists the job: the last good read. Open or closed is then unknown and no status change is given",
+            "title": "Board Unchecked Since"
+          },
+          "changes": {
+            "description": "Pay, workplace, tax terms and open/closed only; wording changes are left out",
+            "items": {
+              "$ref": "#/components/schemas/PostingChangeOut"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the board last showed the posting (for a closed one: last seen open)",
+            "title": "Checked At"
+          },
+          "has_copy": {
+            "description": "False: no posting copy from when you applied",
+            "title": "Has Copy",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "has_copy",
+          "applied_at",
+          "checked_at",
+          "board_unchecked_since",
+          "changes"
+        ],
+        "title": "PostingChangesOut",
+        "type": "object"
       },
       "Preferences-Input": {
         "additionalProperties": false,
@@ -13794,6 +14199,89 @@
         "title": "ResumeWarning",
         "type": "object"
       },
+      "ReviewAnswerOut": {
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "description": "The question as forms usually ask it",
+            "title": "Label",
+            "type": "string"
+          },
+          "legal": {
+            "description": "Work status or sponsorship: only ever typed by you",
+            "title": "Legal",
+            "type": "boolean"
+          },
+          "needs_reconfirm": {
+            "description": "A saved legal answer waiting for your 'still true' (confirmLegalCore)",
+            "title": "Needs Reconfirm",
+            "type": "boolean"
+          },
+          "source": {
+            "description": "profile: your saved answer. needs_you: not saved, or waiting for your 'still true?'; you answer it on the form. Never an AI answer.",
+            "enum": [
+              "profile",
+              "needs_you"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "answer",
+          "source",
+          "legal",
+          "needs_reconfirm"
+        ],
+        "title": "ReviewAnswerOut",
+        "type": "object"
+      },
+      "ReviewResumeOut": {
+        "properties": {
+          "id": {
+            "description": "The tailored version's document id, or the upload's resume id",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "pinned_version",
+              "newest_upload"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "description": "The company it is pinned for, or the upload's file name",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name"
+        ],
+        "title": "ReviewResumeOut",
+        "type": "object"
+      },
       "RolePriority": {
         "properties": {
           "good_proof": {
@@ -15077,6 +15565,11 @@
             "title": "State",
             "type": "string"
           },
+          "undoable": {
+            "description": "Skipped by you: undoAutopilotSkip puts it back",
+            "title": "Undoable",
+            "type": "boolean"
+          },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
@@ -15092,11 +15585,50 @@
           "state",
           "reason",
           "job",
+          "undoable",
           "version",
           "created_at",
           "updated_at"
         ],
         "title": "RunOut",
+        "type": "object"
+      },
+      "RunReviewOut": {
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewAnswerOut"
+            },
+            "title": "Answers",
+            "type": "array"
+          },
+          "if_ignored": {
+            "description": "What happens if you do nothing",
+            "title": "If Ignored",
+            "type": "string"
+          },
+          "resume": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewResumeOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: no resume uploaded yet"
+          },
+          "run": {
+            "$ref": "#/components/schemas/RunOut"
+          }
+        },
+        "required": [
+          "run",
+          "resume",
+          "answers",
+          "if_ignored"
+        ],
+        "title": "RunReviewOut",
         "type": "object"
       },
       "RunUpdateIn": {
@@ -16370,6 +16902,132 @@
         "title": "StageCount",
         "type": "object"
       },
+      "StartCheckOut": {
+        "properties": {
+          "active": {
+            "description": "On, the contract is running, no timesheet is approved yet, the start date is at most 14 days ago and the end date has not passed",
+            "title": "Active",
+            "type": "boolean"
+          },
+          "contract_id": {
+            "format": "uuid",
+            "title": "Contract Id",
+            "type": "string"
+          },
+          "on": {
+            "description": "The person's switch; off hides the whole check",
+            "title": "On",
+            "type": "boolean"
+          },
+          "steps": {
+            "description": "Empty when not active",
+            "items": {
+              "$ref": "#/components/schemas/StartCheckStepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "vendors": {
+            "description": "At most 3 vendors who answered most recently, not this contract's own vendor or client; empty when not active. Nothing is ever sent to them.",
+            "items": {
+              "$ref": "#/components/schemas/WarmContactOut"
+            },
+            "title": "Vendors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "contract_id",
+          "on",
+          "active",
+          "steps",
+          "vendors"
+        ],
+        "title": "StartCheckOut",
+        "type": "object"
+      },
+      "StartCheckStepOut": {
+        "properties": {
+          "done_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the person ticked it; null when not done",
+            "title": "Done At"
+          },
+          "key": {
+            "enum": [
+              "background_check",
+              "work_order",
+              "equipment",
+              "start_confirmed"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "path": {
+            "description": "The screen that does it, an in-app path",
+            "title": "Path",
+            "type": "string"
+          },
+          "quiet": {
+            "description": "Not done, and nothing was ticked on this contract for 5 days since the accept or the last tick",
+            "title": "Quiet",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "why": {
+            "description": "One plain line: why this step matters",
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "why",
+          "path",
+          "done_at",
+          "quiet"
+        ],
+        "title": "StartCheckStepOut",
+        "type": "object"
+      },
+      "StartCheckSwitchIn": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "StartCheckSwitchIn",
+        "type": "object"
+      },
+      "StartCheckSwitchOut": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "StartCheckSwitchOut",
+        "type": "object"
+      },
       "StatusClock": {
         "properties": {
           "act": {
@@ -16522,6 +17180,206 @@
           "note"
         ],
         "title": "StatusOut",
+        "type": "object"
+      },
+      "StoryCheckDifference": {
+        "properties": {
+          "different_tax_terms": {
+            "default": false,
+            "description": "A rate on papers with different tax terms",
+            "title": "Different Tax Terms",
+            "type": "boolean"
+          },
+          "field": {
+            "enum": [
+              "rate",
+              "tax_term",
+              "client",
+              "duration",
+              "start",
+              "availability"
+            ],
+            "title": "Field",
+            "type": "string"
+          },
+          "level": {
+            "description": "differs: two papers disagree; missing: some papers do not say it",
+            "enum": [
+              "differs",
+              "missing"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "missing_in": {
+            "description": "Papers that do not state it",
+            "items": {
+              "enum": [
+                "vendor_mail",
+                "rtr",
+                "submit_card",
+                "offer",
+                "contract"
+              ],
+              "type": "string"
+            },
+            "title": "Missing In",
+            "type": "array"
+          },
+          "values": {
+            "description": "Only values a paper really states",
+            "items": {
+              "$ref": "#/components/schemas/StoryCheckValue"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "field",
+          "level",
+          "values",
+          "missing_in"
+        ],
+        "title": "StoryCheckDifference",
+        "type": "object"
+      },
+      "StoryCheckOut": {
+        "description": "A warning only, never a block: the person decides.",
+        "properties": {
+          "all_consistent": {
+            "description": "No two papers disagree (gaps do not count)",
+            "title": "All Consistent",
+            "type": "boolean"
+          },
+          "application_id": {
+            "format": "uuid",
+            "title": "Application Id",
+            "type": "string"
+          },
+          "differences": {
+            "items": {
+              "$ref": "#/components/schemas/StoryCheckDifference"
+            },
+            "title": "Differences",
+            "type": "array"
+          },
+          "fields_compared": {
+            "description": "Fields stated on two or more papers, so really compared",
+            "items": {
+              "enum": [
+                "rate",
+                "tax_term",
+                "client",
+                "duration",
+                "start",
+                "availability"
+              ],
+              "type": "string"
+            },
+            "title": "Fields Compared",
+            "type": "array"
+          },
+          "not_checked": {
+            "description": "Fields CareerOS keeps no value for yet, so they are never compared",
+            "items": {
+              "enum": [
+                "rate",
+                "tax_term",
+                "client",
+                "duration",
+                "start",
+                "availability"
+              ],
+              "type": "string"
+            },
+            "title": "Not Checked",
+            "type": "array"
+          },
+          "sources_read": {
+            "description": "Each kind of paper read, once",
+            "items": {
+              "enum": [
+                "vendor_mail",
+                "rtr",
+                "submit_card",
+                "offer",
+                "contract"
+              ],
+              "type": "string"
+            },
+            "title": "Sources Read",
+            "type": "array"
+          }
+        },
+        "required": [
+          "application_id",
+          "all_consistent",
+          "differences",
+          "sources_read",
+          "fields_compared",
+          "not_checked"
+        ],
+        "title": "StoryCheckOut",
+        "type": "object"
+      },
+      "StoryCheckValue": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the mail came, the RTR was signed, ...",
+            "title": "At"
+          },
+          "quote": {
+            "description": "The paper's own words, unchanged; for a value the person typed into a form, the form field and its value (Rate per hour: 65.00)",
+            "title": "Quote",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "vendor_mail",
+              "rtr",
+              "submit_card",
+              "offer",
+              "contract"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "description": "The value read, written one way: $70/hr, C2C, 6 months",
+            "title": "Value",
+            "type": "string"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who sent or holds this paper, when it names one",
+            "title": "Vendor"
+          }
+        },
+        "required": [
+          "source",
+          "vendor",
+          "value",
+          "quote",
+          "at"
+        ],
+        "title": "StoryCheckValue",
         "type": "object"
       },
       "SupportReplyIn": {
@@ -18534,6 +19392,122 @@
           }
         },
         "title": "VendorPatch",
+        "type": "object"
+      },
+      "VendorResumeAddedLine": {
+        "properties": {
+          "evidence": {
+            "description": "The weakest proof your evidence bank has for those skills; none = not in it",
+            "enum": [
+              "proven",
+              "mentioned",
+              "none"
+            ],
+            "title": "Evidence",
+            "type": "string"
+          },
+          "skills": {
+            "description": "Skills the line names",
+            "items": {
+              "type": "string"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "text": {
+            "description": "The vendor's line as written, at most 300 characters",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "skills",
+          "evidence"
+        ],
+        "title": "VendorResumeAddedLine",
+        "type": "object"
+      },
+      "VendorResumeCheckOut": {
+        "properties": {
+          "added": {
+            "items": {
+              "$ref": "#/components/schemas/VendorResumeAddedLine"
+            },
+            "title": "Added",
+            "type": "array"
+          },
+          "dates_changed": {
+            "items": {
+              "$ref": "#/components/schemas/VendorResumeDateChange"
+            },
+            "title": "Dates Changed",
+            "type": "array"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A polite reply asking for the fixes, gaps as \"[please fill: ...]\"; never sent by CareerOS. None when there is nothing to fix",
+            "title": "Draft"
+          },
+          "partial": {
+            "description": "A copy was too long to check fully: only its start was compared, and jobs left out or added are not said for the side that was cut",
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "roles_changed": {
+            "description": "Titles changed, jobs left out or added",
+            "items": {
+              "type": "string"
+            },
+            "title": "Roles Changed",
+            "type": "array"
+          },
+          "version_id": {
+            "description": "The resume version the copy was compared with",
+            "format": "uuid",
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "added",
+          "dates_changed",
+          "roles_changed",
+          "draft",
+          "partial",
+          "version_id"
+        ],
+        "title": "VendorResumeCheckOut",
+        "type": "object"
+      },
+      "VendorResumeDateChange": {
+        "properties": {
+          "employer": {
+            "title": "Employer",
+            "type": "string"
+          },
+          "theirs": {
+            "title": "Theirs",
+            "type": "string"
+          },
+          "yours": {
+            "title": "Yours",
+            "type": "string"
+          }
+        },
+        "required": [
+          "employer",
+          "yours",
+          "theirs"
+        ],
+        "title": "VendorResumeDateChange",
         "type": "object"
       },
       "VendorScorecard": {
@@ -21409,6 +22383,98 @@
         ]
       }
     },
+    "/api/v1/applications/{application_id}/posting-changes": {
+      "get": {
+        "description": "Pay, workplace, tax terms and open/closed: the posting copy from applying against the job\nnow, each change with both sentences. has_copy is false when no copy was kept then.",
+        "operationId": "getPostingChanges",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PostingChangesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Posting Changes",
+        "tags": [
+          "applications"
+        ]
+      }
+    },
     "/api/v1/applications/{application_id}/receipts": {
       "get": {
         "operationId": "listReceipts",
@@ -22316,6 +23382,98 @@
         ]
       }
     },
+    "/api/v1/applications/{application_id}/story-check": {
+      "get": {
+        "description": "Do the vendor's mail, the RTR, the offer and the contract say the same rate, tax term,\nend client, length and start? Only stated values; a warning, never a block.",
+        "operationId": "getStoryCheck",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Story Check",
+        "tags": [
+          "story-check"
+        ]
+      }
+    },
     "/api/v1/applications/{application_id}/timeline": {
       "get": {
         "description": "Every row of the application's history, newest first: stage changes, notes, follow-ups\nsent, replies, snoozes and interview rounds added. Rows are never changed or removed.",
@@ -22415,6 +23573,148 @@
         "summary": "Get Timeline",
         "tags": [
           "applications"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/vendor-resume-check": {
+      "post": {
+        "description": "The vendor's copy of your resume (PDF or DOCX up to 10 MB), compared with `version_id`,\nelse with the newest version you sent or approved for this job: lines they added, dates and\ntitles they changed, jobs left out. Rules only; the file is read and forgotten, never stored.\n422 when no version is given and none is linked.",
+        "operationId": "checkVendorResume",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_checkVendorResume"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorResumeCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Check Vendor Resume",
+        "tags": [
+          "tailor"
         ]
       }
     },
@@ -22943,6 +24243,222 @@
           }
         },
         "summary": "Update Run",
+        "tags": [
+          "autopilot"
+        ]
+      }
+    },
+    "/api/v1/autopilot/runs/{run_id}/review": {
+      "get": {
+        "description": "What applying would use, for the Careful review queue: the resume (a version pinned for\nthis company or end client, else your newest upload) and the usual form answers, each from\nyour saved answers or left for you (needs_you). Never an AI answer; nothing is submitted, and\nnothing happens if you do nothing.",
+        "operationId": "getAutopilotRunReview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunReviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Review Run",
+        "tags": [
+          "autopilot"
+        ]
+      }
+    },
+    "/api/v1/autopilot/runs/{run_id}/undo-skip": {
+      "post": {
+        "description": "Puts a run you skipped back where it was. 409 run_closed for a submitted run or one\nautopilot skipped for your safety; 409 conflict for an older ETag or a run not skipped.",
+        "operationId": "undoAutopilotSkip",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409",
+            "in": "header",
+            "name": "if-match",
+            "required": true,
+            "schema": {
+              "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409",
+              "maxLength": 20,
+              "title": "If-Match",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Undo Skip",
         "tags": [
           "autopilot"
         ]
@@ -25292,6 +26808,96 @@
         ]
       }
     },
+    "/api/v1/contracts/start-check": {
+      "put": {
+        "description": "Your one switch for the start check on every contract. On by default; off hides the\nchecklist, the quiet marks and the vendors to keep warm.",
+        "operationId": "putStartCheckSwitch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartCheckSwitchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartCheckSwitchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put Start Check Switch",
+        "tags": [
+          "offers"
+        ]
+      }
+    },
     "/api/v1/contracts/{contract_id}": {
       "get": {
         "operationId": "getContract",
@@ -25710,6 +27316,309 @@
           }
         },
         "summary": "Get Contract Runway",
+        "tags": [
+          "offers"
+        ]
+      }
+    },
+    "/api/v1/contracts/{contract_id}/start-check": {
+      "get": {
+        "description": "From the accept until the first approved timesheet: 4 start steps (each quiet after 5 days\nwith no tick on this contract) and at most 3 vendors who answered most recently, to keep warm.\nAfter the first approved timesheet, for an ended contract, or with the switch off, active is\nfalse and both lists are empty. Read only: nothing is sent.",
+        "operationId": "getContractStartCheck",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contract_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contract Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Contract Start Check",
+        "tags": [
+          "offers"
+        ]
+      }
+    },
+    "/api/v1/contracts/{contract_id}/start-check/{step}": {
+      "delete": {
+        "operationId": "untickContractStartStep",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contract_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contract Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "step",
+            "required": true,
+            "schema": {
+              "enum": [
+                "background_check",
+                "work_order",
+                "equipment",
+                "start_confirmed"
+              ],
+              "title": "Step",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Untick Contract Start Step",
+        "tags": [
+          "offers"
+        ]
+      },
+      "put": {
+        "description": "Tick one step; a second tick keeps the first time.",
+        "operationId": "tickContractStartStep",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contract_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contract Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "step",
+            "required": true,
+            "schema": {
+              "enum": [
+                "background_check",
+                "work_order",
+                "equipment",
+                "start_confirmed"
+              ],
+              "title": "Step",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Tick Contract Start Step",
         "tags": [
           "offers"
         ]
@@ -29707,6 +31616,18 @@
             }
           },
           {
+            "description": "Hide jobs whose posting clearly refuses your work status (open_to_you not_open); needs a saved work status. It only filters within the newest 1,000 matches, so older jobs can still show, and JobSearchOut.hidden_not_open is a lower bound.",
+            "in": "query",
+            "name": "hide_not_open",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Hide jobs whose posting clearly refuses your work status (open_to_you not_open); needs a saved work status. It only filters within the newest 1,000 matches, so older jobs can still show, and JobSearchOut.hidden_not_open is a lower bound.",
+              "title": "Hide Not Open",
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Minimum pay. Hides only jobs whose stated USD pay (its top figure) is below it, compared per hour or per year (2,080 hours a year). A job with no stated pay, another currency or a per-day/week/month figure stays; hidden_below_floor counts the ones hidden. The tax term is not compared: pass the floor you chose.",
             "in": "query",
             "name": "min_rate",
@@ -30173,6 +32094,98 @@
         "summary": "Write Cover Letter",
         "tags": [
           "tailor"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/likely-first-copy": {
+      "get": {
+        "description": "Of the vendor copies of this job's opening, the one likely closest to the client (a guess\nfrom arrival time, the text other copies repeat and the highest rate per tax term), with plain\nreasons. Rules only, no AI; null when the signals disagree or are too weak.",
+        "operationId": "getLikelyFirstCopy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpeningOriginOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Likely First Copy",
+        "tags": [
+          "jobs"
         ]
       }
     },

@@ -13,6 +13,7 @@ from careeros_api.applications import MyApplication, my_applications
 from careeros_api.apply_source import service as apply_source
 from careeros_api.identity import Principal, jobs_visit_since, visit_jobs
 from careeros_api.jobs import capture, excludes, repo
+from careeros_api.jobs.open_to_you import open_to_you
 from careeros_api.jobs.quality_score import opened_at, quality_score
 from careeros_api.jobs.repo import JobFilters
 from careeros_api.jobs.schemas import (
@@ -93,20 +94,33 @@ async def search(
             if seen is None:  # a first visit: nothing is new yet
                 return JobSearchOut(items=[], next_cursor=None, approx_total=0)
             filters = replace(filters, seen_after=seen)
+        prefs = await default_preferences(conn, kek, who.workspace_id)
+        status = (prefs or {}).get("work_status")
+        hidden_open = 0
+        if filters.hide_not_open and status:
+            # Eligibility runs only on the newest COUNT_CAP matches' facts, never on all jobs.
+            found = await repo.eligibility_facts(conn, filters)
+            closed = tuple(i for i, facts in found if _not_open(status, facts))
+            filters, hidden_open = replace(filters, exclude_ids=closed), len(closed)
         rows, total = await repo.search_jobs(conn, filters, after, limit + 1, sort)
         hidden = await repo.count_below_floor(conn, filters) if after is None else 0
         page = rows[:limit]
         if after is None and page:
             await activity.jobs_shown(conn, "search", [row["id"] for row in page])
         mine = await my_applications(conn, who.workspace_id, [row["id"] for row in page])
-        prefs = await default_preferences(conn, kek, who.workspace_id)
     more = len(rows) > limit
     return JobSearchOut(
         items=[job_card(row, mine.get(row["id"]), prefs) for row in page],
         next_cursor=_next_cursor(page) if more else None,
         approx_total=total,
+        hidden_not_open=hidden_open,
         hidden_below_floor=hidden,
     )
+
+
+def _not_open(status: str, facts: dict[str, Any]) -> bool:
+    got = open_to_you(status, facts)
+    return got is not None and got.state == "not_open"
 
 
 async def visit(pool: AsyncConnectionPool, who: Principal) -> JobsVisitOut:
@@ -159,7 +173,7 @@ def _opening_copy(row: dict[str, Any]) -> OpeningCopyOut:
         match=row["match"],
         source_kind=row["source_kind"],
         poster=row["poster"],
-        pay=_pay(facts.get("pay")),
+        pay=pay_out(facts.get("pay")),
         tax_terms=_list_fact(facts.get("tax_terms"), get_args(TaxTerm)).get("value", []),
         first_seen_at=row["first_seen_at"],
     )
@@ -267,9 +281,9 @@ def job_card(
         employment_type=EmploymentFact(
             **_list_fact(facts.get("employment_type"), get_args(EmploymentType))
         ),
-        tax_terms=TaxTermsFact(**_list_fact(facts.get("tax_terms"), get_args(TaxTerm))),
+        tax_terms=tax_terms_fact(facts.get("tax_terms")),
         level=LevelFact(**_one_of(facts.get("level"), Level)),
-        pay=_pay(facts.get("pay")),
+        pay=pay_out(facts.get("pay")),
         end_client=TextFact(**_fact(facts.get("end_client"))),
         posted_at=row["posted_at"],
         first_seen_at=row["first_seen_at"],
@@ -299,6 +313,7 @@ def job_card(
     card.quality = quality_score(card, words, datetime.now(UTC))
     if prefs is None:
         return card
+    card.open_to_you = open_to_you(prefs.get("work_status"), facts)
     # Fit reads the same facts the card and the job detail show, so a reason never cites something
     # the user can't see.
     shown = card.model_dump(mode="json")
@@ -367,7 +382,12 @@ def _quality_flags(stored: Any) -> list[QualityFlagOut]:
     ]
 
 
-def _pay(stored: Any) -> PayOut | None:
+def tax_terms_fact(stored: Any) -> TaxTermsFact:
+    return TaxTermsFact(**_list_fact(stored, get_args(TaxTerm)))
+
+
+def pay_out(stored: Any) -> PayOut | None:
+    """The stored pay fact as on the job card (and a vendor mail's "understood")."""
     value = _value(stored)
     if not isinstance(value, dict) or not isinstance(stored, dict):
         return None

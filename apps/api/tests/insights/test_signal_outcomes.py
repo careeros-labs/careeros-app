@@ -8,7 +8,9 @@ from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
 
 from tests.conftest import World
+from tests.jobs.test_open_to_you import save_status
 from tests.support.client import signed_in_client
+from tests.support.jobs import seed
 from tests.today.test_today import EXCELLENT, fresh_email, job_ids, post_jobs, wants_zebra_jobs
 
 pytestmark = pytest.mark.anyio
@@ -52,15 +54,30 @@ async def test_j6_groups_what_followed_by_the_fit_and_the_poster_of_each_job(
     assert (body["days"], body["applications"]) == (90, 3)
     fit = next(s for s in body["signals"] if s["signal"] == "fit")
     groups = {g["value"]: g for g in fit["groups"]}
-    assert groups["excellent"]["sent"] == 2
-    assert groups["excellent"]["reply"]["text"] == "1 of 2"
-    assert groups["excellent"]["interview"]["text"] == "1 of 2"
-    assert groups["excellent"]["offer"]["text"] == "0 of 2"
-    low_or_fair = [g for v, g in groups.items() if v != "excellent"]
+    # Pay and work status unknown: Good under fit-4 (Excellent needs everything known).
+    assert groups["good"]["sent"] == 2
+    assert groups["good"]["reply"]["text"] == "1 of 2"
+    assert groups["good"]["interview"]["text"] == "1 of 2"
+    assert groups["good"]["offer"]["text"] == "0 of 2"
+    low_or_fair = [g for v, g in groups.items() if v != "good"]
     assert [(g["sent"], g["reply"]["text"]) for g in low_or_fair] == [(1, "1 of 1")]
     poster = next(s for s in body["signals"] if s["signal"] == "poster")
     assert {g["value"]: g["sent"] for g in poster["groups"]} == {"employer": 3}
     assert body["note"].startswith("Fit is scored with your profile as it is now")
+
+
+async def test_j6_a_job_not_open_to_you_has_its_own_fit_group(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = await seed(ingest_pool, java_text="Spring Boot. US citizens only.")
+    with signed_in_client(fresh_email()) as client:
+        save_status(client, "green_card")
+        found = client.get("/api/v1/jobs/search", params={"q": marker}).json()["items"]
+        java = next(i for i in found if i["title"].startswith("Java"))
+        apply_and_move(client, java["id"])
+        body = client.get(URL).json()
+    fit = next(s for s in body["signals"] if s["signal"] == "fit")
+    assert [(g["value"], g["label"]) for g in fit["groups"]] == [("not_open", "Not open to you")]
 
 
 def test_j6_nothing_sent_means_empty_groups(world: World) -> None:

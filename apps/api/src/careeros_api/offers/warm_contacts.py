@@ -161,6 +161,23 @@ def pick(leads: list[Lead], avoid: set[str]) -> list[Lead]:
     ]
 
 
+async def choose(
+    conn: AsyncConnection,
+    who: Principal,
+    contract: dict[str, Any],
+    skip: frozenset[str] = frozenset(),
+) -> list[Lead]:
+    """The list, from every source; firms marked avoid and firms in skip (normalised) left out.
+    contract needs offer_id, client, vendor_chain and created_at."""
+    leads = [lead for source in _SOURCES for lead in await source(conn, who, contract)]
+    avoided = await _rows(
+        conn,
+        "SELECT vendor_key FROM vendor_records WHERE workspace_id = %s AND avoid",
+        (who.workspace_id,),
+    )
+    return pick(leads, {r["vendor_key"] for r in avoided} | skip)
+
+
 def note(name: str | None, end: date) -> str:
     """Fixed words: no rate, no work status, no AI."""
     return (
@@ -196,14 +213,8 @@ async def warm_contacts(
                 note=None,
             )
         days = (end - today).days
-        leads = [lead for source in _SOURCES for lead in await source(conn, who, contract)]
-        avoided = await _rows(
-            conn,
-            "SELECT vendor_key FROM vendor_records WHERE workspace_id = %s AND avoid",
-            (who.workspace_id,),
-        )
+        chosen = await choose(conn, who, contract)
         me = await _rows(conn, "SELECT name FROM users WHERE id = %s", (who.user_id,))
-    chosen = pick(leads, {r["vendor_key"] for r in avoided})
     return WarmContactsOut(
         contract_id=contract_id,
         end_date=end,

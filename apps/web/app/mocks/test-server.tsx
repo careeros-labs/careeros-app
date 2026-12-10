@@ -85,6 +85,27 @@ export const server = setupServer(
   http.get("/api/v1/resumes/:id/engagements", () => HttpResponse.json({ items: [] })),
   // No proof kept, unless a test says otherwise.
   http.get("/api/v1/applications/:id/receipts", () => HttpResponse.json({ items: [] })),
+  // No posting copy from applying, unless a test says otherwise.
+  http.get("/api/v1/applications/:id/posting-changes", () =>
+    HttpResponse.json({
+      has_copy: false,
+      applied_at: null,
+      checked_at: null,
+      board_unchecked_since: null,
+      changes: [],
+    }),
+  ),
+  // No RTR or offer to compare, unless a test says otherwise.
+  http.get("/api/v1/applications/:id/story-check", ({ params }) =>
+    HttpResponse.json({
+      application_id: params.id,
+      all_consistent: true,
+      differences: [],
+      sources_read: [],
+      fields_compared: [],
+      not_checked: ["availability"],
+    }),
+  ),
   // No applications sent, unless a test says otherwise.
   http.get("/api/v1/insights/signals", ({ request }) =>
     HttpResponse.json({
@@ -129,6 +150,10 @@ export const server = setupServer(
   // A posting that names nothing we know, unless a test says otherwise.
   http.get("/api/v1/jobs/:jobId/rubric", () =>
     HttpResponse.json({ role: null, priorities: [], note: "Rules only." }),
+  ),
+  // Fewer than two vendor copies to compare, unless a test says otherwise.
+  http.get("/api/v1/jobs/:jobId/likely-first-copy", () =>
+    HttpResponse.json({ copies: 0, likely_first: null, reasons: [], highest_rates: [], note: "" }),
   ),
   // No project briefs yet, unless a test says otherwise.
   http.get("/api/v1/projects/briefs", () => HttpResponse.json({ items: [] })),
@@ -194,8 +219,19 @@ export const server = setupServer(
   http.get("/api/v1/insights/what-if", () =>
     HttpResponse.json({ days: 7, matches: 0, changes: [] }),
   ),
+  // No dates saved (no clocks), unless a test says otherwise.
+  http.get("/api/v1/me/status", () =>
+    HttpResponse.json({
+      checked: "2026-12-01",
+      clocks: [],
+      note: "",
+      rules_may_have_changed: false,
+    }),
+  ),
   // No contracts, so Today shows no runway line, unless a test says otherwise.
   http.get("/api/v1/contracts", () => HttpResponse.json({ items: [], next_cursor: null })),
+  // No people yet, unless a test says otherwise.
+  http.get("/api/v1/contacts", () => HttpResponse.json({ items: [], next_cursor: null })),
   // No account deletion waiting.
   http.get("/api/v1/me/deletion", () => HttpResponse.json(null)),
   http.get("/api/v1/mail/status", () => HttpResponse.json(NO_MAILBOX)),

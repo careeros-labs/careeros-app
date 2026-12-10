@@ -1,5 +1,6 @@
 {
-  "version": "fit-3",
+  "_why": "fit-4 (10 Dec 2026): band cuts 95/84/60 replace 85/70/55 (CO-FIT-02). Excellent = everything known and fitting; an unknown pay, tax term or level part caps a job at Good. Measured on the held-out fit gold set 2: agreement with hand labels 33 -> 43 of 60, band order kept, no trap above Low added. Achyuth to confirm.",
+  "version": "fit-4",
   "parts": {
     "title": 30,
     "skills": 15,
@@ -11,5 +12,5 @@
     "level": 10
   },
   "blocked_cap": 40,
-  "labels": {"excellent": 85, "good": 70, "fair": 55}
+  "labels": {"excellent": 95, "good": 84, "fair": 60}
 }
