@@ -90,6 +90,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "oauth_codes": frozenset({"INSERT"}),
         # Own key only; UPDATE (column grant, not listed here) may only shred it.
         "user_keys": frozenset({"SELECT", "INSERT"}),
+        # Append-only and write-only: a shred is written down, never read, changed or removed.
+        "key_shreds": frozenset({"INSERT"}),
         # Append-only: a consent is never changed or deleted by the app.
         "consents": frozenset({"SELECT", "INSERT"}),
         # UPDATE is a column grant (not listed here): the contact's fields, never its owner.

@@ -64,6 +64,7 @@ import { SOURCES, SUGGESTIONS, SYSTEM_HEALTH } from "./sources";
 import { makeDocument, tailorApi } from "./tailor";
 import { makeSavedSearch } from "./saved-searches";
 import { makeEvent, timelineApi } from "./timeline";
+import { PIPELINE_APPS, PIPELINE_MAIL, pipelineToday } from "./pipeline";
 import { demoLegal, makeToday, makeTodayApplication } from "./today";
 import { watchesApi } from "./watches";
 import {
@@ -81,6 +82,9 @@ const JOBS = [...TEST_JOBS, CONTRACT_JOB];
 
 // Saved jobs live only in this page's memory, so a reload starts empty.
 const saved = new Map<string, ApplicationOut>();
+// An e2e test or the demo sets this key to start with a fictional job hunt (applications, vendor mail, an interview).
+const PIPELINE = localStorage.getItem("careeros.mock.pipeline") === "1";
+if (PIPELINE) for (const a of PIPELINE_APPS) saved.set(a.job.id, a);
 const views = new Map<string, ApplicationViewOut>();
 
 // shortcut: the mock does not check the stage rules; the real API does.
@@ -709,6 +713,7 @@ export const worker = setupWorker(
   }),
   // shortcut: new matches are the jobs the mock fit calls excellent; follow-ups and saved jobs stay empty.
   http.get("/api/v1/today", () => {
+    if (PIPELINE) return HttpResponse.json(pipelineToday());
     const now = Date.now();
     const soon = rounds.rounds.filter(
       (r) => Date.parse(r.starts_at) > now && Date.parse(r.starts_at) < now + 7 * 86_400_000,
@@ -1452,6 +1457,9 @@ export const worker = setupWorker(
   http.get("/api/v1/resumes", () => HttpResponse.json([makeResume()])),
   http.get("/api/v1/resumes/warnings", () => HttpResponse.json([])),
   http.get("/api/v1/resumes/date-checks", () => HttpResponse.json({ items: [], more: 0 })),
+  http.get("/api/v1/resumes/background-check-sheet", () =>
+    HttpResponse.json({ resume_id: null, periods: [], warnings: [], more_lines: false }),
+  ),
   http.get("/api/v1/resumes/:id/lines", () => HttpResponse.json({ lines: makeDocument().lines })),
   // A fictional contractor entry read from the demo resume, waiting for the person to confirm.
   http.get("/api/v1/resumes/:id/engagements", () =>
@@ -1527,10 +1535,10 @@ export const worker = setupWorker(
   // unless an e2e test turned on the fictional mailbox.
   http.get("/api/v1/mail/status", () =>
     HttpResponse.json({
-      connected: MAIL_ON,
+      connected: MAIL_ON || PIPELINE,
       can_connect: false,
-      provider: MAIL_ON ? "google" : null,
-      address: MAIL_ON ? "ravi@example.com" : null,
+      provider: MAIL_ON || PIPELINE ? "google" : null,
+      address: MAIL_ON || PIPELINE ? "ravi@example.com" : null,
       scopes: [],
       connected_at: null,
       last_sync_at: null,
@@ -1553,7 +1561,11 @@ export const worker = setupWorker(
   ),
   http.get("/api/v1/mail/messages", ({ request }) => {
     const category = new URL(request.url).searchParams.get("category");
-    const items = MAIL_ON ? DEMO_MAIL.filter((m) => !category || m.category === category) : [];
+    const items = PIPELINE
+      ? PIPELINE_MAIL
+      : MAIL_ON
+        ? DEMO_MAIL.filter((m) => !category || m.category === category)
+        : [];
     return HttpResponse.json({ items, next_cursor: null });
   }),
   http.get("/api/v1/sources/health", () => HttpResponse.json(boards)),

@@ -103,7 +103,14 @@ async def search(
             closed = tuple(i for i, facts in found if _not_open(status, facts))
             filters, hidden_open = replace(filters, exclude_ids=closed), len(closed)
         rows, total = await repo.search_jobs(conn, filters, after, limit + 1, sort)
-        hidden = await repo.count_below_floor(conn, filters) if after is None else 0
+        hidden_applied = 0
+        if filters.hide_applied and after is None:
+            # The same search without the filter, counted only: the difference is what it hid.
+            _, everything = await repo.search_jobs(
+                conn, replace(filters, hide_applied=False), None, 0, sort
+            )
+            hidden_applied = max(0, everything - total)
+        below_floor = await repo.count_below_floor(conn, filters) if after is None else 0
         page = rows[:limit]
         if after is None and page:
             await activity.jobs_shown(conn, "search", [row["id"] for row in page])
@@ -113,8 +120,9 @@ async def search(
         items=[job_card(row, mine.get(row["id"]), prefs) for row in page],
         next_cursor=_next_cursor(page) if more else None,
         approx_total=total,
+        hidden_applied=hidden_applied,
         hidden_not_open=hidden_open,
-        hidden_below_floor=hidden,
+        hidden_below_floor=below_floor,
     )
 
 
@@ -287,6 +295,7 @@ def job_card(
         end_client=TextFact(**_fact(facts.get("end_client"))),
         posted_at=row["posted_at"],
         first_seen_at=row["first_seen_at"],
+        last_checked_at=row.get("last_seen_at"),
         fit=None,
         closed=row["status"] != "active",
         my_application=mine,

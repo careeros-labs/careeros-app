@@ -375,8 +375,8 @@ async def erase_account(
     async with scoped_tx(pool, user_id=user_id, workspace_id=None) as conn:
         if not await repo.lock_due_deletion(conn, deletion_id):
             return False
-        # Today the key row also goes with the person; the shred is what still works once keys
-        # live in their own key store, out of reach of the cascade (book data.md §6).
+        # The key row also goes with the person (cascade); the shred is written down in
+        # key_shreds, so a restore from backups shreds the key again (CO-PRIV-04).
         await crypto.shred(conn, user_id)
         if not await repo.erase(conn, deletion_id):
             raise RuntimeError("account_erase refused a request that was due")
