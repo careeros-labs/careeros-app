@@ -41,7 +41,8 @@ def _count(n: int, one: str, many: str) -> str:
     return f"{n} {one if n == 1 else many}"
 
 
-def quality_score(card: JobCard, text: str, now: datetime) -> JobQualityOut:
+def quality_score(card: JobCard, words: int, now: datetime) -> JobQualityOut:
+    """words: the description's word count (jobs.description_words)."""
     parts: list[QualityPartOut] = []
 
     def part(code: str, points: int, reason: str) -> None:
@@ -77,7 +78,6 @@ def quality_score(card: JobCard, text: str, now: datetime) -> JobQualityOut:
         part("poster", points, reason)
     if card.requisition is not None and (copies := card.requisition.copies) >= MANY_COPIES:
         part("copies", COPIES, f"{copies} copies of this opening are open")
-    words = len(text.split())
     short = words < SHORT_WORDS
     part(
         "description",
