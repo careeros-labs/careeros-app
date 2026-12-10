@@ -13,7 +13,6 @@ they check the automatic simple replies (PR #120: mail/outbox.py) the moment tha
 
 import ast
 import importlib
-import importlib.util
 import re
 from pathlib import Path
 from typing import get_args
@@ -43,19 +42,54 @@ def test_co_mail_06_only_one_module_may_send_mail() -> None:
     assert set(scopes) <= {"mail/gmail.py"}, scopes
 
 
+def _send_callers() -> dict[Path, ast.Module]:
+    """Every module that calls mail.drafts.send (by any alias, or a from-import of send)."""
+    out: dict[Path, ast.Module] = {}
+    for path in SRC.rglob("*.py"):
+        if path == SRC / "mail" / "drafts.py":
+            continue
+        tree = ast.parse(path.read_text())
+        aliases = {"careeros_api.mail.drafts"}
+        direct = False
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module == "careeros_api.mail":
+                aliases |= {a.asname or a.name for a in node.names if a.name == "drafts"}
+            if isinstance(node, ast.ImportFrom) and node.module == "careeros_api.mail.drafts":
+                direct |= any(a.name == "send" for a in node.names)
+            if isinstance(node, ast.Import):
+                aliases |= {a.asname or a.name for a in node.names if a.name.endswith("drafts")}
+        calls = any(
+            isinstance(n, ast.Call)
+            and isinstance(n.func, ast.Attribute)
+            and n.func.attr == "send"
+            and ast.unparse(n.func.value) in aliases
+            for n in ast.walk(tree)
+        )
+        if calls or direct:
+            out[path] = tree
+    return out
+
+
 def test_co_mail_06_the_auto_path_never_answers_an_offer_or_a_paper_request() -> None:
+    """Found by what it does, not by its name: any module that calls the send function outside a
+    request handler is an automatic sender, and must answer only allowed mail through the gate."""
     assert not AUTO_MAY_ANSWER & NEVER_AUTO
     assert set(get_args(mailrules.Category)) >= AUTO_MAY_ANSWER  # the rules' own category names
-    if importlib.util.find_spec("careeros_api.mail.outbox") is None:
-        return  # no automatic sending on main yet: the allow-list above is what it must meet
-    outbox = importlib.import_module("careeros_api.mail.outbox")
-    assert set(outbox.ANSWERED) <= AUTO_MAY_ANSWER, outbox.ANSWERED
-    calls = {
-        ast.unparse(node.func)
-        for node in ast.walk(ast.parse(Path(outbox.__file__ or "").read_text()))
-        if isinstance(node, ast.Call)
-    }
-    assert "inbox.draft_refusal" in calls  # the document and sender gate of every draft
+    for path, tree in _send_callers().items():
+        if path.name.endswith("router.py"):
+            continue  # a person's own click (a request) may send what they read
+        names = {
+            t.id: node.value
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Assign)
+            for t in node.targets
+            if isinstance(t, ast.Name)
+        }
+        assert "ANSWERED" in names, f"{path.name} sends on its own but states no ANSWERED"
+        answered = set(ast.literal_eval(names["ANSWERED"].args[0]))  # type: ignore[attr-defined]
+        assert answered <= AUTO_MAY_ANSWER, (path.name, answered)
+        calls = {ast.unparse(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)}
+        assert calls & {"inbox.draft_refusal", "draft_refusal"}, f"{path.name} skips the gate"
 
 
 def test_co_mail_06_automatic_texts_state_no_rate_status_or_paper() -> None:
