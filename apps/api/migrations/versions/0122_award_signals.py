@@ -5,7 +5,7 @@ by the reader, never joined to jobs and never tied to a person.
 
 from alembic import op
 
-revision = "0121"
+revision = "0122"
 down_revision = "0120"
 
 SQL = """
