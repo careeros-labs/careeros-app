@@ -18,7 +18,7 @@ for (const [name, width, height] of [
     await page.setViewportSize({ width, height });
     await page.goto("/");
     const brief = page.getByRole("region", {
-      name: /Start with these 3 \(of \d+ waiting on you\)/,
+      name: /Start with these 3\. \d+ applications? waits? on you below\./,
     });
     await expect(brief).toContainText("Nothing is sent without your click.");
     await expect(brief.getByRole("listitem")).toHaveCount(3);
