@@ -3,14 +3,14 @@
  "categories": {
   "confirmation": {
    "mails": 38,
-   "caught": 37,
-   "called": 37,
+   "caught": 36,
+   "called": 36,
    "unsure": 0
   },
   "recruiter_outreach": {
    "mails": 40,
    "caught": 38,
-   "called": 77,
+   "called": 78,
    "unsure": 1
   },
   "interview": {

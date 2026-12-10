@@ -177,6 +177,11 @@ export function MailSection() {
                 : "Not read yet: the first read takes a few minutes. "}
               {`${counts.jobs} job${counts.jobs === 1 ? "" : "s"} from ${counts.messages} job mail${counts.messages === 1 ? "" : "s"} so far.`}
             </p>
+            {status.data.unknown_share !== null && (
+              <p className="text-small text-muted">
+                {`${Math.round(status.data.unknown_share * 100)}% of kept mail could not be sorted.`}
+              </p>
+            )}
             {last_run && <p className="text-muted">{lastRunText(last_run)}</p>}
             <Checkbox
               label="Pause mail reading"

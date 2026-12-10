@@ -10,6 +10,7 @@ import pytest
 
 from careeros_api.mail import service, signals
 from careeros_api.mail.signals import moves_on_its_own
+from careeros_api.mailrules import Message
 from tests.mailrules.accuracy import LABELLED, measure
 
 
@@ -83,3 +84,24 @@ def test_co_mail_15_the_status_says_per_category_what_was_caught_and_what_may_mo
         "interview",
         "rejection",
     ]
+
+
+def test_co_mail_15_a_mailing_keeps_its_category_but_never_moves_on_its_own() -> None:
+    bulk = Message(
+        sender="Talent <no-reply@ats.example>",
+        subject="Update",
+        text="We have decided to move forward with other candidates. Unsubscribe",
+        automatic=True,
+    )
+    receipt = Message(
+        sender="Juniper Transit <no-reply@us.greenhouse-mail.io>",
+        subject="Thank you for applying",
+        text="Thank you for applying to the Data Engineer role.",
+        automatic=True,
+    )
+
+    assert (signals.read(bulk).category, signals.read(bulk).mailing) == ("rejection", True)
+    assert (signals.read(receipt).category, signals.read(receipt).mailing) == (
+        "confirmation",
+        False,
+    )

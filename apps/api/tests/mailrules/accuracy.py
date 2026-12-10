@@ -2,6 +2,8 @@
 category. `make mail-accuracy` writes the result to rules/mail_accuracy.json, the file that
 decides which categories may move an application on their own.
 
+The category measured is the one CareerOS acts on by itself: a mailing (it offers an unsubscribe)
+keeps its category for suggestions but never moves a stage, so here it counts as unknown.
 Per category: "mails" carry that label, "caught" of them got it, "called" is how many mails got
 it (right or wrong), and "unsure" of them came out as unknown. Precision = caught / called."""
 
@@ -21,7 +23,9 @@ LABELLED: list[dict[str, Any]] = json.loads(
 def measure(cases: list[dict[str, Any]] = LABELLED) -> dict[str, Any]:
     mails, caught, called, unsure = Counter[str](), Counter[str](), Counter[str](), Counter[str]()
     for case in cases:
-        want, got = case["want"], signals.read(message(case)).category
+        found = signals.read(message(case))
+        # What CareerOS acts on by itself: a mailing never moves a stage, so it counts as unsure.
+        want, got = case["want"], "unknown" if found.mailing else found.category
         mails[want] += 1
         called[got] += 1
         caught[want] += got == want

@@ -8,6 +8,7 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
+from careeros_api.mailjobs import HOTLIST, is_marketing, requirement_subject
 from careeros_api.mailrules.documents import ITEM_NAMES, find_document_requests
 from careeros_api.mailrules.message import (
     MAX_HEADER,
@@ -29,6 +30,7 @@ Category = Literal[
     "rejection",
     "offer",
     "document_request",
+    "hotlist",
     "unknown",
 ]
 
@@ -107,10 +109,6 @@ _CONFIRMATION = _rule(
     r" been )?(?:received|submitted)|received your application|your application\b[^.]{0,80}"
     r"\b(?:was|has been) (?:successfully )?(?:received|submitted))"
 )
-_HOTLIST = _rule(
-    r"\bhot ?list\b|\bbench (?:consultants?|sales|profiles?)\b|\bconsultants? (?:are )?available"
-    r"\b|\bavailable consultants?\b"
-)
 _VENDOR = _rule(
     r"\b(?:c2c|corp[- ]to[- ]corp|w-?2 only|implementation partner|end[- ]client|prime vendor)\b"
     r"|\b(?:duration|rate)\s*:"
@@ -143,14 +141,11 @@ _BOUNCE = _rule(
 )
 # An if-clause only says what may happen: "If selected, we will schedule a phone screen."
 _IF = _rule(r"\b(?:if|should|once|whether|unless|might)\b")
-_REPLY = _rule(r"^\s*(?:re|fwd?|aw|sv)\s*:")
+# A reply or forward keeps the old subject; only the new text decides what it says.
+_ANSWER = _rule(r"^\s*(?:re|fwd?|aw|sv)\s*:")
 _NO_REPLY = _rule(r"no-?reply|donotreply|do-not-reply|notifications?@|mailer-daemon")
 _NEWSLETTER = _rule(r"\b(?:unsubscribe|newsletter|weekly digest|daily digest)\b")
-# Words of advice and adverts: a mailing with these talks about interviews or offers in general.
-_ADVICE = _rule(
-    r"\b(?:tips?|how to|webinar|masterclass|episode|podcast|essay|this week|read more|courses?"
-    r"|trending|top posts|\d+% off)\b"
-)
+_REPLY = _rule(r"^\s*re\s*:")
 _ALERT = _rule(
     r"\b(?:job alert|jobs? for you|new jobs?|jobs? (?:matching|that match|like this)|match your"
     r" preferences|recommended jobs?|jobs? you may|is hiring|top job picks|saved search)\b"
@@ -165,7 +160,6 @@ _AFTER_DOCUMENTS: tuple[tuple[Category, str, re.Pattern[str]], ...] = (
     ("assessment", "Asks you to take a test or assignment.", _ASSESSMENT),
     ("interview", "Invites you to an interview or changes its time.", _INTERVIEW),
     ("confirmation", "Confirms that an application arrived.", _CONFIRMATION),
-    ("unknown", "A vendor's list of available consultants (a hotlist), not a job.", _HOTLIST),
     ("vendor_requirement", "A staffing vendor describes an open requirement.", _VENDOR),
     ("recruiter_outreach", "A recruiter reaches out about a role.", _OUTREACH),
     ("interview", "Asks for a call about the role.", _CALL),
@@ -181,12 +175,7 @@ def classify(message: Message) -> Sorted:
         return found
     if is_alert_site(address) and (evidence := _find(_ALERT, subject, body)):
         return Sorted("job_alert", "A job site's alert with a list of jobs.", evidence)
-    if (_NEWSLETTER.search(subject) or _NEWSLETTER.search(body)) and (
-        evidence := _find(_ADVICE, subject, body)
-    ):
-        return Sorted("unknown", "A newsletter or advert about job hunting.", evidence)
-    # A reply keeps the old subject ("Re: Interview ..."): only what the new mail says decides.
-    deciding = "" if _REPLY.match(subject) else subject
+    deciding = "" if _ANSWER.match(subject) else subject
     for category, reason, pattern in _BEFORE_DOCUMENTS:
         if evidence := _stated(pattern, deciding, body):
             return Sorted(category, reason, evidence)
@@ -196,10 +185,17 @@ def classify(message: Message) -> Sorted:
         )
         reason = f"Asks for your {ITEM_NAMES[asks[0].item]}."
         return Sorted("document_request", reason, Evidence(where, asks[0].quote))
-    for category, reason, pattern in _AFTER_DOCUMENTS:
-        if evidence := _stated(pattern, deciding, body):
-            return Sorted(category, reason, evidence)
-    return _fallback(message, subject, body, address)
+    if found := _vendor_mail(subject, body):
+        return found
+    found = _after_documents(message, deciding, subject, body, address)
+    return _newsletter(message, subject, body, address, found)
+
+
+def is_mailing(message: Message) -> bool:
+    """Sent to a list (it offers an unsubscribe): it may be job mail, but it is never sure enough
+    news about the person's own application to move a stage without them."""
+    body = unquoted(visible_text(message))
+    return bool(_NEWSLETTER.search(message.subject[:MAX_HEADER]) or _NEWSLETTER.search(body))
 
 
 def worth_reading(sender: str, subject: str) -> bool:
@@ -229,6 +225,45 @@ def _not_for_a_person(message: Message, subject: str, body: str, address: str) -
         return Sorted("unknown", "A bounce or out-of-office note.", evidence)
     if message.automatic and (evidence := _find(_OUT_OF_OFFICE, "", body)):
         return Sorted("unknown", "An out-of-office note.", evidence)
+    return None
+
+
+def _after_documents(
+    message: Message, deciding: str, subject: str, body: str, address: str
+) -> Sorted:
+    for category, reason, pattern in _AFTER_DOCUMENTS:
+        if evidence := _stated(pattern, deciding, body):
+            return Sorted(category, reason, evidence)
+    return _fallback(message, subject, body, address)
+
+
+def _newsletter(message: Message, subject: str, body: str, address: str, found: Sorted) -> Sorted:
+    """Checked last, so it never hides an offer, interview, test, rejection or application: only
+    mail from a marketing mailbox with no job word at all, sorted "unknown" or as outreach."""
+    if (
+        found.category not in ("unknown", "recruiter_outreach")
+        or is_hiring_system(address)
+        or _find(_JOB_WORDS, subject, body)
+        or not is_marketing(message.sender[:MAX_HEADER], subject, body)
+    ):
+        return found
+    return Sorted("unknown", "A newsletter or advert, not job mail.", _sender(address))
+
+
+def _vendor_mail(subject: str, body: str) -> Sorted | None:
+    """A hotlist, or a requirement by its subject layout. The layout decides before words in the
+    body ("video interview"), unless it is a reply or the subject itself names an interview, a
+    test or an application."""
+    if evidence := _find(HOTLIST, subject, body):
+        reason = "A vendor's list of available consultants (a hotlist), not a job."
+        return Sorted("hotlist", reason, evidence)
+    if (
+        requirement_subject(subject)
+        and not _REPLY.search(subject)
+        and not any(p.search(subject) for p in (_ASSESSMENT, _INTERVIEW, _CONFIRMATION))
+    ):
+        reason = "A staffing vendor's requirement, by its subject line."
+        return Sorted("vendor_requirement", reason, Evidence("subject", quote(subject, 0, 0)))
     return None
 
 

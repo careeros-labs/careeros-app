@@ -34,7 +34,8 @@ MailCategory = Literal[
     "unknown",
 ]
 # A vendor's requirement is a recruiter reaching out about a role. A board's alert is not mail
-# from a person: it is kept only for the jobs it holds (kind "job_alert").
+# from a person: it is kept only for the jobs it holds (kind "job_alert"). A hotlist offers a
+# vendor's own consultants, not a job for the person: "unknown", so it is never kept.
 CATEGORY: dict[mailrules.Category, MailCategory] = {
     "confirmation": "confirmation",
     "recruiter_outreach": "recruiter_outreach",
@@ -45,6 +46,7 @@ CATEGORY: dict[mailrules.Category, MailCategory] = {
     "rejection": "rejection",
     "offer": "offer",
     "document_request": "info_request",
+    "hotlist": "unknown",
     "unknown": "unknown",
 }
 # Mail of these categories suggests moving its application; the person confirms every move.
@@ -125,6 +127,7 @@ class Signals:
     sender_flags: tuple[str, ...]
     document_item: str | None  # a key of mailrules.ITEM_NAMES
     interview: mailrules.InterviewProposal | None
+    mailing: bool = False  # sent to a list: never moves a stage on its own
 
 
 def read(message: mailrules.Message) -> Signals:
@@ -139,6 +142,7 @@ def read(message: mailrules.Message) -> Signals:
         sender_flags=tuple(flags)[:MAX_FLAGS],
         document_item=mentions[0].item if mentions else None,
         interview=proposal,
+        mailing=mailrules.is_mailing(message),
     )
 
 
