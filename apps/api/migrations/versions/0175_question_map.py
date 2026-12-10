@@ -58,8 +58,14 @@ CREATE FUNCTION question_map_shared(p_ats text, p_min_people int)
     SELECT c.field_path, c.question_hash, c.answer_key, count(DISTINCT c.user_id)
     FROM question_confirmations c JOIN users u ON u.id = c.user_id
     WHERE c.ats = p_ats AND p_min_people >= 10
-      -- "Help others fill forms" (on unless the person turned it off): off is never counted.
-      AND coalesce((u.settings->>'share_fill_keys')::boolean, true)
+      -- "Help others fill forms" (on unless exactly false): off is never counted. No cast, so an
+      -- odd value in one person's settings can never break the map for everyone.
+      AND (u.settings->'share_fill_keys') IS DISTINCT FROM 'false'::jsonb
+      -- Never a legal or EEO answer key from other people (profile/answers.py KEYS, legal flag;
+      -- tests/fill_map checks this list against it), whoever calls this.
+      AND left(c.answer_key, 4) <> 'eeo_'
+      AND c.answer_key NOT IN ('authorized_to_work', 'sponsorship', 'sponsorship_now',
+                               'sponsorship_future', 'us_citizen', 'over_18', 'security_clearance')
     GROUP BY c.field_path, c.question_hash, c.answer_key
     HAVING count(DISTINCT c.user_id) >= p_min_people
 $$;

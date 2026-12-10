@@ -16,6 +16,7 @@ from careeros_api.identity import Principal
 from careeros_api.insights.pooled import MIN_PEOPLE
 from careeros_api.platform import crypto
 from careeros_api.platform.db import scoped_tx
+from careeros_api.profile.answers import KEYS
 from careeros_api.settings import Settings
 from tests.conftest import DATA_KEY
 from tests.support.client import signed_in_client
@@ -238,3 +239,28 @@ def test_co_app_14_legal_keys_are_never_shared_but_stay_yours(admin_db: str) -> 
     assert {(i["field_path"], i["answer_key"], i["source"]) for i in mine} >= {
         (path, "sponsorship", "you")
     }
+
+
+def test_co_app_14_the_function_itself_never_returns_a_legal_or_eeo_key(admin_db: str) -> None:
+    # Defense in depth: any caller of question_map_shared, not only this service.
+    legal = sorted(k for k, (_, is_legal) in KEYS.items() if is_legal)
+    paths = {key: f"q_{uuid7().hex[-6:]}" for key in legal}
+    for key, path in paths.items():
+        others_confirm(admin_db, path, key, MIN_PEOPLE)
+    with psycopg.connect(admin_db) as conn:
+        rows = conn.execute(
+            "SELECT * FROM question_map_shared('lever', %s)", (MIN_PEOPLE,)
+        ).fetchall()
+    assert not {r[0] for r in rows} & set(paths.values())
+    assert all(not r[2].startswith("eeo_") for r in rows)
+
+
+def test_co_app_14_an_odd_setting_value_never_breaks_the_map(admin_db: str) -> None:
+    path = f"q_{uuid7().hex[-6:]}"
+    people = others_confirm(admin_db, path, "currentCompany", MIN_PEOPLE)
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute(
+            "UPDATE users SET settings = settings || %s::jsonb WHERE id = %s",
+            ('{"share_fill_keys": "maybe"}', people[0]),
+        )
+    assert path in shared_paths()  # on unless exactly false; and no error for anyone

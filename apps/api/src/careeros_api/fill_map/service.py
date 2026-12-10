@@ -91,7 +91,7 @@ async def sharing(pool: AsyncConnectionPool, who: Principal) -> FillMapSharingOu
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         row = await (
             await conn.execute(
-                "SELECT coalesce((settings->>'share_fill_keys')::boolean, true) FROM users"
+                "SELECT (settings->'share_fill_keys') IS DISTINCT FROM 'false'::jsonb FROM users"
                 " WHERE id = %s",
                 (who.user_id,),
             )
