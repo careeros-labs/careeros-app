@@ -231,6 +231,7 @@ QUEUE_FUNCTIONS: dict[str, str] = {
     "account_work_due": AUTH_ROLE,
     "account_exports_expire": AUTH_ROLE,
     "mail_syncs_due": NOTIFY_ROLE,
-    "mail_forget_old": NOTIFY_ROLE,
+    "mail_forget_old": NOTIFY_ROLE,  # deletes nothing since 0154
+    "mail_forget_by_keep_time": NOTIFY_ROLE,
     "alert_pages_due": NOTIFY_ROLE,
 }

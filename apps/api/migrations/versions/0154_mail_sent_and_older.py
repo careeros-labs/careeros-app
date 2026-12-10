@@ -11,8 +11,13 @@
   also counts a mailbox with backfill ids left as due.
 - mail_accounts.keep_days: how long kept job mail stays, counted from when CareerOS stored it
   (created_at, so a year-old mail read today gets the whole time). Empty = until the person
-  deletes it, the default; 90 or 365 when they chose that. mail_forget_old() now deletes only for
-  people who chose a time, and only rows older than it by created_at (index below).
+  deletes it, the default; 90 or 365 when they chose that. The new mail_forget_by_keep_time()
+  deletes only for people who chose a time, and only rows older than it by created_at (index
+  below). The old mail_forget_old() (0040: everybody's mail older than 90 days) is replaced here
+  by a version that deletes nothing and returns 0, so a server that still calls it, or new code on
+  a database before this migration, can never run the 90-day delete (owner rule: never delete mail).
+  The new code calls only the new name: on an old database that fails ("function does not exist")
+  and deletes nothing.
 - mail_suggestions may propose 'applied': the person wrote about a job they had only saved. The
   wider check is added NOT VALID here and validated in 0155.
 - The new indexes on mail_messages are built under the ACCESS EXCLUSIVE lock that ALTER TABLE
@@ -66,7 +71,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
          OR cardinality(a.backfill_ids) > 0
          OR a.last_sync_at <= now() - make_interval(mins => p_every_minutes))
 $$;
-CREATE OR REPLACE FUNCTION mail_forget_old() RETURNS int
+CREATE FUNCTION mail_forget_by_keep_time() RETURNS int
 LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = public, pg_temp AS $$
   WITH gone AS (DELETE FROM mail_messages m USING mail_accounts a
                 WHERE a.workspace_id = m.workspace_id AND a.user_id = m.user_id
@@ -74,6 +79,13 @@ LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = public, pg_temp AS $$
                   AND m.created_at < now() - make_interval(days => a.keep_days)
                 RETURNING 1)
   SELECT count(*)::int FROM gone
+$$;
+REVOKE ALL ON FUNCTION mail_forget_by_keep_time() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION mail_forget_by_keep_time() TO careeros_queue;
+-- Same signature, owner and grants as 0040, but it deletes nothing.
+CREATE OR REPLACE FUNCTION mail_forget_old() RETURNS int
+LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT 0
 $$;
 SET LOCAL ROLE careeros_owner;
 REVOKE CREATE ON SCHEMA public FROM careeros_notify;
