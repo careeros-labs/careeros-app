@@ -126,6 +126,7 @@ let channelPlan: Record<string, number> | null = null;
 type DemoEvidence = { id: string; verified: boolean; version: number } & Record<string, unknown>;
 let evidence: DemoEvidence[] = [];
 let caseStudies: { id: string }[] = [];
+let searchExcludes: { id: string; kind: string; value: string; created_at: string }[] = [];
 let events: ({ id: string; on: unknown } & Record<string, unknown>)[] = [];
 type DemoBrief = { id: string; skill: string; status: string; version: number } & Record<
   string,
@@ -724,6 +725,18 @@ export const worker = setupWorker(
       say_for: minutes <= 10 ? "short" : minutes <= 30 ? "medium" : "long",
       notes: [],
     });
+  }),
+  // Search exclude list: kept in this page only. (The demo search does not apply it.)
+  http.get("/api/v1/search-excludes", () => HttpResponse.json({ items: searchExcludes })),
+  http.post("/api/v1/search-excludes", async ({ request }) => {
+    const body = (await request.json()) as { kind: string; value: string };
+    const made = { id: crypto.randomUUID(), ...body, created_at: new Date().toISOString() };
+    searchExcludes = [...searchExcludes, made];
+    return HttpResponse.json(made, { status: 201 });
+  }),
+  http.delete("/api/v1/search-excludes/:id", ({ params }) => {
+    searchExcludes = searchExcludes.filter((e) => e.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
   }),
   // Events radar: the events added in this page, plus one found in a demo job post.
   http.get("/api/v1/events", () =>

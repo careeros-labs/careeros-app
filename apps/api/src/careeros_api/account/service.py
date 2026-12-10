@@ -30,6 +30,7 @@ from careeros_api.evidence.service import export_evidence
 from careeros_api.followups import get_waits
 from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import rounds_of_application
+from careeros_api.jobs.excludes import export_excludes
 from careeros_api.jobs.saved import list_searches
 from careeros_api.mail import revoke_grant
 from careeros_api.mail.export import export_mail
@@ -84,6 +85,7 @@ EXPORTED = {
     "evidence": "evidence",
     "case_studies": "case_studies",
     "project_briefs": "project_briefs",
+    "search_excludes": "search_excludes",
     "events": "events",
     "mail_accounts": "mail.mailbox",
     "mail_messages": "mail.messages",
@@ -202,6 +204,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "evidence": await export_evidence(pool, kek, who),
         "case_studies": await export_case_studies(pool, kek, who),
         "project_briefs": await export_briefs(pool, who),
+        "search_excludes": await export_excludes(pool, who),
         "events": await export_events(pool, who),
         "mail": await export_mail(pool, kek, who),
     }

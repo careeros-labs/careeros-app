@@ -101,6 +101,29 @@ describe("Jobs list", () => {
     );
   });
 
+  it("puts a chip into the URL and the search, and shows the rights note with the citizenship one", async () => {
+    const asked = searchReturns(searchPage(JOBS));
+    openJobs("/jobs?q=python");
+    await screen.findByText("About 3 jobs");
+
+    fireEvent.click(screen.getByRole("button", { name: "Staffing agencies" }));
+    fireEvent.click(screen.getByRole("button", { name: "No citizenship needed" }));
+
+    await waitFor(() =>
+      expect(address()).toBe("/jobs?q=python&no_citizenship_required=true&hide_staffing=true"),
+    );
+    await waitFor(() =>
+      expect(asked.at(-1)?.toString()).toBe(
+        "q=python&no_citizenship_required=true&hide_staffing=true&limit=25",
+      ),
+    );
+    expect(
+      screen
+        .getByRole("link", { name: /Your rights \(US Department of Justice\)/ })
+        .getAttribute("href"),
+    ).toBe("https://www.justice.gov/crt/immigrant-and-employee-rights-section");
+  });
+
   it("reads the filters back from the URL after a reload", async () => {
     searchReturns(searchPage(JOBS));
     openJobs("/jobs?q=python&tax_terms=w2&employment_type=contract&posted_within=7");
