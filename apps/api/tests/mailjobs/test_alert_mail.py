@@ -140,7 +140,7 @@ def test_e5_canonical_never_follows_and_strips_tracking() -> None:
 )
 def test_e5_hostile_alerts_are_fast(html: str) -> None:
     message = mail("jobalerts-noreply@linkedin.com", "Jobs", html=html)
-    assert best_cpu_seconds(lambda: jobs_from_mail(message)) < 0.5
+    assert best_cpu_seconds(lambda: jobs_from_mail(message), limit=0.5) < 0.5
     jobs = jobs_from_mail(message)
     assert len(jobs) <= 200
 

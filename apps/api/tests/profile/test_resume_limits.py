@@ -1,7 +1,6 @@
 """A resume that is tiny on disk but huge to parse is refused fast, before the slow parser runs."""
 
 import io
-import time
 import zipfile
 import zlib
 
@@ -10,6 +9,7 @@ import pytest
 from careeros_api.platform.errors import UnsupportedMediaTypeError
 from careeros_api.profile.resume_text import DOCX, PDF, text_lines
 from tests.support.files import docx_with
+from tests.support.timing import best_cpu_seconds
 
 
 def many_paragraphs_docx(count: int, tag: bytes = b"<w:p/>") -> bytes:
@@ -59,15 +59,15 @@ def pdf_with_streams(*streams: bytes) -> bytes:
 
 
 def refused_quickly(body: bytes, kind: str) -> UnsupportedMediaTypeError:
-    best = 99.0
-    for _ in range(3):  # the best of 3: CI machines are noisy
-        start = time.process_time()
+    def read() -> None:
         with pytest.raises(UnsupportedMediaTypeError) as caught:
             text_lines(body, kind)
-        best = min(best, time.process_time() - start)
-    assert best < 2
-    assert caught.value.details["reason"] == "too complex to read"
-    return caught.value
+        seen.append(caught.value)
+
+    seen: list[UnsupportedMediaTypeError] = []
+    assert best_cpu_seconds(read, limit=2) < 2
+    assert seen[-1].details["reason"] == "too complex to read"
+    return seen[-1]
 
 
 def test_a_docx_with_a_flood_of_empty_paragraphs_is_refused_fast() -> None:
