@@ -15,6 +15,7 @@ from psycopg_pool import AsyncConnectionPool
 from careeros_api.platform.db import scoped_tx
 from careeros_api.tailor import repo, versions
 from tests.conftest import World
+from tests.mail.test_reply_drafts import save_preferences
 from tests.support.client import signed_in_client
 from tests.support.files import pdf_with_lines
 from tests.support.jobs import seed
@@ -231,6 +232,53 @@ def test_co_tlr_14_pins_need_sign_in_and_the_csrf_token(world: World) -> None:
     assert [a.status_code for a in signed_out] == [401, 401, 401]
 
 
+def save_name(client: TestClient, first: str, last: str) -> None:
+    [profile] = [p for p in client.get("/api/v1/profiles").json() if p["is_default"]]
+    url = f"/api/v1/profiles/{profile['id']}/contact"
+    answer = client.put(url, json={"first_name": first, "last_name": last})
+    assert answer.status_code == 200, answer.text
+
+
+async def test_co_tlr_09_consultant_word_file_from_my_own_lines(pools: Pools, world: World) -> None:
+    with signed_in_client("ravi@example.com", **KEY) as client:
+        version = await approved(client, pools, await job(client, pools, client_name()))
+        url = f"/api/v1/documents/{version['id']}/docx"
+        plain = client.get(url)
+        save_preferences(client, skills=["SQL", "Snowflake"])
+        save_name(client, "Ravi", "Kumar")
+        answer = client.get(url, params={"layout": "consultant"})
+        save_preferences(client, skills=["SQL"], work_status="green_card", work_status_consent=True)
+        with_status = client.get(url, params={"layout": "consultant"})
+        same_plain = client.get(url, params={"layout": "plain"})
+        wild = client.get(url, params={"layout": "fancy"})
+    with signed_in_client("meera@example.com", **KEY) as other:
+        stranger = other.get(url, params={"layout": "consultant"})
+    assert answer.status_code == 200, answer.text
+    assert re.fullmatch(
+        r'attachment; filename="Ravi_Kumar_JavaDeveloperzq\w+\.docx"',
+        answer.headers["content-disposition"],
+    )
+    paragraphs = [p.text for p in docx.Document(io.BytesIO(answer.content)).paragraphs]
+    lines = [line["text"] for line in version["lines"]]
+    role = lines.index("Data Engineer, Example Bank, 2021 - 2024")
+    # The heading in place of the role line; the job's own lines; then the tools they name.
+    assert paragraphs[:role] == lines[:role]
+    assert paragraphs[role] == "Example Bank | Data Engineer | 2021 - 2024"
+    assert paragraphs[role + 1 : role + 3] == lines[role + 1 : role + 3]
+    assert paragraphs[role + 3] == "Environment: Airflow, Postgres, SQL"
+    assert not any("authorization" in p.lower() for p in paragraphs)
+    file = docx.Document(io.BytesIO(with_status.content))
+    assert [p.text for p in file.paragraphs][2] == "Work authorization: Green card"
+    assert (len(file.tables), len(file.inline_shapes), len(file.sections)) == (0, 0, 1)
+    assert not any(p.text for s in file.sections for p in s.header.paragraphs)
+    assert (same_plain.content, same_plain.headers["content-disposition"]) == (
+        plain.content,
+        plain.headers["content-disposition"],
+    )
+    assert wild.status_code == 422
+    assert stranger.status_code == 404
+
+
 async def test_co_tlr_09_control_characters_from_a_pdf_never_break_the_word_file(
     pools: Pools, world: World
 ) -> None:
@@ -272,3 +320,17 @@ async def test_co_tlr_14_a_later_status_keeps_the_approval_date(
     assert before is not None
     assert before[1] is not None
     assert after == ("sent", before[1])
+
+
+def test_co_tlr_09_consultant_word_file_drops_control_characters_too() -> None:
+    lines = ["Ravi Kumar\x07", "Experience", "Data Engineer\x07, Example Bank, 2021 - 2024"]
+    content = versions.consultant_docx([*lines, "Ran Kafka\x1b jobs"], ["Kafka"], "Green card\x07")
+    texts = [p.text for p in docx.Document(io.BytesIO(content)).paragraphs]
+    assert texts == [
+        "Ravi Kumar",
+        "Work authorization: Green card",
+        "Experience",
+        "Example Bank | Data Engineer | 2021 - 2024",
+        "Ran Kafka jobs",
+        "Environment: Kafka",
+    ]
