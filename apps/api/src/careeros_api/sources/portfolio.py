@@ -73,7 +73,9 @@ def _breezy_name(data: object) -> str | None:
 
 
 def _breezy_list(slug: str) -> str | None:
-    # The slug is the site's own host name, so it must be one.
+    # The slug is the site's own host name, so it must be one. Unlike SmartRecruiters, Breezy
+    # answers a company it does not have with 404, not an empty list (checked live 10 Dec with
+    # zz-not-a-company-123 and zzqx-no-such-co-41), so an empty list is a real board with no jobs.
     return f"https://{slug}.breezy.hr/json" if breezy.slug_for(f"{slug}.breezy.hr") else None
 
 
