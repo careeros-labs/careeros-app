@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from typing import Any, get_args
 from uuid import UUID, uuid7
 
-from psycopg import AsyncConnection
+from psycopg import AsyncConnection, errors
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api import activity
@@ -25,7 +25,12 @@ from careeros_api.identity import Principal
 from careeros_api.platform import crypto, legal_log
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
-from careeros_api.platform.errors import ConflictError, IdempotencyKeyReusedError, NotFoundError
+from careeros_api.platform.errors import (
+    ApplicationHasHistoryError,
+    ConflictError,
+    IdempotencyKeyReusedError,
+    NotFoundError,
+)
 from careeros_api.platform.pagination import read_cursor, write_cursor
 from careeros_api.platform.spreadsheet import safe_cell
 from careeros_api.receipts import service as receipts
@@ -42,6 +47,19 @@ async def save_job(
         if created:
             await activity.record(conn, "job.save", job_id=job_id, application_id=application_id)
         return await _load(conn, who.workspace_id, application_id), created
+
+
+async def unsave(pool: AsyncConnectionPool, who: Principal, application_id: UUID) -> None:
+    """Undoes a save while the job is only saved. 404 for anyone else's; 409 once it has history
+    (a step, a note, an interview, an offer, a contract, mail or a receipt)."""
+    try:
+        async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+            if await repo.delete_saved(conn, who.workspace_id, who.user_id, application_id):
+                return
+            await _load(conn, who.workspace_id, application_id)  # 404 when it is not theirs
+    except errors.ForeignKeyViolation:
+        raise ApplicationHasHistoryError from None  # mail or a receipt still points at it
+    raise ApplicationHasHistoryError
 
 
 async def get(pool: AsyncConnectionPool, who: Principal, application_id: UUID) -> ApplicationOut:

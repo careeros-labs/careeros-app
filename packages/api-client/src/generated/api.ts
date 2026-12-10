@@ -6841,6 +6841,84 @@ export const usePreviewApplicationImport = <TError = ErrorOut,
       return useMutation(getPreviewApplicationImportMutationOptions(options), queryClient);
     }
 
+export const getDeleteApplicationUrl = (applicationId: string,) => {
+
+
+
+
+  return `/api/v1/applications/${applicationId}`
+}
+
+/**
+ * Unsave a job: removes an application that is only saved (no step, note, interview, offer,
+ * contract, mail or receipt yet). 409 application_has_history otherwise, 404 for anyone else's.
+ * @summary Delete Application
+ */
+export const deleteApplication = async (applicationId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteApplicationUrl(applicationId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteApplicationMutationKey = () => ['deleteApplication'] as const;
+
+export const getDeleteApplicationMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteApplication>>, TError,DeleteApplicationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteApplication>>, TError,DeleteApplicationMutationVariables, TContext> => {
+
+const mutationKey = getDeleteApplicationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteApplication>>, DeleteApplicationMutationVariables> = (props) => {
+          const {applicationId} = props ?? {};
+
+          return  deleteApplication(applicationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteApplicationMutationResult = NonNullable<Awaited<ReturnType<typeof deleteApplication>>>
+
+    export type DeleteApplicationMutationError = ErrorOut
+    export type DeleteApplicationMutationVariables = {applicationId: string}
+
+    /**
+ * Unsave a job: removes an application that is only saved (no step, note, interview, offer,
+ * contract, mail or receipt yet). 409 application_has_history otherwise, 404 for anyone else's.
+ * @summary Delete Application
+ */
+export const useDeleteApplication = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteApplication>>, TError,DeleteApplicationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteApplication>>,
+        TError,
+        DeleteApplicationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteApplicationMutationOptions(options), queryClient);
+    }
+
 export const getGetApplicationUrl = (applicationId: string,) => {
 
 

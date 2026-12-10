@@ -35,6 +35,26 @@ async def job_is_visible(conn: AsyncConnection, job_id: UUID) -> bool:
 IMPORTED = {"imported": True}
 
 
+async def delete_saved(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, application_id: UUID
+) -> bool:
+    """Deletes the application only while it is saved and has no history: no event besides its
+    creation, no interview round, offer or contract. False when it is not deleted."""
+    cur = await conn.execute(
+        "DELETE FROM applications a WHERE a.id = %(id)s AND a.workspace_id = %(ws)s"
+        " AND a.user_id = %(user)s AND a.stage = 'saved'"
+        " AND NOT EXISTS (SELECT 1 FROM application_events e WHERE e.application_id = a.id"
+        # A note has no stages; IS NOT DISTINCT FROM keeps it counted as history.
+        "   AND NOT (e.from_stage IS NULL AND e.to_stage IS NOT DISTINCT FROM 'saved'))"
+        " AND NOT EXISTS (SELECT 1 FROM interview_rounds r WHERE r.application_id = a.id)"
+        " AND NOT EXISTS (SELECT 1 FROM offers o WHERE o.application_id = a.id)"
+        " AND NOT EXISTS (SELECT 1 FROM contracts c WHERE c.application_id = a.id)"
+        " RETURNING a.id",
+        {"id": application_id, "ws": workspace_id, "user": user_id},
+    )
+    return await cur.fetchone() is not None
+
+
 async def create(
     conn: AsyncConnection,
     workspace_id: UUID,
