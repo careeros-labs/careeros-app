@@ -23,6 +23,22 @@ def test_rank_suggests_a_path_only_with_both_a_story_and_a_job() -> None:
     ]
 
 
+def test_rank_ignores_plain_english() -> None:
+    plain = [
+        "You will go above and beyond for our guests.",
+        "Ready to go and help the rest of the team in the warehouse.",
+        "Experience with analytics a plus.",
+        "Give 5 ml doses twice a day.",
+        "Start in spring 2027; a spark of curiosity helps; bring a rag.",
+    ]
+    assert {(p.stories, p.jobs) for p in rank(plain, plain)} == {(0, 0)}
+
+
+def test_rank_still_finds_the_tech_names() -> None:
+    jobs = ["We build REST APIs in Go.", "Our data warehouse runs on Spark.", "You ship ML models."]
+    assert {p.path: p.jobs for p in rank([], jobs)} == {"Backend": 1, "Data": 1, "Applied AI": 1}
+
+
 @pytest.mark.anyio
 async def test_l5_counts_confirmed_stories_and_open_tracked_jobs(
     ingest_pool: AsyncConnectionPool, world: World

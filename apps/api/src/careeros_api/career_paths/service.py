@@ -6,7 +6,6 @@ jobs. A labelled suggestion from counts, not career advice.
 """
 
 import json
-import re
 from functools import cache
 from pathlib import Path
 from typing import Any
@@ -17,6 +16,7 @@ from psycopg_pool import AsyncConnectionPool
 from careeros_api.career_paths.schemas import CareerPathsOut, PathCount, Source
 from careeros_api.evidence.service import list_evidence
 from careeros_api.identity import Principal
+from careeros_api.matching.skills import exact_word, mentions
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 
@@ -32,12 +32,13 @@ def rules() -> dict[str, Any]:
     return data
 
 
-@cache
-def _words() -> dict[str, re.Pattern[str]]:
-    return {
-        name: re.compile(r"\b(?:" + "|".join(re.escape(w) for w in words) + r")\b", re.I)
-        for name, words in rules()["paths"].items()
-    }
+def _says(word: str, text: str) -> bool:
+    """Through the shared skill matcher, so "go above and beyond" is not Go and "5 ml" is not ML."""
+    return exact_word(word, text) if word in rules()["exact_case"] else mentions(word, text)
+
+
+def _points_to(words: list[str], text: str) -> bool:
+    return any(_says(word, text) for word in words)
 
 
 def rank(stories: list[str], jobs: list[str]) -> list[PathCount]:
@@ -45,10 +46,10 @@ def rank(stories: list[str], jobs: list[str]) -> list[PathCount]:
     counts = [
         PathCount(
             path=name,
-            stories=sum(bool(rx.search(t)) for t in stories),
-            jobs=sum(bool(rx.search(t)) for t in jobs),
+            stories=sum(_points_to(words, t) for t in stories),
+            jobs=sum(_points_to(words, t) for t in jobs),
         )
-        for name, rx in _words().items()
+        for name, words in rules()["paths"].items()
     ]
     return sorted(counts, key=lambda p: (p.stories > 0, p.jobs, p.stories), reverse=True)
 

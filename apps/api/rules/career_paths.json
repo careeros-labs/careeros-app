@@ -1,48 +1,53 @@
 {
- "_about": "L5 career-path adviser (ported from careeros rules/career_paths.json, R-415): words that point to each path, counted in the person's confirmed evidence stories and their open tracked jobs. Add or remove words or paths here. National data is linked, never fetched: O*NET OnLine and the BLS Occupational Outlook Handbook.",
+ "_about": "L5 career-path adviser (ported from careeros rules/career_paths.json, R-415): words that point to each path, counted in the person's confirmed evidence stories and their open tracked jobs. Add or remove words or paths here. National data is linked, never fetched: O*NET OnLine and the BLS Occupational Outlook Handbook. Words match through the shared skill matcher (matching/skills.py): names of 2 letters (Go, ML) need their own capitals and never count first in a sentence. Names that are also plain English use a tech form here (REST API, data warehouse, Spring Boot) or are listed in exact_case, where only these capitals count.",
  "paths": {
   "Backend": [
-   "api",
-   "apis",
+   "API",
+   "APIs",
    "backend",
-   "fastapi",
-   "django",
-   "flask",
+   "FastAPI",
+   "Django",
+   "Flask",
    "microservices",
-   "rest",
-   "postgresql",
-   "java",
-   "go",
-   "spring"
+   "REST API",
+   "REST APIs",
+   "RESTful",
+   "PostgreSQL",
+   "Java",
+   "Go",
+   "Spring Boot"
   ],
   "Data": [
-   "sql",
-   "etl",
+   "SQL",
+   "ETL",
    "data pipeline",
    "data pipelines",
-   "spark",
-   "airflow",
+   "Spark",
+   "Airflow",
    "dbt",
    "pandas",
-   "warehouse",
-   "analytics",
-   "snowflake",
-   "bigquery"
+   "data warehouse",
+   "data analytics",
+   "Snowflake",
+   "BigQuery"
   ],
   "Applied AI": [
-   "llm",
-   "llms",
-   "machine learning",
-   "ml",
-   "pytorch",
-   "tensorflow",
-   "rag",
-   "nlp",
+   "LLM",
+   "ML",
+   "PyTorch",
+   "TensorFlow",
+   "RAG",
+   "NLP",
    "embeddings",
-   "generative ai",
+   "generative AI",
    "computer vision"
   ]
  },
+ "exact_case": [
+  "Flask",
+  "Spark",
+  "RAG"
+ ],
  "sources": [
   {
    "name": "O*NET OnLine: occupation details",
