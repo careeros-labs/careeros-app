@@ -6,6 +6,7 @@
  */
 import type { Rate } from './rate';
 import type { ResumeGroup } from './resumeGroup';
+import type { VendorSpeed } from './vendorSpeed';
 import type { WeekInterviews } from './weekInterviews';
 
 /**
@@ -19,4 +20,5 @@ export interface MetricsOut {
   positive_response: Rate;
   screen: Rate;
   since: string;
+  vendor_reply_speed: VendorSpeed[];
 }

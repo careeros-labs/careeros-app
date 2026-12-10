@@ -1234,6 +1234,10 @@ export * from "./model/sourceUpdateInTier";
 
 export * from "./model/sourcesSummary";
 
+export * from "./model/speedBucket";
+
+export * from "./model/speedBucketKey";
+
 export * from "./model/sponsorHistoryOut";
 
 export * from "./model/sponsorYearOut";
@@ -1429,6 +1433,8 @@ export * from "./model/vendorResumeCheckOut";
 export * from "./model/vendorResumeDateChange";
 
 export * from "./model/vendorScorecard";
+
+export * from "./model/vendorSpeed";
 
 export * from "./model/vendorTrust";
 
