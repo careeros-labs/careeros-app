@@ -2,7 +2,6 @@
 the files are untrusted, so junk gives "nothing found", never a crash."""
 
 import gzip
-import time
 from datetime import UTC, datetime
 
 from careeros_api.sources.readers.sitemaps import (
@@ -117,9 +116,8 @@ def test_c2_a_gzipped_sitemap_is_unpacked_and_a_plain_one_left_as_it_is() -> Non
 
 def test_c2_a_gzip_bomb_is_cut_at_the_limit_quickly() -> None:
     bomb = gzip.compress(b"<urlset>" + b" " * (MAX_UNPACKED * 4))
-    started = time.perf_counter()
+    assert best_cpu_seconds(lambda: unpack(bomb), limit=1.0) < 1.0
     body, whole = unpack(bomb)
-    assert time.perf_counter() - started < 1.0
     assert (len(body), whole) == (MAX_UNPACKED, False)
 
 

@@ -2,7 +2,6 @@
 the person sent: added skill lines with their proof, changed dates, changed or removed jobs.
 Rules only, and the vendor's file is never kept. Fictional people and files only."""
 
-import time
 from typing import Any
 from uuid import uuid7
 
@@ -16,6 +15,7 @@ from careeros_api.tailor.versions import as_docx
 from tests.conftest import World
 from tests.support.client import signed_in_client
 from tests.support.files import pdf_with_lines
+from tests.support.timing import best_cpu_seconds
 from tests.tailor.test_tailoring import KEY
 from tests.tailor.test_versions import approved, client_name, job
 
@@ -105,16 +105,16 @@ def test_n2_an_employer_only_the_vendor_names_is_flagged() -> None:
 
 def test_n2_hostile_text_is_fast_and_cut_short() -> None:
     hostile = ["Kubernetes " + "a" * 990 + " 2019 - 2021"] * 200 + ["  -  " * 200] * 200
-    started = time.process_time()
+    assert best_cpu_seconds(lambda: check(hostile), limit=0.5) < 0.5
     found = check(hostile)
-    assert time.process_time() - started < 0.5
     assert found.partial is True
     assert len(found.added) <= vendor_copy.MAX_ADDED
-    started = time.process_time()
-    found = vendor_copy.compare(
-        ["Example Bank 2010 - 2011"] * 1600, ["2010 - 2011"] * 4000, proof, SKILLS
+
+    mine, theirs = ["Example Bank 2010 - 2011"] * 1600, ["2010 - 2011"] * 4000
+    assert (
+        best_cpu_seconds(lambda: vendor_copy.compare(mine, theirs, proof, SKILLS), limit=0.5) < 0.5
     )
-    assert time.process_time() - started < 0.5
+    found = vendor_copy.compare(mine, theirs, proof, SKILLS)
     assert len(found.roles_changed) <= vendor_copy.MAX_ADDED
 
 

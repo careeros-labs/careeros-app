@@ -35,3 +35,19 @@ def test_best_cpu_seconds(
     made: list[int] = []
     assert best_cpu_seconds(lambda: made.append(1), limit=limit) == best
     assert len(made) == runs
+
+
+def _burn_cpu() -> None:
+    sum(i * i for i in range(2_000_000))
+
+
+def test_a_really_slow_function_fails_the_guard_on_every_run() -> None:
+    calls: list[int] = []
+
+    def slow() -> None:
+        calls.append(1)
+        _burn_cpu()
+
+    limit = 0.001  # far under what the loop needs on any machine
+    assert best_cpu_seconds(slow, limit=limit) >= limit
+    assert len(calls) == 3  # never stopped early: every run was over the limit
