@@ -6,7 +6,7 @@ import { ComparePay, payToCompare } from "../../lib/compare-pay";
 import { SafeLink, safeHref } from "../../lib/safe-link";
 import { EMPLOYMENT_LABELS, TAX_TERM_LABELS } from "../../lib/job-labels";
 import { NoAccess, isForbidden } from "../../lib/no-access";
-import { formatPay, seenText } from "./format";
+import { earliestCopy, formatPay, seenText } from "./format";
 import {
   CompanyKindProof,
   CompanyLine,
@@ -137,6 +137,7 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
         <CompanyKindProof company={job.company} />
         <p className="flex flex-wrap items-center gap-2 text-small text-muted">
           {placeLine(job)} · {seenText(job, now)}
+          {earliestCopy(job) && <> · {earliestCopy(job)}</>}
           {/* copies counts every open posting of the same opening, this one included. */}
           {job.requisition && job.requisition.copies > 1 && (
             <> · Posted {job.requisition.copies} times</>

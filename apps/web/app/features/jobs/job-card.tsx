@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import { Card, CardFooter, type Tone } from "../../components/card";
 import { rememberJob } from "../../lib/recent-jobs";
 import { SafeLink, safeHref } from "../../lib/safe-link";
-import { FIT_LABELS, payLine, seenText } from "./format";
+import { FIT_LABELS, honestyLine, payLine, seenText } from "./format";
 import { FromMailLine } from "./from-mail";
 import { CompanyLine, PreferencesHint, StatusPills, TaxTags, placeLine } from "./job-facts";
 import { WarningChips } from "./job-warnings";
@@ -89,6 +89,7 @@ export function JobCard({ job, detailsHref, isNew }: JobCardProps) {
         <FromMailLine fromMail={job.from_mail} />
         <TaxTags terms={job.tax_terms} />
         <WarningChips flags={job.quality_flags} />
+        {honestyLine(job) && <p className="text-small text-muted">{honestyLine(job)}</p>}
         <p className="font-medium">
           {payLine(job.pay)}
           <RateEstimate job={job} />

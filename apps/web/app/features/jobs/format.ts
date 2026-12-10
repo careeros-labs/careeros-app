@@ -86,6 +86,29 @@ export function kindLabel(kind: CompanyOutKind): string | null {
   return KIND[kind];
 }
 
+/** "Open 41 days · Reposted 3 times": the two dated facts worth a glance, good ones too. */
+export function honestyLine(job: Pick<JobCard, "quality">): string {
+  const glance = job.quality?.parts.filter((p) => p.code === "days_open" || p.code === "reposts");
+  return (glance ?? []).map((p) => p.reason).join(" · ");
+}
+
+const shortDay = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+const dayOf = (iso: string) => new Date(iso).toISOString().slice(0, 10);
+
+/** "first seen 12 Nov (earliest copy)" when an older copy of this opening came first, so a
+ * repost never looks new; null when this posting is the first we saw. */
+export function earliestCopy(
+  job: Pick<JobCard, "posted_at" | "first_seen_at" | "requisition">,
+): string | null {
+  const earliest = job.requisition?.first_seen_at;
+  if (!earliest || dayOf(earliest) >= dayOf(job.posted_at ?? job.first_seen_at)) return null;
+  return `first seen ${shortDay.format(new Date(earliest))} (earliest copy)`;
+}
+
 /** "Posted 3 days ago"; "Found …" when the posting has no date and we only know when we first saw it. */
 export function seenText(job: Pick<JobCard, "posted_at" | "first_seen_at">, now: Date): string {
   const when = daysAgo(job.posted_at ?? job.first_seen_at, now);
