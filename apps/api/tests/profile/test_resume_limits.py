@@ -74,6 +74,21 @@ def test_a_docx_with_a_flood_of_empty_paragraphs_is_refused_fast() -> None:
     refused_quickly(many_paragraphs_docx(300_000), DOCX)
 
 
+def test_a_docx_with_another_namespace_prefix_is_counted_too() -> None:
+    # Word XML may bind the w namespace to any prefix; x: here instead of w:.
+    real = many_paragraphs_docx(1)
+    with zipfile.ZipFile(io.BytesIO(real)) as archive:
+        parts = {name: archive.read(name) for name in archive.namelist()}
+    xml = parts["word/document.xml"]
+    xml = xml.replace(b"xmlns:w=", b"xmlns:x=").replace(b"<w:", b"<x:").replace(b"</w:", b"</x:")
+    parts["word/document.xml"] = xml.replace(b"<x:body>", b"<x:body>" + b"<x:p/>" * 300_000, 1)
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, data in parts.items():
+            archive.writestr(name, data)
+    refused_quickly(buffer.getvalue(), DOCX)
+
+
 def test_a_docx_with_a_flood_of_table_cells_is_refused_fast() -> None:
     refused_quickly(many_paragraphs_docx(300_000, b"<w:tc/>"), DOCX)
 

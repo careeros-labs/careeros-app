@@ -87,12 +87,13 @@ def _pdf_text(body: bytes) -> str:
 
 
 def _check_docx_work(body: bytes) -> None:
+    # Word XML may bind its namespace to any prefix (w:, x:, none), so the tag match allows any.
     with zipfile.ZipFile(io.BytesIO(body)) as archive, archive.open("word/document.xml") as part:
         xml = part.read(MAX_DOCUMENT_XML + 1)
     if (
         len(xml) > MAX_DOCUMENT_XML
-        or len(re.findall(rb"<w:p[\s/>]", xml)) > MAX_PARAGRAPHS
-        or len(re.findall(rb"<w:tc[\s/>]", xml)) > MAX_CELLS
+        or len(re.findall(rb"<(?:[A-Za-z_][\w.-]*:)?p[\s/>]", xml)) > MAX_PARAGRAPHS
+        or len(re.findall(rb"<(?:[A-Za-z_][\w.-]*:)?tc[\s/>]", xml)) > MAX_CELLS
     ):
         raise UnsupportedMediaTypeError(reason=TOO_COMPLEX)
 
