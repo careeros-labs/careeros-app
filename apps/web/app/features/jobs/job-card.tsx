@@ -72,6 +72,12 @@ function MatchRing({ score, label }: { score: number; label: string }) {
   );
 }
 
+// The marks already show every fact; the words stay short on a phone card.
+function whyLine(texts: string[]): string {
+  const rest = texts.length - 2;
+  return [...texts.slice(0, 2), ...(rest > 0 ? [`and ${rest} more`] : [])].join(" · ");
+}
+
 type JobCardProps = {
   job: Job;
   detailsHref: string;
@@ -128,7 +134,7 @@ export function JobCard({ job, detailsHref, isNew, floors = [], compact = false 
           <p className="flex items-center gap-2 text-small">
             <FactMarks reasons={fit.reasons} />
             {!compact && (
-              <span className="text-muted">{fit.reasons.map((r) => r.text).join(" · ")}</span>
+              <span className="text-muted">{whyLine(fit.reasons.map((r) => r.text))}</span>
             )}
           </p>
         )}

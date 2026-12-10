@@ -205,3 +205,16 @@ it("v3_marks_each_judged_fact_and_says_why_but_compact_drops_the_why_line", () =
   expect(card.textContent).toContain("Match facts: title match, workplace miss");
   expect(card.textContent).not.toContain("On-site; you asked for remote.");
 });
+
+it("v3_a_long_why_line_shows_two_reasons_and_counts_the_rest", () => {
+  const facts = ["title", "skills", "pay", "level"] as const;
+  const reasons = facts.map((fact, i) => ({
+    fact,
+    status: "check" as const,
+    text: `Reason ${i + 1}.`,
+  }));
+  const fit = { score: 60, label: "good" as const, reasons };
+  const card = renderCard(toCard(makeJob({ fit })));
+  expect(card.textContent).toContain("Reason 1. · Reason 2. · and 2 more");
+  expect(card.textContent).not.toContain("Reason 3.");
+});
