@@ -4,8 +4,8 @@ task, so a once-a-day read keeps its own next time. One row today, for usaspendi
 
 from alembic import op
 
-revision = "0123"
-down_revision = "0122"
+revision = "0124"
+down_revision = "0123"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
