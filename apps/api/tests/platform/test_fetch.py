@@ -21,6 +21,7 @@ from careeros_api.platform.net.fetch import (
     make_client,
     resolve,
     safe_fetch,
+    site_link,
 )
 
 pytestmark = pytest.mark.anyio
@@ -294,6 +295,29 @@ async def test_live_greenhouse_answers_through_the_pinned_address() -> None:
             client, "https://boards-api.greenhouse.io/v1/boards/greenhouse/jobs"
         )
     assert fetched.status == 200
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://evil.com\\.linkedin.com/in/x",  # a browser reads "\" as "/": host evil.com
+        "https://evil.com%2elinkedin.com/in/x",
+        "https://linkedin.com@evil.com/in/x",
+        "https://evil.com\\@www.linkedin.com/in/x",
+    ],
+)
+def test_security_site_links_refuse_hosts_a_browser_reads_differently(url: str) -> None:
+    with pytest.raises(UrlNotAllowedError) as refused:
+        site_link(url, "linkedin_url", "linkedin.com")
+    assert refused.value.details["field"] == "linkedin_url"
+
+
+def test_site_links_come_back_as_the_browser_will_read_them() -> None:
+    assert (
+        site_link("https://WWW.LinkedIn.com/in/ravi", "linkedin_url", "linkedin.com")
+        == "https://www.linkedin.com/in/ravi"
+    )
+    assert site_link("https://bücher.example/x", "website_url") == "https://xn--bcher-kva.example/x"
 
 
 @pytest.mark.anyio

@@ -69,13 +69,6 @@ export const INSIGHTS: Record<Period, InsightsOut> = {
       { day: 30, rate: none },
     ],
     timed_replies: 4,
-    weekly: [
-      { week_start: "2026-11-09", applied: 5 },
-      { week_start: "2026-11-16", applied: 6 },
-      { week_start: "2026-11-23", applied: 4 },
-      { week_start: "2026-11-30", applied: 6 },
-      { week_start: "2026-12-07", applied: 2 },
-    ],
   }),
   90: insights(90, {
     saved: 40,

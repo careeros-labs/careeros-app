@@ -1,11 +1,17 @@
+import { useGetDataCounts, useGetMailStatus } from "@careeros/api-client";
+import { Link } from "react-router";
+
 import { ComingUp, useComingUpStatus } from "../features/applications/coming-up";
 import {
   WaitingApplications,
   useWaitingStatus,
 } from "../features/applications/waiting-applications";
 import { TodayJobs, useTodayJobsStatus } from "../features/jobs/today-jobs";
+import { PlanSection } from "../features/plan/plan-section";
 import { LegalReconfirm, useLegalReconfirmStatus } from "../features/profile/legal-reconfirm";
+import { RunwayLine, useRunwayLine } from "../features/money/runway";
 import { SetupBlock, useSetupStatus } from "../features/profile/setup-block";
+import { H1bGraceLine, useH1bGraceStatus } from "../features/status/h1b-grace-line";
 import { PageHeader } from "../shell/page-header";
 import { placeById } from "../shell/places";
 
@@ -16,20 +22,54 @@ export default function Today() {
   const done = [
     useSetupStatus().status,
     useLegalReconfirmStatus(),
+    useH1bGraceStatus(),
     useWaitingStatus(),
     useTodayJobsStatus(),
     useComingUpStatus(),
+    useRunwayLine().status,
   ].every((status) => status === "empty");
+  // "Done" is only true when there was something to do. No applications and no kept mail means
+  // CareerOS has seen nothing yet.
+  const counts = useGetDataCounts();
+  // undefined until the status has loaded: then nothing is said about mail.
+  const mailConnected = useGetMailStatus().data?.connected;
+  const seenNothing =
+    counts.isSuccess &&
+    !counts.data.items.some((c) => c.key === "applications" || c.key === "mail_messages");
   return (
     <>
       <PageHeader title={today.label} purpose={today.purpose} />
       <div className="flex max-w-3xl flex-col gap-8">
+        <RunwayLine />
         <SetupBlock />
         <LegalReconfirm />
+        <H1bGraceLine />
         <WaitingApplications />
         <TodayJobs />
         <ComingUp />
-        {done && (
+        <PlanSection />
+        {done && seenNothing && (
+          <p className="text-h1 font-semibold">
+            Nothing to show yet.
+            <span className="mt-1 block text-body font-normal text-muted">
+              {mailConnected === true && "Gmail is connected; no job mail has been kept yet. "}
+              {mailConnected === false && (
+                <>
+                  No mail, applications or saved jobs are here yet.{" "}
+                  <Link to="/settings" className="underline">
+                    Connect Gmail
+                  </Link>{" "}
+                  or{" "}
+                </>
+              )}
+              <Link to="/applications/import" className="underline">
+                {mailConnected === false ? "import" : "Import"} your applications
+              </Link>{" "}
+              to start.
+            </span>
+          </p>
+        )}
+        {done && counts.isSuccess && !seenNothing && (
           <p className="text-h1 font-semibold">
             You're done for today.
             <span className="mt-1 block text-body font-normal text-muted">

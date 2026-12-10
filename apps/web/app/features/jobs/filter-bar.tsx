@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 import { Chip } from "../../components/chip";
 import { SafeLink } from "../../lib/safe-link";
 import { useDebouncedText } from "../../lib/use-debounced-text";
-import { CHIPS, type ChipKey, type JobFilters, toggleValue } from "./filters";
+import { useDefaultProfile } from "../../lib/default-profile";
+import { CHIPS, type ChipKey, type JobFilters, rateText, toggleValue } from "./filters";
 import {
   EMPLOYMENT_LABELS,
   type EmploymentType,
@@ -47,6 +48,60 @@ function LocationField({ value, onChange }: { value: string; onChange: (text: st
       onChange={(event) => type(event.target.value)}
       className="min-h-8 w-40 shrink-0 rounded-full border border-line-strong bg-surface px-3"
     />
+  );
+}
+
+function MinPay({ filters, onChange }: FilterBarProps) {
+  const { preferences } = useDefaultProfile();
+  const { text, type } = useDebouncedText(String(filters.min_rate ?? ""), (value) =>
+    onChange({ min_rate: Number(value) > 0 ? Number(value) : undefined }),
+  );
+  // The person's own floor for the first tax type chosen (else the first floor), per hour or year.
+  const floors = (preferences.data?.rate_floors ?? []).filter(
+    (f) => f.period === "hour" || f.period === "year",
+  );
+  const floor = floors.find((f) => f.tax_term === filters.tax_terms?.[0]) ?? floors[0];
+  return (
+    <Group label="Min pay">
+      <span className="flex items-center gap-1">
+        $
+        <input
+          type="number"
+          aria-label="Minimum pay"
+          min={1}
+          value={text}
+          onChange={(event) => type(event.target.value)}
+          className="min-h-8 w-24 rounded-full border border-line-strong bg-surface px-3"
+        />
+      </span>
+      <select
+        aria-label="Pay unit"
+        value={filters.min_rate_unit ?? "hour"}
+        onChange={(event) =>
+          onChange({ min_rate_unit: event.target.value === "year" ? "year" : undefined })
+        }
+        className="min-h-8 rounded-full border border-line-strong bg-surface px-2"
+      >
+        <option value="hour">per hour</option>
+        <option value="year">per year</option>
+      </select>
+      {floor && (
+        <Chip
+          selected={
+            Number(floor.amount) === filters.min_rate &&
+            floor.period === (filters.min_rate_unit ?? "hour")
+          }
+          onClick={() =>
+            onChange({
+              min_rate: Number(floor.amount),
+              min_rate_unit: floor.period === "year" ? "year" : undefined,
+            })
+          }
+        >
+          My floor {rateText(floor.amount, floor.period)}
+        </Chip>
+      )}
+    </Group>
   );
 }
 
@@ -102,6 +157,13 @@ export function FilterBar({ filters, onChange }: FilterBarProps) {
           </Chip>
         ))}
       </Group>
+      <MinPay filters={filters} onChange={onChange} />
+      <Chip
+        selected={filters.watched ?? false}
+        onClick={() => onChange({ watched: !filters.watched || undefined })}
+      >
+        Only watched
+      </Chip>
       <Group label="Job terms">
         {TERM_CHIPS.map((key) => (
           <Chip

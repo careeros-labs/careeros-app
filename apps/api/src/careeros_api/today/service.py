@@ -1,7 +1,8 @@
 """Today: what the person should do now, in one answer.
 
-Follow-ups: an application that was applied, submitted by a vendor or in screening and has not
-changed for FOLLOW_UP_DAYS (the old app's default reminder, 7 days after applying). New matches:
+Follow-ups: exactly the "follow_up" items of the follow-ups module (its one rule: the person's own
+wait, a follow-up sent or a reply answers it, a snooze moves it), so Today and Applications always
+show the same ones. New matches:
 open jobs first seen in the last day with an excellent or good fit that the person has not saved
 yet. Saved jobs waiting: saved SAVED_DAYS or more ago and still only saved. Closed jobs never
 show: there is nothing left to do for them.
@@ -13,6 +14,7 @@ from zoneinfo import ZoneInfo
 
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.followups import FollowUpOut, follow_ups_due
 from careeros_api.identity import Principal
 from careeros_api.interviews.review import asks_for_questions, reviews_due
 from careeros_api.interviews.service import interviews
@@ -25,9 +27,7 @@ from careeros_api.profile import default_preferences, legal_reconfirm
 from careeros_api.today import repo
 from careeros_api.today.schemas import TodayApplication, TodayCounts, TodayOut
 
-FOLLOW_UP_DAYS = 7
 SAVED_DAYS = 3
-FOLLOW_UP_STAGES = ("applied", "submitted_by_vendor", "screening")
 MAX_ITEMS = 7  # the decision inbox shows at most 7 cards
 MAX_MATCHES = 5  # Today shows at most 5 job cards
 STRONG = ("excellent", "good")
@@ -48,9 +48,10 @@ NEXT_STEP = {
 
 async def today(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> TodayOut:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        due = await repo.waiting(
-            conn, who.workspace_id, FOLLOW_UP_STAGES, FOLLOW_UP_DAYS, MAX_ITEMS
+        everything_due = await follow_ups_due(
+            conn, who.workspace_id, who.user_id, datetime.now(UTC).date()
         )
+        due = [item for item in everything_due if item.reason == "follow_up"]
         saved = await repo.waiting(conn, who.workspace_id, ("saved",), SAVED_DAYS, MAX_ITEMS)
         prefs = await default_preferences(conn, kek, who.workspace_id)
         legal = await legal_reconfirm(conn, who.workspace_id)
@@ -72,7 +73,7 @@ async def today(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> TodayOut
     # clock.person_zone(conn, who.user_id) here when it lands.
     reviews = reviews_due(past, now, ZoneInfo("UTC"))
     return TodayOut(
-        follow_ups_due=[_item(row) for row in due],
+        follow_ups_due=[_follow_up(item) for item in due[:MAX_ITEMS]],
         new_matches=matches[:MAX_MATCHES],
         saved_not_applied=[_item(row) for row in saved],
         interviews_soon=soon[:MAX_ITEMS],
@@ -80,10 +81,11 @@ async def today(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> TodayOut
         reviews_due=reviews[:MAX_ITEMS],
         legal_reconfirm=legal,
         counts=TodayCounts(
-            follow_ups_due=_total(due),
+            follow_ups_due=len(due),
             new_matches=len(matches),
             saved_not_applied=_total(saved),
             interviews_soon=len(soon),
+            maybe_ghosted=sum(item.reason == "maybe_ghosted" for item in everything_due),
             debriefs_due=len(ask),
             reviews_due=len(reviews),
         ),
@@ -110,6 +112,19 @@ def _item(row: dict[str, Any]) -> TodayApplication:
         waiting_since=row["stage_changed_at"],
         days_waiting=days,
         next_step=NEXT_STEP[row["stage"]].format(company=company, days=days),
+    )
+
+
+def _follow_up(item: FollowUpOut) -> TodayApplication:
+    return _item(
+        {
+            "id": item.application_id,
+            "job_id": item.job.id,
+            "job_title": item.job.title,
+            "company_name": item.job.company_name,
+            "stage": item.stage,
+            "stage_changed_at": item.last_activity_at,
+        }
     )
 
 

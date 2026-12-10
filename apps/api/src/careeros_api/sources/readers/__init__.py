@@ -54,6 +54,12 @@ _BOARD_HOSTS = {
     "careers.smartrecruiters.com": "smartrecruiters",
 }
 _WORKDAY_HOSTS = ".myworkdayjobs.com"  # <tenant>.wd<N>.myworkdayjobs.com, checked in workday.py
+# A link on one of the ATS sites above: what board suggestions look for (case is ignored).
+BOARD_LINK_PATTERN = (
+    r"^https://(?:"
+    + "|".join(re.escape(host) for host in _BOARD_HOSTS)
+    + r"|[a-z0-9-]+\.recruitee\.com|[a-z0-9-]+\.wd[0-9]+\.myworkdayjobs\.com)(?:[/?#]|$)"
+)
 _SLUG = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$")  # never ".." or "."
 
 
@@ -127,6 +133,7 @@ def reader_for_board(reader: str, url: str) -> tuple[Reader, str]:
 
 
 __all__ = [
+    "BOARD_LINK_PATTERN",
     "CHOSEN_READERS",
     "READERS",
     "BadExtractionError",

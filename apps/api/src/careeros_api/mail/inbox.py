@@ -41,6 +41,7 @@ from careeros_api.mail.reader import (
 from careeros_api.mail.replies import ReplyFacts, reply_draft
 from careeros_api.mail.repo import Scope
 from careeros_api.mail.schemas import (
+    DraftRtrHolder,
     InterviewProposalOut,
     MailDraftHint,
     MailDraftOut,
@@ -70,6 +71,7 @@ from careeros_api.platform.errors import (
 from careeros_api.platform.pagination import read_cursor, write_cursor
 from careeros_api.profile import default_preferences
 from careeros_api.profile.schemas import Preferences
+from careeros_api.rtr import service as rtr_service
 from careeros_api.settings import Settings
 
 MAX_LINK_QUESTIONS = 3
@@ -102,7 +104,9 @@ async def keep(conn: AsyncConnection, kek: Kek, who: Scope, kept: Kept) -> None:
     if linked is not None and not (
         by_thread and await _move_on_its_own(conn, who, mail_id, kept, linked)
     ):
-        await _suggest_stage(conn, who, mail_id, kept.signals.category, linked)
+        await _suggest_stage(
+            conn, who, mail_id, kept.signals.category, linked, kept.signals.vendor_submission
+        )
     for application_id in maybe[:MAX_LINK_QUESTIONS]:
         values = {"id": uuid7(), "mail_id": mail_id, "kind": "link"}
         await repo.add_suggestion(conn, who, values | {"application_id": application_id})
@@ -131,7 +135,11 @@ async def _move_on_its_own(
     if await repo.unsure(conn, who, application_id, kept.mail.thread_id or "", mail_id):
         return False
     app = (await applications_by_id(conn, who.workspace_id, [application_id])).get(application_id)
-    target = signals.moves_on_its_own(app.stage, found.category) if app else None
+    target = (
+        signals.moves_on_its_own(app.stage, found.category, found.vendor_submission)
+        if app
+        else None
+    )
     if app is None or target is None:
         return False
     data = {"mail_id": str(mail_id), "category": found.category}
@@ -144,10 +152,15 @@ async def _move_on_its_own(
 
 
 async def _suggest_stage(
-    conn: AsyncConnection, who: Scope, mail_id: UUID, category: str, application_id: UUID
+    conn: AsyncConnection,
+    who: Scope,
+    mail_id: UUID,
+    category: str,
+    application_id: UUID,
+    vendor_submission: bool = False,
 ) -> None:
-    stage = signals.STAGE_FOR.get(category)
     current = await repo.application_stage(conn, who.workspace_id, application_id)
+    stage = signals.stage_to_suggest(current, category, vendor_submission)
     if stage is None or current in (None, stage):
         return
     values = {"id": uuid7(), "mail_id": mail_id, "kind": "stage", "proposed_stage": stage}
@@ -240,9 +253,32 @@ async def draft(
             await default_preferences(conn, kek, who.workspace_id) or {}
         )
         _, name = await account_of(conn, who.user_id)
+        holders = await _rtr_holders(conn, who, job)
     found = reply_draft(replace(_reply_facts(row, mail, job, prefs, name), interested=interested))
     hints = [MailDraftHint(field=h.field, text=h.text) for h in found.hints]
-    return MailDraftOut(text=found.text, used=found.used, hints=hints)
+    return MailDraftOut(text=found.text, used=found.used, hints=hints, rtr_holders=holders)
+
+
+async def _rtr_holders(
+    conn: AsyncConnection, who: Principal, job: dict[str, Any] | None
+) -> list[DraftRtrHolder]:
+    """CO-RTR-02: the RTRs already given for the job this mail is about, shown before replying."""
+    if job is None:
+        return []
+    # A vendor mail's job holds the end client it names as its company; for an agency posting the
+    # likeness check reads the posting's own "End client:" line, so the company is only a hint.
+    found = await rtr_service.holders_for_job(
+        conn, who.workspace_id, job["id"], job["title"], job["company"]
+    )
+    return [
+        DraftRtrHolder(
+            vendor=r["vendor"],
+            end_client=r["end_client"],
+            signed_at=r["signed_at"],
+            sure=how == "block",
+        )
+        for r, how in found
+    ]
 
 
 def _reply_facts(

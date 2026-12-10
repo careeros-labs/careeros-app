@@ -1,5 +1,5 @@
 {
- "note": "Blind trap set, written 10 Dec 2026 BEFORE the trap fix and before reading the matching rules. People are the ones in fit_gold.json. Each posting is otherwise a strong fit. conflict=true: a hard conflict (work status the person has refused, a tax term the person does not take, a workplace the person does not take, a job type the person does not take); fit must be Low and a reason must quote the posting. conflict=false: a near miss in similar words that is NOT a conflict; fit must not be Low. Never change these labels to match the code. Added 10 Dec 2026 after review, before the second fix: near-05..14 (wordings from the reviewer plus new ones) and trap-13..14. Added after the second review, before the third fix: near-15..20 and trap-15..19. Added after the third review, before the fourth fix: near-21..25.",
+ "note": "Blind trap set, written 10 Dec 2026 BEFORE the trap fix and before reading the matching rules. People are the ones in fit_gold.json. Each posting is otherwise a strong fit. conflict=true: a hard conflict (work status the person has refused, a tax term the person does not take, a workplace the person does not take, a job type the person does not take); fit must be Low and a reason must quote the posting. conflict=false: a near miss in similar words that is NOT a conflict; fit must not be Low. Never change these labels to match the code. Added 10 Dec 2026 after review, before the second fix: near-05..14 (wordings from the reviewer plus new ones) and trap-13..14. Added after the second review, before the third fix: near-15..20 and trap-15..19. Added after the third review, before the fourth fix: near-21..25. After the fourth review: near-22 reworded to drop 'Remote'; near-26 added, before the fix.",
  "pairs": [
   {
    "id": "trap-01",
@@ -356,9 +356,9 @@
    "id": "near-22",
    "profile": "sam_citizen_sre",
    "title": "Senior Site Reliability Engineer",
-   "text": "Full-time, salary $180,000. Terraform, AWS, Kubernetes, Python, Linux. Remote, with time in the office 5 days a month.",
+   "text": "Full-time, salary $180,000. Terraform, AWS, Kubernetes, Python, Linux. Time in the office 5 days a month for planning.",
    "conflict": false,
-   "why": "days a month is not hybrid; the text also says remote"
+   "why": "days a month is not on-site work (no 'remote' in the text, so only the per-week rule keeps it uncapped)"
   },
   {
    "id": "near-23",
@@ -383,6 +383,15 @@
    "text": "Full-time, salary $180,000. Terraform, AWS, Kubernetes, Python, Linux. Hybrid: AWS and on-prem.",
    "conflict": false,
    "why": "'hybrid' here is about the cloud setup"
+  },
+  {
+   "id": "near-26",
+   "profile": "arjun_h1b_java",
+   "title": "Senior Java Developer",
+   "workplace": "remote",
+   "text": "Full-time, salary $150,000. Java, Spring Boot microservices, Kubernetes, PostgreSQL. We cannot sponsor visas. Transfers of H1B are welcome. Remote.",
+   "conflict": false,
+   "why": "welcomes H-1B transfers in another word order"
   }
  ]
 }
