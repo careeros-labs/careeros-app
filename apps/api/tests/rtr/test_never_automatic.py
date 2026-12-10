@@ -7,6 +7,7 @@ refuses a caller made by a background task (no session behind it).
 """
 
 import ast
+import re
 from pathlib import Path
 from uuid import uuid7
 
@@ -24,6 +25,10 @@ pytestmark = pytest.mark.anyio
 
 SRC = Path(service.__file__).resolve().parents[1]
 WRITERS = {"create_rtr", "update_rtr"}
+REPO_WRITES = {"insert", "update"}
+TABLE_WRITE = re.compile(
+    r"(?:insert\s+into|update)\s+rtr_records\b|identifier\(\s*[\"']rtr_records", re.I
+)
 
 
 def test_co_rtr_06_rtr_writes_need_a_browser_session_never_a_token() -> None:
@@ -48,12 +53,42 @@ def test_co_rtr_06_only_the_rtr_router_calls_the_writing_service() -> None:
     assert found == []
 
 
+def test_co_rtr_06_only_the_rtr_service_calls_the_repo_writes() -> None:
+    """The repo's insert and update skip the service's person check, so nothing else uses them."""
+    found = []
+    for path in SRC.rglob("*.py"):
+        if path.parent.name == "rtr" and path.name in ("service.py", "repo.py"):
+            continue
+        tree = ast.parse(path.read_text())
+        aliases = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.module == "careeros_api.rtr":
+                aliases |= {a.asname or a.name for a in node.names if a.name == "repo"}
+            if isinstance(node, ast.ImportFrom) and node.module == "careeros_api.rtr.repo":
+                found += [
+                    f"{path.relative_to(SRC)}: {a.name}"
+                    for a in node.names
+                    if a.name in REPO_WRITES
+                ]
+            if isinstance(node, ast.Import):
+                aliases |= {
+                    a.asname or a.name for a in node.names if a.name == "careeros_api.rtr.repo"
+                }
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.Attribute)
+                and node.attr in REPO_WRITES
+                and ast.unparse(node.value) in aliases
+            ):
+                found.append(f"{path.relative_to(SRC)}: {ast.unparse(node)}")
+    assert found == []
+
+
 def test_co_rtr_06_only_the_rtr_repo_writes_the_table() -> None:
-    writes = ("INSERT INTO rtr_records", "UPDATE rtr_records")
     found = [
         str(p.relative_to(SRC))
         for p in SRC.rglob("*.py")
-        if any(w in p.read_text() for w in writes) and p != SRC / "rtr" / "repo.py"
+        if TABLE_WRITE.search(p.read_text()) and p != SRC / "rtr" / "repo.py"
     ]
     assert found == []
     assert not TABLE_GRANTS.get("careeros_queue", {}).get("rtr_records")  # workers cannot write
