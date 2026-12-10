@@ -309,6 +309,7 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
       });
       return json({ items, note: "An estimate, not tax advice." } as OfferCompareOut);
     }),
+    http.get("/api/v1/rules/freshness", () => json({ files: [], banner: false, note: "" })),
     http.get("/api/v1/offers/:id/after-accept", () =>
       json({
         autopilot: {

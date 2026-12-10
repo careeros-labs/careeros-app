@@ -5552,6 +5552,31 @@ export interface RtrPatch {
   status?: 'withdrawn' | null;
 }
 
+export type RuleFileOutState = typeof RuleFileOutState[keyof typeof RuleFileOutState];
+
+
+export const RuleFileOutState = {
+  fresh: 'fresh',
+  stale: 'stale',
+  not_checked: 'not_checked',
+} as const;
+
+export interface RuleFileOut {
+  age_days: number | null;
+  key: string;
+  /** null: the file carries no date */
+  last_checked: string | null;
+  name: string;
+  state: RuleFileOutState;
+}
+
+export interface RulesFreshnessOut {
+  /** At least one file was last checked over 90 days ago */
+  banner: boolean;
+  files: RuleFileOut[];
+  note: string;
+}
+
 export interface RunCounts {
   failed: number;
   needs_you: number;
@@ -5761,6 +5786,30 @@ export interface SavedSearchPatch {
   frequency?: SavedSearchPatchFrequency;
   name?: string | null;
   notify?: boolean | null;
+}
+
+export interface ScanHit {
+  count: number;
+  /** Up to 3 short pieces of the text around the word */
+  excerpts: string[];
+  key: string;
+  label: string;
+}
+
+export interface ScanIn {
+  /**
+     * Pasted contract text
+     * @minLength 1
+     * @maxLength 60000
+     */
+  text: string;
+}
+
+export interface ScanOut {
+  /** Fixed word lists only; no AI cost */
+  ai_used: false;
+  hits: ScanHit[];
+  note: string;
 }
 
 export type ShareInFieldsItem = typeof ShareInFieldsItem[keyof typeof ShareInFieldsItem];
@@ -13858,6 +13907,86 @@ export function useListContracts<TData = Awaited<ReturnType<typeof listContracts
 
 
 
+
+export const getScanContractTextUrl = () => {
+
+
+
+
+  return `/api/v1/contracts/scan`
+}
+
+/**
+ * Finds risky words (pay-when-paid, net 60, non-solicit, non-compete, liquidated damages,
+ * right-to-hire fee, auto-renew, notice) in pasted text. Highlights only, not legal advice; fixed
+ * word lists, no AI; the text is not stored.
+ * @summary Scan Contract Text
+ */
+export const scanContractText = async (scanIn: ScanIn, options?: Parameters<typeof apiFetch>[1]): Promise<ScanOut> => {
+
+  return apiFetch<ScanOut>(getScanContractTextUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(scanIn)
+  }
+);}
+
+
+
+
+
+export const getScanContractTextMutationKey = () => ['scanContractText'] as const;
+
+export const getScanContractTextMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof scanContractText>>, TError,ScanContractTextMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof scanContractText>>, TError,ScanContractTextMutationVariables, TContext> => {
+
+const mutationKey = getScanContractTextMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof scanContractText>>, ScanContractTextMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  scanContractText(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ScanContractTextMutationResult = NonNullable<Awaited<ReturnType<typeof scanContractText>>>
+    export type ScanContractTextMutationBody = ScanIn
+    export type ScanContractTextMutationError = ErrorOut
+    export type ScanContractTextMutationVariables = {data: ScanIn}
+
+    /**
+ * Finds risky words (pay-when-paid, net 60, non-solicit, non-compete, liquidated damages,
+ * right-to-hire fee, auto-renew, notice) in pasted text. Highlights only, not legal advice; fixed
+ * word lists, no AI; the text is not stored.
+ * @summary Scan Contract Text
+ */
+export const useScanContractText = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof scanContractText>>, TError,ScanContractTextMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof scanContractText>>,
+        TError,
+        ScanContractTextMutationVariables,
+        TContext
+      > => {
+      return useMutation(getScanContractTextMutationOptions(options), queryClient);
+    }
 
 export const getPutStartCheckSwitchUrl = () => {
 
@@ -29756,6 +29885,120 @@ export const useUpdateRtr = <TError = ErrorOut,
       > => {
       return useMutation(getUpdateRtrMutationOptions(options), queryClient);
     }
+
+export const getGetRulesFreshnessUrl = () => {
+
+
+
+
+  return `/api/v1/rules/freshness`
+}
+
+/**
+ * When each rules file was last checked. A file with no date is "not_checked".
+ * @summary Get Freshness
+ */
+export const getRulesFreshness = async ( options?: Parameters<typeof apiFetch>[1]): Promise<RulesFreshnessOut> => {
+
+  return apiFetch<RulesFreshnessOut>(getGetRulesFreshnessUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetRulesFreshnessQueryKey = () => {
+    return [
+    `/api/v1/rules/freshness`
+    ] as const;
+    }
+
+
+export const getGetRulesFreshnessQueryOptions = <TData = Awaited<ReturnType<typeof getRulesFreshness>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRulesFreshness>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRulesFreshnessQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRulesFreshness>>> = ({ signal }) => getRulesFreshness({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRulesFreshness>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetRulesFreshnessQueryResult = NonNullable<Awaited<ReturnType<typeof getRulesFreshness>>>
+export type GetRulesFreshnessQueryError = ErrorOut
+
+
+/**
+ * When each rules file was last checked. A file with no date is "not_checked".
+ * @summary Get Freshness
+ */
+export function useGetRulesFreshness<TData = Awaited<ReturnType<typeof getRulesFreshness>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRulesFreshness>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRulesFreshness>>,
+          TError,
+          Awaited<ReturnType<typeof getRulesFreshness>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * When each rules file was last checked. A file with no date is "not_checked".
+ * @summary Get Freshness
+ */
+export function useGetRulesFreshness<TData = Awaited<ReturnType<typeof getRulesFreshness>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRulesFreshness>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRulesFreshness>>,
+          TError,
+          Awaited<ReturnType<typeof getRulesFreshness>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * When each rules file was last checked. A file with no date is "not_checked".
+ * @summary Get Freshness
+ */
+export function useGetRulesFreshness<TData = Awaited<ReturnType<typeof getRulesFreshness>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRulesFreshness>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * When each rules file was last checked. A file with no date is "not_checked".
+ * @summary Get Freshness
+ */
+export function useGetRulesFreshness<TData = Awaited<ReturnType<typeof getRulesFreshness>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRulesFreshness>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetRulesFreshnessQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListSavedSearchesUrl = () => {
 

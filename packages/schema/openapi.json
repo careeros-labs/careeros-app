@@ -15884,6 +15884,87 @@
         "title": "RtrPatch",
         "type": "object"
       },
+      "RuleFileOut": {
+        "properties": {
+          "age_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age Days"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "last_checked": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the file carries no date",
+            "title": "Last Checked"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "fresh",
+              "stale",
+              "not_checked"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "last_checked",
+          "age_days",
+          "state"
+        ],
+        "title": "RuleFileOut",
+        "type": "object"
+      },
+      "RulesFreshnessOut": {
+        "properties": {
+          "banner": {
+            "description": "At least one file was last checked over 90 days ago",
+            "title": "Banner",
+            "type": "boolean"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/RuleFileOut"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "files",
+          "banner",
+          "note"
+        ],
+        "title": "RulesFreshnessOut",
+        "type": "object"
+      },
       "RunCounts": {
         "properties": {
           "failed": {
@@ -16428,6 +16509,83 @@
           }
         },
         "title": "SavedSearchPatch",
+        "type": "object"
+      },
+      "ScanHit": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "excerpts": {
+            "description": "Up to 3 short pieces of the text around the word",
+            "items": {
+              "type": "string"
+            },
+            "title": "Excerpts",
+            "type": "array"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "count",
+          "excerpts"
+        ],
+        "title": "ScanHit",
+        "type": "object"
+      },
+      "ScanIn": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "description": "Pasted contract text",
+            "maxLength": 60000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "ScanIn",
+        "type": "object"
+      },
+      "ScanOut": {
+        "properties": {
+          "ai_used": {
+            "const": false,
+            "description": "Fixed word lists only; no AI cost",
+            "title": "Ai Used",
+            "type": "boolean"
+          },
+          "hits": {
+            "items": {
+              "$ref": "#/components/schemas/ScanHit"
+            },
+            "title": "Hits",
+            "type": "array"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hits",
+          "note",
+          "ai_used"
+        ],
+        "title": "ScanOut",
         "type": "object"
       },
       "SearchFilters": {
@@ -27368,6 +27526,96 @@
           }
         },
         "summary": "List Contracts",
+        "tags": [
+          "offers"
+        ]
+      }
+    },
+    "/api/v1/contracts/scan": {
+      "post": {
+        "description": "Finds risky words (pay-when-paid, net 60, non-solicit, non-compete, liquidated damages,\nright-to-hire fee, auto-renew, notice) in pasted text. Highlights only, not legal advice; fixed\nword lists, no AI; the text is not stored.",
+        "operationId": "scanContractText",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Scan Contract Text",
         "tags": [
           "offers"
         ]
@@ -44221,6 +44469,56 @@
         "summary": "Update Rtr",
         "tags": [
           "rtr"
+        ]
+      }
+    },
+    "/api/v1/rules/freshness": {
+      "get": {
+        "description": "When each rules file was last checked. A file with no date is \"not_checked\".",
+        "operationId": "getRulesFreshness",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RulesFreshnessOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Freshness",
+        "tags": [
+          "rules"
         ]
       }
     },

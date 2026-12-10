@@ -15,6 +15,7 @@ import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { NoAccess, isForbidden } from "../../lib/no-access";
 import { serverReason } from "../../lib/server-reason";
 import { PageHeader } from "../../shell/page-header";
+import { MsaScan } from "./msa-scan";
 import { RunwaySection } from "./runway";
 import { StartCheck } from "./start-check";
 import { TimesheetsSection } from "./timesheets-section";
@@ -309,6 +310,7 @@ export function ContractPage() {
         {!over && <StartCheck contractId={c.id} />}
         {!over && <RunwaySection contractId={c.id} />}
         <TermsSection contractId={c.id} version={c.version} />
+        <MsaScan />
         <TimesheetsSection contractId={c.id} />
         {!over && <ExtendForm contract={c} />}
         {!over && <EndForm contract={c} />}
