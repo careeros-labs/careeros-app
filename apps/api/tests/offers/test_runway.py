@@ -25,15 +25,35 @@ def test_weeks_left_and_the_steps_of_this_week(world: World) -> None:
     with signed_in_client(someone("ravi")) as client:
         seen = {d: runway(client, contract(client, d)["id"]) for d in (49, 50, 35, 21, 7)}
     assert {d: r["weeks_left"] for d, r in seen.items()} == {49: 7, 50: 8, 35: 5, 21: 3, 7: 1}
-    assert now_keys(seen[50]) == ["tell_vendor", "update_resume", "saved_searches"]
+    assert now_keys(seen[50]) == [
+        "extension",
+        "tell_vendor",
+        "update_resume",
+        "saved_searches",
+    ]
     assert now_keys(seen[35]) == ["warm_contacts", "apply_weekly"]
     assert now_keys(seen[21]) == ["interviews", "rtr_care"]
     assert now_keys(seen[7]) == ["bridge_work"]
     assert seen[35]["this_week_steps"] == 2
     step = seen[35]["steps"][0]
+    assert step["key"] == "extension"
     assert step["why"]
     assert step["path"].startswith("/")
-    assert seen[35]["estimates"] == ["apply_weekly"]
+    assert seen[35]["estimates"] == []
+
+
+def apply_title(plan: Any) -> str:
+    return str(next(s["title"] for s in plan["steps"] if s["key"] == "apply_weekly"))
+
+
+def test_the_apply_step_uses_your_weekly_target_and_never_an_invented_number(world: World) -> None:
+    with signed_in_client(someone("ravi")) as client:
+        made = contract(client, 35)["id"]
+        without = apply_title(runway(client, made))
+        client.put("/api/v1/plan", json={"applications_target": 7})
+        with_target = apply_title(runway(client, made))
+    assert without == "Apply to a few matching jobs this week"
+    assert with_target == "Apply to 7 matching jobs this week (your weekly plan)"
 
 
 def test_a_contract_far_from_its_end_has_no_step_this_week(world: World) -> None:

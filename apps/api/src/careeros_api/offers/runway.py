@@ -11,10 +11,9 @@ from psycopg_pool import AsyncConnectionPool
 from pydantic import BaseModel, Field
 
 from careeros_api.identity import Principal
+from careeros_api.plan import repo as plan_repo
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotFoundError
-
-APPLY_PER_WEEK = 5  # a starting suggestion, said so in the step text
 
 
 @dataclass(frozen=True)
@@ -27,72 +26,48 @@ class _Rule:
     path: str
 
 
+# A suggested order, not a rule. Sourced: ask about an extension 6-8 weeks before the end (book
+# research/notes/tsenta/design.md B4), and write to past vendors and clients 4-6 weeks before the
+# end (book market/recruiters.md, "The user's own contract end date"). The other windows are only
+# a sensible order for the same weeks; no number here is a measured fact.
 _RULES = (
     _Rule(
-        "tell_vendor",
-        8,
-        6,
-        "Tell your vendor you are looking",
-        "Vendors hear about new roles first, and an early word costs you nothing.",
-        "/network",
+        "extension", 8, 6, "Ask about an extension",
+        "Asking early leaves time to plan if the answer is no.", "/money?tab=contracts",
     ),
     _Rule(
-        "update_resume",
-        8,
-        6,
-        "Update your resume with this contract",
-        "Fresh work on the resume is ready the day a good role appears.",
-        "/me",
+        "tell_vendor", 8, 6, "Tell your vendor you are looking",
+        "A vendor can only help if they know you are free soon.", "/network",
     ),
     _Rule(
-        "saved_searches",
-        8,
-        6,
-        "Set saved searches for your next role",
-        "New matching jobs then collect for you without a daily hunt.",
-        "/saved-searches",
+        "update_resume", 8, 6, "Add this contract to your resume",
+        "It is easiest to write while the work is fresh.", "/me",
     ),
     _Rule(
-        "warm_contacts",
-        6,
-        4,
-        "Write to people who helped you before",
-        "Vendors and clients who know your work answer fastest.",
-        "/money?tab=contracts",
+        "saved_searches", 8, 6, "Set saved searches for your next role",
+        "New matching jobs then collect for you.", "/saved-searches",
     ),
     _Rule(
-        "apply_weekly",
-        6,
-        4,
-        f"Apply to about {APPLY_PER_WEEK} matching jobs this week",
-        "A steady few each week beats a rush at the end (the number is an estimate).",
-        "/jobs",
+        "warm_contacts", 6, 4, "Write to people who helped you before",
+        "People who know your work are the quickest way to a next role.", "/money?tab=contracts",
     ),
     _Rule(
-        "interviews",
-        4,
-        2,
-        "Keep interviews moving",
-        "Rounds take weeks to set up; answer each message the same day.",
-        "/applications",
+        "apply_weekly", 6, 4, "Apply to a few matching jobs this week",
+        "A steady few each week is calmer than a rush at the end.", "/jobs",
     ),
     _Rule(
-        "rtr_care",
-        4,
-        2,
-        "Check your right-to-represent notices",
-        "Know which vendor may submit you where, so two vendors do not clash.",
-        "/inbox",
+        "interviews", 4, 2, "Keep interviews moving",
+        "Answering each message soon keeps a round from slipping.", "/applications",
     ),
     _Rule(
-        "bridge_work",
-        1,
-        0,
-        "Look at short bridge work",
-        "A short gig can cover the gap while a longer contract is signed.",
-        "/jobs",
+        "rtr_care", 4, 2, "Check which vendor may submit you where",
+        "Two vendors on one job can cost you both.", "/inbox",
     ),
-)
+    _Rule(
+        "bridge_work", 1, 0, "Look at short bridge work",
+        "A short gig can cover the gap while a longer contract is signed.", "/jobs",
+    ),
+)  # fmt: skip
 
 Mine = Literal["no_end_date", "running", "ended"]
 
@@ -117,11 +92,22 @@ class RunwayOut(BaseModel):
     days_left: int | None
     this_week_steps: int
     steps: list[RunwayStepOut]
-    estimates: list[str] = Field(description="Keys of steps whose number is an estimate")
+    estimates: list[str] = Field(
+        description="Keys of steps whose number is an estimate; none now, kept for the contract"
+    )
     note: str | None = Field(description="Shown when there is no plan, in plain words")
 
 
-def plan(contract_id: UUID, end: date | None, status: str, today: date) -> RunwayOut:
+def _title(rule: _Rule, target: int | None) -> str:
+    """The number of applications is the person's own weekly plan target, never a guess."""
+    if rule.key == "apply_weekly" and target:
+        return f"Apply to {target} matching jobs this week (your weekly plan)"
+    return rule.title
+
+
+def plan(
+    contract_id: UUID, end: date | None, status: str, today: date, target: int | None = None
+) -> RunwayOut:
     if end is None:
         return RunwayOut(
             contract_id=contract_id, state="no_end_date", end_date=None, weeks_left=None,
@@ -138,7 +124,7 @@ def plan(contract_id: UUID, end: date | None, status: str, today: date) -> Runwa
     weeks = -(-days // 7)
     steps = [
         RunwayStepOut(
-            key=r.key, title=r.title, why=r.why, path=r.path, from_weeks=r.first,
+            key=r.key, title=_title(r, target), why=r.why, path=r.path, from_weeks=r.first,
             to_weeks=r.last,
             when="later" if weeks > r.first else "earlier" if weeks < r.last else "now",
         )
@@ -147,21 +133,21 @@ def plan(contract_id: UUID, end: date | None, status: str, today: date) -> Runwa
     return RunwayOut(
         contract_id=contract_id, state="running", end_date=end, weeks_left=weeks,
         days_left=days, this_week_steps=sum(s.when == "now" for s in steps), steps=steps,
-        estimates=["apply_weekly"], note=None,
+        estimates=[], note=None,
     )  # fmt: skip
 
 
 async def runway(pool: AsyncConnectionPool, who: Principal, contract_id: UUID) -> RunwayOut:
-    async with (
-        scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn,
-        conn.cursor(row_factory=dict_row) as cur,
-    ):
-        await cur.execute(
-            "SELECT end_date, status FROM contracts"
-            " WHERE workspace_id = %s AND id = %s AND user_id = %s",
-            (who.workspace_id, contract_id, who.user_id),
-        )
-        row = await cur.fetchone()
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        async with conn.cursor(row_factory=dict_row) as cur:
+            await cur.execute(
+                "SELECT end_date, status FROM contracts"
+                " WHERE workspace_id = %s AND id = %s AND user_id = %s",
+                (who.workspace_id, contract_id, who.user_id),
+            )
+            row = await cur.fetchone()
+        mine = await plan_repo.get(conn, who.workspace_id, who.user_id)
     if row is None:
         raise NotFoundError
-    return plan(contract_id, row["end_date"], row["status"], datetime.now(UTC).date())
+    target = mine["applications_target"] if mine else None
+    return plan(contract_id, row["end_date"], row["status"], datetime.now(UTC).date(), target)

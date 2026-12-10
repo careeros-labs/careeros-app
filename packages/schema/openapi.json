@@ -14691,7 +14691,7 @@
             "title": "End Date"
           },
           "estimates": {
-            "description": "Keys of steps whose number is an estimate",
+            "description": "Keys of steps whose number is an estimate; none now, kept for the contract",
             "items": {
               "type": "string"
             },

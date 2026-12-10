@@ -389,10 +389,17 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
         when:
           weeks > from ? ("later" as const) : weeks < to ? ("earlier" as const) : ("now" as const),
       });
+      // The same keys and windows as the API's rules.
       const steps = [
+        step("extension", "Ask about an extension", 8, 6),
         step("tell_vendor", "Tell your vendor you are looking", 8, 6),
+        step("update_resume", "Add this contract to your resume", 8, 6),
+        step("saved_searches", "Set saved searches for your next role", 8, 6),
         step("warm_contacts", "Write to people who helped you before", 6, 4),
+        step("apply_weekly", "Apply to a few matching jobs this week", 6, 4),
         step("interviews", "Keep interviews moving", 4, 2),
+        step("rtr_care", "Check which vendor may submit you where", 4, 2),
+        step("bridge_work", "Look at short bridge work", 1, 0),
       ];
       return json({
         ...base,

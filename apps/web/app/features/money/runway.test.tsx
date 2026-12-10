@@ -24,7 +24,7 @@ describe("Runway", () => {
     open(inDays(35));
     const box = await screen.findByRole("region", { name: "Runway" });
     expect(
-      await within(box).findByText(/About 5 weeks left, until .*\. This week: 1 step\./),
+      await within(box).findByText(/35 days left, until .*\. This week: 2 steps\./),
     ).toBeTruthy();
     const step = within(box).getByRole("checkbox", {
       name: "Write to people who helped you before",
@@ -53,7 +53,8 @@ describe("Runway line on Today", () => {
     const contract = makeContract({ end_date: inDays(49) });
     server.use(...moneyApi([], [contract]).handlers);
     renderScreens({ "/": Today, "/money/contracts/:contractId": ContractPage }, "/");
-    expect(await screen.findByText(/Contract ends in 7 weeks/)).toBeTruthy();
-    expect(screen.getByText(/this week: 1 step/)).toBeTruthy();
+    expect(await screen.findByText(/Contract ends in 49 days/)).toBeTruthy();
+    expect(screen.getByText(/this week: 4 steps/)).toBeTruthy();
+    expect(screen.queryByText(/You.re done for today/)).toBeNull();
   });
 });

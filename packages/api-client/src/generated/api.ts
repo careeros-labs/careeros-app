@@ -5075,7 +5075,7 @@ export interface RunwayOut {
   contract_id: string;
   days_left: number | null;
   end_date: string | null;
-  /** Keys of steps whose number is an estimate */
+  /** Keys of steps whose number is an estimate; none now, kept for the contract */
   estimates: string[];
   /** Shown when there is no plan, in plain words */
   note: string | null;
