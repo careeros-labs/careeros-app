@@ -359,4 +359,26 @@ describe("Tailoring a resume", () => {
     await new Promise((resolve) => setTimeout(resolve, 1500));
     expect(polls).toHaveLength(1);
   });
+
+  it("co_tlr_14_a_pinned_version_for_this_company_or_end_client_is_offered_first", async () => {
+    const pinned = makeDocument().id;
+    server.use(
+      http.get(`/api/v1/jobs/${job.id}/resume-pins`, () =>
+        HttpResponse.json([{ document_id: pinned, on: "end_client", name: "Example Bank" }]),
+      ),
+    );
+    openJobs(`/jobs/${job.id}`);
+    const hint = await screen.findByText(/Pinned for Example Bank:/);
+    expect(hint.textContent).toBe("Pinned for Example Bank: use it or tailor again.");
+    expect(within(hint).getByRole("link", { name: "use it" }).getAttribute("href")).toBe(
+      `/me/versions/${pinned}/print`,
+    );
+    expect(screen.getByRole("button", { name: "Tailor my resume" })).toBeTruthy();
+  });
+
+  it("co_tlr_14_no_pin_shows_no_hint", async () => {
+    openJobs(`/jobs/${job.id}`);
+    await screen.findByRole("button", { name: "Tailor my resume" });
+    expect(screen.queryByText(/Pinned for/)).toBeNull();
+  });
 });

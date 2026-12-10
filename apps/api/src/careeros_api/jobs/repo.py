@@ -45,6 +45,12 @@ ON CONFLICT (job_id) DO UPDATE
 SET schema_version = EXCLUDED.schema_version, rules_version = EXCLUDED.rules_version,
     facts = EXCLUDED.facts, enriched_at = EXCLUDED.enriched_at
 """
+# A second run whose snapshot still saw the old facts finds them current here and writes nothing.
+_FACTS_IF_STALE = (
+    _FACTS
+    + "WHERE job_facts.rules_version <> EXCLUDED.rules_version"
+    + " OR job_facts.schema_version <> EXCLUDED.schema_version\n"
+)
 
 
 @dataclass(frozen=True)
@@ -119,10 +125,16 @@ async def upsert_postings(
 
 
 async def _write_facts(
-    conn: AsyncConnection, job_id: UUID, job: RawJob, company: str | None, at: datetime
-) -> None:
+    conn: AsyncConnection,
+    job_id: UUID,
+    job: RawJob,
+    company: str | None,
+    at: datetime,
+    query: str = _FACTS,
+) -> int:
     facts = Jsonb(to_facts(job, company))
-    await conn.execute(_FACTS, (job_id, SCHEMA_VERSION, RULES_VERSION, facts, at))
+    cur = await conn.execute(query, (job_id, SCHEMA_VERSION, RULES_VERSION, facts, at))
+    return cur.rowcount
 
 
 # Oldest facts first. A job another transaction holds (a board read, a second re-enrich) is
@@ -147,13 +159,14 @@ async def re_enrich(conn: AsyncConnection, limit: int, at: datetime) -> int:
     rules, from what is stored: no board is read again. Returns how many were written."""
     cur = await conn.execute(_STALE, (RULES_VERSION, SCHEMA_VERSION, limit))
     rows = await cur.fetchall()
+    written = 0
     for job_id, key, title, url, apply_url, text, company, old, own_employer in rows:
         fields = board_fields(old or {})
         # A feed job keeps its own employer, so it is never taken as that employer's own board.
         employer = company if own_employer and company else None
         job = RawJob(key, title, url, text, apply_url, **fields, company=employer)
-        await _write_facts(conn, job_id, job, company, at)
-    return len(rows)
+        written += await _write_facts(conn, job_id, job, company, at, _FACTS_IF_STALE)
+    return written
 
 
 async def mark_seen(

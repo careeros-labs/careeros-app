@@ -20,7 +20,7 @@ from uuid import UUID
 
 from careeros_api.sources.readers import parse_board_url
 
-_SUFFIXES = {"inc", "llc", "ltd", "corp", "corporation", "co", "company", "plc", "lp"}
+COMPANY_SUFFIXES = {"inc", "llc", "ltd", "corp", "corporation", "co", "company", "plc", "lp"}
 # "Req ID 4521", "Requisition ID: R-12345", "Req #77", "Job Requisition ID JR-0042". A label is
 # required and the value needs a digit. Every gap is bounded, so hostile text stays linear.
 _REQ_ID = re.compile(
@@ -41,9 +41,15 @@ _MAX_LINK = 2048
 def norm_company(name: str | None) -> str:
     """'Acme, Inc.' -> 'acme'."""
     words = re.sub(r"[^a-z0-9 ]+", " ", (name or "").casefold()).split()
-    while words and words[-1] in _SUFFIXES:
+    while words and words[-1] in COMPANY_SUFFIXES:
         words.pop()
     return " ".join(words)
+
+
+def end_client(text: str | None) -> str | None:
+    """'End client: Example Bank.' -> 'Example Bank'; None when the posting names none."""
+    found = _END_CLIENT.search(text or "")
+    return found[1].strip() if found else None
 
 
 def norm_title(title: str | None) -> str:
@@ -90,8 +96,7 @@ def posting_key(url: str | None) -> str:
 def proof_keys(company: str | None, url: str, apply_url: str | None, text: str) -> frozenset[str]:
     """The keys two postings must share to be one opening (see the module rules)."""
     employer = norm_company(company)
-    client = _END_CLIENT.search(text)
-    employers = {employer, norm_company(client[1]) if client else ""} - {""}
+    employers = {employer, norm_company(end_client(text))} - {""}
     ids = req_ids(text)
     # Several ids: we cannot tell which opening it is, and using each would chain openings.
     keys = {f"req {e} {i}" for e in employers for i in ids} if len(ids) == 1 else set()

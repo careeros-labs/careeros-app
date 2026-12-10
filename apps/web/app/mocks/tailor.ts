@@ -141,6 +141,25 @@ export function tailorApi() {
       documents.set(document.id, next);
       return HttpResponse.json(next);
     }),
+    // Approved drafts are the versions; pins are not kept in this fake.
+    http.get("/api/v1/resume-versions", () =>
+      HttpResponse.json({
+        items: [...documents.values()]
+          .filter((d) => d.status !== "draft")
+          .map((d) => ({
+            document_id: d.id,
+            job_id: d.job_id,
+            job_title: "Data Engineer",
+            company: "Example Health",
+            end_client: "Example Bank",
+            status: d.status,
+            approved_at: NOW,
+            pinned_for: [],
+          })),
+        next_cursor: null,
+      }),
+    ),
+    http.get("/api/v1/jobs/:jobId/resume-pins", () => HttpResponse.json([])),
   ];
   return { handlers, documents };
 }

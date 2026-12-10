@@ -204,7 +204,7 @@ async def test_co_adm_01_export_holds_everything_the_person_owns_opened(
     assert {c["purpose"] for c in data["consents"]} >= {"terms", "privacy", "age_18_or_older"}
     assert [job["title"] for job in data["captured_jobs"]] == ["Captured"]
     assert [(p["reason"], p["note"]) for p in data["passed_jobs"]] == [("other", "Too far")]
-    assert data["tailoring"] == {"runs": [], "documents": []}
+    assert data["tailoring"] == {"runs": [], "documents": [], "pins": []}
 
 
 async def test_co_adm_01_nobody_else_can_see_or_download_an_export(

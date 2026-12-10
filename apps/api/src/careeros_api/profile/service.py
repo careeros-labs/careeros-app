@@ -26,7 +26,7 @@ from careeros_api.platform.errors import (
     UrlNotAllowedError,
 )
 from careeros_api.platform.net import check_link
-from careeros_api.profile import answers, repo
+from careeros_api.profile import answers, how_heard, repo
 from careeros_api.profile.resume_text import file_type, text_lines
 from careeros_api.profile.schemas import (
     CHOICE_FIELDS,
@@ -347,11 +347,19 @@ async def delete_answer(
 
 
 async def match_answers(
-    pool: AsyncConnectionPool, kek: Kek, who: Principal, questions: list[FormQuestion]
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    who: Principal,
+    questions: list[FormQuestion],
+    job_id: UUID | None = None,
 ) -> MatchOut:
-    """The default profile's saved answers for a form's questions; never an invented one."""
+    """The default profile's saved answers for a form's questions; never an invented one.
+    With the job, "How did you hear" comes from the job's real source (CO-ANS-07)."""
     saved: dict[str, Any] = {}
+    source: how_heard.Source | None = None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        if job_id is not None:
+            source = await _job_source(conn, job_id)
         found = await repo.default_profile(conn, who.workspace_id)
         if found is not None:
             profile_id, owner = found
@@ -363,7 +371,41 @@ async def match_answers(
             years = _values(await _open_facts(*where, "contact.years_experience"), CONTACT)
             if years.get(answers.YEARS_TOTAL) is not None:
                 saved[answers.YEARS_TOTAL] = years[answers.YEARS_TOTAL]
-    return MatchOut(items=[_match(question, saved) for question in questions])
+    return MatchOut(
+        items=[
+            how_heard.fill(source, q)
+            if source is not None and answers.classify(q.text) == "how_heard"
+            else _match(q, saved)
+            for q in questions
+        ]
+    )
+
+
+async def _job_source(conn: AsyncConnection, job_id: UUID) -> how_heard.Source | None:
+    """Where the person met this job: its first mail (a job site's alert or a vendor's
+    requirement); else, for a public job, a job board's feed when the job's company is not the
+    board's own (Jobicy lists each job under its employer), or the company's own job board. None
+    when unknown, or when the job is not one this person can see."""
+    cur = await conn.execute(
+        "SELECT j.owner_workspace_id IS NULL, b.id IS NOT NULL"
+        " AND j.company_id IS DISTINCT FROM b.company_id, bc.name, s.kind, s.sender_name"
+        " FROM jobs j LEFT JOIN boards b ON b.id = j.board_id"
+        " LEFT JOIN companies bc ON bc.id = b.company_id"
+        " LEFT JOIN LATERAL (SELECT kind, sender_name FROM mail_job_sources"
+        " WHERE job_id = j.id ORDER BY arrived_at LIMIT 1) s ON true WHERE j.id = %s",
+        (job_id,),
+    )
+    row = await cur.fetchone()
+    if row is None:
+        return None
+    public, via_board, board_name, kind, sender = row
+    if kind == "job_alert":
+        return ("job_board", sender)
+    if kind == "vendor_requirement":
+        return ("vendor_mail", sender)
+    if public and via_board:
+        return ("job_board", board_name)
+    return ("company_site", None) if public else None
 
 
 def _match(question: FormQuestion, saved: dict[str, Any]) -> MatchItem:
