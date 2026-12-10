@@ -6903,7 +6903,7 @@
                 "type": "null"
               }
             ],
-            "description": "The employer's H-1B filings (DOL LCA data), last 3 fiscal years; null when none were found. Shown only to people whose work status needs sponsorship."
+            "description": "The employer's H-1B filings (DOL LCA data) in the 3 newest loaded fiscal years, 0 for a loaded year without filings; null when none were found. Sent to everyone; the web shows it only to people whose work status needs sponsorship."
           },
           "tax_terms": {
             "$ref": "#/components/schemas/TaxTermsFact"
@@ -13551,9 +13551,9 @@
             "title": "Fiscal Year",
             "type": "integer"
           },
-          "new_hires": {
-            "description": "Workers new to this employer, on certified filings",
-            "title": "New Hires",
+          "new_positions": {
+            "description": "Positions requested for workers new to this employer, on certified filings (requested, not people hired)",
+            "title": "New Positions",
             "type": "integer"
           }
         },
@@ -13561,7 +13561,7 @@
           "fiscal_year",
           "filings",
           "certified",
-          "new_hires"
+          "new_positions"
         ],
         "title": "SponsorYearOut",
         "type": "object"

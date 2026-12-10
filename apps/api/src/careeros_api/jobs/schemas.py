@@ -318,7 +318,10 @@ class SponsorYearOut(BaseModel):
     fiscal_year: int
     filings: int = Field(description="H-1B LCAs decided that fiscal year")
     certified: int
-    new_hires: int = Field(description="Workers new to this employer, on certified filings")
+    new_positions: int = Field(
+        description="Positions requested for workers new to this employer, on certified filings"
+        " (requested, not people hired)"
+    )
 
 
 class SponsorHistoryOut(BaseModel):
@@ -340,8 +343,9 @@ class JobDetail(JobCard):
     work_authorization: WorkAuthorizationOut
     sponsor_history: SponsorHistoryOut | None = Field(
         default=None,
-        description="The employer's H-1B filings (DOL LCA data), last 3 fiscal years; null when"
-        " none were found. Shown only to people whose work status needs sponsorship.",
+        description="The employer's H-1B filings (DOL LCA data) in the 3 newest loaded fiscal"
+        " years, 0 for a loaded year without filings; null when none were found. Sent to everyone;"
+        " the web shows it only to people whose work status needs sponsorship.",
     )
     same_opening: list[OpeningCopyOut] = Field(
         default=[],

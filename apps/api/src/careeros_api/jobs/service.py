@@ -10,7 +10,7 @@ from psycopg_pool import AsyncConnectionPool
 from careeros_api import activity, sponsors
 from careeros_api.applications import MyApplication, my_applications
 from careeros_api.identity import Principal, jobs_visit_since, visit_jobs
-from careeros_api.jobs import capture, excludes, repo, requisitions
+from careeros_api.jobs import capture, excludes, repo
 from careeros_api.jobs.quality_score import opened_at, quality_score
 from careeros_api.jobs.repo import JobFilters
 from careeros_api.jobs.schemas import (
@@ -118,11 +118,7 @@ async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID)
         mine = await my_applications(conn, who.workspace_id, [job_id]) if row else {}
         prefs = await default_preferences(conn, kek, who.workspace_id)
         copies = await repo.same_opening(conn, who.workspace_id, job_id, SAME_OPENING_CAP)
-        sponsor = (
-            await sponsors.history(conn, requisitions.norm_company(row["company_name"]))
-            if row
-            else None
-        )
+        sponsor = await sponsors.history(conn, row["company_name"]) if row else None
     if row is None:
         raise NotFoundError
     card = job_card(row, mine.get(job_id), prefs)

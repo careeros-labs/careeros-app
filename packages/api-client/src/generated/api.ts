@@ -2550,8 +2550,8 @@ export interface SponsorYearOut {
   /** H-1B LCAs decided that fiscal year */
   filings: number;
   fiscal_year: number;
-  /** Workers new to this employer, on certified filings */
-  new_hires: number;
+  /** Positions requested for workers new to this employer, on certified filings (requested, not people hired) */
+  new_positions: number;
 }
 
 /**
@@ -2632,7 +2632,7 @@ export interface JobDetail {
   /** Other copies of this opening (other vendors' mail, the company's own posting), newest first, at most 20. Copies join on a requisition id for the end client, a board's proof, or (mail only, match likely) the same title, named end client and duration in months. */
   same_opening?: OpeningCopyOut[];
   source: SourceOut;
-  /** The employer's H-1B filings (DOL LCA data), last 3 fiscal years; null when none were found. Shown only to people whose work status needs sponsorship. */
+  /** The employer's H-1B filings (DOL LCA data) in the 3 newest loaded fiscal years, 0 for a loaded year without filings; null when none were found. Sent to everyone; the web shows it only to people whose work status needs sponsorship. */
   sponsor_history?: SponsorHistoryOut | null;
   tax_terms: TaxTermsFact;
   title: string;

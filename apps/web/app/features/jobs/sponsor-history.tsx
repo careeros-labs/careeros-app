@@ -12,6 +12,7 @@ const NEEDS_SPONSOR = new Set<PreferencesOutput["work_status"]>([
   "other",
 ]);
 const day = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** The employer's H-1B filings (public Labor Department data), shown only to someone whose saved
  * work status needs sponsorship. Counts with their source and date; never a grade. */
@@ -26,7 +27,8 @@ export function SponsorHistory({ history }: { history: JobDetail["sponsor_histor
       <ul className="my-2">
         {history.years.map((y) => (
           <li key={y.fiscal_year}>
-            FY{y.fiscal_year}: {y.filings} filings, {y.certified} certified, {y.new_hires} new hires
+            FY{y.fiscal_year}: {count(y.filings, "LCA", "LCAs")} filed, {y.certified} certified,{" "}
+            {count(y.new_positions, "new position", "new positions")} requested
           </li>
         ))}
       </ul>
@@ -34,7 +36,7 @@ export function SponsorHistory({ history }: { history: JobDetail["sponsor_histor
         Filed as <bdi>{history.legal_name}</bdi>. Source: {history.source}, as of{" "}
         {day.format(new Date(history.as_of))}.
       </p>
-      <p className="text-small">Likely, not promised. {history.note}</p>
+      <p className="text-small">{history.note}</p>
     </section>
   );
 }

@@ -6,6 +6,8 @@ from typing import Any
 from psycopg import AsyncConnection
 from psycopg.rows import dict_row
 
+from careeros_api.sponsors.lca import name_key
+
 # The book shows the last three fiscal years.
 YEARS_SHOWN = 3
 SOURCE = "US Department of Labor, LCA disclosure data"
@@ -27,27 +29,44 @@ async def read_years(conn: AsyncConnection, name_key: str) -> list[dict[str, Any
         return await cur.fetchall()
 
 
-async def history(conn: AsyncConnection, name_key: str) -> dict[str, Any] | None:
-    """The job page's sponsor history for a normalised company name (jobs' norm_company); None
-    when it has no H-1B filings in the loaded years, or no name."""
-    years = await read_years(conn, name_key) if name_key else []
-    if not years:
+# The newest loaded fiscal years, each with this employer's counts (0 when it filed none that
+# year) and that year's files and date.
+_HISTORY = """
+SELECT y.fiscal_year, e.legal_name, coalesce(e.filings, 0) AS filings,
+       coalesce(e.certified, 0) AS certified, coalesce(e.new_employment, 0) AS new_positions,
+       f.source_file, f.as_of
+FROM (SELECT DISTINCT fiscal_year FROM employer_lca_years
+      ORDER BY fiscal_year DESC LIMIT %(years)s) y
+LEFT JOIN employer_lca_years e ON e.fiscal_year = y.fiscal_year AND e.name_key = %(key)s
+CROSS JOIN LATERAL (
+  SELECT l.source_file, l.as_of FROM employer_lca_years l
+  WHERE l.fiscal_year = y.fiscal_year ORDER BY l.as_of DESC LIMIT 1
+) f
+ORDER BY y.fiscal_year DESC
+"""
+
+
+async def history(conn: AsyncConnection, company: str | None) -> dict[str, Any] | None:
+    """The job page's sponsor history: the newest loaded fiscal years for this company. None when
+    it filed nothing in them, or has no name."""
+    key = name_key(company)
+    if not key:
         return None
-    newest = years[0]
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(_HISTORY, {"years": YEARS_SHOWN, "key": key})
+        rows = await cur.fetchall()
+    names = [r["legal_name"] for r in rows if r["legal_name"]]
+    if not names:
+        return None
     return {
-        "legal_name": newest["legal_name"],
+        "legal_name": names[0],
         "years": [
-            {
-                "fiscal_year": y["fiscal_year"],
-                "filings": y["filings"],
-                "certified": y["certified"],
-                "new_hires": y["new_employment"],
-            }
-            for y in years
+            {k: r[k] for k in ("fiscal_year", "filings", "certified", "new_positions")}
+            for r in rows
         ],
         "source": SOURCE,
-        "files": newest["source_file"],
-        "as_of": newest["as_of"],
+        "files": rows[0]["source_file"],
+        "as_of": rows[0]["as_of"],
         "note": NOTE,
     }
 

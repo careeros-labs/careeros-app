@@ -11,8 +11,8 @@ const job: JobDetail = makeJob({
   sponsor_history: {
     legal_name: "EXAMPLE HEALTH LLC",
     years: [
-      { fiscal_year: 2025, filings: 42, certified: 40, new_hires: 21 },
-      { fiscal_year: 2024, filings: 20, certified: 18, new_hires: 10 },
+      { fiscal_year: 2025, filings: 42, certified: 40, new_positions: 21 },
+      { fiscal_year: 2024, filings: 1, certified: 1, new_positions: 1 },
     ],
     source: "US Department of Labor, LCA disclosure data",
     files: "LCA_Disclosure_Data_FY2025_Q1.xlsx, LCA_Disclosure_Data_FY2025_Q4.xlsx",
@@ -42,13 +42,15 @@ describe("H-1B filing history on a job", () => {
   it("co_fnd_11_shows_the_years_the_filed_name_and_the_source_to_someone_who_needs_sponsorship", async () => {
     openAs("opt");
     const box = await screen.findByRole("region", { name: "H-1B filing history" });
-    expect(box.textContent).toContain("FY2025: 42 filings, 40 certified, 21 new hires");
-    expect(box.textContent).toContain("FY2024: 20 filings, 18 certified, 10 new hires");
+    expect(box.textContent).toContain(
+      "FY2025: 42 LCAs filed, 40 certified, 21 new positions requested",
+    );
+    expect(box.textContent).toContain("FY2024: 1 LCA filed, 1 certified, 1 new position requested");
+    expect(box.textContent).not.toMatch(/likely|hires/i);
     expect(box.textContent).toContain("Filed as EXAMPLE HEALTH LLC");
     expect(box.textContent).toContain(
       "Source: US Department of Labor, LCA disclosure data, as of Sep 30, 2025.",
     );
-    expect(box.textContent).toContain("Likely, not promised.");
     expect(box.textContent).toContain("not a promise to sponsor you");
   });
 
