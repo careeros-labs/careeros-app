@@ -22,7 +22,8 @@ def read(text: str, title: str = "Software Engineer") -> dict[str, Any]:
         ("Analyst", "For students graduating in May 2027.", "yes"),
         ("Engineer", "Our early career program starts in June.", "yes"),
         ("Engineer", "This is not a new grad role: 5 years needed.", "no"),
-        ("Engineer", "New grads are not eligible for this role.", "no"),
+        # No new-grad role is named, so unknown (review 10 Dec: unknown beats a wrong yes).
+        ("Engineer", "New grads are not eligible for this role.", "unknown"),
         ("Engineer", "5 years of Java.", "unknown"),
         ("Engineer", "Our founder is a graduate of Example University.", "unknown"),
     ],
@@ -74,3 +75,43 @@ def test_co_srch_02_the_quote_is_the_posting_s_own_sentence() -> None:
         "confidence": 0.9,
     }
     assert audience("Engineer", "Nothing said.")["opt_cpt"] == {"value": "unknown"}
+
+
+# Blind cases from review (10 Dec), written before the fix: a wrong yes is worse than unknown.
+@pytest.mark.parametrize(
+    "text",
+    [
+        "We cannot hire candidates who will need sponsorship now or later, including OPT.",
+        "Only US citizens or green card holders; OPT EAD holders will not be considered.",
+        "OPT and CPT candidates will not be sponsored.",
+    ],
+)
+def test_co_srch_02_a_refusal_naming_opt_is_never_a_yes(text: str) -> None:
+    assert read(text)["opt_cpt"] != "yes"
+
+
+@pytest.mark.parametrize(
+    ("title", "text"),
+    [
+        ("Staff Engineer", "You will mentor new grads. 8+ years of Java."),
+        ("Senior Engineer", "We hire new graduates of our program as seniors after 8 years."),
+        ("Senior Analyst", "College graduate with 7+ years of experience."),
+        ("Director", "University graduate with 10 years in banking."),
+        ("Engineer", "Recent graduates are welcome. 5+ years of Python required."),
+    ],
+)
+def test_co_srch_02_senior_lines_that_name_graduates_are_not_new_grad(
+    title: str, text: str
+) -> None:
+    assert read(text, title)["new_grad"] != "yes"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Experience at a nonprofit organization preferred.",
+        "You will work with a 501(c)(3) client.",
+    ],
+)
+def test_co_srch_02_nonprofit_experience_is_not_a_nonprofit_employer(text: str) -> None:
+    assert read(text)["nonprofit"] != "yes"
