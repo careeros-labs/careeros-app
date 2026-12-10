@@ -240,6 +240,7 @@
 /* The 44 px control height shrinks only for a mouse: a touch tablet at md width keeps the thumb size. */
 @media (min-width: 48rem) and (pointer: fine) {
   .min-h-11,
+  .file\:min-h-11::file-selector-button,
   .md\:min-h-9 {
     min-height: 2rem;
   }

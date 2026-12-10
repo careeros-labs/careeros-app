@@ -36,7 +36,7 @@ type Notice = {
 };
 
 const DEFAULT_DAYS = 90;
-const box = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
+const box = "min-h-11 rounded-xl border border-line-strong bg-surface px-3";
 
 function plusDays(date: string, days: number): string {
   const d = new Date(`${date}T00:00:00Z`);

@@ -22,7 +22,7 @@ import {
 import { FIX_MESSAGE, fieldErrors } from "./preferences";
 
 const CONSENT = "I typed this answer myself. Store it so the extension can fill this question.";
-const input = "min-h-9 rounded-full border border-line-strong bg-surface px-3 font-normal";
+const input = "min-h-11 rounded-full border border-line-strong bg-surface px-3 font-normal";
 const EMPTY: AnswerDraft = { key: "", skill: "", value: "", consent: false };
 
 /** A label around its control, with the error under it read out by screen readers. */

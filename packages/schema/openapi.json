@@ -7973,6 +7973,12 @@
           "end_client": {
             "$ref": "#/components/schemas/TextFact"
           },
+          "end_client_unknown": {
+            "default": false,
+            "description": "A staffing or vendor posting that names no end client: ask before any RTR (CO-RTR-03). False for an employer's own posting",
+            "title": "End Client Unknown",
+            "type": "boolean"
+          },
           "first_seen_at": {
             "format": "date-time",
             "title": "First Seen At",
@@ -8247,6 +8253,12 @@
           },
           "end_client": {
             "$ref": "#/components/schemas/TextFact"
+          },
+          "end_client_unknown": {
+            "default": false,
+            "description": "A staffing or vendor posting that names no end client: ask before any RTR (CO-RTR-03). False for an employer's own posting",
+            "title": "End Client Unknown",
+            "type": "boolean"
           },
           "first_seen_at": {
             "format": "date-time",
@@ -9269,6 +9281,12 @@
             "description": "An ID, tax or bank paper the mail names (e.g. passport). CareerOS never drafts a reply to such mail: the person answers it",
             "title": "Document Mention"
           },
+          "end_client_unknown": {
+            "default": false,
+            "description": "A vendor requirement that names no end client: ask before any RTR (CO-RTR-03)",
+            "title": "End Client Unknown",
+            "type": "boolean"
+          },
           "from_address": {
             "description": "Who sent it; for sent mail, who it went to",
             "title": "From Address",
@@ -10174,6 +10192,10 @@
       },
       "MeOut": {
         "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
           "email": {
             "title": "Email",
             "type": "string"
@@ -10188,6 +10210,10 @@
           "id": {
             "format": "uuid",
             "title": "Id",
+            "type": "string"
+          },
+          "locale": {
+            "title": "Locale",
             "type": "string"
           },
           "name": {
@@ -10234,15 +10260,52 @@
           "workspace_id",
           "flags",
           "needs_acceptance",
-          "timezone"
+          "timezone",
+          "locale",
+          "currency"
         ],
         "title": "MeOut",
         "type": "object"
       },
       "MeUpdateIn": {
         "additionalProperties": false,
-        "description": "Only the time zone for now; null clears it.",
+        "description": "Leave a field out to keep it; send at least one. timezone: null clears it. locale and\ncurrency (CO-FND-13): null is refused.",
         "properties": {
+          "currency": {
+            "anyOf": [
+              {
+                "enum": [
+                  "USD",
+                  "INR",
+                  "CAD",
+                  "GBP",
+                  "EUR"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "locale": {
+            "anyOf": [
+              {
+                "enum": [
+                  "en-US",
+                  "en-IN",
+                  "en-CA",
+                  "en-GB"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locale"
+          },
           "timezone": {
             "anyOf": [
               {
@@ -10256,9 +10319,6 @@
             "title": "Timezone"
           }
         },
-        "required": [
-          "timezone"
-        ],
         "title": "MeUpdateIn",
         "type": "object"
       },
@@ -35818,7 +35878,7 @@
         ]
       },
       "patch": {
-        "description": "Saves the person's time zone (an IANA name such as \"America/Chicago\"; null clears it).\n422 validation_failed for anything else, such as \"UTC+5\" or \"CST\".",
+        "description": "Saves what is sent, keeps what is left out: the time zone (an IANA name such as\n\"America/Chicago\"; null clears it), and the locale and currency (CO-FND-13). 422\nvalidation_failed for an empty body, a made-up zone such as \"UTC+5\" or \"CST\", a locale or\ncurrency the app cannot format yet, or a null locale or currency.",
         "operationId": "updateMe",
         "requestBody": {
           "content": {
