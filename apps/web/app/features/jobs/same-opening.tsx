@@ -4,6 +4,7 @@ import { Link } from "react-router";
 import { TAX_TERM_LABELS } from "../../lib/job-labels";
 import { formatPay, moneyPer } from "./format";
 import { arrivedAgo } from "./from-mail";
+import { ScrollBox } from "../../components/scroll-box";
 
 const SOURCE: Record<OpeningCopyOut["source_kind"], string> = {
   vendor_mail: "Vendor mail",
@@ -69,7 +70,7 @@ export function SameOpening({ job, now }: { job: JobDetail; now: Date }) {
           Hourly rates from {sources} sources: lowest {moneyPer(low)}, highest {moneyPer(high)}
         </p>
       ))}
-      <div className="overflow-x-auto pt-2">
+      <ScrollBox label="Rates for this opening" className="pt-2">
         <table className="w-full text-left text-small">
           <thead className="text-muted">
             <tr>
@@ -109,7 +110,7 @@ export function SameOpening({ job, now }: { job: JobDetail; now: Date }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollBox>
     </section>
   );
 }

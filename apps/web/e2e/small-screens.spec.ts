@@ -86,3 +86,31 @@ test("Sign out opens from the More page", async ({ page }) => {
   await page.getByRole("main").getByRole("button", { name: "Ravi" }).click();
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
 });
+
+// A table box is a Tab stop exactly when its table is wider than the box (ScrollBox).
+async function expectTabStopsOnlyWhereTablesScroll(page: Page) {
+  await expect
+    .poll(() =>
+      page
+        .locator("section.overflow-x-auto")
+        .evaluateAll((boxes) =>
+          boxes.map((box) => box.scrollWidth > box.clientWidth === box.hasAttribute("tabindex")),
+        ),
+    )
+    .not.toContain(false);
+}
+
+test("table boxes scroll by keyboard only when they need to", async ({ page }) => {
+  await skipWelcome(page);
+  await page.goto("/autopilot?days=90");
+  await expect(page.getByRole("region", { name: "Your effort by channel" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your records by career path" })).toBeVisible();
+  await expectTabStopsOnlyWhereTablesScroll(page);
+  await checkPage(page);
+
+  await page.goto("/settings");
+  await page.getByRole("region", { name: "Job sources" }).getByText("Show every board").click();
+  await expect(page.getByRole("region", { name: "Every board" })).toBeVisible();
+  await expectTabStopsOnlyWhereTablesScroll(page);
+  await checkPage(page);
+});

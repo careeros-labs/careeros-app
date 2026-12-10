@@ -2,6 +2,7 @@ import { type Period, useGetSignalOutcomes } from "@careeros/api-client";
 import { useId } from "react";
 
 import { LoadError } from "../../lib/load-error";
+import { ScrollBox } from "../../components/scroll-box";
 
 /** What followed the applications sent, by each signal their job showed. Read only. */
 export function SignalOutcomes({ days }: { days: Period }) {
@@ -22,7 +23,7 @@ export function SignalOutcomes({ days }: { days: Period }) {
         {outcomes.data.signals
           .filter((signal) => signal.groups.length > 0)
           .map((signal) => (
-            <div key={signal.signal} className="overflow-x-auto">
+            <ScrollBox key={signal.signal} label={signal.title}>
               <table className="w-full text-left text-small">
                 <caption className="text-left font-medium">{signal.title}</caption>
                 <thead className="text-muted">
@@ -48,7 +49,7 @@ export function SignalOutcomes({ days }: { days: Period }) {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollBox>
           ))}
         <p className="text-small text-muted">{outcomes.data.note}</p>
       </>
