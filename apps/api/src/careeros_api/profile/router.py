@@ -12,7 +12,7 @@ from careeros_api.identity import (
 )
 from careeros_api.platform.errors import ErrorOut, PayloadTooLargeError
 from careeros_api.platform.versions import IfMatch, wanted_version
-from careeros_api.profile import honesty, service
+from careeros_api.profile import background_check, honesty, service
 from careeros_api.profile.resume_text import MAX_UPLOAD
 from careeros_api.profile.schemas import (
     AnswerIn,
@@ -20,6 +20,7 @@ from careeros_api.profile.schemas import (
     AnswerOut,
     AnswerSuggestIn,
     AnswerSuggestOut,
+    BackgroundCheckSheetOut,
     ContactDetails,
     EngagementIn,
     FillSnapshot,
@@ -29,11 +30,14 @@ from careeros_api.profile.schemas import (
     Preferences,
     ProfileIn,
     ProfileOut,
+    ResumeDateChecksOut,
     ResumeEngagementOut,
     ResumeEngagementsOut,
     ResumeLinesOut,
     ResumeOut,
     ResumeWarning,
+    SkillIn,
+    SkillsOut,
 )
 
 router = APIRouter(
@@ -105,6 +109,14 @@ async def put_contact(
     return await service.put_contact(
         request.app.state.pool, request.app.state.kek, who, profile_id, body
     )
+
+
+@router.post("/profiles/default/skills", operation_id="addSkill")
+async def add_skill(body: SkillIn, request: Request, who: Writer) -> SkillsOut:
+    """Adds one skill to your default profile ("I have this" on a job). A skill already there,
+    in any letter case, changes nothing. 404 when you have no profile yet; 422 at 100 skills."""
+    skills = await service.add_skill(request.app.state.pool, request.app.state.kek, who, body.skill)
+    return SkillsOut(skills=skills)
 
 
 @router.get("/profiles/default/fill-snapshot", operation_id="getFillSnapshot")
@@ -196,6 +208,23 @@ async def list_resume_warnings(request: Request, who: Reader) -> list[ResumeWarn
     """Hidden text in the person's newest upload, and dates in it that differ from their approved
     versions. Only warnings: nothing is changed or blocked; a fixed upload clears them."""
     return await honesty.resume_warnings(request.app.state.pool, request.app.state.kek, who)
+
+
+@router.get("/resumes/date-checks", operation_id="listResumeDateChecks")
+async def list_resume_date_checks(request: Request, who: Reader) -> ResumeDateChecksOut:
+    """Job dates on the newest upload worth a second look: an end before its start, a date after
+    this month, years with no month, jobs that overlap, and long breaks. Read by code from the
+    dates as written; only notes for the person, nothing is changed or sent."""
+    return await honesty.resume_date_checks(request.app.state.pool, request.app.state.kek, who)
+
+
+@router.get("/resumes/background-check-sheet", operation_id="getBackgroundCheckSheet")
+async def get_background_check_sheet(request: Request, who: Reader) -> BackgroundCheckSheetOut:
+    """Each job on the newest upload as a background-check form asks for it: dates, role, client,
+    vendor and who paid you (employer of record; their HR verifies the job), each with the line it
+    came from. Only your own data, re-ordered; nothing is guessed, stored or fetched."""
+    state = request.app.state
+    return await background_check.sheet(state.pool, state.kek, who)
 
 
 @router.post("/me/legal/confirm", operation_id="confirmLegalCore")

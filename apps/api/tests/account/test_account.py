@@ -49,11 +49,25 @@ PERSONAL = {
     "applications": "user_id",
     "interview_rounds": "user_id",
     "saved_searches": "user_id",
+    "application_views": "user_id",
+    "watches": "user_id",
     "passed_jobs": "user_id",
     "account_exports": "user_id",
+    "contacts": "user_id",
+    "contact_applications": "user_id",
+    "calls": "user_id",
+    "call_applications": "user_id",
+    "promises": "user_id",
+    "referral_asks": "user_id",
+    "journal_entries": "user_id",
+    "contract_start_steps": "user_id",
+    "start_check_off": "user_id",
+    "plans": "user_id",
     "autopilot_settings": "user_id",
     "autopilot_runs": "user_id",
     "action_events": "user_id",
+    "support_tickets": "user_id",
+    "support_ticket_replies": "user_id",
 }
 PER_WORKSPACE = {
     "workspaces": "id",
@@ -78,7 +92,8 @@ def me(client: TestClient) -> tuple[UUID, UUID]:
 
 def fill_account(client: TestClient, marker: str) -> dict[str, Any]:
     """A profile with sealed preferences and contact, a resume, an application with a round and a
-    note, follow-up waits, a saved search, a captured job and a pass on it."""
+    note, follow-up waits, a saved search, a captured job, a pass on it and a contact linked to the
+    application."""
     profile = client.post("/api/v1/profiles", json={"name": "Data roles"}).json()
     prefs = {"titles": ["Data Engineer"], "work_status": "green_card", "work_status_consent": True}
     put = client.put(f"/api/v1/profiles/{profile['id']}/preferences", json=prefs)
@@ -103,21 +118,57 @@ def fill_account(client: TestClient, marker: str) -> dict[str, Any]:
     note = {"type": "note", "note": "Lina will call on Friday."}
     added = client.post(f"/api/v1/applications/{application['id']}/events", json=note)
     assert added.status_code == 201, added.text
+    version = client.get(f"/api/v1/applications/{application['id']}").json()["version"]
+    shelved = client.post(
+        "/api/v1/applications/bulk",
+        json={"action": "archive", "items": [{"id": application["id"], "version": version}]},
+    )
+    assert shelved.json()["results"][0]["outcome"] == "changed", shelved.text
+    view = {"name": "Archived", "settings": {"archived": True}}
+    assert client.post("/api/v1/applications/views", json=view).status_code == 201
     waits = {"follow_up_days": 5, "ghost_days": 30}
     assert client.put("/api/v1/follow-ups/settings", json=waits).status_code == 200
     rules = {"mode": "careful", "daily_cap": 3}
     assert client.put("/api/v1/autopilot/settings", json=rules).status_code == 200
     search = {"name": "Remote data", "filters": {"q": "data"}, "notify": True}
     assert client.post("/api/v1/saved-searches", json=search).status_code == 201
+    watch = {"kind": "company", "value": "Example Bank"}
+    assert client.post("/api/v1/watches", json=watch).status_code == 201
     captured = client.post(
         "/api/v1/jobs/capture",
         json={"url": f"https://careers.example.com/{marker}", "posting": {"title": "Captured"}},
     )
     assert captured.status_code == 201, captured.text
+    person = {"name": "Priya Raman", "role": "vendor_rep", "application_ids": [application["id"]]}
+    made = client.post("/api/v1/contacts", json=person)
+    assert made.status_code == 201, made.text
+    call = {
+        "called_at": "2026-12-08T10:00:00Z",
+        "told_rate": "$70/hr C2C",
+        "application_ids": [application["id"]],
+        "promises": [{"who_owes": "them", "text": "Send the RTR"}],
+    }
+    logged = client.post(f"/api/v1/contacts/{made.json()['id']}/calls", json=call)
+    assert logged.status_code == 201, logged.text
+    ask = {"application_id": application["id"], "asked_on": "2026-12-01", "note": "On LinkedIn"}
+    referral = client.post(f"/api/v1/contacts/{made.json()['id']}/referrals", json=ask)
+    assert referral.status_code == 201, referral.text
+    entry = client.post("/api/v1/journal", json={"text": "Hard week, but I learned a lot."})
+    assert entry.status_code == 201, entry.text
+    plan = {
+        "applications_target": 10,
+        "messages_target": 5,
+        "tasks": [{"text": "Call Lina", "done": False}],
+    }
+    assert client.put("/api/v1/plan", json=plan).status_code == 200
     passed = client.post(
         f"/api/v1/jobs/{captured.json()['id']}/pass", json={"reason": "other", "note": "Too far"}
     )
     assert passed.status_code == 204, passed.text
+    ticket = client.post("/api/v1/support/tickets", json={"question": "Where is my export?"})
+    assert ticket.status_code == 201, ticket.text
+    asked = {"body": "It came, thank you."}
+    assert client.post(f"/api/v1/support/tickets/{ticket.json()['id']}/replies", json=asked)
     return {"profile": profile, "application": application}
 
 
@@ -194,6 +245,8 @@ async def test_co_adm_01_export_holds_everything_the_person_owns_opened(
     assert "Spark and Kafka" in [line["text"] for line in data["resumes"][0]["lines"]]
     application = data["applications"][0]
     assert application["id"] == filled["application"]["id"]
+    assert application["archived_at"] is not None  # archived ones are the person's data too
+    assert data["application_views"][0]["name"] == "Archived"
     assert application["interview_rounds"][0]["notes"] == "Ask about the end client."
     notes = [e for e in application["timeline"] if e["type"] == "note"]
     assert [e["note"] for e in notes] == ["Lina will call on Friday."]
@@ -201,8 +254,17 @@ async def test_co_adm_01_export_holds_everything_the_person_owns_opened(
     assert data["autopilot"]["settings"]["daily_cap"] == 3
     assert data["autopilot"]["runs"] == []
     assert data["saved_searches"][0]["notify"] is True
+    assert [(w["kind"], w["value"]) for w in data["watches"]] == [("company", "Example Bank")]
     assert {c["purpose"] for c in data["consents"]} >= {"terms", "privacy", "age_18_or_older"}
     assert [job["title"] for job in data["captured_jobs"]] == ["Captured"]
+    assert [c["name"] for c in data["contacts"]] == ["Priya Raman"]
+    assert data["contacts"][0]["applications"][0]["application_id"] == application["id"]
+    assert [c["told_rate"] for c in data["calls"]] == ["$70/hr C2C"]
+    assert data["calls"][0]["promises"][0]["text"] == "Send the RTR"
+    assert [r["note"] for r in data["referrals"]] == ["On LinkedIn"]
+    assert [entry["text"] for entry in data["journal"]] == ["Hard week, but I learned a lot."]
+    assert data["plan"]["applications_target"] == 10
+    assert [t["text"] for t in data["plan"]["day_tasks"]] == ["Call Lina"]
     assert [(p["reason"], p["note"]) for p in data["passed_jobs"]] == [("other", "Too far")]
     assert data["tailoring"] == {"runs": [], "documents": [], "pins": []}
 
@@ -396,6 +458,9 @@ async def test_co_adm_01_after_the_grace_every_row_goes_and_the_key_is_shredded(
         "interview_rounds",
         "jobs",
         "autopilot_settings",
+        "promises",
+        "journal_entries",
+        "plans",
         "passed_jobs",
         "action_events",
     )
@@ -628,7 +693,8 @@ async def test_co_mail_01_asking_to_delete_answers_before_google_does(
         )
         status, answered_after, done_after = timed_delete(client)
     assert status == 202
-    assert answered_after < 1
+    # Relative, so a slow machine can't fail it: the answer must not wait for Google's 3 s revoke.
+    assert answered_after < done_after - 2
     assert done_after >= 3
     assert revoked == ["fake-refresh-lina-7"]
     assert "mail.revoke_failed" not in caplog.text

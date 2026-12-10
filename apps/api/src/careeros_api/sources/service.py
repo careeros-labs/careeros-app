@@ -4,8 +4,10 @@ A board that fails is recorded on the board and the task still finishes; only da
 raised, so the queue retries them.
 """
 
+import hmac
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from typing import Any
@@ -13,18 +15,33 @@ from uuid import UUID
 
 import anyio
 import httpx2
+import psycopg
+from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal
 from careeros_api.jobs import repo as jobs_repo
 from careeros_api.platform.db import scoped_tx
-from careeros_api.platform.errors import AppError
+from careeros_api.platform.errors import (
+    AppError,
+    BoardPausedError,
+    NotFoundError,
+    RateLimitedError,
+    UnknownBoardError,
+)
 from careeros_api.platform.net import make_client, safe_fetch
-from careeros_api.platform.net.fetch import Fetched, OffSiteRedirectError, Resolver, resolve
+from careeros_api.platform.net.fetch import (
+    MAX_BYTES,
+    Fetched,
+    OffSiteRedirectError,
+    Resolver,
+    resolve,
+)
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.queue import NewTask, Task
-from careeros_api.sources import repo
+from careeros_api.sources import portfolio, repo
 from careeros_api.sources.readers import (
+    BOARD_LINK_PATTERN,
     CHOSEN_READERS,
     BadExtractionError,
     Reader,
@@ -36,7 +53,14 @@ from careeros_api.sources.readers import (
 from careeros_api.sources.readers.common import BoardRead, Fetch, ReadBudgetSpentError
 from careeros_api.sources.readers.common import BoardReadError as BoardReadError  # old home
 from careeros_api.sources.readers.sitemaps import parse_robots
-from careeros_api.sources.schemas import SourceHealth
+from careeros_api.sources.schemas import (
+    SourceHealth,
+    SourceIn,
+    SourcesSummary,
+    SourceSuggestion,
+    SourceUpdateIn,
+    SystemHealth,
+)
 
 TASK_KIND = "ingest.board"
 READ_EVERY = {"hot": timedelta(minutes=15), "normal": timedelta(hours=8), "cold": timedelta(days=7)}
@@ -45,6 +69,10 @@ MAX_WAIT = timedelta(hours=24)
 # One read of one board (Workday: 1 request a second, at most 120 a read).
 MAX_REQUESTS = 60  # Workday: 10 list pages and 50 job texts
 READ_SECONDS = 90.0  # checked before each request; each request also stops after 15 s
+# An ETag is sent only this long after the full read that gave it, so every board is read in
+# full at least daily: a reader fix or a missed change reaches it within a day.
+ETAG_FOR = timedelta(days=1)
+MAX_ETAG = 200
 PAUSE_SECONDS = 2.0  # at least, between two requests to one host, also across reads
 
 HTTP_WORDS = {
@@ -72,6 +100,18 @@ CODE_WORDS = {
 logger = logging.getLogger(__name__)
 
 
+def board_parts(url: str) -> tuple[str, str, str]:
+    """(reader, stored link, host to read) for a board link; ValueError for a site we cannot
+    read."""
+    return _stored(*parse_board_url(url))
+
+
+def _stored(reader: Reader, slug: str) -> tuple[str, str, str]:
+    """One stored form per board, so ".../acme" and ".../acme/" are the same board."""
+    host = httpx2.URL(reader.api_url(slug)).host  # Workday's host differs per company
+    return reader.name, board_url(reader.name, slug), host
+
+
 async def add_board(
     ingest_pool: AsyncConnectionPool,
     url: str,
@@ -88,12 +128,10 @@ async def add_board(
         raise ValueError(f"reader must be one of {sorted(CHOSEN_READERS)}")
     if tier not in READ_EVERY:
         raise ValueError(f"tier must be one of {sorted(READ_EVERY)}")
+    name, canonical, host = _stored(reader, slug)
     async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
         company_id = await jobs_repo.ensure_company(conn, company)
-        # One stored form per board, so ".../acme" and ".../acme/" are the same board.
-        canonical = board_url(reader.name, slug)
-        host = httpx2.URL(reader.api_url(slug)).host  # Workday's host differs per company
-        return await repo.add_board(conn, company_id, reader.name, canonical, host, tier)
+        return await repo.add_board(conn, company_id, name, canonical, host, tier)
 
 
 async def add_boards(
@@ -121,10 +159,9 @@ async def add_boards(
             continue
         async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
             company_id = await jobs_repo.ensure_company(conn, company)
-            host = httpx2.URL(reader.api_url(slug)).host
-            canonical = board_url(reader.name, slug)
+            name, canonical, host = _stored(reader, slug)
             added += await repo.add_new_board(
-                conn, company_id, reader.name, canonical, host, row_tier, status
+                conn, company_id, name, canonical, host, row_tier, status
             )
     return added, skipped
 
@@ -151,6 +188,26 @@ async def read_all_now(ingest_pool: AsyncConnectionPool) -> int:
     read re-writes stored jobs with the current rules. Boards resting after errors stay resting."""
     async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
         return await repo.make_all_due(conn)
+
+
+async def find_portfolio_boards(
+    ingest_pool: AsyncConnectionPool,
+    companies: list[str],
+    client: httpx2.AsyncClient | None = None,
+    resolver: Resolver = resolve,
+    pause: float = PAUSE_SECONDS,
+) -> list[portfolio.Found]:
+    """The public ATS boards of a portfolio's companies (plan row C10). Reads nothing into the
+    database; boards we already read are not asked for."""
+    async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
+        cur = await conn.execute("SELECT url FROM boards")
+        known = frozenset(row[0] for row in await cur.fetchall())
+    http = client or make_client()
+    spacing = HostSpacing(pause)
+    found: list[portfolio.Found] = []
+    for company in dict.fromkeys(name.strip() for name in companies if name.strip()):
+        found += await portfolio.find(fetcher(http, resolver, MAX_BYTES, spacing), company, known)
+    return found
 
 
 async def enqueue_due_boards(
@@ -233,22 +290,17 @@ def make_read_board(
                 known = await jobs_repo.board_job_ids(
                     conn, board.id, reader.reread_textless, reader.known_open_only
                 )
-        fetch = fetcher(http, resolver, reader.max_bytes, spacing, reader.same_host)
         try:
             # No transaction is open while we wait on the network.
-            if reader.name == careers_site.NAME:
-                # Only a careers site says when a page changed (sitemap lastmod), so only it is
-                # told when the board was last read well.
-                got = await careers_site.read(fetch, slug, known, now, board.last_ok_at)
-            elif reader.paged is not None:
-                got = await reader.paged(fetch, slug, known, now)
-            else:
-                got = BoardRead(reader.parse(await fetch("GET", reader.api_url(slug), None), slug))
+            got, etag = await _read_once(http, resolver, spacing, board, (reader, slug), known, now)
         except (BoardReadError, BadExtractionError, AppError, httpx2.TransportError) as exc:
             await _record_failure(ingest_pool, board, exc)
             return
         except Exception as exc:  # untrusted board data: any surprise is a bad read, never a loop
             await _record_failure(ingest_pool, board, BadExtractionError(type(exc).__name__))
+            return
+        if got is None:
+            await _record_unchanged(ingest_pool, board, now)
             return
         async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
             counts = await jobs_repo.upsert_postings(
@@ -262,6 +314,7 @@ def make_read_board(
             if got.complete:
                 expired = await jobs_repo.expire_missing(conn, board.id, board.last_ok_at)
             await repo.record_ok(conn, board.id, now, READ_EVERY[board.tier])
+            await repo.keep_etag(conn, board.id, etag, now)
         logger.info(
             "board.read",
             extra={
@@ -275,6 +328,37 @@ def make_read_board(
         )
 
     return read_board
+
+
+async def _read_once(
+    http: httpx2.AsyncClient,
+    resolver: Resolver,
+    spacing: HostSpacing,
+    board: repo.Board,
+    reading: tuple[Reader, str],
+    known: frozenset[str],
+    now: datetime,
+) -> tuple[BoardRead | None, str | None]:
+    """(the read, the ETag worth keeping); no read when a one-answer board did not change."""
+    reader, slug = reading
+    fetch = fetcher(http, resolver, reader.max_bytes, spacing, reader.same_host)
+    if reader.name == careers_site.NAME:
+        # Only a careers site says when a page changed (sitemap lastmod), so only it is told when
+        # the board was last read well.
+        return await careers_site.read(fetch, slug, known, now, board.last_ok_at), None
+    if reader.paged is not None:
+        return await reader.paged(fetch, slug, known, now), None
+    etag = board.etag if board.etag_at and now - board.etag_at < ETAG_FOR else None
+    body, etag = await _one_answer(http, resolver, spacing, reader, reader.api_url(slug), etag)
+    return (None if body is None else BoardRead(reader.parse(body, slug))), etag
+
+
+async def _record_unchanged(pool: AsyncConnectionPool, board: repo.Board, now: datetime) -> None:
+    """The board answered 304 to our ETag: its jobs are as they were, and all were seen now."""
+    async with scoped_tx(pool, user_id=None, workspace_id=None) as conn:
+        seen = await jobs_repo.mark_board_seen(conn, board.id, now)
+        await repo.record_ok(conn, board.id, now, READ_EVERY[board.tier])
+    logger.info("board.read", extra={"board_id": str(board.id), "unchanged": seen})
 
 
 def failure_wait(exc: Exception, fail_count: int) -> tuple[str, timedelta]:
@@ -338,6 +422,41 @@ def fetcher(
     return fetch
 
 
+async def _one_answer(
+    http: httpx2.AsyncClient,
+    resolver: Resolver,
+    spacing: HostSpacing,
+    reader: Reader,
+    url: str,
+    etag: str | None,
+) -> tuple[bytes | None, str | None]:
+    """A one-answer board: (its body, the ETag worth keeping), or (None, etag) when it answered
+    304 to our ETag, so nothing changed and nothing was downloaded."""
+    await spacing.wait(httpx2.URL(url).host)
+    try:
+        fetched = await safe_fetch(
+            http,
+            url,
+            max_bytes=reader.max_bytes,
+            resolver=resolver,
+            same_host=reader.same_host,
+            if_none_match=etag,
+        )
+    except OffSiteRedirectError as exc:
+        raise BoardReadError("redirect_off_site") from exc
+    if fetched.status == 304 and etag:
+        return None, etag
+    return _body(fetched), _usable_etag(fetched.etag)
+
+
+def _usable_etag(etag: str | None) -> str | None:
+    """Only a short, plain ETag is kept: it is sent back to the site as a header."""
+    etag = (etag or "").strip()
+    if not etag or len(etag) > MAX_ETAG or not all(" " <= ch <= "~" for ch in etag):
+        return None
+    return etag
+
+
 def _body(fetched: Fetched) -> bytes:
     if fetched.status == 200:
         return fetched.body
@@ -355,26 +474,217 @@ async def _record_failure(pool: AsyncConnectionPool, board: repo.Board, exc: Exc
     logger.warning("board.read_failed", extra={"board_id": str(board.id), "error": code})
 
 
+async def sources_summary(pool: AsyncConnectionPool, who: Principal) -> SourcesSummary:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        counts = await repo.board_counts(conn)
+    return summary_out(counts)
+
+
+def summary_out(counts: repo.BoardCounts) -> SourcesSummary:
+    return SourcesSummary(
+        boards=counts.boards,
+        read=counts.read,
+        waiting=counts.waiting,
+        failing=counts.failing,
+        last_read_at=counts.last_read_at,
+        collecting=counts.waiting > 0,
+    )
+
+
 async def source_health(pool: AsyncConnectionPool, who: Principal) -> list[SourceHealth]:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         boards = await repo.board_health(conn)
-    return [
-        SourceHealth(
-            id=b.id,
-            company=b.company,
-            reader=b.reader,
-            url=b.url,
-            tier=b.tier,
-            status="paused" if b.status == "paused" else "failing" if b.fail_count else "ok",
-            last_read_at=b.last_ok_at,
-            next_read_at=None if b.status == "paused" else b.next_read_at,
-            jobs=b.jobs,
-            jobs_today=b.jobs_today,
-            last_error=plain_reason(b.last_error),
-            fail_count=b.fail_count,
+    return [_health_out(b) for b in boards]
+
+
+def _health_out(b: repo.BoardHealth) -> SourceHealth:
+    return SourceHealth(
+        id=b.id,
+        company=b.company,
+        reader=b.reader,
+        url=b.url,
+        tier=b.tier,
+        status="paused" if b.status == "paused" else "failing" if b.fail_count else "ok",
+        last_read_at=b.last_ok_at,
+        last_checked_at=b.last_checked_at,
+        next_read_at=None if b.status == "paused" else b.next_read_at,
+        jobs=b.jobs,
+        jobs_today=b.jobs_today,
+        last_error=plain_reason(b.last_error),
+        fail_count=b.fail_count,
+    )
+
+
+@asynccontextmanager
+async def _admin_tx(pool: AsyncConnectionPool, who: Principal) -> AsyncIterator[AsyncConnection]:
+    """A transaction for an admin action. The database refuses anyone who is not (or is no
+    longer) an admin; they are told the page does not exist (404), never that it does."""
+    try:
+        async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+            yield conn
+    except psycopg.errors.InsufficientPrivilege as exc:
+        raise NotFoundError from exc
+
+
+async def require_admin(pool: AsyncConnectionPool, who: Principal) -> None:
+    async with _admin_tx(pool, who) as conn:
+        await repo.admin_only(conn)
+
+
+async def _one_out(conn: AsyncConnection, board_id: UUID) -> SourceHealth:
+    board = await repo.one_board_health(conn, board_id)
+    if board is None:
+        raise NotFoundError
+    return _health_out(board)
+
+
+async def add_source(
+    pool: AsyncConnectionPool, who: Principal, new: SourceIn
+) -> tuple[SourceHealth, bool]:
+    """Adds a board by its link (the reader comes from the link); True when it is new."""
+    try:
+        reader, canonical, host = board_parts(new.url)
+    except ValueError as exc:
+        raise UnknownBoardError from exc
+    async with _admin_tx(pool, who) as conn:
+        board_id, created = await repo.admin_add_board(
+            conn, new.company, reader, canonical, host, new.tier
         )
-        for b in boards
-    ]
+        return await _one_out(conn, board_id), created
+
+
+async def update_source(
+    pool: AsyncConnectionPool, who: Principal, board_id: UUID, change: SourceUpdateIn
+) -> SourceHealth:
+    every = READ_EVERY[change.tier] if change.tier else None
+    async with _admin_tx(pool, who) as conn:
+        if not await repo.admin_set_board(conn, board_id, change.status, change.tier, every):
+            raise NotFoundError
+        return await _one_out(conn, board_id)
+
+
+async def check_source(pool: AsyncConnectionPool, who: Principal, board_id: UUID) -> SourceHealth:
+    """Makes the board due now; the scheduler queues the read within seconds."""
+    async with _admin_tx(pool, who) as conn:
+        outcome, wait_until = await repo.admin_check_board(conn, board_id)
+        if outcome == "missing":
+            raise NotFoundError
+        if outcome == "paused":
+            raise BoardPausedError
+        if outcome == "site_wait" and wait_until is not None:
+            seconds = max(1, int((wait_until - datetime.now(UTC)).total_seconds()))
+            raise RateLimitedError(headers={"Retry-After": str(seconds)})
+        return await _one_out(conn, board_id)
+
+
+async def system_health(pool: AsyncConnectionPool, who: Principal) -> SystemHealth:
+    async with _admin_tx(pool, who) as conn:
+        row = await repo.admin_system_health(conn)
+    return SystemHealth(
+        worker_seen_at=row.worker_seen_at,
+        scheduler_seen_at=row.scheduler_seen_at,
+        tasks_waiting=row.waiting,
+        tasks_failed=row.failed,
+        oldest_waiting_at=row.oldest_waiting_at,
+    )
+
+
+# Ported from careeros rules/word_lists.json (board_path_words): site pages, never a company board.
+NOT_BOARDS = frozenset(
+    {
+        "api",
+        "apply",
+        "assets",
+        "blog",
+        "careers",
+        "css",
+        "embed",
+        "help",
+        "j",
+        "jobs",
+        "js",
+        "oneclick-ui",
+        "privacy",
+        "resources",
+        "search",
+        "sitemap",
+        "static",
+        "v1",
+        "www",
+    }
+)
+
+
+# A number built from other people's saves is shown only from this many people up (not counting
+# the viewer), give or take a little noise, so it never points at one person.
+SHARED_MIN_PEOPLE = 10
+SHARED_NOISE = 2
+
+
+def shared_noise(secret: bytes, board: str, jobs: int) -> int:
+    """The same board and count always get the same noise: noise drawn fresh on every read would
+    average out to the true count after enough reads."""
+    # A key of its own, so the app secret itself is never used here.
+    key = hmac.new(secret, b"board-noise", "sha256").digest()
+    digest = hmac.new(key, f"{board}\n{jobs}".encode(), "sha256").digest()
+    return digest[0] % (2 * SHARED_NOISE + 1) - SHARED_NOISE
+
+
+def suggestion_from(links: repo.BoardLinks, noise: int = 0) -> SourceSuggestion | None:
+    """The board a group of job links points at, or None when it names no board we can read.
+    `noise` moves only the part of the count that comes from people's saves."""
+    try:
+        reader, slug = parse_board_url(links.prefix)
+    except ValueError:
+        return None
+    if slug.lower() in NOT_BOARDS:
+        return None
+    name = slug.split("/")[0].replace("-", " ").replace("_", " ")
+    return SourceSuggestion(
+        url=board_url(reader.name, slug),
+        reader=reader.name,
+        company_guess=name[:1].upper() + name[1:],
+        jobs=links.jobs + (noise if links.jobs > links.public_jobs else 0),
+        public_jobs=links.public_jobs,
+        example_title=links.example_title,
+        example_url=links.example_url,
+    )
+
+
+async def suggest_sources(
+    pool: AsyncConnectionPool, who: Principal, secret: bytes
+) -> list[SourceSuggestion]:
+    """Boards we do not read yet that job links point at, most jobs first. Found boards wait for
+    an admin (Ported from careeros sources/crawl.py: "never auto-activated"); nothing is fetched."""
+    async with _admin_tx(pool, who) as conn:
+        groups = await repo.admin_board_links(conn, BOARD_LINK_PATTERN, SHARED_MIN_PEOPLE)
+        known = await repo.known_board_urls(conn)
+    found: dict[str, SourceSuggestion] = {}
+    for group in groups:
+        s = suggestion_from(group, shared_noise(secret, group.prefix, group.jobs))
+        if s is None or s.url in known:
+            continue
+        if s.url in found:  # "/acme" and "/acme/" or two locales: one board
+            old = found[s.url]
+            s = s.model_copy(
+                update={
+                    "jobs": old.jobs + s.jobs,
+                    "public_jobs": old.public_jobs + s.public_jobs,
+                    "example_title": old.example_title or s.example_title,
+                    "example_url": old.example_url or s.example_url,
+                }
+            )
+        found[s.url] = s
+    return sorted(found.values(), key=lambda s: (-s.jobs, s.url))
+
+
+async def dismiss_suggestion(pool: AsyncConnectionPool, who: Principal, url: str) -> None:
+    try:
+        reader, slug = parse_board_url(url)
+    except ValueError as exc:
+        raise UnknownBoardError from exc
+    async with _admin_tx(pool, who) as conn:
+        await repo.admin_dismiss_board(conn, board_url(reader.name, slug))
 
 
 def plain_reason(code: str | None) -> str | None:

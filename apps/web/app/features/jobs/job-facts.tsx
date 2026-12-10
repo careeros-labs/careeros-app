@@ -3,6 +3,8 @@ import { Check, CircleHelp, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
+import { Term } from "../../components/term";
+import { SafeLink } from "../../lib/safe-link";
 import { STAGE_LABELS } from "../../lib/stages";
 import { TAX_TERM_LABELS, WORKPLACE_LABELS } from "../../lib/job-labels";
 import { fitText, kindLabel } from "./format";
@@ -15,11 +17,21 @@ export function TaxTags({ terms }: { terms: JobCard["tax_terms"] }) {
   return (
     <ul aria-label="Tax terms" className="inline-flex flex-wrap gap-1">
       {terms.value.map((term) => (
-        <li key={term} className={`${pill} bg-primary text-primary-ink`}>
+        <li key={term} className={`${pill} bg-primary-soft text-primary`}>
           {TAX_TERM_LABELS[term]}
         </li>
       ))}
     </ul>
+  );
+}
+
+/** "Watching: Example Bank": the watched names this job matches. */
+export function WatchingChip({ names }: { names: JobCard["watching"] }) {
+  if (!names?.length) return null;
+  return (
+    <span className={`${pill} bg-primary-soft text-ink`}>
+      Watching: <bdi>{names.join(", ")}</bdi>
+    </span>
   );
 }
 
@@ -89,7 +101,7 @@ export function FactItem({
   value,
   quote,
 }: {
-  label: string;
+  label: ReactNode;
   value: ReactNode;
   quote: string | null | undefined;
 }) {
@@ -108,12 +120,42 @@ export function FactItem({
   );
 }
 
-/** Shown where the match would be when there is no fit yet (no profile preferences). */
-export function PreferencesHint() {
+/** Shown where the match would be when there is no fit: not open to you, or no preferences yet. */
+export function PreferencesHint({ job }: { job: Pick<JobCard, "open_to_you"> }) {
+  const open = job.open_to_you;
+  if (open?.state === "not_open") {
+    return (
+      <span className="text-small font-medium text-ink">
+        Not open to you:{" "}
+        {open.quote ? (
+          <>
+            “<bdi>{open.quote}</bdi>”
+          </>
+        ) : (
+          open.reason
+        )}
+      </span>
+    );
+  }
   return (
     <Link to="/me" className="text-small text-primary underline">
       Set your preferences to see how well jobs fit
     </Link>
+  );
+}
+
+const ruleDay = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
+
+/** CO-LEGAL-03: the rule an "open to you" answer rests on, its official page, the date the rules
+ * were written from it (not a re-check of the page), and that it is not legal advice. */
+export function EligibilityRule({ job }: { job: Pick<JobCard, "open_to_you"> }) {
+  const open = job.open_to_you;
+  if (!open) return null;
+  return (
+    <p className="text-small text-muted">
+      Rule: <SafeLink href={open.rule_link}>{open.rule}</SafeLink> (rules written{" "}
+      {ruleDay.format(new Date(open.as_of))}). {open.note}
+    </p>
   );
 }
 
@@ -129,7 +171,7 @@ export function WhyThisJob({ fit }: { fit: FitOut }) {
   return (
     <section aria-labelledby="why-this-job" className="rounded-card border border-line p-4">
       <h3 id="why-this-job" className="font-semibold">
-        Why this job: {fitText(fit)}
+        Why this job: <Term word="fit score">{fitText(fit)}</Term>
       </h3>
       <ul className="mt-2 flex flex-col gap-1.5">
         {fit.reasons.map((reason) => {

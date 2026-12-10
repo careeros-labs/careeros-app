@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { HttpResponse, type JsonBodyType, delay, http } from "msw";
 import { describe, expect, it } from "vitest";
 
-import { JOBS, makeJob } from "../../mocks/jobs";
+import { JOBS, makeJob, OPEN_TO_YOU_RULE } from "../../mocks/jobs";
 import { RATE_CONVERSION } from "../../mocks/network";
 import { openJobs, server } from "./test-setup";
 
@@ -17,7 +17,7 @@ function showJob(answer: JsonBodyType, status = 200) {
 
 function fact(name: string) {
   const facts = screen.getByRole("region", { name: "Contract facts" });
-  return within(facts).getByText(name).nextElementSibling?.textContent;
+  return within(facts).getByText(name).closest("dt")?.nextElementSibling?.textContent;
 }
 
 describe("Job detail", () => {
@@ -32,6 +32,25 @@ describe("Job detail", () => {
     expect(fact("Tax terms")).toBe("C2C, W2From the posting: “C2C or W2”");
     expect(fact("Pay")).toBe("$70–$75/hrFrom the posting: “$70-75/hr on C2C”");
     expect(fact("End client")).toBe("Not stated");
+  });
+
+  it("explains C2C, W2, End client and the fit score in place", async () => {
+    showJob({ ...job, fit: { score: 86, label: "excellent", reasons: [] } });
+    openJobs(`/jobs/${job.id}`);
+    const facts = await screen.findByRole("region", { name: "Contract facts" });
+
+    for (const [word, meaning] of [
+      ["C2C", /bill through your own company/],
+      ["W2", /You are an employee/],
+      ["End client", /where the work is really done/],
+    ] as const) {
+      const id = within(facts).getByRole("button", { name: word }).getAttribute("popovertarget");
+      expect(document.getElementById(id ?? "")?.textContent).toMatch(meaning);
+    }
+    const fit = screen.getByRole("button", { name: "86 · Excellent" });
+    expect(document.getElementById(fit.getAttribute("popovertarget") ?? "")?.textContent).toMatch(
+      /^fit score: A number from 0 to 100/,
+    );
   });
 
   it("shows a description containing <script> as plain text", async () => {
@@ -72,7 +91,7 @@ describe("Job detail", () => {
     });
     openJobs(`/jobs/${job.id}`);
 
-    const facts = await screen.findByLabelText("Job facts");
+    const facts = await screen.findByRole("region", { name: "Job honesty" });
     // Warning signs are listed above with the posting's words, so they are not repeated here.
     expect(facts.textContent).toBe(
       "Open 75 days · Reposted 3 times · No pay given · Posted by the employer",
@@ -163,6 +182,41 @@ describe("Why this job", () => {
       "Does not match: $70/hr is below your $80/hr floor.",
       "Check this: The posting didn't say C2C or W2.",
     ]);
+  });
+
+  it("says the job is not open to you instead of asking for preferences", async () => {
+    showJob({
+      ...job,
+      fit: { score: 40, label: "low", reasons: [] },
+      open_to_you: {
+        ...OPEN_TO_YOU_RULE,
+        state: "not_open",
+        reason: "Limited.",
+        quote: "US citizens only",
+      },
+    });
+    openJobs(`/jobs/${job.id}`);
+
+    expect(
+      await screen.findByText((_, el) => el?.textContent === "Not open to you: “US citizens only”"),
+    ).toBeTruthy();
+    expect(screen.queryByText("Set your preferences to see how well jobs fit")).toBeNull();
+    expect(document.getElementById("why-this-job")).toBeNull();
+  });
+
+  it("shows the rule, its official page, its date and that it is not legal advice", async () => {
+    showJob({
+      ...job,
+      open_to_you: { ...OPEN_TO_YOU_RULE, state: "check", reason: "Ask first.", quote: null },
+    });
+    openJobs(`/jobs/${job.id}`);
+
+    const link = await screen.findByRole("link", { name: OPEN_TO_YOU_RULE.rule });
+    expect(link.getAttribute("href")).toBe(OPEN_TO_YOU_RULE.rule_link);
+    expect(link.getAttribute("rel")).toContain("noopener");
+    const rule = link.closest("p");
+    expect(rule?.textContent).toContain("(rules written Dec 7, 2026)");
+    expect(rule?.textContent).toContain(OPEN_TO_YOU_RULE.note);
   });
 
   it("asks for preferences when there is no fit yet", async () => {

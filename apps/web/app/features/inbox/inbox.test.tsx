@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { makeApplication } from "../../mocks/applications";
 import { CONNECTED, makeMail } from "../../mocks/mail";
-import { renderScreens, server } from "../../mocks/test-server";
+import { NO_MAILBOX, renderScreens, server } from "../../mocks/test-server";
 import { whenText } from "../applications/round-words";
 import { InboxPage } from "./inbox-page";
 
@@ -119,7 +119,39 @@ describe("Inbox", () => {
     expect(undone[0]!.ifMatch).toBe('"5"');
   });
 
+  it("says plainly that mail is not open to this person yet, and offers the paste page", async () => {
+    server.use(http.get("/api/v1/auth/options", () => HttpResponse.json({ google: true })));
+    renderScreens({ "/inbox": InboxPage }, "/inbox");
+
+    expect(await screen.findByText(/open to a few test users for now/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Go to Settings → Mail" })).toBeNull();
+    const paste = screen.getByRole("link", { name: "paste a job email" });
+    expect(paste.getAttribute("href")).toBe("/jobs/paste");
+  });
+
+  it("does not blame a test-user list when the server has no Google sign-in", async () => {
+    server.use(http.get("/api/v1/auth/options", () => HttpResponse.json({ google: false })));
+    renderScreens({ "/inbox": InboxPage }, "/inbox");
+
+    expect(await screen.findByText(/not set up on this server yet/)).toBeTruthy();
+    expect(screen.queryByText(/few test users/)).toBeNull();
+  });
+
+  it("gives no reason while the sign-in options have not loaded", async () => {
+    server.use(http.get("/api/v1/auth/options", () => HttpResponse.error()));
+    renderScreens({ "/inbox": InboxPage }, "/inbox");
+
+    expect(await screen.findByRole("link", { name: "paste a job email" })).toBeTruthy();
+    expect(screen.queryByText(/few test users/)).toBeNull();
+    expect(screen.queryByText(/not set up on this server/)).toBeNull();
+  });
+
   it("asks to connect Gmail in Settings when no mailbox is connected", async () => {
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({ ...NO_MAILBOX, can_connect: true }),
+      ),
+    );
     renderScreens({ "/inbox": InboxPage }, "/inbox");
 
     const link = await screen.findByRole("link", { name: "Go to Settings → Mail" });
@@ -145,7 +177,7 @@ describe("Inbox", () => {
     );
     renderScreens({ "/inbox": InboxPage }, "/inbox");
 
-    const list = await screen.findByRole("list", { name: "Job mail" });
+    const list = await screen.findByRole("region", { name: "Application news" });
     expect(
       within(list).getByText("Move Senior Data Engineer at Acme Analytics to Not selected?"),
     ).toBeTruthy();
@@ -160,6 +192,30 @@ describe("Inbox", () => {
       expect(screen.getByLabelText("Address").textContent).toBe("/inbox?category=offer"),
     );
     await waitFor(() => expect(asked.at(-1)?.searchParams.get("category")).toBe("offer"));
+  });
+
+  it("shows mail the person sent with who it went to, the last contact, and asks to mark it applied", async () => {
+    const saved = makeApplication({ stage: "saved", version: 2 });
+    connected([
+      makeMail({
+        direction: "sent",
+        from_address: "arjun@talentbridge.example",
+        last_contact_at: "2026-12-09T10:00:00Z",
+        category: "unknown",
+        reason: "Mail you sent about a job.",
+        application: saved,
+        suggestions: [
+          { ...moveToRejected, id: "s-applied", application: saved, proposed_stage: "applied" },
+        ],
+      }),
+    ]);
+    renderScreens({ "/inbox": InboxPage }, "/inbox");
+
+    const yes = await screen.findByRole("button", { name: "Mark applied" });
+    expect(screen.getByText(/You wrote about .*\. Mark it Applied\?/)).toBeTruthy();
+    const card = yes.closest("ul")!.closest("li")!;
+    expect(card.textContent).toMatch(/To arjun@talentbridge\.example/);
+    expect(card.textContent).toMatch(/Last contact/);
   });
 
   it("says no without changing anything else", async () => {
@@ -314,10 +370,13 @@ describe("Inbox", () => {
     ]);
     renderScreens({ "/inbox": InboxPage }, "/inbox");
 
-    const list = await screen.findByRole("list", { name: "Job mail" });
-    const [papers, other] = within(list)
-      .getAllByRole("listitem")
-      .filter((li) => li.parentElement === list);
+    // In groups on "All": papers are application news, the other a recruiter reply.
+    const papers = within(
+      await screen.findByRole("region", { name: "Application news" }),
+    ).getAllByRole("listitem")[0];
+    const other = within(screen.getByRole("region", { name: "Recruiter replies" })).getAllByRole(
+      "listitem",
+    )[0];
     expect(within(papers!).getByText(/document abuse/).textContent).toBe(
       "Send ID papers, your SSN, date of birth or bank details only after an offer, during onboarding. For the I-9 you choose which document to show; asking for one specific document can be “document abuse” under US law. Your rights (US Justice Department)",
     );

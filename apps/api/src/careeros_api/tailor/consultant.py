@@ -5,13 +5,12 @@ cannot be split for sure stays exactly as written, and a tool goes in only as it
 write it.
 """
 
-import json
 import re
 from collections.abc import Mapping
 
 from careeros_api.jobs.requisitions import COMPANY_SUFFIXES
-from careeros_api.matching.skills import synonyms, written
-from careeros_api.tailor import wording
+from careeros_api.matching.skills import written
+from careeros_api.tailor.drafting import KNOWN_SKILLS as KNOWN_SKILLS  # used by versions.py
 from careeros_api.tailor.drafting import is_job_line, role_lines, sections
 
 # Adapted from the old CareerOS careeros/resume/onboarding.py (TITLE_WORDS).
@@ -34,13 +33,6 @@ _DATES = re.compile(
     re.IGNORECASE,
 )
 _SPLIT = re.compile(r"\s*[|,]\s*|\s+[-\u2013\u2014]\s+|\s+at\s+")
-
-# Tool names the app knows, besides the person's own skills.
-KNOWN_SKILLS = (
-    *(group[0] for group in synonyms()["same"]),
-    *(tool for tools in synonyms()["implied_by"].values() for tool in tools),
-    *json.loads(wording.RULES_FILE.read_text())["both_ways"],
-)
 
 
 def layout(

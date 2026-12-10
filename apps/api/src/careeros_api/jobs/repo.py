@@ -2,8 +2,9 @@
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from decimal import Decimal
 from typing import Any, Literal, get_args
 from uuid import UUID
 
@@ -20,7 +21,7 @@ from careeros_api.jobs.facts import (
     content_hash,
     to_facts,
 )
-from careeros_api.jobs.schemas import QualityCode, RawJob, Workplace
+from careeros_api.jobs.schemas import COUNT_CAP, Pay, QualityCode, RawJob, Workplace
 
 # Changes only when the content changed, so an unchanged job keeps its facts and first_seen_at.
 _UPSERT = """
@@ -169,6 +170,16 @@ async def re_enrich(conn: AsyncConnection, limit: int, at: datetime) -> int:
     return written
 
 
+async def mark_board_seen(conn: AsyncConnection, board_id: UUID, seen_at: datetime) -> int:
+    """The board answered that nothing changed: every job it still lists was seen in this read."""
+    cur = await conn.execute(
+        "UPDATE jobs SET last_seen_at = %s"
+        " WHERE board_id = %s AND status = 'active' AND owner_workspace_id IS NULL",
+        (seen_at, board_id),
+    )
+    return cur.rowcount
+
+
 async def mark_seen(
     conn: AsyncConnection, source: str, source_job_ids: Sequence[str], seen_at: datetime
 ) -> None:
@@ -307,7 +318,11 @@ async def expire_missing(
 
 _CARD_COLUMNS = """
 j.id, j.title, j.status, j.url, j.apply_url, j.source, j.posted_at, j.first_seen_at,
-c.id AS company_id, c.name AS company_name, coalesce(f.facts, '{}'::jsonb) AS facts, j.raw_text,
+-- Only a board read moves last_seen_at: a closed or private job was not checked open.
+CASE WHEN j.owner_workspace_id IS NULL AND j.status = 'active' THEN j.last_seen_at END
+  AS last_seen_at,
+c.id AS company_id, c.name AS company_name,
+coalesce(f.facts, '{}'::jsonb) AS facts, j.raw_text,
 j.description_words,
 r.id AS requisition_id, r.first_seen_at AS requisition_first_seen_at, r.repost_count,
 (SELECT count(*) FROM jobs o WHERE o.requisition_id = r.id AND o.status = 'active') AS copies,
@@ -317,7 +332,9 @@ p.reason AS passed_reason, p.note AS passed_note, p.passed_at,
    'vendor_names', coalesce(jsonb_agg(DISTINCT s.sender_name)
                             FILTER (WHERE s.kind = 'vendor_requirement'), '[]'),
    'first_arrived_at', min(s.arrived_at),
-   'alert_only', bool_and(s.kind = 'job_alert'))
+   'alert_only', bool_and(s.kind = 'job_alert') AND j.page_state IS DISTINCT FROM 'read',
+   'page', CASE WHEN j.page_state = 'read' THEN 'read'
+                WHEN j.page_state IS NOT NULL AND j.page_next_at IS NULL THEN 'not_readable' END)
  FROM mail_job_sources s WHERE s.job_id = j.id HAVING count(*) > 0) AS from_mail
 """
 _FROM = """
@@ -327,6 +344,14 @@ LEFT JOIN job_facts f ON f.job_id = j.id
 LEFT JOIN requisitions r ON r.id = j.requisition_id
 LEFT JOIN passed_jobs p ON p.job_id = j.id
 """
+# For search filters, facts are read job by job (OFFSET 0 keeps the planner from turning it into a
+# join): row-level security hides their statistics, so the planner guessed one row for any facts
+# filter and, at a million jobs, read all jobs once per matching fact (a timeout). Read job by job,
+# the search walks jobs_newest_idx and stops at its limit.
+_SEARCH_FROM = _FROM.replace(
+    "LEFT JOIN job_facts f ON f.job_id = j.id",
+    "LEFT JOIN LATERAL (SELECT * FROM job_facts f WHERE f.job_id = j.id OFFSET 0) f ON true",
+)
 # Row-level security keeps only the signed-in person's own passes in passed_jobs, so the join
 # above finds at most one row per job.
 
@@ -341,6 +366,8 @@ class JobFilters:
     level: tuple[str, ...] = ()
     posted_within_days: int | None = None
     seen_after: datetime | None = None  # only jobs we first saw after this time (alert digests)
+    watches: tuple[query.Term, ...] = ()  # the person's company: and skill: watches
+    only_watched: bool = False
     include_passed: bool = False  # jobs the person said are not for them
     # CO-SRCH-02 chips: each reads the JOB's own terms (CO-LEGAL-02), never who the person is.
     sponsors_visa: bool = False
@@ -348,9 +375,19 @@ class JobFilters:
     hide_staffing: bool = False
     hide_ghost: bool = False
     hide_applied: bool = False  # the person's own applications past "saved"
+    # The posting says so itself (jobs/audience.py): new grads, OPT/CPT, a non-profit employer.
+    new_grad: bool = False
+    opt_cpt_ok: bool = False
+    nonprofit: bool = False
+    # Minimum pay: hides only jobs whose STATED USD hourly/yearly pay is below it (2,080 h a year).
+    min_rate: Decimal | None = None
+    min_rate_unit: str = "hour"
     # CO-SRCH-05: the person's saved exclude list, read as "-company:x" and "-word" would be.
     exclude_companies: tuple[str, ...] = ()
     exclude_words: tuple[str, ...] = ()
+    # hide_not_open is read by the service, which turns it into exclude_ids (jobs to leave out).
+    hide_not_open: bool = False
+    exclude_ids: tuple[UUID, ...] = ()
 
 
 def _contains(text: str) -> str:
@@ -390,6 +427,28 @@ def _search_text(parsed: query.Query) -> tuple[list[sql.Composable], list[object
         parts.append(sql.SQL("NOT coalesce({}, false)").format(piece))
         params += piece_params
     return parts, params
+
+
+def _any_term(terms: tuple[query.Term, ...]) -> tuple[sql.Composable, list[object]]:
+    """True when one of the terms matches; false when there are none."""
+    if not terms:
+        return sql.SQL("false"), []
+    pieces = [_term(t) for t in terms]
+    return sql.SQL("({})").format(sql.SQL(" OR ").join(p[0] for p in pieces)), [
+        v for p in pieces for v in p[1]
+    ]
+
+
+def _watching(terms: tuple[query.Term, ...]) -> tuple[sql.Composable, list[object]]:
+    """A `watching` column: the watched names this job matches, in watch order."""
+    cases: list[sql.Composable] = []
+    params: list[object] = []
+    for term in terms:
+        piece, piece_params = _term(term)
+        cases.append(sql.SQL("CASE WHEN {} THEN %s END").format(piece))
+        params += [*piece_params, term.text]
+    names = sql.SQL(", ").join(cases) if cases else sql.SQL("")
+    return sql.SQL("array_remove(ARRAY[{}]::text[], NULL) AS watching").format(names), params
 
 
 def _where(filters: JobFilters) -> tuple[sql.Composable, list[object]]:
@@ -444,15 +503,77 @@ def _where(filters: JobFilters) -> tuple[sql.Composable, list[object]]:
 STAFFING_KINDS = ["staffing_agency", "prime_vendor", "implementation_partner", "consulting"]
 
 
+def _below_floor(filters: JobFilters, rate: Decimal) -> tuple[sql.Composable, list[object]]:
+    """True when the job states USD pay per hour or year whose top figure is under the floor.
+    No pay, another currency or another period gives null: such a job is never "low pay"."""
+    pay = sql.SQL("f.facts->'pay'->'value'")
+
+    def figure(key: str) -> sql.Composable:  # a figure that is not a plain number reads as none
+        return sql.SQL(
+            "CASE WHEN {p}->>{k} ~ '^[0-9]+([.][0-9]+)?$' THEN ({p}->>{k})::numeric END"
+        ).format(p=pay, k=sql.Literal(key))
+
+    top = sql.SQL("greatest({}, {})").format(figure("max"), figure("min"))
+    yearly = sql.SQL("CASE {p}->>'period' WHEN 'hour' THEN 2080 ELSE 1 END").format(p=pay)
+    cond = sql.SQL(
+        "CASE WHEN {p}->>'currency' = 'USD' AND {p}->>'period' IN ('hour', 'year')"
+        " THEN {top} * {yearly} < %s END"
+    ).format(p=pay, top=top, yearly=yearly)
+    floor = rate * (2080 if filters.min_rate_unit == "hour" else 1)
+    return cond, [floor]
+
+
+async def count_below_floor(conn: AsyncConnection, filters: JobFilters) -> int:
+    """How many of the newest COUNT_CAP jobs the other filters keep that the minimum pay hides."""
+    if filters.min_rate is None:
+        return 0
+    where, params = _where(replace(filters, min_rate=None))
+    below, below_params = _below_floor(filters, filters.min_rate)
+    # Only within the newest COUNT_CAP matches, like the quality sort: a jsonb filter has no index.
+    newest = _newest(where, sql.Literal(COUNT_CAP))
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            sql.SQL(
+                "SELECT count(*) AS n {frm} WHERE j.id = ANY(ARRAY(SELECT id FROM ({newest}) n))"
+                " AND coalesce({below}, false)"
+            ).format(frm=sql.SQL(_SEARCH_FROM), newest=newest, below=below),
+            [*params, *below_params],
+        )
+        row = await cur.fetchone()
+    return int(row["n"]) if row else 0
+
+
+def _posting_says(filters: JobFilters) -> list[sql.Composable]:
+    """The chips the posting answers itself with a yes (jobs/audience.py)."""
+    wanted = {
+        "new_grad": filters.new_grad,
+        "opt_cpt": filters.opt_cpt_ok,
+        "nonprofit": filters.nonprofit,
+    }
+    return [
+        sql.SQL("f.facts->{}->>'value' = 'yes'").format(sql.Literal(fact))
+        for fact, on in wanted.items()
+        if on
+    ]
+
+
 def _chips(filters: JobFilters) -> tuple[list[sql.Composable], list[object]]:
     parts: list[sql.Composable] = []
     params: list[object] = []
     if filters.sponsors_visa:
         parts.append(sql.SQL("f.facts->'sponsorship'->>'value' = 'offered'"))
+    parts += _posting_says(filters)
+    if filters.min_rate is not None:
+        below, below_params = _below_floor(filters, filters.min_rate)
+        parts.append(sql.SQL("NOT coalesce({}, false)").format(below))
+        params += below_params
     if filters.no_citizenship_required:
         # CO-LEGAL-02: leaves out only jobs that say US citizens only. "Citizen or green card"
         # and "US person" jobs stay: a green card holder or a US person may take them.
         parts.append(sql.SQL("coalesce(f.facts->'citizenship'->>'value', 'unknown') <> 'usc'"))
+    if filters.exclude_ids:
+        parts.append(sql.SQL("j.id <> ALL(%s)"))
+        params.append(list(filters.exclude_ids))
     if filters.hide_staffing:
         parts.append(sql.SQL("coalesce(f.facts->'poster_kind'->>'value', '') <> ALL(%s)"))
         params.append(STAFFING_KINDS)
@@ -470,6 +591,10 @@ def _chips(filters: JobFilters) -> tuple[list[sql.Composable], list[object]]:
                 " AND a.user_id = (SELECT app_user_id()) AND a.stage <> 'saved')"
             )
         )
+    if filters.only_watched:
+        watched, watched_params = _any_term(filters.watches)
+        parts.append(watched)
+        params += watched_params
     excluded = [query.Term("company", c) for c in filters.exclude_companies]
     excluded += [query.Term("", w) for w in filters.exclude_words]
     for term in excluded:
@@ -520,8 +645,13 @@ def _quality_sql() -> sql.Composable:
         " THEN 0 ELSE {no_pay} END"
         " + CASE WHEN (jsonb_typeof({places}) = 'array' AND {places} <> '[]')"
         " OR s.facts->'workplace'->>'value' = ANY({workplaces}) THEN 0 ELSE {no_place} END"
-        " + CASE WHEN s.company_id IS NOT NULL"
-        " AND s.facts->'poster_kind'->>'value' = ANY({middle}) THEN {middle_poster} ELSE 0 END"
+        " + CASE WHEN coalesce((s.from_mail->>'vendors')::int, 0) > 0"
+        " AND NOT (s.company_id IS NOT NULL AND s.facts->'poster_kind'->>'value' = 'prime_vendor')"
+        " THEN {two_layers}"
+        " WHEN s.company_id IS NOT NULL AND s.facts->'poster_kind'->>'value' = ANY({one_kinds})"
+        " THEN {one_layer}"
+        " WHEN s.company_id IS NOT NULL AND s.facts->'poster_kind'->>'value' = ANY({two_kinds})"
+        " THEN {two_layers} ELSE 0 END"
         " + CASE WHEN s.requisition_id IS NOT NULL AND s.copies >= {many} THEN {copies} ELSE 0 END"
         " + CASE WHEN s.description_words < {short_words} THEN {short} ELSE 0 END)"
     ).format(
@@ -540,8 +670,10 @@ def _quality_sql() -> sql.Composable:
         no_pay=w.NO_PAY,
         workplaces=sql.Literal(list(get_args(Workplace))),
         no_place=w.NO_PLACE,
-        middle=sql.Literal(w.MIDDLE_KINDS),
-        middle_poster=w.MIDDLE_POSTER,
+        one_kinds=sql.Literal(w.ONE_LAYER_KINDS),
+        two_kinds=sql.Literal(w.TWO_LAYER_KINDS),
+        one_layer=w.ONE_LAYER,
+        two_layers=w.TWO_LAYERS,
         many=w.MANY_COPIES,
         copies=w.COPIES,
         short_words=w.SHORT_WORDS,
@@ -552,6 +684,14 @@ def _quality_sql() -> sql.Composable:
 JobSort = Literal["newest", "quality"]
 
 
+def _newest(where: sql.Composable, limit: sql.Composable) -> sql.Composable:
+    """The ids (and dates) of the newest `limit` jobs that match, as a subquery."""
+    return sql.SQL(
+        "SELECT j.id, coalesce(j.posted_at, j.first_seen_at) AS at {frm} WHERE {where}"
+        " ORDER BY at DESC, j.id DESC LIMIT {limit}"
+    ).format(frm=sql.SQL(_SEARCH_FROM), where=where, limit=limit)
+
+
 async def search_jobs(
     conn: AsyncConnection,
     filters: JobFilters,
@@ -559,24 +699,28 @@ async def search_jobs(
     limit: int,
     sort: JobSort = "newest",
 ) -> tuple[list[dict[str, Any]], int]:
-    """One page of jobs and the total that match (approximate at scale). newest: newest first,
-    after = (date, id). quality: best quality score first, then newest; after = (score, date, id),
-    and each row carries its quality_score."""
+    """One page of jobs and the total that match, counted up to COUNT_CAP. newest: newest first,
+    after = (date, id). quality: best quality score first, then newest, among the newest
+    COUNT_CAP matches; after = (score, date, id), and each row carries its quality_score."""
     where, params = _where(filters)
     page_params = list(params)
+    watching, watching_params = _watching(filters.watches)
     if sort == "quality":
         # The score is read at query time, so a page boundary can move when a job ages a day.
+        # Only the newest COUNT_CAP matches are scored: scoring every match of a broad search
+        # takes seconds at a million jobs.
         keyset = sql.SQL("WHERE (q.quality_score, q.sort_at, q.id) < (%s, %s, %s)")
         query = sql.SQL(
             "SELECT * FROM (SELECT s.*, {score} AS quality_score FROM"
-            " (SELECT {cols}, coalesce(j.posted_at, j.first_seen_at) AS sort_at {frm}"
-            " WHERE {where}) s) q {keyset}"
-            " ORDER BY q.quality_score DESC, q.sort_at DESC, q.id DESC LIMIT %s"
+            " (SELECT {cols}, {watching}, coalesce(j.posted_at, j.first_seen_at) AS sort_at {frm}"
+            " WHERE j.id = ANY(ARRAY(SELECT id FROM ({newest}) n))) s)"
+            " q {keyset} ORDER BY q.quality_score DESC, q.sort_at DESC, q.id DESC LIMIT %s"
         ).format(
             score=_quality_sql(),
             cols=sql.SQL(_CARD_COLUMNS),
+            watching=watching,
             frm=sql.SQL(_FROM),
-            where=where,
+            newest=_newest(where, sql.Literal(COUNT_CAP)),
             keyset=keyset if after is not None else sql.SQL(""),
         )
         page_params += list(after or ())
@@ -587,23 +731,49 @@ async def search_jobs(
                 "{} AND (coalesce(j.posted_at, j.first_seen_at), j.id) < (%s, %s)"
             ).format(where)
             page_params += [after[0], after[1]]
+        # The page's ids first, then the card columns for those ids only: with the facts filters
+        # it cannot estimate, the planner joined every table before the limit, reading companies
+        # or all jobs once per match. An id list leaves it only a primary key lookup.
         query = sql.SQL(
-            "SELECT {cols} {frm} WHERE {where}"
-            " ORDER BY coalesce(j.posted_at, j.first_seen_at) DESC, j.id DESC LIMIT %s"
-        ).format(cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM), where=page_where)
+            "SELECT {cols}, {watching} {frm} WHERE j.id = ANY(ARRAY(SELECT id FROM ({newest}) n))"
+            " ORDER BY coalesce(j.posted_at, j.first_seen_at) DESC, j.id DESC"
+        ).format(
+            cols=sql.SQL(_CARD_COLUMNS),
+            watching=watching,
+            frm=sql.SQL(_FROM),
+            newest=_newest(page_where, sql.Placeholder()),
+        )
     async with conn.cursor(row_factory=dict_row) as cur:
-        await cur.execute(query, [*page_params, limit])
+        await cur.execute(query, [*watching_params, *page_params, limit])
         rows = await cur.fetchall()
-        # shortcut: an exact count is fine for thousands of jobs; switch to job_search estimates
-        # before the index reaches about 100,000 jobs.
+        # The count stops at COUNT_CAP, newest first like the page, so it walks the same index.
         await cur.execute(
-            sql.SQL("SELECT count(*) AS n {frm} WHERE {where}").format(
-                frm=sql.SQL(_FROM), where=where
+            sql.SQL("SELECT count(*) AS n FROM ({}) m").format(
+                _newest(where, sql.Literal(COUNT_CAP))
             ),
             params,
         )
         total = await cur.fetchone()
     return rows, int(total["n"]) if total else 0
+
+
+AUTH_FACTS = ("citizenship", "sponsorship", "clearance", "export_control", "tax_terms")
+
+
+async def eligibility_facts(
+    conn: AsyncConnection, filters: JobFilters
+) -> list[tuple[UUID, dict[str, Any]]]:
+    """Only the facts eligibility reads, for the newest COUNT_CAP matches (never more rows)."""
+    where, params = _where(filters)
+    keys = (*AUTH_FACTS, "employment_type")
+    pairs = sql.SQL(", ").join(sql.SQL("'{0}', f.facts->'{0}'").format(sql.SQL(k)) for k in keys)
+    query = sql.SQL(
+        "SELECT j.id, jsonb_build_object({pairs}) {frm}"
+        " WHERE j.id = ANY(ARRAY(SELECT id FROM ({newest}) n))"
+    ).format(pairs=pairs, frm=sql.SQL(_SEARCH_FROM), newest=_newest(where, sql.Literal(COUNT_CAP)))
+    async with conn.cursor() as cur:
+        await cur.execute(query, params)
+        return [(row[0], row[1]) for row in await cur.fetchall()]
 
 
 async def fresh_jobs(
@@ -692,13 +862,16 @@ async def jobs_to_apply(
         return await cur.fetchall()
 
 
-async def get_job(conn: AsyncConnection, job_id: UUID) -> dict[str, Any] | None:
+async def get_job(
+    conn: AsyncConnection, job_id: UUID, watches: tuple[query.Term, ...] = ()
+) -> dict[str, Any] | None:
+    watching, watching_params = _watching(watches)
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
-            sql.SQL("SELECT {cols} {frm} WHERE j.id = %s").format(
-                cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM)
+            sql.SQL("SELECT {cols}, {watching} {frm} WHERE j.id = %s").format(
+                cols=sql.SQL(_CARD_COLUMNS), watching=watching, frm=sql.SQL(_FROM)
             ),
-            (job_id,),
+            (*watching_params, job_id),
         )
         return await cur.fetchone()
 
@@ -890,3 +1063,67 @@ async def add_private_job(
     )
     job_id: UUID = row[0]
     return job_id
+
+
+async def refresh_private_job(
+    conn: AsyncConnection, workspace_id: UUID, job_id: UUID, job: RawJob, facts: dict[str, Any]
+) -> None:
+    """New text and facts for one of the workspace's own jobs; its title and links stay."""
+    await conn.execute(
+        "UPDATE jobs SET raw_text = %s, content_hash = %s, posted_at = coalesce(%s, posted_at)"
+        " WHERE id = %s AND owner_workspace_id = %s",
+        (job.text, content_hash(job), job.posted_at, job_id, workspace_id),
+    )
+    await conn.execute(
+        "UPDATE job_facts SET schema_version = %s, rules_version = %s, facts = %s,"
+        " enriched_at = %s WHERE job_id = %s",
+        (SCHEMA_VERSION, RULES_VERSION, Jsonb(facts), datetime.now(UTC), job_id),
+    )
+
+
+async def openings(
+    conn: AsyncConnection, job_ids: Sequence[UUID]
+) -> dict[UUID, requisitions.Opening]:
+    """The visible jobs as the likeness scorer sees them (CO-ING-13): title, text, first place and
+    stored pay. Skills are not stored per job yet, so the score leaves them out."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            # The end client is named near the top; a 400k-character posting is not read whole.
+            "SELECT j.id, j.title, left(j.raw_text, 20000) AS raw_text, j.first_seen_at,"
+            " c.name AS company, f.facts"
+            " FROM jobs j LEFT JOIN companies c ON c.id = j.company_id"
+            " LEFT JOIN job_facts f ON f.job_id = j.id WHERE j.id = ANY(%s)",
+            (list(job_ids),),
+        )
+        rows = await cur.fetchall()
+    return {
+        r["id"]: requisitions.opening(
+            r["company"],
+            r["raw_text"] or "",
+            r["title"],
+            _first_place((r["facts"] or {}).get("location")),
+            _stored_pay((r["facts"] or {}).get("pay")),
+            (),
+            r["first_seen_at"],
+        )
+        for r in rows
+    }
+
+
+def _first_place(stored: Any) -> str | None:
+    value = stored.get("value") if isinstance(stored, dict) else None
+    return value[0] if isinstance(value, list) and value and isinstance(value[0], str) else None
+
+
+def _stored_pay(stored: Any) -> Pay | None:
+    value = stored.get("value") if isinstance(stored, dict) else None
+    if not isinstance(value, dict):
+        return None
+    low, high = value.get("min"), value.get("max")
+    return Pay(
+        None if low is None else Decimal(str(low)),
+        None if high is None else Decimal(str(high)),
+        value.get("currency"),
+        str(value.get("period")),
+        str(value.get("raw_text") or ""),
+    )

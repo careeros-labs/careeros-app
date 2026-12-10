@@ -8,9 +8,17 @@ it (right or wrong), and "unsure" of them came out as unknown. Precision = caugh
 "lower_bound" is its Wilson 95% lower bound (z = 1.96) and "needed" the bound a category must reach
 to move a stage on its own.
 
-The tuned set's file (rules/mail_accuracy.json) is a report only. The gate reads the second set,
-unseen_mail.json, written without reading the rules (`make mail-accuracy-unseen` writes
-rules/mail_accuracy_unseen.json); never tune a rule on its mails."""
+The tuned set's file (rules/mail_accuracy.json) is a report only, and so is the second set's
+(unseen_mail.json, `make mail-accuracy-unseen` writes rules/mail_accuracy_unseen.json): its misses
+were fixed, so it no longer proves anything. The gate reads only a third set, blind3_mail.json,
+written later without reading the rules (`make mail-accuracy-gate` writes
+rules/mail_accuracy_gate.json); never tune a rule on its mails. Until it exists there is no gate
+file, and nothing moves on its own.
+
+Exposure 10 Dec 2026: items b3-otp-16, b3-otp-17 and b3-unk-15. A few of their lines were printed
+by a builder's git grep; the file was not opened and nothing was used, and that branch touched only
+mailjobs/alerts.py (not the sorter). The set stays the gate set; report the gate score both with
+and without these three items."""
 
 import json
 import sys
@@ -27,6 +35,7 @@ LABELLED: list[dict[str, Any]] = json.loads(
 UNSEEN: list[dict[str, Any]] = json.loads((Path(__file__).parent / "unseen_mail.json").read_text())
 TUNED_FILE = signals.ACCURACY_FILE.with_name("mail_accuracy.json")
 UNSEEN_FILE = signals.ACCURACY_FILE.with_name("mail_accuracy_unseen.json")
+BLIND3_FILE = Path(__file__).parent / "blind3_mail.json"
 
 
 def measure(cases: list[dict[str, Any]] = LABELLED) -> dict[str, Any]:
@@ -58,5 +67,10 @@ def measure(cases: list[dict[str, Any]] = LABELLED) -> dict[str, Any]:
 if __name__ == "__main__":
     if sys.argv[1:] == ["unseen"]:
         UNSEEN_FILE.write_text(json.dumps(measure(UNSEEN), indent=1) + "\n")
+    elif sys.argv[1:] == ["gate"]:
+        if not BLIND3_FILE.exists():
+            sys.exit(f"no third blind set yet ({BLIND3_FILE.name}): no gate file, nothing moves")
+        blind3 = json.loads(BLIND3_FILE.read_text())
+        signals.ACCURACY_FILE.write_text(json.dumps(measure(blind3), indent=1) + "\n")
     else:
         TUNED_FILE.write_text(json.dumps(measure(), indent=1) + "\n")

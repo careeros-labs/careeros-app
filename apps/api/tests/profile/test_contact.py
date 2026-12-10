@@ -149,6 +149,10 @@ def test_security_removing_the_phone_deletes_every_earlier_version(
         ("linkedin_url", "https://ravi-kumar.example.com/in/ravi"),
         ("linkedin_url", "https://linkedin.com.evil.example/in/ravi"),
         ("github_url", "https://gitlab.com/ravi-kumar-example"),
+        ("linkedin_url", "https://evil.com\\.linkedin.com/in/ravi"),
+        ("linkedin_url", "https://evil.com%2elinkedin.com/in/ravi"),
+        ("linkedin_url", "https://linkedin.com@evil.com/in/ravi"),
+        ("linkedin_url", "https://EVIL.com\\.LinkedIn.com/in/ravi"),
     ],
 )
 def test_security_contact_links_must_be_public_and_on_the_right_site(

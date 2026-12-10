@@ -87,7 +87,7 @@ def test_co_ing_06_every_bad_fact_costs_points_and_the_score_stays_at_least_0() 
         ("check_signs", -5, "1 thing to check"),
         ("pay", -10, "No pay given"),
         ("place", -5, "No place given"),
-        ("poster", -5, "Posted by a staffing agency"),
+        ("poster", -6, "Posted by a staffing agency, often 2 layers from the client"),
         ("copies", -5, "4 copies of this opening are open"),
         ("description", -10, "Short description (4 words)"),
     ]
@@ -135,3 +135,36 @@ async def test_co_ing_06_search_and_detail_carry_the_score_and_its_reasons(
     assert reasons["poster"] == (0, "Posted by the employer")
     assert reasons["description"] == (-10, "Short description (5 words)")
     assert java["quality"]["score"] == 100 + sum(p for p, _ in reasons.values())
+
+
+def test_co_fix_02_a_direct_posting_ranks_above_one_and_two_vendor_layers() -> None:
+    from careeros_api.jobs.schemas import FromMailOut
+
+    def poster(c: JobCard) -> tuple[int, str]:
+        found = [p for p in quality_score(c, WORDS, NOW).parts if p.code == "poster"]
+        return (found[0].points, found[0].reason) if found else (0, "")
+
+    by_mail = FromMailOut.model_construct(
+        vendors=2, vendor_names=["A", "B"], first_arrived_at=NOW, alert_only=False
+    )
+    direct = poster(card())
+    prime = poster(card(company=CompanyOut.model_construct(kind="prime_vendor")))
+    sub = poster(card(company=CompanyOut.model_construct(kind="staffing_agency")))
+    mailed = poster(card(company=None, from_mail=by_mail))
+    assert direct[0] > prime[0] > sub[0]
+    assert mailed[0] == sub[0]  # fair: a vendor's mail counts like a vendor, never as zero source
+    assert "1 layer" in prime[1]
+    assert "2 layers" in sub[1]
+    assert "mail" in mailed[1]
+
+
+def test_co_fix_02_ranking_only_never_hides_and_fit_is_unchanged() -> None:
+    import json
+
+    from tests.matching.fit_accuracy import RESULT_FILE, measure
+
+    low = quality_score(card(company=CompanyOut.model_construct(kind="consulting")), WORDS, NOW)
+    assert low.score > 0  # a vendor layer lowers the order, it never removes the job
+    kept = json.loads(RESULT_FILE.read_text())
+    now = measure()
+    assert (now["agreed"], now["traps_above_low"]) == (kept["agreed"], kept["traps_above_low"])

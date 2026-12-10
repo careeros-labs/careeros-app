@@ -3,7 +3,6 @@ import { useSearchParams } from "react-router";
 import { Chip } from "../components/chip";
 import { AutopilotRuns } from "../features/autopilot/autopilot-runs";
 import { WeeklyReview } from "../features/insights/weekly-review";
-import { WeeklySummaryCopy } from "../features/insights/weekly-summary-copy";
 import { PageHeader } from "../shell/page-header";
 import { placeById } from "../shell/places";
 
@@ -28,15 +27,14 @@ export default function Autopilot() {
       <PageHeader title={autopilot.label} purpose={autopilot.purpose} />
       <fieldset className="mb-6 flex gap-1.5">
         <legend className="sr-only">Show</legend>
-        <Chip selected={!runs} onClick={() => choose("review")}>
+        <Chip kind="choice" selected={!runs} onClick={() => choose("review")}>
           Weekly review
         </Chip>
-        <Chip selected={runs} onClick={() => choose("runs")}>
+        <Chip kind="choice" selected={runs} onClick={() => choose("runs")}>
           Autopilot runs
         </Chip>
       </fieldset>
       {runs ? <AutopilotRuns /> : <WeeklyReview />}
-      {!runs && <WeeklySummaryCopy />}
     </>
   );
 }

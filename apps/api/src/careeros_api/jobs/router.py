@@ -1,4 +1,5 @@
-from typing import Annotated
+from decimal import Decimal
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Response
@@ -13,9 +14,11 @@ from careeros_api.identity import (
 from careeros_api.jobs import service
 from careeros_api.jobs.repo import JobFilters, JobSort
 from careeros_api.jobs.schemas import (
+    COUNT_CAP,
     EmploymentType,
     JobCaptureIn,
     JobCard,
+    JobChipCountsOut,
     JobDetail,
     JobSearchOut,
     JobsVisitOut,
@@ -47,10 +50,7 @@ def _pool(request: Request) -> AsyncConnectionPool:
     return pool
 
 
-@router.get("/search", operation_id="searchJobs")
-async def search_jobs(
-    request: Request,
-    who: SignedIn,
+def search_filters(
     q: Annotated[
         str | None,
         Query(
@@ -67,6 +67,9 @@ async def search_jobs(
     tax_terms: Annotated[list[TaxTerm] | None, Query(max_length=6)] = None,
     level: Annotated[list[Level] | None, Query(max_length=12)] = None,
     posted_within: Annotated[PostedWithin | None, Query(description="days")] = None,
+    watched: Annotated[
+        bool, Query(description="Only jobs that match a company or skill you watch")
+    ] = False,
     include_passed: Annotated[
         bool, Query(description="Also jobs you passed (said are not for you)")
     ] = False,
@@ -85,6 +88,72 @@ async def search_jobs(
         bool, Query(description="Hide likely ghost jobs (talent pools, general applications)")
     ] = False,
     hide_applied: Annotated[bool, Query(description="Hide jobs you already applied to")] = False,
+    new_grad: Annotated[
+        bool, Query(description="The posting says it is for new or recent graduates")
+    ] = False,
+    opt_cpt_ok: Annotated[
+        bool, Query(description="The posting names OPT or CPT as welcome (never a no)")
+    ] = False,
+    nonprofit: Annotated[
+        bool, Query(description="The posting says the employer is a non-profit or cap-exempt")
+    ] = False,
+    hide_not_open: Annotated[
+        bool,
+        Query(
+            description="Hide jobs whose posting clearly refuses your work status (open_to_you"
+            " not_open); needs a saved work status. It only filters within the newest"
+            f" {COUNT_CAP:,} matches, so older jobs can still show, and"
+            " JobSearchOut.hidden_not_open is a lower bound."
+        ),
+    ] = False,
+    min_rate: Annotated[
+        Decimal | None,
+        Query(
+            gt=0,
+            lt=10_000_000,
+            description="Minimum pay. Hides only jobs whose stated USD pay (its top figure) is"
+            " below it, compared per hour or per year (2,080 hours a year). A job with no stated"
+            " pay, another currency or a per-day/week/month figure stays; hidden_below_floor"
+            " counts the ones hidden. The tax term is not compared: pass the floor you chose.",
+        ),
+    ] = None,
+    min_rate_unit: Annotated[
+        Literal["hour", "year"], Query(description="Whether min_rate is per hour or per year")
+    ] = "hour",
+) -> JobFilters:
+    """The search's filters, shared by the list and its chip counts."""
+    return JobFilters(
+        q=q.strip() or None if q else None,
+        location=location.strip() or None if location else None,
+        workplace=tuple(workplace or ()),
+        employment_type=tuple(employment_type or ()),
+        tax_terms=tuple(tax_terms or ()),
+        level=tuple(level or ()),
+        posted_within_days=int(posted_within) if posted_within else None,
+        only_watched=watched,
+        include_passed=include_passed,
+        sponsors_visa=sponsors_visa,
+        no_citizenship_required=no_citizenship_required,
+        hide_staffing=hide_staffing,
+        hide_ghost=hide_ghost,
+        hide_applied=hide_applied,
+        new_grad=new_grad,
+        opt_cpt_ok=opt_cpt_ok,
+        nonprofit=nonprofit,
+        hide_not_open=hide_not_open,
+        min_rate=min_rate,
+        min_rate_unit=min_rate_unit,
+    )
+
+
+SearchFilters = Annotated[JobFilters, Depends(search_filters)]
+
+
+@router.get("/search", operation_id="searchJobs")
+async def search_jobs(
+    request: Request,
+    who: SignedIn,
+    filters: SearchFilters,
     since: Annotated[
         Since | None,
         Query(
@@ -96,28 +165,13 @@ async def search_jobs(
         JobSort,
         Query(
             description="newest (the default): newest first. quality: best job quality first"
-            " (JobCard.quality.score), then newest; a page link from one sort does not work in"
-            " the other."
+            " (JobCard.quality.score), then newest, among the newest"
+            f" {COUNT_CAP:,} jobs that match; a page link from one sort does not work in the other."
         ),
     ] = "newest",
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
     cursor: Annotated[str | None, Query(max_length=300)] = None,
 ) -> JobSearchOut:
-    filters = JobFilters(
-        q=q.strip() or None if q else None,
-        location=location.strip() or None if location else None,
-        workplace=tuple(workplace or ()),
-        employment_type=tuple(employment_type or ()),
-        tax_terms=tuple(tax_terms or ()),
-        level=tuple(level or ()),
-        posted_within_days=int(posted_within) if posted_within else None,
-        include_passed=include_passed,
-        sponsors_visa=sponsors_visa,
-        no_citizenship_required=no_citizenship_required,
-        hide_staffing=hide_staffing,
-        hide_ghost=hide_ghost,
-        hide_applied=hide_applied,
-    )
     return await service.search(
         _pool(request),
         request.app.state.kek,
@@ -127,6 +181,21 @@ async def search_jobs(
         limit,
         since == "last_visit",
         sort,
+    )
+
+
+@router.get("/search/chips", operation_id="countJobChips")
+async def count_job_chips(
+    request: Request,
+    who: SignedIn,
+    filters: SearchFilters,
+    since: Annotated[Since | None, Query(description="As in searchJobs")] = None,
+) -> JobChipCountsOut:
+    """CO-SRCH-02: for the same search as searchJobs, how many jobs each on/off chip would leave
+    when turned on too. Each count stops at the same cap as approx_total; at_least says so. Ask
+    after the list: counts never hold up results."""
+    return await service.chip_counts(
+        _pool(request), request.app.state.kek, who, filters, since == "last_visit"
     )
 
 

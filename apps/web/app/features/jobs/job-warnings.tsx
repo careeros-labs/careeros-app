@@ -33,6 +33,24 @@ export function WarningChips({ flags }: { flags: QualityFlagOut[] }) {
   );
 }
 
+/** "Why?" under a card's one-line warnings: the posting's own words for each. Only shown when there are words. */
+export function WarningWhy({ flags }: { flags: QualityFlagOut[] }) {
+  const quoted = flags.filter((flag) => flag.quote);
+  if (!quoted.length) return null;
+  return (
+    <details className="text-small">
+      <summary className="w-fit cursor-pointer font-medium text-primary">Why?</summary>
+      <ul className="mt-1 flex flex-col gap-1">
+        {quoted.map((flag, index) => (
+          <li key={`${flag.code}-${index}`} className="text-muted">
+            {LEVEL[flag.level].word}: {flag.reason}. From the posting: “<bdi>{flag.quote}</bdi>”
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 /** The detail's list: each reason with the posting's own words as proof. */
 export function WarningList({ flags }: { flags: QualityFlagOut[] }) {
   if (!flags.length) return null;

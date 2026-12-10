@@ -11,6 +11,7 @@ from careeros_api.autopilot.schemas import (
     PrepareOut,
     RunListOut,
     RunOut,
+    RunReviewOut,
     RunState,
     RunUpdateIn,
 )
@@ -104,6 +105,29 @@ async def update_run(
     applied or any later stage stays). 409 run_closed when it is already submitted or skipped."""
     changed = await service.change(
         request.app.state.pool, who, run_id, required_version(if_match), body
+    )
+    response.headers["ETag"] = f'"{changed.version}"'
+    return changed
+
+
+@router.get("/runs/{run_id}/review", operation_id="getAutopilotRunReview")
+async def review_run(run_id: UUID, request: Request, who: Reader) -> RunReviewOut:
+    """What applying would use, for the Careful review queue: the resume (a version pinned for
+    this company or end client, else your newest upload) and the usual form answers, each from
+    your saved answers or left for you (needs_you). Never an AI answer; nothing is submitted, and
+    nothing happens if you do nothing."""
+    state = request.app.state
+    return await service.review(state.pool, state.kek, who, run_id)
+
+
+@router.post("/runs/{run_id}/undo-skip", operation_id="undoAutopilotSkip")
+async def undo_skip(
+    run_id: UUID, request: Request, response: Response, who: Writer, if_match: IfMatch
+) -> RunOut:
+    """Puts a run you skipped back where it was. 409 run_closed for a submitted run or one
+    autopilot skipped for your safety; 409 conflict for an older ETag or a run not skipped."""
+    changed = await service.undo_skip(
+        request.app.state.pool, who, run_id, required_version(if_match)
     )
     response.headers["ETag"] = f'"{changed.version}"'
     return changed

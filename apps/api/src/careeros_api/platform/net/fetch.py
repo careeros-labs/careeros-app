@@ -2,11 +2,13 @@
 
 We resolve the host ourselves, refuse it if any address is not public, and connect to the address we
 checked, so a DNS answer that changes between check and connect cannot sneak in. Redirects are
-followed by hand, and each hop is checked again. A POST (Workday's job list) is never redirected:
+followed by hand, and each hop is checked again (and, when the caller names hosts, must stay on
+them). A POST (Workday's job list) is never redirected:
 the body would go somewhere we did not choose.
 """
 
 import ipaddress
+import re
 import socket
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -26,6 +28,8 @@ MAX_REDIRECTS = 3
 TOTAL_SECONDS = 15.0  # the whole fetch, redirects and a slow drip of bytes included
 MAX_BYTES = 5_000_000
 ALLOWED_PORTS = frozenset({80, 443})
+# A stored link's host: plain lower-case DNS letters only (IDN arrives as punycode), no IP v6.
+_HOST = re.compile(r"[a-z0-9.-]+")
 # NAT64 (RFC 6052) carries an IPv4 address in its last 32 bits; the local-use range is never public.
 _NAT64 = ipaddress.ip_network("64:ff9b::/96")
 _NAT64_LOCAL = ipaddress.ip_network("64:ff9b:1::/48")
@@ -42,6 +46,7 @@ READABLE_TYPES = (
     "application/rss+xml",
     "application/atom+xml",
 )
+_REDIRECTS = frozenset({301, 302, 303, 307, 308})
 USER_AGENT = "CareerOS/0.1 (+https://careeros.example/bot)"
 
 Resolver = Callable[[str, int], Awaitable[list[str]]]
@@ -57,6 +62,7 @@ class Fetched:
     # The site answered with a browser check (Cloudflare's documented cf-mitigated: challenge).
     # Such a check is never answered or got around; the read stops and says why.
     challenged: bool = False
+    etag: str | None = None  # a good answer's ETag, as sent; the caller checks it before keeping it
 
 
 def make_client() -> httpx2.AsyncClient:
@@ -100,13 +106,20 @@ async def safe_fetch(
     method: str = "GET",
     json_body: Any = None,
     same_host: bool = False,
+    hosts: frozenset[str] | None = None,
+    if_none_match: str | None = None,
 ) -> Fetched:
-    """same_host: refuse a redirect to another host, so a site's robots.txt covers every request."""
+    """same_host: refuse a redirect to another host, so a site's robots.txt covers every request.
+    hosts: when given, every hop must go to one of these, so a redirect never leaves them.
+    if_none_match: an ETag from an earlier answer; an unchanged page then answers 304 with no body.
+    It is sent only to the address asked, never after a redirect."""
     if method not in ("GET", "POST"):
         raise UrlNotAllowedError(reason="only GET and POST")
     try:
         with anyio.fail_after(total_seconds):
-            return await _fetch(client, url, max_bytes, resolver, method, json_body, same_host)
+            return await _fetch(
+                client, url, max_bytes, resolver, method, json_body, same_host, hosts, if_none_match
+            )
     except TimeoutError as exc:
         raise UpstreamTimeoutError(limit_seconds=total_seconds) from exc
 
@@ -119,13 +132,20 @@ async def _fetch(
     method: str,
     json_body: Any,
     same_host: bool,
+    hosts: frozenset[str] | None,
+    if_none_match: str | None = None,
 ) -> Fetched:
     host = _parse(url).host
-    for _ in range(MAX_REDIRECTS + 1):
-        request = await _pinned_request(client, _parse(url), resolver, method, json_body)
+    for hop in range(MAX_REDIRECTS + 1):
+        parsed = _parse(url)
+        if hosts is not None and parsed.host not in hosts:
+            raise UrlNotAllowedError(reason="not one of the allowed sites")
+        etag = if_none_match if hop == 0 else None
+        request = await _pinned_request(client, parsed, resolver, method, json_body, etag)
         response = await client.send(request, stream=True)
         try:
-            if response.is_redirect:
+            # Only these move a page. httpx counts every 3xx, but a 304 says "not changed".
+            if response.status_code in _REDIRECTS:
                 if method != "GET":
                     raise UrlNotAllowedError(reason="a POST is never redirected")
                 location = response.headers.get("location")
@@ -150,7 +170,11 @@ async def _fetch(
                 raise UnsupportedMediaTypeError(content_type=content_type)
             body = await _read_capped(response, max_bytes)
             return Fetched(
-                url=url, status=response.status_code, content_type=content_type, body=body
+                url=url,
+                status=response.status_code,
+                content_type=content_type,
+                body=body,
+                etag=response.headers.get("etag"),
             )
         finally:
             await response.aclose()
@@ -167,9 +191,15 @@ def _parse(url: str) -> httpx2.URL:
 def check_link(url: str) -> httpx2.URL:
     """The checks that need no DNS answer, for links we store now and open later. A host name is
     only proven public when safe_fetch resolves it."""
+    # A browser reads "\" as "/", so "https://evil.com\.linkedin.com/" opens evil.com, while the
+    # parser here would see one long host; refuse anything the two could read differently.
+    if "\\" in url:
+        raise UrlNotAllowedError(reason="not a valid address")
     parsed = _parse(url)
     _check_shape(parsed)
-    host = parsed.host
+    host = parsed.raw_host.decode("ascii", "replace")  # IDN as punycode, as on the wire
+    if not _HOST.fullmatch(host):
+        raise UrlNotAllowedError(reason="not a valid address")
     if host == "localhost" or host.endswith(".localhost") or ("." not in host and ":" not in host):
         raise UrlNotAllowedError(reason="not a public address")
     try:
@@ -182,6 +212,19 @@ def check_link(url: str) -> httpx2.URL:
     if not is_public(host):
         raise UrlNotAllowedError(reason="not a public address")
     return parsed
+
+
+def site_link(url: str, field: str, site: str | None = None) -> str:
+    """A link we store and show later, as the browser will read it (lower-case host, IDN as
+    punycode); on `site` or its subdomains when given. A refusal names `field`."""
+    try:
+        parsed = check_link(url)
+    except UrlNotAllowedError as exc:
+        raise UrlNotAllowedError(field=field, **exc.details) from None
+    host = parsed.raw_host.decode("ascii")
+    if site is not None and host != site and not host.endswith("." + site):
+        raise UrlNotAllowedError(field=field, reason=f"only {site} links")
+    return str(parsed)
 
 
 def _old_style_ipv4(host: str) -> str | None:
@@ -204,7 +247,12 @@ def _check_shape(url: httpx2.URL) -> int:
 
 
 async def _pinned_request(
-    client: httpx2.AsyncClient, url: httpx2.URL, resolver: Resolver, method: str, json_body: Any
+    client: httpx2.AsyncClient,
+    url: httpx2.URL,
+    resolver: Resolver,
+    method: str,
+    json_body: Any,
+    if_none_match: str | None = None,
 ) -> httpx2.Request:
     port = _check_shape(url)
     addresses = await resolver(url.host, port)
@@ -215,7 +263,7 @@ async def _pinned_request(
         method,
         url.copy_with(host=addresses[0]),
         json=json_body,
-        headers={"Host": host_header},
+        headers={"Host": host_header} | ({"If-None-Match": if_none_match} if if_none_match else {}),
         extensions={"sni_hostname": url.host},
     )
 

@@ -129,7 +129,7 @@ for (const phone of [false, true]) {
       await expect(page.getByRole("button", { name: "Log an RTR" })).toBeFocused();
 
       await logRtr("Meera Tech");
-      const notice = page.getByRole("alertdialog", { name: "Another vendor holds this job" });
+      const notice = page.getByRole("alertdialog", { name: "Maybe the same job" });
       await expect(notice).toBeVisible();
       await expectTabStaysInside(page, notice);
       await page.keyboard.press("Escape");
@@ -219,6 +219,7 @@ for (const phone of [false, true]) {
       page,
     }) => {
       await page.goto("/jobs?tax_terms=c2c");
+      if (phone) await page.locator("summary", { hasText: "More" }).click(); // folded on a phone
       const toggle = page.getByRole("button", { name: "Save this search" });
       await toggle.click();
       await page.getByRole("button", { name: "Cancel" }).click();

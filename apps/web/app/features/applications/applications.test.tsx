@@ -20,7 +20,7 @@ const vendorJob = makeApplication({
   },
 });
 
-function open(path = "/applications") {
+function open(path = "/applications?view=table") {
   return renderScreens({ "/applications": ApplicationsPage }, path);
 }
 
@@ -66,14 +66,38 @@ function stageSelect(title: string) {
   return screen.getByRole<HTMLSelectElement>("combobox", { name: `Stage for ${title}` });
 }
 
+// The key goes to the focused element, as in a browser.
+function pressKey(key: string) {
+  fireEvent.keyDown(document.activeElement ?? document.body, { key });
+}
+
 describe("Applications", () => {
-  it("shows saved applications in a table by default", async () => {
+  it("f3_opens_as_one_calm_list_grouped_by_stage_with_the_next_step", async () => {
+    listReturns(applicationPage([ravisJob, vendorJob]));
+    open("/applications");
+    expect(await screen.findByRole("heading", { level: 2, name: "Saved" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Submitted by vendor" })).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getByRole("button", { name: "List" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText(/Next: Apply · Saved/)).toBeTruthy();
+    // A saved view keeps only table or board for now, and the page says so instead of a quiet swap.
+    expect(screen.getByText("This view opens as a table for now")).toBeTruthy();
+    // Columns change only the table.
+    expect(screen.queryByRole("group", { name: "Columns" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    await waitFor(() => expect(address()).toBe("/applications?view=table"));
+    expect(screen.queryByText("This view opens as a table for now")).toBeNull();
+    expect(screen.getByRole("group", { name: "Columns" })).toBeTruthy();
+  });
+
+  it("shows saved applications in the table view", async () => {
     listReturns(applicationPage([ravisJob, vendorJob]));
     open();
 
     const table = await screen.findByRole("table");
     const rows = within(table).getAllByRole("row").slice(1);
-    expect(rows.map((row) => within(row).getAllByRole("cell")[0]?.textContent)).toEqual([
+    // Cell 0 is the row's select box.
+    expect(rows.map((row) => within(row).getAllByRole("cell")[1]?.textContent)).toEqual([
       "Senior Data Engineer",
       "Java Backend Developer",
     ]);
@@ -86,7 +110,7 @@ describe("Applications", () => {
 
   it("puts tab and view in the URL and keeps them after reload", async () => {
     const asked = listReturns(applicationPage([]));
-    open();
+    open("/applications");
     await screen.findByText("No applications yet. Save a job in Jobs and it shows up here.");
     expect(asked[0]?.getAll("stage")).toContain("negotiating");
 
@@ -126,7 +150,7 @@ describe("Applications", () => {
     listReturns(applicationPage([makeApplication({ stage: "withdrawn" })]));
     open("/applications?tab=closed");
 
-    await screen.findByRole("table");
+    await screen.findByText("You withdrew · marked Dec 7");
     expect(screen.queryByText(/Silence or a no is normal/)).toBeNull();
   });
 
@@ -143,6 +167,26 @@ describe("Applications", () => {
     expect(screen.queryByText("Moved to Interview")).toBeNull();
     expect(await screen.findByText("Moved to Interview")).toBeTruthy();
     expect(sent).toEqual([{ id: ravisJob.id, ifMatch: '"3"', stage: "interview" }]);
+  });
+
+  it("J picks a row, A marks a saved one Applied and E moves to its Stage select", async () => {
+    listReturns(applicationPage([ravisJob, vendorJob]));
+    const sent = patchAnswers(200);
+    open();
+    await screen.findByRole("table");
+
+    pressKey("j");
+    expect(document.activeElement?.textContent).toBe("Senior Data Engineer");
+    pressKey("a");
+    expect(await screen.findByText("Moved to Applied")).toBeTruthy();
+    expect(sent).toEqual([{ id: ravisJob.id, ifMatch: '"3"', stage: "applied" }]);
+
+    // A works only on a saved job; E then hands the row to its Stage select.
+    pressKey("j");
+    pressKey("a");
+    pressKey("e");
+    expect(document.activeElement).toBe(stageSelect("Java Backend Developer"));
+    expect(sent).toHaveLength(1);
   });
 
   it("Undo sends the old stage with the new version", async () => {
@@ -209,6 +253,19 @@ describe("Applications", () => {
     expect(
       within(vendor).getByRole("combobox", { name: "Stage for Java Backend Developer" }),
     ).toBeTruthy();
+  });
+
+  it("board explains Submitted by vendor and No reply in place", async () => {
+    listReturns(applicationPage([ravisJob, vendorJob]));
+    open("/applications?view=board");
+
+    const button = await screen.findByRole("button", { name: "Submitted by vendor" });
+    const meaning = document.getElementById(button.getAttribute("popovertarget") ?? "");
+    expect(meaning?.textContent).toMatch(/^vendor: A staffing company/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Closed" }));
+    const noReply = await screen.findByRole("button", { name: "No reply" });
+    expect(noReply.getAttribute("popovertarget")).toBeTruthy();
   });
 
   it("says plainly when the account has no access to the list", async () => {

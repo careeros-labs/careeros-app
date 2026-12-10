@@ -35,6 +35,8 @@ describe("Follow-ups on Applications", () => {
     const sent: { ifMatch: string | null; body: ApplicationUpdateIn }[] = [];
     server.use(
       http.get("/api/v1/follow-ups", () => HttpResponse.json({ items: [makeFollowUp(), ghosted] })),
+      // Listed before ":id", which would also match "views".
+      http.get("/api/v1/applications/views", () => HttpResponse.json([])),
       http.get("/api/v1/applications/:id", ({ params }) =>
         HttpResponse.json(
           makeApplication({ id: String(params.id), stage: "screening", version: 7 }),
@@ -151,7 +153,7 @@ describe("Follow-ups on Applications", () => {
         return HttpResponse.json({ items: [] });
       }),
     );
-    renderScreens({ "/applications": ApplicationsPage }, "/applications");
+    renderScreens({ "/applications": ApplicationsPage }, "/applications?view=table");
     expect(
       await screen.findByRole("button", { name: "Timeline for Senior Data Engineer" }),
     ).toBeTruthy();

@@ -1,10 +1,19 @@
-import type { JobCard, JobDetail, JobRubricOut, JobSearchOut } from "@careeros/api-client";
+import type {
+  JobCard,
+  JobDetail,
+  JobRubricOut,
+  JobSearchOut,
+  OpeningOriginOut,
+} from "@careeros/api-client";
 
 // Fictional jobs for the mock API and the tests. Never real companies or people.
 const unknownFact = { value: null, quote: null, source: null, confidence: null };
 
+// The fake "today" the mock counts days from, so tests read the same on any day.
+const MOCK_NOW = Date.parse("2026-12-10T09:00:00Z");
+
 export function makeJob(overrides: Partial<JobDetail> = {}): JobDetail {
-  return {
+  const job: JobDetail = {
     id: "0193b0a0-0000-7000-8000-00000000a001",
     title: "Senior Data Engineer",
     company: {
@@ -47,6 +56,14 @@ export function makeJob(overrides: Partial<JobDetail> = {}): JobDetail {
     apply_url: "https://jobs.example.com/acme/apply/1",
     source: { name: "Greenhouse", url: "https://boards.example.com/acme/jobs/1" },
     activity: { days_open: 3 },
+    skills: {
+      required: [
+        { name: "Python", quote: "Build data pipelines in Python and Spark.", have: true },
+        { name: "Spark", quote: "Build data pipelines in Python and Spark.", have: false },
+      ],
+      nice_to_have: [],
+      summary: "You match 1 of 2 required skills.",
+    },
     quality: {
       score: 90,
       parts: [
@@ -58,6 +75,19 @@ export function makeJob(overrides: Partial<JobDetail> = {}): JobDetail {
       ],
     },
     ...overrides,
+  };
+  if (overrides.activity || overrides.quality) return job;
+  // Like the API: days open count from posted_at, else first_seen_at.
+  const opened = Date.parse(job.posted_at ?? job.first_seen_at);
+  const days = Math.max(0, Math.floor((MOCK_NOW - opened) / 86_400_000));
+  const reason = days === 0 ? "Open today" : `Open ${days} ${days === 1 ? "day" : "days"}`;
+  return {
+    ...job,
+    activity: { days_open: days },
+    quality: job.quality && {
+      ...job.quality,
+      parts: job.quality.parts.map((p) => (p.code === "days_open" ? { ...p, reason } : p)),
+    },
   };
 }
 
@@ -117,6 +147,14 @@ export const JOBS: JobDetail[] = [
     posted_at: null,
     first_seen_at: "2026-12-09T08:00:00Z",
     description: "Java 21 and Spring services for a payments team.",
+    apply_at_source: {
+      match: "same_opening",
+      job_id: "0193b0a0-0000-7000-8000-00000000a0b1",
+      title: "Java Backend Developer",
+      company: "Example Bank",
+      apply_url: "https://careers.example.com/example-bank/jobs/4521/apply",
+      evidence: ["Both postings give requisition ID EB-4521."],
+    },
   }),
   makeJob({
     id: "0193b0a0-0000-7000-8000-00000000a003",
@@ -136,6 +174,7 @@ export const JOBS: JobDetail[] = [
       max: { amount: "160000", currency: "USD", period: "year" },
       quote: null,
     },
+    posted_at: "2026-11-20T09:00:00Z",
     closed: true,
     fit: {
       score: 84,
@@ -175,6 +214,8 @@ export function toCard({
   source: _source,
   activity: _activity,
   work_authorization: _workAuthorization,
+  apply_at_source: _applyAtSource,
+  skills: _skills,
   ...card
 }: JobDetail): JobCard {
   return card;
@@ -183,6 +224,26 @@ export function toCard({
 export function searchPage(items: JobDetail[], nextCursor: string | null = null): JobSearchOut {
   return { items: items.map(toCard), next_cursor: nextCursor, approx_total: items.length };
 }
+
+// Three fictional vendors sent one opening; Arjun's mail came first, with the most text and rate.
+export const LIKELY_FIRST_COPY: OpeningOriginOut = {
+  copies: 3,
+  likely_first: {
+    job_id: "0193b0a0-0000-7000-8000-00000000b002",
+    vendor: "Arjun Rao",
+    arrived_at: "2026-12-10T08:00:00Z",
+  },
+  reasons: [
+    "arrived first",
+    "most complete text: 7 lines other copies repeat",
+    "highest rate seen: $65/hr C2C",
+  ],
+  highest_rates: [
+    { tax_term: "c2c", amount: "65", currency: "USD", vendor: "Arjun Rao" },
+    { tax_term: "w2", amount: "50", currency: "USD", vendor: "Sam Lee" },
+  ],
+  note: "A guess, never a fact.",
+};
 
 // A fictional rubric for a data job: Ravi has two stories about Kafka and lists Airflow.
 export const JOB_RUBRIC: JobRubricOut = {
@@ -247,4 +308,22 @@ export const JOB_RUBRIC: JobRubricOut = {
     },
   ],
   note: "Read by rules from the posting's own words, not by AI.",
+};
+
+/** The rubric for one job. Like the real API, a work-authorization priority comes from the job's own facts: same answer, same quote. */
+export function rubricFor(job: JobDetail): JobRubricOut {
+  const quote = job.work_authorization.sponsorship.quote;
+  const priorities = JOB_RUBRIC.priorities.flatMap((p) =>
+    p.kind !== "work_authorization" ? [p] : quote ? [{ ...p, quote }] : [],
+  );
+  return { ...JOB_RUBRIC, priorities };
+}
+
+/** The rule fields every "open to you" answer carries (CO-LEGAL-03). */
+export const OPEN_TO_YOU_RULE = {
+  rule: "USCIS: Green card holder rights (uscis.gov)",
+  rule_link:
+    "https://www.uscis.gov/green-card/after-we-grant-your-green-card/rights-and-responsibilities-of-a-green-card-holder-permanent-resident",
+  as_of: "2026-12-07",
+  note: "Based on what you told us. Not legal advice: ask your DSO or an immigration lawyer.",
 };

@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { letterKeysOn } from "../lib/letter-keys";
 import { resetGap, storedGap } from "../lib/rate-gap";
 import { SOURCES } from "../mocks/sources";
 import { NO_MAILBOX, NO_AI_USE, renderScreens, server } from "../mocks/test-server";
@@ -18,19 +19,30 @@ beforeEach(() => {
 });
 
 describe("Settings", () => {
-  it("switches the theme and shows the choice as checked", async () => {
+  it("does not show the Appearance control (light only by owner's choice, 10 Dec)", async () => {
     open();
-    const appearance = await screen.findByRole("group", { name: "Appearance" });
-    expect(
-      within(appearance).getByRole<HTMLInputElement>("radio", { name: "System" }).checked,
-    ).toBe(true);
+    await screen.findByRole("heading", { name: "Settings" });
+    expect(screen.queryByRole("group", { name: "Appearance" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Dark" })).toBeNull();
+  });
 
-    fireEvent.click(within(appearance).getByRole("radio", { name: "Dark" }));
+  it("turns single-letter keyboard shortcuts off and on with a labelled switch", async () => {
+    open();
+    const toggle = await screen.findByRole<HTMLInputElement>("switch", {
+      name: "Single-letter keyboard shortcuts",
+    });
+    expect(toggle.checked).toBe(true);
+    // A real form control, so Tab reaches it and Space flips it.
+    toggle.focus();
+    expect(document.activeElement).toBe(toggle);
 
-    expect(document.documentElement.dataset.theme).toBe("dark");
-    expect(within(appearance).getByRole<HTMLInputElement>("radio", { name: "Dark" }).checked).toBe(
-      true,
-    );
+    fireEvent.click(toggle);
+    expect(toggle.checked).toBe(false);
+    expect(letterKeysOn()).toBe(false);
+    expect(screen.getByText("Off")).toBeTruthy();
+
+    fireEvent.click(toggle);
+    expect(letterKeysOn()).toBe(true);
   });
 
   it("shows the signed-in email and signs out", async () => {
@@ -53,10 +65,18 @@ describe("Settings", () => {
 
   it("says in plain words what is coming", async () => {
     open();
-    for (const name of ["Notifications", "Autopilot"]) {
-      const section = await screen.findByRole("region", { name });
-      expect(section.textContent).toMatch(/Coming soon/);
-    }
+    const section = await screen.findByRole("region", { name: "Notifications" });
+    expect(section.textContent).toMatch(/Coming soon/);
+    // Autopilot is real now: it has its own page, linked from here.
+    expect(screen.queryByRole("region", { name: "Autopilot" })).toBeNull();
+  });
+
+  it("test_co_brd_01 links to the job boards page from Mail and alerts", async () => {
+    open();
+    const link = await screen.findByRole("link", {
+      name: "Job boards: what CareerOS reads from each",
+    });
+    expect(link.getAttribute("href")).toBe("/settings/boards");
   });
 });
 
@@ -305,6 +325,30 @@ describe("Mail", () => {
     expect(within(section).queryByRole("button", { name: "Sync now" })).toBeNull();
   });
 
+  it("warns that some job mail is not being read only when reading is broken", async () => {
+    const warning =
+      /Some job mails could not be read in the last 4 checks\. We are looking into it; your other mail is fine\./;
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({ ...CONNECTED, skip_streak: 2, reading_broken: false }),
+      ),
+    );
+    const { unmount } = open();
+    let section = await screen.findByRole("region", { name: "Mail" });
+    await within(section).findByRole("button", { name: "Sync now" });
+    expect(section.textContent).not.toMatch(/could not be read in the last/);
+    unmount();
+
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({ ...CONNECTED, skip_streak: 4, reading_broken: true }),
+      ),
+    );
+    open();
+    section = await screen.findByRole("region", { name: "Mail" });
+    expect((await within(section).findByRole("alert")).textContent).toMatch(warning);
+  });
+
   it("says how the last run went, without any mail content", async () => {
     const runs: [MailStatusOut["last_run"], RegExp][] = [
       [{ result: "ok", at: null, skipped: 0, error: null }, /Last run: all read\./],
@@ -359,6 +403,50 @@ describe("Mail", () => {
     fireEvent.click(within(section).getByRole("checkbox", { name: "Pause mail reading" }));
     expect(await within(section).findByRole("button", { name: "Sync now" })).toBeTruthy();
     expect(sent).toEqual([{ paused: true }, { paused: false }]);
+  });
+
+  it("shows how far reading older mail has got, and nothing once it is done", async () => {
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({ ...CONNECTED, older_mail: { read: 1200, total: 4800 } }),
+      ),
+    );
+    const { unmount } = open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect(
+      await within(section).findByText(
+        /Reading older mail \(the last 12 months\): 1,200 of 4,800 mails looked at\./,
+      ),
+    ).toBeTruthy();
+    unmount();
+    server.use(http.get("/api/v1/mail/status", () => HttpResponse.json(CONNECTED)));
+    open();
+    const done = await screen.findByRole("region", { name: "Mail" });
+    await within(done).findByRole("checkbox", { name: "Pause mail reading" });
+    expect(done.textContent).not.toMatch(/Reading older mail/);
+  });
+
+  it("keeps job mail until the person deletes it, unless they choose a time", async () => {
+    let status: MailStatusOut = CONNECTED;
+    const sent: unknown[] = [];
+    server.use(
+      http.get("/api/v1/mail/status", () => HttpResponse.json(status)),
+      http.patch("/api/v1/mail", async ({ request }) => {
+        const body = (await request.json()) as { keep_mail: MailStatusOut["keep_mail"] };
+        sent.push(body);
+        status = { ...status, keep_mail: body.keep_mail };
+        return HttpResponse.json(status);
+      }),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    const keep = await within(section).findByRole("combobox", { name: "Keep job mail" });
+    expect((keep as HTMLSelectElement).value).toBe("until_deleted");
+
+    fireEvent.change(keep, { target: { value: "90_days" } });
+
+    await waitFor(() => expect(sent).toEqual([{ keep_mail: "90_days" }]));
+    await waitFor(() => expect((keep as HTMLSelectElement).value).toBe("90_days"));
   });
 
   it("moves stages by mail only after the person turns it on", async () => {
@@ -423,6 +511,30 @@ describe("Mail", () => {
     caught,
     wrong,
     moves_on_its_own: moves,
+  });
+
+  it("says nothing moves on its own before the blind test mail exists", async () => {
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({
+          ...CONNECTED,
+          accuracy: {
+            mails: 0,
+            categories: ["confirmation", "interview", "offer", "rejection"].map((c) =>
+              tested(c, 0, 0),
+            ),
+          },
+        }),
+      ),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect(
+      await within(section).findByText(
+        "Not enough proof yet, so every stage change asks you first.",
+      ),
+    ).toBeTruthy();
+    expect(within(section).queryByText(/Tested on/)).toBeNull();
   });
 
   it("says honestly when no category has enough proof to move on its own", async () => {
@@ -547,5 +659,17 @@ describe("AI use", () => {
     fireEvent.click(within(section).getByRole("checkbox", { name: "Pause AI" }));
     await waitFor(() => expect(within(section).queryByText(/AI is paused/)).toBeNull());
     expect(sent).toEqual([{ ai_paused: true }, { ai_paused: false }]);
+  });
+
+  it("says truthfully what leaves, one line per group", async () => {
+    open();
+    await screen.findByRole("heading", { name: "Privacy and data" });
+    for (const line of [
+      "Nothing here leaves your account unless you export it or put it in a reply you send.",
+      "Export gives you a file on this device. Deleting your account removes your data 30 days after you confirm; until then you can cancel.",
+      "Autopilot asks before anything is sent. Job sources are fetched; your data is not sent to them. When CareerOS AI writes a draft, the text it needs is sent to our AI provider.",
+    ]) {
+      expect(screen.getByText(line)).toBeTruthy();
+    }
   });
 });

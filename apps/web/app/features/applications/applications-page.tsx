@@ -3,6 +3,7 @@ import {
   getListApplicationsQueryKey,
   listApplications,
   useGetMe,
+  useListFollowUps,
   useUpdateApplication,
 } from "@careeros/api-client";
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,9 +16,16 @@ import { NoAccess, isForbidden } from "../../lib/no-access";
 import { STAGE_LABELS } from "../../lib/stages";
 import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
+import { useWideScreen } from "../jobs/use-wide-screen";
+import { useApplicationKeys } from "./application-keys";
+import { ApplicationsList } from "./application-list";
 import { ApplicationsBoard, ApplicationsTable } from "./application-views";
+import { BulkBar } from "./bulk-bar";
 import { InterviewsTab } from "./interviews-tab";
 import { FollowUps, SilenceIsNormal } from "./follow-ups";
+import { type ListSettings, readLayout, readSettings } from "./list-settings";
+import { ListFilters } from "./list-filters";
+import { SavedViews } from "./saved-views";
 import { cacheApplication, reloadTracker } from "./stage-select";
 import { type Tab, stagesIn } from "./stage-groups";
 
@@ -25,9 +33,15 @@ const applications = placeById("applications");
 const UNDO_MS = 10_000;
 
 // orval makes no infinite-query hook, so the generated listApplications and its key are used here.
-function useApplicationPages(tab: Tab, view: "table" | "board", enabled: boolean) {
+function useApplicationPages(tab: Tab, settings: ListSettings, enabled: boolean) {
   // The board asks once for up to 100 and groups them here.
-  const params = { stage: stagesIn(tab), limit: view === "board" ? 100 : 25 };
+  const params = {
+    stage: stagesIn(tab),
+    limit: settings.layout === "board" ? 100 : 25,
+    ...(settings.tag && { tag: settings.tag }),
+    ...(settings.archived && { archived: true }),
+    ...(settings.sort === "changed_asc" && { sort: settings.sort }),
+  };
   return useInfiniteQuery({
     queryKey: [...getListApplicationsQueryKey(params), "pages"],
     queryFn: ({ pageParam, signal }) =>
@@ -49,11 +63,16 @@ type Moved = {
 export function ApplicationsPage() {
   const me = useGetMe();
   const [url, setUrl] = useSearchParams();
-  const interviews = url.get("tab") === "interviews";
-  const tab: Tab = url.get("tab") === "closed" ? "closed" : "active";
-  const view = url.get("view") === "board" ? "board" : "table";
-  const pages = useApplicationPages(tab, view, !interviews);
+  const settings = readSettings(url);
+  const interviews = settings.tab === "interviews";
+  const tab: Tab = settings.tab === "closed" ? "closed" : "active";
+  const view = readLayout(url);
+  const wide = useWideScreen();
+  const followUps = useListFollowUps({ query: { enabled: !interviews && view === "list" } });
+  const [now] = useState(() => new Date());
+  const pages = useApplicationPages(tab, settings, !interviews);
   const queryClient = useQueryClient();
+  const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
 
   const [moved, setMoved] = useState<Moved | null>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -82,7 +101,7 @@ export function ApplicationsPage() {
   }
 
   // The default value leaves the URL, so the plain /applications link stays the same page.
-  function choose(key: "tab" | "view", value: string, fallback: string) {
+  function choose(key: string, value: string, fallback: string) {
     setUrl((current) => {
       const next = new URLSearchParams(current);
       if (value === fallback) next.delete(key);
@@ -90,6 +109,9 @@ export function ApplicationsPage() {
       return next;
     });
   }
+
+  const items = pages.data?.pages.flatMap((page) => page.items) ?? [];
+  const markFailed = useApplicationKeys(items, showMoved);
 
   if (me.data && !me.data.flags.tracker) {
     return (
@@ -100,25 +122,54 @@ export function ApplicationsPage() {
     );
   }
 
-  const items = pages.data?.pages.flatMap((page) => page.items) ?? [];
   const views = { onMoved: showMoved, items };
+  const selected = items.filter((item) => selection.has(item.id));
+  const importLink = (
+    <Link
+      to="/applications/import"
+      className="inline-flex min-h-11 items-center font-medium text-primary underline"
+    >
+      Import from a spreadsheet
+    </Link>
+  );
+  const filters = !interviews && (
+    <ListFilters key={settings.tag} settings={settings} choose={choose} table={view === "table"} />
+  );
+  const followUpsPanel = !interviews && tab === "active" && <FollowUps onMoved={showMoved} />;
+  const silence = !interviews &&
+    items.some((a) => a.stage === "rejected" || a.stage === "ghosted") && (
+      <div className="mb-4">
+        <SilenceIsNormal />
+      </div>
+    );
 
   return (
     <>
-      <PageHeader title={applications.label} purpose={applications.purpose} />
-      <div className="mb-4 flex flex-wrap items-center gap-4">
+      {/* A phone already names the page in the bottom bar; the heading stays for screen readers. */}
+      <div className={wide ? undefined : "sr-only"}>
+        <PageHeader title={applications.label} purpose={applications.purpose} />
+      </div>
+      {wide && <SavedViews />}
+      {/* On a phone the choices are one row that scrolls sideways; py-1 keeps focus rings. */}
+      <div className="mb-2 flex items-center gap-4 overflow-x-auto py-1 *:shrink-0 lg:mb-4 lg:flex-wrap lg:overflow-visible">
         <fieldset className="flex gap-1.5">
           <legend className="sr-only">Show</legend>
           <Chip
+            kind="choice"
             selected={!interviews && tab === "active"}
             onClick={() => choose("tab", "active", "active")}
           >
             Active
           </Chip>
-          <Chip selected={interviews} onClick={() => choose("tab", "interviews", "active")}>
+          <Chip
+            kind="choice"
+            selected={interviews}
+            onClick={() => choose("tab", "interviews", "active")}
+          >
             Interviews
           </Chip>
           <Chip
+            kind="choice"
             selected={!interviews && tab === "closed"}
             onClick={() => choose("tab", "closed", "active")}
           >
@@ -127,20 +178,57 @@ export function ApplicationsPage() {
         </fieldset>
         <fieldset hidden={interviews} className="ml-auto flex gap-1.5">
           <legend className="sr-only">View</legend>
-          <Chip selected={view === "table"} onClick={() => choose("view", "table", "table")}>
+          <Chip
+            kind="choice"
+            selected={view === "list"}
+            onClick={() => choose("view", "list", "list")}
+          >
+            List
+          </Chip>
+          <Chip
+            kind="choice"
+            selected={view === "table"}
+            onClick={() => choose("view", "table", "list")}
+          >
             Table
           </Chip>
-          <Chip selected={view === "board"} onClick={() => choose("view", "board", "table")}>
+          <Chip
+            kind="choice"
+            selected={view === "board"}
+            onClick={() => choose("view", "board", "list")}
+          >
             Board
           </Chip>
         </fieldset>
-        <Link to="/applications/import" className="font-medium text-primary underline">
-          Import from a spreadsheet
-        </Link>
+        {wide && importLink}
       </div>
+      {wide ? (
+        filters
+      ) : (
+        // Research/10: the first row starts high up on a phone, so the rest folds into one "More".
+        <details className="mb-2">
+          <summary className="min-h-11 cursor-pointer content-center font-medium text-primary">
+            Filters and more
+          </summary>
+          <div className="mt-2 flex flex-col gap-3">
+            <SavedViews />
+            {importLink}
+            {filters}
+            {followUpsPanel}
+            {silence}
+          </div>
+        </details>
+      )}
+      {!interviews && view === "table" && (
+        <BulkBar
+          selected={selected}
+          archived={settings.archived}
+          onClear={() => setSelection(new Set())}
+        />
+      )}
       <output className="block">
         {moved && !undo.isPending && (
-          <span className="inline-flex items-center gap-3 rounded-full bg-ink px-4 py-2 text-page">
+          <span className="inline-flex items-center gap-3 rounded-full border border-line bg-surface px-4 py-2 text-ink">
             Moved to {STAGE_LABELS[moved.to]}
             <button
               type="button"
@@ -153,12 +241,13 @@ export function ApplicationsPage() {
           </span>
         )}
       </output>
-      {!interviews && tab === "active" && <FollowUps onMoved={showMoved} />}
-      {!interviews && items.some((a) => a.stage === "rejected" || a.stage === "ghosted") && (
-        <div className="mb-4">
-          <SilenceIsNormal />
-        </div>
+      {markFailed && (
+        <p role="alert" className="text-danger">
+          Could not change the stage. Try again.
+        </p>
       )}
+      {wide && followUpsPanel}
+      {wide && silence}
       {interviews ? (
         <InterviewsTab />
       ) : pages.isPending ? (
@@ -174,7 +263,9 @@ export function ApplicationsPage() {
           <SecondaryButton onClick={() => void pages.refetch()}>Try again</SecondaryButton>
         </div>
       ) : items.length === 0 ? (
-        tab === "active" ? (
+        settings.tag || settings.archived ? (
+          <p className="py-6">Nothing matches these filters.</p>
+        ) : tab === "active" ? (
           <div className="flex flex-col items-start gap-2 py-6">
             <p>No applications yet. Save a job in Jobs and it shows up here.</p>
             <Link to="/jobs" className="font-medium text-primary underline">
@@ -186,8 +277,15 @@ export function ApplicationsPage() {
         )
       ) : view === "board" ? (
         <ApplicationsBoard {...views} stages={stagesIn(tab)} />
+      ) : view === "list" ? (
+        <ApplicationsList {...views} followUps={followUps.data?.items ?? []} now={now} />
       ) : (
-        <ApplicationsTable {...views} />
+        <ApplicationsTable
+          {...views}
+          columns={settings.columns}
+          selection={selection}
+          onSelect={setSelection}
+        />
       )}
       {!interviews && pages.hasNextPage && (
         <div className="mt-4">

@@ -10,9 +10,18 @@ export const FIT_LABELS: Record<FitOut["label"], string> = {
   low: "Low",
 };
 
+/** The fit to show: none for a job that is not open to you (its capped Low score stays hidden). */
+export function shownFit(job: Pick<JobCard, "fit" | "open_to_you">): FitOut | null {
+  return job.open_to_you?.state === "not_open" ? null : (job.fit ?? null);
+}
+
 export function fitText(fit: Pick<FitOut, "score" | "label">): string {
   return `${fit.score} · ${FIT_LABELS[fit.label]}`;
 }
+
+/** A reason that only says the profile lacks a fact ("Add target titles…"); the Jobs page shows these once, not on every card. */
+export const isProfileGap = (r: FitOut["reasons"][number]) =>
+  r.status === "check" && (r.fact === "title" || r.fact === "pay") && /^(Add|Set) /.test(r.text);
 
 const PERIOD: Record<Money["period"], string> = {
   hour: "/hr",
@@ -84,6 +93,32 @@ const KIND: Record<CompanyOutKind, string | null> = {
 
 export function kindLabel(kind: CompanyOutKind): string | null {
   return KIND[kind];
+}
+
+/** "Open 41 days · Reposted 3 times": the two dated facts worth a glance, good ones too. A closed
+ * job is not open, so it keeps only the reposts. */
+export function honestyLine(job: Pick<JobCard, "quality" | "closed">): string {
+  const glance = job.quality?.parts.filter(
+    (p) => (p.code === "days_open" && !job.closed) || p.code === "reposts",
+  );
+  return (glance ?? []).map((p) => p.reason).join(" · ");
+}
+
+const shortDay = new Intl.DateTimeFormat("en-US", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+const dayOf = (iso: string) => new Date(iso).toISOString().slice(0, 10);
+
+/** "first seen Nov 12 (earliest copy)" when an older copy of this opening came first, so a
+ * repost never looks new; null when this posting is the first we saw. */
+export function earliestCopy(
+  job: Pick<JobCard, "posted_at" | "first_seen_at" | "requisition">,
+): string | null {
+  const earliest = job.requisition?.first_seen_at;
+  if (!earliest || dayOf(earliest) >= dayOf(job.posted_at ?? job.first_seen_at)) return null;
+  return `first seen ${shortDay.format(new Date(earliest))} (earliest copy)`;
 }
 
 /** "Posted 3 days ago"; "Found …" when the posting has no date and we only know when we first saw it. */

@@ -47,6 +47,15 @@ jobs:
           mkdir "$RUNNER_TEMP/age"
           tar xzf "$RUNNER_TEMP/age.tgz" -C "$RUNNER_TEMP/age" --strip-components=1 age/age age/age-keygen
           echo "$RUNNER_TEMP/age" >> "$GITHUB_PATH"
+      - name: Install the Postgres 18 client (the backup round-trip test dumps and restores with it)
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -sSfL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" |
+            sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-18
       - run: make setup
       - run: make check-api
   check-web:
@@ -189,6 +198,8 @@ jobs:
           files = [fit.WEIGHTS_FILE, eligibility.RULES_FILE, skills.RULES_FILE, Path('migrations/env.py')]
           missing = [str(f) for f in files if not f.is_file()]
           assert not missing, missing"
+      - name: Check the image has the time zone data
+        run: docker run --rm careeros-api:ci python -c "import zoneinfo,sys; sys.exit(0 if 'America/Chicago' in zoneinfo.available_timezones() else 1)"
       # The real compose stack, read-only containers and all, from infra/.env.example plus test-only secrets
       # made fresh for this run (never stored). Cloudflared is left out: it needs a real tunnel token.
       - name: Start postgres, roles, migrations, API, worker, scheduler and relay with compose

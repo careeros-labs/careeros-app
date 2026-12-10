@@ -35,7 +35,7 @@ from tests.mail.test_mail_sync import (
     run_sync,
     stored,
 )
-from tests.mailjobs.mails import SAME_REQUIREMENT
+from tests.mailjobs.mails import SAME_REQUIREMENT, requirement
 from tests.support.client import signed_in_client
 
 pytestmark = pytest.mark.anyio
@@ -340,6 +340,101 @@ async def test_e3_confirm_moves_the_stage_through_the_tracker_and_names_the_mail
     assert event == ("user", "saved", "rejected", {"mail_id": item["id"]})
 
 
+def sent(
+    gmail: FakeGmail, to: str, subject: str, text: str, minutes_ago: int, thread: str | None = None
+) -> str:
+    """A mail Ravi sent; Gmail labels it SENT."""
+    msg = mail("Ravi <ravi@example.com>", subject, text, minutes_ago)
+    return gmail.add(msg, labels=("SENT",), headers={"To": to}, thread=thread)
+
+
+async def saved_vendor_job(
+    app_pool: AsyncConnectionPool, gmail: FakeGmail, who: Person, admin_db: str, title: str
+) -> dict[str, Any]:
+    """Arjun mails a requirement; Ravi saves the job it made. Returns the application."""
+    vendor_mail = requirement("Arjun Rao <arjun@talentbridge.example>", "pipe", title)
+    gmail.add(vendor_mail, received=NOW - timedelta(hours=10))
+    await run_sync(app_pool, gmail, who)
+    with psycopg.connect(admin_db) as conn:
+        [(job_id,)] = conn.execute("SELECT id FROM jobs WHERE source = 'mail'").fetchall()
+    with signed_in_client("ravi@example.com") as client:
+        return apply_to(client, str(job_id))
+
+
+async def test_co_mail_e3_a_reply_to_a_known_vendor_is_kept_without_text_and_asks_applied(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    app = await saved_vendor_job(app_pool, gmail, connected, admin_db, "Kotlin Developer")
+    gmail.calls.clear()
+    reply = sent(
+        gmail,
+        "Arjun Rao <arjun@talentbridge.example>",
+        "Kotlin Developer",
+        "Hi Arjun, I am interested. Please submit me for the Kotlin Developer role.",
+        30,
+    )
+    gmail.added, gmail.history_id = [reply], "1100"
+
+    await run_sync(app_pool, gmail, connected)
+
+    assert gmail.fulls() == [reply]
+    row = next(r for r in stored(admin_db) if r["provider_id"] == reply)
+    assert (row["direction"], row["from_address"]) == ("sent", "arjun@talentbridge.example")
+    assert (row["body_enc"], row["snippet_enc"], row["kind"]) == (None, None, None)
+    with signed_in_client("ravi@example.com") as client:
+        item = next(i for i in inbox(client) if i["direction"] == "sent")
+        assert item["application"]["id"] == app["id"]
+        [ask] = item["suggestions"]
+        assert (ask["kind"], ask["proposed_stage"]) == ("stage", "applied")
+        assert client.get(f"/api/v1/applications/{app['id']}").json()["stage"] == "saved"
+        url = f"/api/v1/mail/suggestions/{ask['id']}/confirm"
+        done = client.post(url, headers={"If-Match": f'"{app["version"]}"'})
+        assert done.status_code == 200, done.text
+        assert client.get(f"/api/v1/applications/{app['id']}").json()["stage"] == "applied"
+
+
+async def test_co_mail_e3_sent_mail_to_a_friend_is_never_read_in_full_or_kept(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    friend = sent(gmail, "Mom <mom@family.example>", "Dinner on Sunday?", "I will bring pie.", 5)
+
+    await run_sync(app_pool, gmail, connected)
+
+    assert gmail.metas() == [friend]
+    assert gmail.fulls() == []
+    assert stored(admin_db) == []
+
+
+async def test_co_mail_e3_last_contact_moves_with_sent_and_received_mail(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    await saved_vendor_job(app_pool, gmail, connected, admin_db, "Kotlin Developer")
+
+    def last_contact() -> set[str]:
+        with signed_in_client("ravi@example.com") as client:
+            return {i["last_contact_at"] for i in inbox(client)}
+
+    [first] = last_contact()
+    thread = f"thread-{uuid7().hex}"
+    reply = sent(gmail, "arjun@talentbridge.example", "Kotlin", "Interested.", 60, thread)
+    gmail.added, gmail.history_id = [reply], "1100"
+    await run_sync(app_pool, gmail, connected)
+    [after_reply] = last_contact()
+    answer = gmail.add(
+        mail("Arjun Rao <arjun@talentbridge.example>", "Re: Kotlin", "Submitted.", 2),
+        thread=thread,
+    )
+    gmail.added, gmail.history_id = [answer], "1200"
+    await run_sync(app_pool, gmail, connected)
+    [after_answer] = last_contact()
+
+    assert datetime.fromisoformat(first) < datetime.fromisoformat(after_reply)
+    assert datetime.fromisoformat(after_reply) < datetime.fromisoformat(after_answer)
+    assert abs(datetime.fromisoformat(after_answer) - (NOW - timedelta(minutes=2))) < timedelta(
+        seconds=5
+    )
+
+
 async def test_e3_dismiss_changes_nothing_but_the_suggestion(
     app_pool: AsyncConnectionPool,
     ingest_pool: AsyncConnectionPool,
@@ -508,7 +603,11 @@ async def test_e4_e11_a_mail_naming_an_id_paper_warns_and_offers_no_draft(
             "I am a recruiter at Microsoft. Are you open to a Data Engineer role? We never ask"
             " for your passport before an offer.",
         ),
-        headers={"Reply-To": "hr@other-domain.example"},
+        headers={
+            "Reply-To": "hr@other-domain.example",
+            "Authentication-Results": "mx.google.com; dkim=none; spf=softfail"
+            " smtp.mailfrom=gmail.com; dmarc=fail (p=NONE) header.from=gmail.com",
+        },
     )
     await run_sync(app_pool, gmail, connected)
     with signed_in_client("ravi@example.com") as client:
@@ -516,8 +615,13 @@ async def test_e4_e11_a_mail_naming_an_id_paper_warns_and_offers_no_draft(
         detail = client.get(f"/api/v1/mail/messages/{item['id']}").json()
     [row] = stored(admin_db)
     assert item["document_mention"] == "passport"
-    assert set(row["sender_flags"]) == {"free_mail_claims_company", "reply_to_differs"}
+    assert set(row["sender_flags"]) == {
+        "free_mail_claims_company",
+        "reply_to_differs",
+        "dmarc_fail:weak",  # gmail.com is no list's big company: only a note
+    }
     assert signals.FLAG_WORDS["reply_to_differs"] in item["sender_warnings"]
+    assert signals.FLAG_WORDS["dmarc_fail"] in item["sender_warnings"]
     assert not any("other-domain" in w for w in item["sender_warnings"])  # no mail words
     assert not any("draft" in key for key in detail)
     assert item["suggestions"] == []
@@ -768,3 +872,55 @@ def test_e3_a_non_ascii_digit_version_is_invalid_not_a_crash(tag: str) -> None:
     """str.isdigit() says yes to "²", but int("²") fails: it must be a 422, never a 500."""
     with pytest.raises(InvalidVersionError):
         _version(tag)
+
+
+async def test_co_ing_13_a_vendor_requirement_says_what_was_understood_with_its_quotes(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail
+) -> None:
+    # The vendor reader's own facts (no new rules), each with the words it was read from.
+    gmail.add(requirement("Arjun Rao <arjun@talentbridge.example>", "pipe", rate="$70-75/hr C2C"))
+    gmail.add(CATEGORY_MAILS["offer"])
+    await run_sync(app_pool, gmail, connected)
+    with signed_in_client("ravi@example.com", google_http=fake_google(gmail)) as client:
+        items = inbox(client)
+
+    vendor = next(i for i in items if i["kind"] == "vendor_requirement")
+    offer = next(i for i in items if i["kind"] is None)
+    understood = vendor["understood"]
+    assert understood["tax_terms"]["value"] == ["c2c"]
+    assert "C2C" in understood["tax_terms"]["quote"]
+    pay = understood["pay"]
+    assert (pay["min"]["amount"], pay["max"]["amount"], pay["max"]["period"]) == (
+        "70",
+        "75",
+        "hour",
+    )
+    assert "70-75" in pay["quote"]
+    assert (understood["end_client"]["value"], understood["end_client"]["quote"]) == (
+        "Example Bank",
+        "Example Bank",
+    )
+    assert offer["understood"] is None
+
+
+async def test_co_ing_13_a_mail_with_two_requirements_says_nothing_rather_than_half(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    # Showing the first requirement's facts under a mail that holds two would hide the second.
+    first = gmail.add(requirement("Arjun Rao <arjun@talentbridge.example>", "pipe"))
+    gmail.add(requirement("Meera Shah <meera@bluepeak.example>", "pipe", title="Python Developer"))
+    await run_sync(app_pool, gmail, connected)
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute(
+            "INSERT INTO mail_job_sources (job_id, provider_id, workspace_id, user_id, kind,"
+            " sender_name, sender_email, arrived_at)"
+            " SELECT o.job_id, %s, o.workspace_id, o.user_id, o.kind, o.sender_name,"
+            " o.sender_email, o.arrived_at FROM mail_job_sources o WHERE o.provider_id <> %s",
+            (first, first),
+        )
+    with signed_in_client("ravi@example.com", google_http=fake_google(gmail)) as client:
+        items = inbox(client)
+
+    by_sender = {i["from_address"]: i["understood"] for i in items}
+    assert by_sender["arjun@talentbridge.example"] is None
+    assert by_sender["meera@bluepeak.example"] is not None

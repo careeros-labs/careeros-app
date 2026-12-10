@@ -2,9 +2,9 @@
 data.md §7 "Deleted account"; security.md §4.1 and §5.3).
 
 The export is one JSON file of everything the person owns. Sealed values (work status, contact
-details, resume text, interview notes, timeline notes) are opened only by the owning modules' own
-functions, and the finished file is sealed again with the person's data key until it is fetched or
-expires.
+details, resume text, interview notes, timeline notes, journal entries) are opened only by the
+owning modules' own functions, and the finished file is sealed again with the person's data key
+until it is fetched or expires.
 
 Deleting waits 30 days (the date is set by the database, so it cannot be cut short), then the
 worker shreds the person's data key and erases every row of theirs in one transaction.
@@ -28,22 +28,28 @@ from careeros_api.account.schemas import (
     ExportStatus,
 )
 from careeros_api.activity import export_activity
-from careeros_api.applications import list_applications, timeline
+from careeros_api.applications import ListFilters, list_applications, list_views, timeline
 from careeros_api.autopilot import get_settings as autopilot_settings
 from careeros_api.autopilot import list_runs as autopilot_runs
+from careeros_api.availability import export_availability
+from careeros_api.calls import every_call
 from careeros_api.channels.service import export_plans
+from careeros_api.contacts import list_people
 from careeros_api.events.service import export_events
 from careeros_api.evidence.case_studies import export_case_studies
 from careeros_api.evidence.service import export_evidence
+from careeros_api.fill_map.service import own_rows as fill_map_rows
 from careeros_api.followups import get_waits
 from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import rounds_of_application
 from careeros_api.jobs.excludes import export_excludes
 from careeros_api.jobs.saved import list_searches
+from careeros_api.journal import list_entries
 from careeros_api.live import publish
 from careeros_api.mail import revoke_grant
 from careeros_api.mail.export import export_mail
 from careeros_api.offers.export import export_money
+from careeros_api.plan import stored_plan
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
@@ -58,10 +64,13 @@ from careeros_api.profile import (
     resume_lines,
 )
 from careeros_api.receipts.service import export_receipts
+from careeros_api.referrals import every_referral
 from careeros_api.roles.briefs import export_briefs
 from careeros_api.signals.service import export_signals
 from careeros_api.status import clocks as work_permits
+from careeros_api.support_tickets.service import export_tickets
 from careeros_api.tailor.export import export_tailoring
+from careeros_api.watches import list_watches
 
 EXPORT_LIFETIME = timedelta(hours=24)
 # An export not ready by then counts as failed; the person may ask again.
@@ -82,12 +91,15 @@ EXPORTED = {
     "consents": "consents",
     "jobs": "captured_jobs",
     "follow_up_settings": "follow_up_settings",
+    "availability_windows": "availability",
     "rtr_records": "money.rtrs",
     "vendor_records": "money.vendors",
     "offers": "money.offers",
     "contracts": "money.contracts",
     "contract_extensions": "money.contracts",
     "timesheets": "money.contracts",
+    "contract_start_steps": "money.contracts",
+    "start_check_off": "money.start_check_on",
     "invoices": "money.invoices",
     "status_dates": "work_permits",
     "status_unemployment": "work_permits",
@@ -112,6 +124,19 @@ EXPORTED = {
     "document_changes": "tailoring.documents",
     "resume_pins": "tailoring.pins",
     "action_events": "activity",
+    "plans": "plan",
+    "application_views": "application_views",
+    "watches": "watches",
+    "contacts": "contacts",
+    "contact_applications": "contacts",
+    "calls": "calls",
+    "call_applications": "calls",
+    "promises": "calls",
+    "referral_asks": "referrals",
+    "journal_entries": "journal",
+    "support_tickets": "support_tickets",
+    "support_ticket_replies": "support_tickets",
+    "question_confirmations": "fill.question_map",
 }
 
 
@@ -205,13 +230,22 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "resumes": resumes,
         "applications": await _applications(pool, kek, who),
         "follow_up_settings": (await get_waits(pool, who)).model_dump(mode="json"),
+        "availability": await export_availability(pool, who),
         "autopilot": {
             "settings": (await autopilot_settings(pool, who)).model_dump(mode="json"),
             "runs": await _autopilot_runs(pool, who),
         },
         "saved_searches": [s.model_dump(mode="json") for s in await list_searches(pool, who)],
+        "application_views": [v.model_dump(mode="json") for v in await list_views(pool, who)],
+        "watches": (await list_watches(pool, who)).model_dump(mode="json")["items"],
         "consents": consents,
         "captured_jobs": captured,
+        "contacts": await _contacts(pool, kek, who),
+        "calls": [c.model_dump(mode="json") for c in await every_call(pool, kek, who)],
+        "referrals": [r.model_dump(mode="json") for r in await every_referral(pool, kek, who)],
+        "fill": {"question_map": await fill_map_rows(pool, who)},
+        "journal": await _journal(pool, kek, who),
+        "plan": await stored_plan(pool, who),
         "passed_jobs": passed,
         "tailoring": await export_tailoring(pool, kek, who),
         "money": await export_money(pool, kek, who),
@@ -223,6 +257,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "case_studies": await export_case_studies(pool, kek, who),
         "project_briefs": await export_briefs(pool, who),
         "hiring_signals": await export_signals(pool, who),
+        "support_tickets": await export_tickets(pool, who),
         "search_excludes": await export_excludes(pool, who),
         "events": await export_events(pool, who),
         "mail": await export_mail(pool, kek, who),
@@ -235,17 +270,42 @@ async def _applications(
     pool: AsyncConnectionPool, kek: Kek, who: Principal
 ) -> list[dict[str, Any]]:
     found: list[dict[str, Any]] = []
+    # The list leaves archived ones out by default; they are the person's data too.
+    for filters in (ListFilters(), ListFilters(archived=True)):
+        cursor = None
+        while True:
+            page = await list_applications(pool, who, filters, cursor, MAX_LIMIT)
+            for application in page.items:
+                rounds = await rounds_of_application(pool, kek, who, application.id)
+                events = await timeline(pool, kek, who, application.id)
+                found.append(
+                    application.model_dump(mode="json")
+                    | {"interview_rounds": rounds.model_dump(mode="json")["items"]}
+                    | {"timeline": events.model_dump(mode="json")["items"]}
+                )
+            if page.next_cursor is None:
+                break
+            cursor = page.next_cursor
+    return found
+
+
+async def _contacts(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> list[dict[str, Any]]:
+    found: list[dict[str, Any]] = []
     cursor = None
     while True:
-        page = await list_applications(pool, who, (), cursor, MAX_LIMIT)
-        for application in page.items:
-            rounds = await rounds_of_application(pool, kek, who, application.id)
-            events = await timeline(pool, kek, who, application.id)
-            found.append(
-                application.model_dump(mode="json")
-                | {"interview_rounds": rounds.model_dump(mode="json")["items"]}
-                | {"timeline": events.model_dump(mode="json")["items"]}
-            )
+        page = await list_people(pool, kek, who, cursor, MAX_LIMIT)
+        found += [person.model_dump(mode="json") for person in page.items]
+        if page.next_cursor is None:
+            return found
+        cursor = page.next_cursor
+
+
+async def _journal(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> list[dict[str, Any]]:
+    found: list[dict[str, Any]] = []
+    cursor = None
+    while True:
+        page = await list_entries(pool, kek, who, cursor, MAX_LIMIT)
+        found += [entry.model_dump(mode="json") for entry in page.items]
         if page.next_cursor is None:
             return found
         cursor = page.next_cursor
@@ -315,8 +375,8 @@ async def erase_account(
     async with scoped_tx(pool, user_id=user_id, workspace_id=None) as conn:
         if not await repo.lock_due_deletion(conn, deletion_id):
             return False
-        # Today the key row also goes with the person; the shred is what still works once keys
-        # live in their own key store, out of reach of the cascade (book data.md §6).
+        # The key row also goes with the person (cascade); the shred is written down in
+        # key_shreds, so a restore from backups shreds the key again (CO-PRIV-04).
         await crypto.shred(conn, user_id)
         if not await repo.erase(conn, deletion_id):
             raise RuntimeError("account_erase refused a request that was due")

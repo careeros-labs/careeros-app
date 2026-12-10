@@ -34,6 +34,7 @@ test("Ravi passes on a job, undoes it, passes again and brings it back from Pass
   await expect(page.getByText("About 3 jobs")).toBeVisible({ timeout: 15_000 });
 
   // The mock keeps passes in page memory, so the rest moves by links, never a reload.
+  await page.getByText("More ▾").click();
   await page.getByRole("link", { name: "Passed jobs" }).click();
   await expect(page).toHaveURL("/jobs/passed");
   const passed = page.getByRole("list", { name: "Passed jobs" });

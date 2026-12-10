@@ -1,0 +1,115 @@
+{
+ "pairs": 60,
+ "agreed": 43,
+ "agreement": 0.717,
+ "traps": 14,
+ "traps_above_low": [
+  "ravi-07"
+ ],
+ "band_order_holds": true,
+ "labels": {
+  "excellent": {
+   "pairs": 12,
+   "agreed": 9,
+   "called": 12,
+   "near": 1,
+   "mean_score": 93.2
+  },
+  "good": {
+   "pairs": 14,
+   "agreed": 8,
+   "called": 14,
+   "near": 6,
+   "mean_score": 86.3
+  },
+  "fair": {
+   "pairs": 13,
+   "agreed": 7,
+   "called": 14,
+   "near": 6,
+   "mean_score": 79.0
+  },
+  "low": {
+   "pairs": 21,
+   "agreed": 19,
+   "called": 20,
+   "near": 1,
+   "mean_score": 47.4
+  }
+ },
+ "misses": [
+  "lina-03: want good, got fair (83)",
+  "lina-05: want fair, got good (90)",
+  "arjun-02: want excellent, got fair (81)",
+  "arjun-04: want good, got fair (81)",
+  "arjun-10: want fair, got good (85)",
+  "priya-05: want fair, got good (88)",
+  "sam-04: want good, got excellent (96)",
+  "sam-05: want fair, got good (85)",
+  "sam-08: want low, got fair (69)",
+  "sam-09: want good, got fair (71)",
+  "meera-02: want excellent, got good (90)",
+  "ravi-02: want good, got excellent (96)",
+  "ravi-04: want fair, got good (92)",
+  "ravi-05: want fair, got low (58)",
+  "ravi-07: want low, got excellent (100)",
+  "ravi-08: want good, got fair (75)",
+  "ravi-10: want excellent, got fair (71)"
+ ],
+ "held_out": {
+  "pairs": 60,
+  "agreed": 44,
+  "agreement": 0.733,
+  "traps": 12,
+  "traps_above_low": [],
+  "band_order_holds": true,
+  "labels": {
+   "excellent": {
+    "pairs": 12,
+    "agreed": 4,
+    "called": 5,
+    "near": 7,
+    "mean_score": 92.3
+   },
+   "good": {
+    "pairs": 17,
+    "agreed": 13,
+    "called": 22,
+    "near": 4,
+    "mean_score": 87.1
+   },
+   "fair": {
+    "pairs": 11,
+    "agreed": 9,
+    "called": 15,
+    "near": 2,
+    "mean_score": 75.1
+   },
+   "low": {
+    "pairs": 20,
+    "agreed": 18,
+    "called": 18,
+    "near": 2,
+    "mean_score": 44.5
+   }
+  },
+  "misses": [
+   "nadia-01: want excellent, got good (94)",
+   "nadia-02: want good, got fair (83)",
+   "nadia-04: want good, got fair (81)",
+   "nadia-10: want excellent, got good (90)",
+   "omar-01: want excellent, got good (92)",
+   "omar-06: want fair, got good (88)",
+   "grace-01: want excellent, got good (92)",
+   "grace-02: want excellent, got good (85)",
+   "grace-06: want low, got fair (73)",
+   "kiran-02: want excellent, got fair (81)",
+   "kiran-04: want good, got fair (81)",
+   "tara-02: want excellent, got good (90)",
+   "tara-09: want good, got excellent (96)",
+   "tara-10: want low, got fair (77)",
+   "leo-01: want excellent, got good (92)",
+   "leo-08: want fair, got good (88)"
+  ]
+ }
+}

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
@@ -50,6 +50,18 @@ class RateFloor(BaseModel):
     period: PayPeriod
 
 
+MAX_SKILLS = 100
+
+
+class SkillIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    skill: Short
+
+
+class SkillsOut(BaseModel):
+    skills: list[str]
+
+
 class Preferences(BaseModel):
     model_config = ConfigDict(extra="forbid")
     titles: Annotated[list[Short], Field(max_length=20)] = []
@@ -58,12 +70,15 @@ class Preferences(BaseModel):
     employment_types: Annotated[list[EmploymentType], Field(max_length=6)] = []
     tax_terms: Annotated[list[TaxTerm], Field(max_length=6)] = []
     rate_floors: Annotated[list[RateFloor], Field(max_length=4)] = []
-    skills: Annotated[list[Short], Field(max_length=100)] = []
+    skills: Annotated[list[Short], Field(max_length=MAX_SKILLS)] = []
     # The person's own US work status (their word, never guessed); None = not set.
     # Immigration status is sensitive: stored only with the person's explicit OK, sent in the same
     # request, and never sent to an AI step.
     work_status: WorkStatus | None = None
     work_status_consent: bool = False
+    # H-1B grace period inputs (sealed like the work status); used by the clock in /me/status.
+    h1b_last_work_day: date | None = None
+    h1b_i94_end: date | None = None
     # Level range on the ladder (internship .. principal); either end may stay open.
     level_floor: LadderLevel | None = None
     level_ceiling: LadderLevel | None = None
@@ -104,6 +119,23 @@ class ResumeWarning(BaseModel):
     kind: Literal["hidden_text", "dates_differ"]
     resume_id: UUID | None  # the upload it is about; null when it compares two files
     message: str
+
+
+type DateCheckKind = Literal["end_before_start", "future", "no_month", "overlap", "gap"]
+
+
+class ResumeDateCheck(BaseModel):
+    """A job date on the newest resume worth a second look (CO-PARSE-04). Read by code from the
+    dates as written; nothing is changed. Overlaps and gaps are often right, so they are notes."""
+
+    kind: DateCheckKind
+    lines: list[int]  # the resume lines of the job or jobs it is about, 1 = the first line
+    message: str
+
+
+class ResumeDateChecksOut(BaseModel):
+    items: list[ResumeDateCheck] = Field(description="At most 20, in resume order then pairs")
+    more: int = Field(description="Notes left out after the first 20")
 
 
 class ResumeLine(BaseModel):
@@ -167,6 +199,41 @@ class ResumeEngagementOut(BaseModel):
 class ResumeEngagementsOut(BaseModel):
     # Entries that name a contractor field, and entries the person confirmed, by line.
     items: list[ResumeEngagementOut]
+
+
+class BackgroundCheckValue(BaseModel):
+    value: str  # exactly as the resume writes it, or as the person confirmed it
+    line: int  # the resume line it is copied from; for a confirmed value, the entry's first line
+    source: Literal["resume", "confirmed"]
+
+
+class BackgroundCheckPeriod(BaseModel):
+    """One job on the newest resume, as a background-check form asks for it. null = not recorded;
+    who paid the person is never guessed from the client or the vendor."""
+
+    line: int  # the line that starts the entry
+    role: BackgroundCheckValue  # the job's lines without the dates, as written
+    dates: BackgroundCheckValue | None
+    employer_of_record: BackgroundCheckValue | None  # who paid the person; their HR verifies
+    pay_type: BackgroundCheckValue | None  # w2, c2c or 1099
+    client: BackgroundCheckValue | None
+    vendor: BackgroundCheckValue | None
+    # Kinds of the date notes (listResumeDateChecks) on this entry; the notes themselves live there.
+    date_checks: list[DateCheckKind]
+
+
+class BackgroundCheckWarning(BaseModel):
+    kind: Literal["names_only_client"]  # the line names the client, but another company paid
+    line: int
+    message: str
+
+
+class BackgroundCheckSheetOut(BaseModel):
+    resume_id: UUID | None  # null: no resume yet, so the sheet is empty
+    periods: list[BackgroundCheckPeriod]
+    warnings: list[BackgroundCheckWarning]
+    # True when the resume is longer than the lines read; older jobs below them are not listed.
+    more_lines: bool = False
 
 
 Phone = Annotated[

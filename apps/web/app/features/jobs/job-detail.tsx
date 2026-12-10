@@ -1,44 +1,48 @@
 import { ApiError, type JobDetail as Job, useGetJob } from "@careeros/api-client";
-import { type RefObject, useState } from "react";
+import { Fragment, type RefObject, useState } from "react";
 import { Link } from "react-router";
 
 import { ComparePay, payToCompare } from "../../lib/compare-pay";
+import { Term } from "../../components/term";
+import type { GlossaryWord } from "../../lib/glossary";
 import { SafeLink, safeHref } from "../../lib/safe-link";
-import { EMPLOYMENT_LABELS, TAX_TERM_LABELS } from "../../lib/job-labels";
+import { EMPLOYMENT_LABELS, TAX_TERM_LABELS, type TaxTerm } from "../../lib/job-labels";
 import { NoAccess, isForbidden } from "../../lib/no-access";
-import { formatPay, seenText } from "./format";
+import { earliestCopy, formatPay, seenText, shownFit } from "./format";
 import {
   CompanyKindProof,
   CompanyLine,
   FactItem,
+  EligibilityRule,
   PreferencesHint,
   StatusPills,
   WhyThisJob,
   placeLine,
 } from "./job-facts";
+import { ApplyAtSource } from "./apply-at-source";
 import { JobRubric } from "./job-rubric";
 import { WarningList } from "./job-warnings";
+import { SkillCoverage } from "./skill-coverage";
+import { KnowYourRights } from "./know-your-rights";
+import { LikelyFirstCopy } from "./likely-first-copy";
 import { HowWeEstimate, RateEstimate } from "./rate-estimate";
 import { PassButton } from "./pass-button";
 import { SameOpening } from "./same-opening";
 import { SaveButton } from "./save-button";
 import { Skeleton } from "./skeleton";
 import { TailorSection } from "./tailor-section";
+import { Glance, Honesty, StillUnknown } from "./job-glance";
+import { SponsorHistory } from "./sponsor-history";
 import { WorkAuthorization } from "./work-authorization";
 
-// Shown with the posting's own words in "Before you apply", so not repeated in the facts line.
-const WARNING_PARTS = new Set(["always_open", "scam_signs", "check_signs"]);
-
-/** Plain dated facts, good and bad (CO-ING-08); the quality number is for ranking, never shown. */
-function JobFacts({ job }: { job: Job }) {
-  const facts = job.quality?.parts.filter((p) => !WARNING_PARTS.has(p.code));
-  if (!facts?.length) return null;
-  return (
-    <p aria-label="Job facts" className="text-small text-muted">
-      {facts.map((p) => p.reason).join(" · ")}
-    </p>
-  );
-}
+const TAX_TERM_WORDS: Record<TaxTerm, GlossaryWord> = {
+  c2c: "C2C",
+  w2: "W2",
+  "1099": "1099",
+  w2_only: "W2",
+  no_c2c: "C2C",
+  corp_to_corp_ok: "C2C",
+};
 
 function ContractFacts({ job }: { job: Job }) {
   const employment = job.employment_type.value;
@@ -57,16 +61,26 @@ function ContractFacts({ job }: { job: Job }) {
         />
         <FactItem
           label="Tax terms"
-          value={tax?.length ? tax.map((t) => TAX_TERM_LABELS[t]).join(", ") : null}
+          value={
+            tax?.length
+              ? tax.map((t, i) => (
+                  <Fragment key={t}>
+                    {i > 0 && ", "}
+                    <Term word={TAX_TERM_WORDS[t]}>{TAX_TERM_LABELS[t]}</Term>
+                  </Fragment>
+                ))
+              : null
+          }
           quote={job.tax_terms.quote}
         />
         <FactItem label="Pay" value={pay} quote={job.pay?.quote} />
         <FactItem
-          label="End client"
+          label={<Term word="end client">End client</Term>}
           value={job.end_client.value ? <bdi>{job.end_client.value}</bdi> : null}
           quote={job.end_client.quote}
         />
       </dl>
+      {!pay && <KnowYourRights />}
       <div className="flex flex-col gap-1 pt-2">
         <RateEstimate job={job} />
         <HowWeEstimate />
@@ -115,6 +129,7 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
   }
 
   const apply = safeHref(job.apply_url);
+  const fit = shownFit(job);
   return (
     <article aria-labelledby="job-title" className="flex flex-col gap-4">
       <header className="flex flex-col gap-1">
@@ -137,6 +152,7 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
         <CompanyKindProof company={job.company} />
         <p className="flex flex-wrap items-center gap-2 text-small text-muted">
           {placeLine(job)} · {seenText(job, now)}
+          {earliestCopy(job) && <> · {earliestCopy(job)}</>}
           {/* copies counts every open posting of the same opening, this one included. */}
           {job.requisition && job.requisition.copies > 1 && (
             <> · Posted {job.requisition.copies} times</>
@@ -145,22 +161,44 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
         </p>
       </header>
       <div className="flex flex-wrap items-center gap-3">
-        {apply ? (
+        {job.closed ? (
+          <span className="font-medium">This job is closed.</span>
+        ) : apply ? (
           <SafeLink href={apply}>Apply on the employer's site</SafeLink>
         ) : (
           <span className="text-muted">No apply link we can open safely.</span>
         )}
-        <SaveButton job={job} />
-        <PassButton job={job} />
+        {job.my_application && job.my_application.stage !== "saved" ? (
+          <span>
+            You already have an application for this job.{" "}
+            <Link to="/applications" className="font-medium text-primary underline">
+              Open in Applications
+            </Link>
+          </span>
+        ) : (
+          <>
+            <SaveButton job={job} />
+            <PassButton job={job} />
+          </>
+        )}
       </div>
-      <TailorSection key={job.id} jobId={job.id} />
+      <Glance job={job} />
+      <Honesty job={job} now={now} />
+      <ApplyAtSource source={job.apply_at_source} />
+      {!job.closed && <TailorSection key={job.id} jobId={job.id} />}
       <WarningList flags={job.quality_flags} />
-      <JobFacts job={job} />
-      {job.fit ? <WhyThisJob fit={job.fit} /> : <PreferencesHint />}
+      {fit ? <WhyThisJob fit={fit} /> : <PreferencesHint job={job} />}
+      <EligibilityRule job={job} />
+      <SkillCoverage job={job} />
       <JobRubric key={job.id} jobId={job.id} />
       <ContractFacts job={job} />
       <SameOpening job={job} now={now} />
+      {(job.same_opening?.length || (job.from_mail?.vendors ?? 0) >= 2) && (
+        <LikelyFirstCopy jobId={job.id} />
+      )}
       <WorkAuthorization facts={job.work_authorization} />
+      <StillUnknown job={job} />
+      <SponsorHistory history={job.sponsor_history} />
       <section aria-labelledby="job-description">
         <h3 id="job-description" className="mb-2 font-semibold">
           Description

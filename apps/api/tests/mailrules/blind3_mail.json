@@ -1,0 +1,2613 @@
+[
+ {
+  "name": "b3-rej-01",
+  "want": "rejection",
+  "from": "Halvorsen Freight Recruiting <no-reply@us.greenhouse-mail.example>",
+  "subject": "Your application to Halvorsen Freight",
+  "text": "Hi Kiran,\n\nThank you for your interest in the Senior Data Engineer position at Halvorsen Freight. We received a large number of applications and, after careful review, we have decided not to move forward with your candidacy at this time.\n\nWe encourage you to apply for future openings that match your background.\n\nBest regards,\nHalvorsen Freight Talent Acquisition",
+  "date": "2026-11-13T08:55:00+00:00"
+ },
+ {
+  "name": "b3-rej-02",
+  "want": "rejection",
+  "from": "Mira Castellanos <mira.castellanos@tidewaterbio.example>",
+  "subject": "Re: Data Platform Engineer - next steps",
+  "text": "Hi Kiran,\n\nThanks again for spending time with Priya and Dev on Thursday. The team enjoyed the conversation, especially the part about your Airflow migration.\n\nI'm sorry to share that we've decided to go with another candidate whose experience lines up more closely with our streaming work. This was a close call.\n\nI'd be glad to stay in touch if something opens up on the batch side next year.\n\nWarmly,\nMira",
+  "date": "2026-11-29T12:19:00+00:00"
+ },
+ {
+  "name": "b3-rej-03",
+  "want": "rejection",
+  "from": "Northbeam Careers <careers-noreply@northbeam.example>",
+  "subject": "Update on your application - Backend Engineer (Java)",
+  "text": "Dear Kiran Desai,\n\nWe appreciate the time you took to apply for the Backend Engineer (Java) role (Req #NB-20419).\n\nAfter reviewing your qualifications, we will not be proceeding with your application. The position requires active Secret clearance, which we were unable to confirm from your profile.\n\nThank you again for considering Northbeam.\n\nThis is an automated message. Please do not reply.",
+  "auto": "auto-generated",
+  "date": "2026-11-27T07:26:00+00:00"
+ },
+ {
+  "name": "b3-rej-04",
+  "want": "rejection",
+  "from": "Deepak Varma <deepak@zenithitsol.example>",
+  "subject": "RE: Submission - Python Developer - End client: Ohio state agency",
+  "text": "Hi Kiran,\n\nClient feedback came back. They are going with internal candidate for this position, so your profile is not moving forward. Sorry for that.\n\nI will keep checking other reqs for you, will call if any match.\n\nThanks & Regards\nDeepak Varma\nSr. Technical Recruiter | Zenith IT Solutions Inc",
+  "date": "2026-11-08T11:27:00+00:00"
+ },
+ {
+  "name": "b3-rej-05",
+  "want": "rejection",
+  "from": "Lumen Health Talent Team <talent@lumenhealth.example>",
+  "subject": "Regarding your interview for Analytics Engineer",
+  "text": "Hello Kiran,\n\nThank you for completing the final round interviews for the Analytics Engineer role. We know how much effort goes into a full interview loop and we're grateful.\n\nUnfortunately, the hiring team has decided not to extend an offer. Your dbt depth was strong; the panel felt the role needed more stakeholder-facing experience with finance teams.\n\nWe wish you all the best in your search.\n\nLumen Health Talent Team",
+  "date": "2026-11-19T09:05:00+00:00"
+ },
+ {
+  "name": "b3-rej-06",
+  "want": "rejection",
+  "from": "Workday Notifications <brightwater@myworkday.example>",
+  "subject": "Brightwater Analytics: Application Status",
+  "text": "",
+  "html": "<html><body><p>Dear Kiran,</p><p>Thank you for applying to <b>Cloud Data Engineer (R-10388)</b> at Brightwater Analytics.</p><p>We have reviewed your application and have decided to pursue other candidates whose qualifications more closely meet the needs of this position.</p><p>We appreciate your interest and encourage you to visit our careers site for future opportunities.</p><p>Sincerely,<br>Brightwater Analytics Recruiting</p></body></html>",
+  "auto": "auto-generated",
+  "date": "2026-11-30T00:38:00+00:00"
+ },
+ {
+  "name": "b3-rej-07",
+  "want": "rejection",
+  "from": "Hiring Team at Quillstack <jobs-noreply@lever.example>",
+  "subject": "Quillstack // Senior Software Engineer",
+  "text": "Hi Kiran,\n\nThank you for taking the time to apply to Quillstack. We've had a chance to look at your background and unfortunately we won't be moving ahead with your application for the Senior Software Engineer role.\n\nWe're a small team and have to make tough calls. Wishing you luck!\n\n- The Quillstack team",
+  "date": "2026-11-24T02:47:00+00:00"
+ },
+ {
+  "name": "b3-rej-08",
+  "want": "rejection",
+  "from": "Sunita Rao <sunita.r@primeedgetech.example>",
+  "subject": "Re: Java Full stack -- Dallas TX (Hybrid) -- C2C",
+  "text": "Kiran,\n\nBad news, the end client (auto parts supplier) rejected the profile after the tech round. Feedback was the React part was weak, they want more hands-on with Redux and hooks.\n\nThanks for your time. Let's try for the next one.\n\nSunita",
+  "date": "2026-12-01T00:27:00+00:00"
+ },
+ {
+  "name": "b3-rej-09",
+  "want": "rejection",
+  "from": "Ferngrove Recruiting <no-reply@ashbyhq.example>",
+  "subject": "Thanks from Ferngrove",
+  "text": "Hi Kiran,\n\nThanks so much for your interest in the Staff Data Engineer role at Ferngrove. After reviewing your application, we've decided to move forward with candidates whose experience more closely matches what we're looking for right now.\n\nWe really appreciate you considering Ferngrove and hope you'll keep us in mind in the future.\n\nBest,\nFerngrove Recruiting",
+  "date": "2026-11-28T23:26:00+00:00"
+ },
+ {
+  "name": "b3-rej-10",
+  "want": "rejection",
+  "from": "Tomasz Wierzbicki <tomasz@lattice-labs.example>",
+  "subject": "quick note",
+  "text": "Hey Kiran - wanted to tell you personally rather than send a form email. We decided to hire someone with more Rust background for the ingest work. Your system design round was great honestly. Not a fit for this one though. Good luck out there.\n\nTomasz\nSent from my iPhone",
+  "date": "2026-11-05T12:34:00+00:00"
+ },
+ {
+  "name": "b3-rej-11",
+  "want": "rejection",
+  "from": "iCIMS Notification <noreply@icims.example>",
+  "subject": "Your Application with Calloway Insurance Group",
+  "text": "Dear Kiran,\n\nThank you for your interest in employment with Calloway Insurance Group and for applying to the position of ETL Developer (Job ID 2026-14478).\n\nWe have carefully reviewed your qualifications. While your background is impressive, we have selected other applicants for further consideration whose skills and experience more closely match the requirements of this position.\n\nWe will retain your information in our database and may contact you should a suitable opening arise.\n\nCalloway Insurance Group Human Resources",
+  "auto": "auto-generated",
+  "date": "2026-11-30T02:28:00+00:00"
+ },
+ {
+  "name": "b3-rej-12",
+  "want": "rejection",
+  "from": "Rahul Kumar <rahul.kumar@nexgenstaffing.example>",
+  "subject": "Fw: Feedback - Data Engineer - Corvane Health",
+  "text": "Hi Kiran,\n\nPlease see below feedback from client. They are not proceeding.\n\n---------- Forwarded message ---------\nFrom: Jen Holt <jholt@mspvendor-portal.example>\nDate: Mon, Nov 16, 2026 at 3:12 PM\nSubject: Feedback - Data Engineer - Corvane Health\n\nHi Rahul, Hiring manager reviewed the candidate (Kiran D.). Candidate not selected, manager looking for stronger Snowflake + Matillion. Please submit more profiles if you have.\nThanks, Jen\n\nRegards\nRahul",
+  "date": "2026-11-03T03:22:00+00:00"
+ },
+ {
+  "name": "b3-rej-13",
+  "want": "rejection",
+  "from": "Bellweather Recruiting <recruiting@bellweather.example>",
+  "subject": "Your application for Platform Engineer",
+  "text": "Hi Kiran,\n\nThank you for applying for the Platform Engineer role. We wanted to let you know that this position has now been filled.\n\nWe appreciate the time you invested and we wish you success in your job search.\n\nKind regards,\nThe Bellweather People Team",
+  "date": "2026-11-23T21:31:00+00:00"
+ },
+ {
+  "name": "b3-rej-14",
+  "want": "rejection",
+  "from": "Olena Hrytsenko <olena@cobaltwave.example>",
+  "subject": "Re: Senior Python Engineer",
+  "text": "Dear Kiran,\n\nthank you for the interview last week with our CTO. Unfortunately we decided to not continue with your candidacy. The main reason is the time zone, the team is mostly in Kyiv and Warsaw and we need more overlap than we thought before.\n\nI am sorry for this news and I wish you good luck.\n\nBest regards,\nOlena Hrytsenko\nHR Manager, Cobaltwave",
+  "date": "2026-11-14T08:17:00+00:00"
+ },
+ {
+  "name": "b3-rej-15",
+  "want": "rejection",
+  "from": "SmartRecruiters <noreply@smartrecruiters.example>",
+  "subject": "Update regarding your application at Kestrel Retail",
+  "text": "Hi Kiran,\n\nThank you for your application for Data Analyst III at Kestrel Retail.\n\nWe regret to inform you that we will not be taking your application further. We received applications from many highly qualified candidates and the decision was a difficult one.\n\nBest wishes,\nKestrel Retail Recruitment",
+  "auto": "auto-generated",
+  "date": "2026-11-27T14:36:00+00:00"
+ },
+ {
+  "name": "b3-rej-16",
+  "want": "rejection",
+  "from": "Anand P <anand@sriveda-consulting.example>",
+  "subject": "Re: RTR - Sr. Data Engineer - Remote",
+  "text": "Hi Kiran\n\nPosition is closed by client, they filled with other vendor candidate. Sorry, not going further.\n\nthanks\nAnand",
+  "date": "2026-11-13T04:57:00+00:00"
+ },
+ {
+  "name": "b3-rej-17",
+  "want": "rejection",
+  "from": "Paloma Reyes <preyes@harborpoint.example>",
+  "subject": "Following up after your interview",
+  "text": "Hi Kiran,\n\nI hope you had a good weekend. I wanted to follow up after your interviews with our data team.\n\nAfter a lot of discussion, the team has decided to move forward with another candidate for the Senior Analytics Engineer position. I know this isn't the news you were hoping for. You were one of our two finalists.\n\nIf you'd like feedback, I'm happy to set up 15 minutes.\n\nBest,\nPaloma Reyes\nTalent Partner, Harborpoint",
+  "date": "2026-11-11T06:26:00+00:00"
+ },
+ {
+  "name": "b3-rej-18",
+  "want": "rejection",
+  "from": "Greenhouse <no-reply@us.greenhouse-mail.example>",
+  "subject": "Thank you for your interest in Orchard Robotics",
+  "text": "Hello Kiran,\n\nThank you for applying for the Software Engineer, Data Infrastructure position at Orchard Robotics.\n\nOur team has carefully considered your application and, unfortunately, we have decided to pursue other candidates at this time. We get a lot of applications and can't always share specific feedback.\n\nWe'll keep your details on file, and you're welcome to apply again for other roles that match your skills.\n\nBest of luck,\nOrchard Robotics Recruiting",
+  "date": "2026-12-05T04:19:00+00:00"
+ },
+ {
+  "name": "b3-rej-19",
+  "want": "rejection",
+  "from": "Jacqueline Okafor <jokafor@meridianpay.example>",
+  "subject": "Meridian Pay - Senior Data Engineer",
+  "text": "Hi Kiran,\n\nThank you for completing the technical screen. Unfortunately, the team won't be moving you forward to the onsite. The interviewer felt the SQL window function question took longer than expected for this level.\n\nI appreciate your time and hope our paths cross again.\n\nJacqueline",
+  "date": "2026-11-23T22:39:00+00:00"
+ },
+ {
+  "name": "b3-rej-20",
+  "want": "rejection",
+  "from": "Vikram Singh <vikram@techwaveinfo.example>",
+  "subject": "Re: Azure Data Engineer | W2 only | Charlotte NC",
+  "text": "Kiran ji,\n\nSorry, the manager selected another consultant who is local to Charlotte. Remote not accepted finally. We will not process further for this req.\n\nRegards,\nVikram",
+  "date": "2026-11-27T03:53:00+00:00"
+ },
+ {
+  "name": "b3-rej-21",
+  "want": "rejection",
+  "from": "Pinecrest Credit Union HR <hr@pinecrestcu.example>",
+  "subject": "Application Status - Database Developer",
+  "text": "Dear Applicant,\n\nThank you for applying for the Database Developer position with Pinecrest Credit Union. Please be advised the position has been filled and we are no longer accepting applications. We appreciate your interest in our organization.\n\nSincerely,\nHuman Resources",
+  "auto": "auto-generated",
+  "date": "2026-11-27T13:20:00+00:00"
+ },
+ {
+  "name": "b3-rej-22",
+  "want": "rejection",
+  "from": "Hannah Liebermann <hannah@sproutly.example>",
+  "subject": "Sproutly - your interview",
+  "text": "Hi Kiran!\n\nThanks for chatting with us about the data role. I'll be honest: we decided to pause this hire. Our funding round moved and we're freezing new headcount until Q2. So we're closing the search, and your application won't move forward right now.\n\nReally sorry, I know you put time into the take-home. If we reopen I'll reach out first.\n\nHannah (co-founder)",
+  "date": "2026-11-24T05:18:00+00:00"
+ },
+ {
+  "name": "b3-rej-23",
+  "want": "rejection",
+  "from": "Lever <no-reply@hire.lever.example>",
+  "subject": "Your application to Gridline Energy",
+  "text": "Hi Kiran,\n\nThank you for your interest in Gridline Energy and for applying to the Senior Data Engineer, Grid Analytics position. We've reviewed your application, and while your background is impressive, we have decided to move forward with other candidates for this role.\n\nWe will retain your resume and reach out if a role opens up that may be a better match.\n\nThanks again,\nGridline Energy",
+  "date": "2026-11-20T14:46:00+00:00"
+ },
+ {
+  "name": "b3-rej-24",
+  "want": "rejection",
+  "from": "Chris Doyle <cdoyle@ascendrecruit.example>",
+  "subject": "Re: Contract Data Engineer role (6 months)",
+  "text": "Hi Kiran,\n\nGot word from the client. They liked you but the rate came in too high against the budget and they chose a candidate closer to $70/hr. They won't proceed with your submission.\n\nI'm sorry this one didn't work out. I'll keep you in mind for the next Snowflake contract we get.\n\nChris Doyle\nAscend Recruiting",
+  "date": "2026-12-01T15:01:00+00:00"
+ },
+ {
+  "name": "b3-rej-25",
+  "want": "rejection",
+  "from": "Oakhurst Systems Recruiting <recruiting@oakhurst.example>",
+  "subject": "Oakhurst Systems: Software Engineer II",
+  "text": "Dear Kiran,\n\nWe regret to inform you that you have not been selected for the Software Engineer II position. We thank you for your time and effort in the interview process.\n\nRegards,\nOakhurst Systems",
+  "date": "2026-11-09T09:30:00+00:00"
+ },
+ {
+  "name": "b3-rej-26",
+  "want": "rejection",
+  "from": "Neha Joshi <neha.joshi@infobridge-us.example>",
+  "subject": "Re: Sr. Big Data Developer - Phoenix AZ",
+  "text": "Hello Kiran,\nClient gave the feedback after interview with manager on friday. They are looking for more strong in Scala and Spark streaming, so they decline the profile. I am sorry about it.\nThanks and regards\nNeha Joshi\nInfoBridge US Inc.",
+  "date": "2026-11-13T02:19:00+00:00"
+ },
+ {
+  "name": "b3-rej-27",
+  "want": "rejection",
+  "from": "Workday <cedarline@myworkday.example>",
+  "subject": "An update on your application",
+  "text": "Hi Kiran,\n\nThank you for your interest in Cedarline Logistics and the Data Integration Specialist role.\n\nWe have decided to move forward with other candidates whose experience better aligns with the requirements of the position. This job requisition is now closed for you, and no further action is needed.\n\nYou can view the status of your applications at any time in our Candidate Home.\n\nBest regards,\nCedarline Logistics Talent Acquisition",
+  "auto": "auto-generated",
+  "date": "2026-12-01T10:26:00+00:00"
+ },
+ {
+  "name": "b3-rej-28",
+  "want": "rejection",
+  "from": "Femi Adeyemi <femi@arcturus.example>",
+  "subject": "Re: Thanks for the onsite",
+  "text": "Kiran,\n\nI wanted to close the loop. We extended an offer to another candidate and they've accepted, so we're closing the Data Engineering Manager search.\n\nThank you for being so generous with your time during the onsite. I'd be happy to be a reference point if you ever want feedback on the panel.\n\nFemi\nVP Engineering, Arcturus",
+  "date": "2026-11-09T10:36:00+00:00"
+ },
+ {
+  "name": "b3-rej-29",
+  "want": "rejection",
+  "from": "Talent Acquisition <ta@solsticemedia.example>",
+  "subject": "Solstice Media | Your Application",
+  "text": "Dear Kiran,\n\nThank you for your recent application. We have now reviewed all applications and unfortunately on this occasion your application has been unsuccessful.\n\nDue to the high volume of applications we are unable to provide individual feedback.\n\nKind regards,\nSolstice Media Talent Acquisition",
+  "date": "2026-11-26T08:27:00+00:00"
+ },
+ {
+  "name": "b3-rej-30",
+  "want": "rejection",
+  "from": "Sravani M <sravani@bluecoderz.example>",
+  "subject": "Profile status",
+  "text": "Hi,\nYour profile for the Informatica developer role (Client: Bluecrest Health) was rejected in client screening. They need IICS 3+ years.\nThanks\nSravani",
+  "date": "2026-11-20T06:54:00+00:00"
+ },
+ {
+  "name": "b3-rej-31",
+  "want": "rejection",
+  "from": "Ashby <no-reply@ashbyhq.example>",
+  "subject": "Your application to Verdant AI",
+  "text": "Hi Kiran,\n\nThanks for applying to the Founding Data Engineer role at Verdant AI. We read every application closely.\n\nWe've decided not to move forward at this time. We're looking for someone who has owned an ML feature store end to end, and we didn't see that in your background.\n\nThanks again, and best of luck in your search.\n\nThe Verdant AI team",
+  "date": "2026-12-06T06:38:00+00:00"
+ },
+ {
+  "name": "b3-rej-32",
+  "want": "rejection",
+  "from": "Laura Kim <laura.kim@crestviewhealth.example>",
+  "subject": "Interview follow-up",
+  "text": "Hi Kiran,\n\nThank you for meeting with the panel on Tuesday. After careful consideration, we've decided to move forward with other candidates for the BI Engineer position.\n\nWe appreciate your interest in Crestview Health.\n\nLaura Kim\nRecruiter",
+  "date": "2026-11-03T05:32:00+00:00"
+ },
+ {
+  "name": "b3-rej-33",
+  "want": "rejection",
+  "from": "Mohammed Al-Rashid <m.alrashid@unityconsult.example>",
+  "subject": "RE: Interview feedback - ETL Lead - Client: Telmara Wireless",
+  "text": "Hi Kiran,\n\nUnfortunately the client decided not to move ahead after the second round. The panel said answers on data modeling were not detailed enough for a lead role.\n\nPlease don't be disappointed, we have more positions coming. I will share once I have something.\n\nBest,\nMohammed",
+  "date": "2026-12-03T02:21:00+00:00"
+ },
+ {
+  "name": "b3-rej-34",
+  "want": "rejection",
+  "from": "Tessellate Careers <careers@tessellate.example>",
+  "subject": "We've filled the Machine Learning Engineer role",
+  "text": "Hi Kiran,\n\nWe wanted to let you know that we have filled the Machine Learning Engineer role you applied for. Thank you for your interest and for the time you spent on your application.\n\nWe'll keep your profile and may reach out about similar roles in the future.\n\nTessellate Recruiting",
+  "date": "2026-12-07T21:56:00+00:00"
+ },
+ {
+  "name": "b3-rej-35",
+  "want": "rejection",
+  "from": "Gavin Marsh <gavin@marshtalent.example>",
+  "subject": "Re: Data Engineer at a fintech (my client)",
+  "text": "Hey Kiran, I spoke with the hiring manager this morning. They've decided to keep looking for someone with a stronger Kafka background so they won't take your application forward. Sorry mate, I thought this one was a good match. Let's speak next week about the other one.\n\nGavin",
+  "date": "2026-11-05T10:56:00+00:00"
+ },
+ {
+  "name": "b3-rej-36",
+  "want": "rejection",
+  "from": "Rivermark Bank Recruiting <noreply@icims.example>",
+  "subject": "Rivermark Bank - Position Update",
+  "text": "Dear Kiran Desai,\n\nThank you for your interest in the Senior Data Warehouse Engineer opening at Rivermark Bank.\n\nPlease be advised that the position you applied for has been cancelled. As a result, we will not be moving forward with any candidates for this requisition at this time. We encourage you to review our other openings.\n\nRivermark Bank Talent Acquisition",
+  "auto": "auto-generated",
+  "date": "2026-11-09T19:06:00+00:00"
+ },
+ {
+  "name": "b3-rej-37",
+  "want": "rejection",
+  "from": "Dana Whitfield <dana@kindlingpartners.example>",
+  "subject": "Kindling Partners interview",
+  "text": "Hi Kiran,\n\nI'm writing to let you know that we will not be moving forward with your candidacy for the Data Engineer opening. We really appreciated your thoughtful questions in the final round.\n\nPlease feel free to apply for future roles with us.\n\nAll the best,\nDana Whitfield\nHead of People",
+  "date": "2026-12-07T01:11:00+00:00"
+ },
+ {
+  "name": "b3-rej-38",
+  "want": "rejection",
+  "from": "Prakash Reddy <prakash@cloudnine-it.example>",
+  "subject": "Re: Snowflake Developer - Atlanta, GA - 12+ months",
+  "text": "Hi Kiran,\n\nEnd client put the position on hold indefinitely due to budget, so they are not taking any candidates now. Your submission is closed from our end. Sorry about this.\n\nRegards,\nPrakash Reddy",
+  "date": "2026-11-29T10:38:00+00:00"
+ },
+ {
+  "name": "b3-rej-39",
+  "want": "rejection",
+  "from": "Hiring Team <hiring@frostline.example>",
+  "subject": "Re: Application - Data Engineer (Remote)",
+  "text": "Hi Kiran,\n\nThank you for your patience. We've completed our review and unfortunately we will not be inviting you to the next stage of the process.\n\nKind regards,\nFrostline Hiring Team",
+  "date": "2026-11-04T11:44:00+00:00"
+ },
+ {
+  "name": "b3-rej-40",
+  "want": "rejection",
+  "from": "Juniper Grove HR <people@junipergrove.example>",
+  "subject": "Fw: Your application",
+  "text": "Kiran - forwarding this since it went to our old alias by mistake, apologies for the delay.\n\n-----Original Message-----\nFrom: Recruiting Ops\nSent: Tuesday, November 10, 2026 9:02 AM\nSubject: Your application\n\nDear Kiran, thank you for applying to Junior Grove's Data Analyst role. After review we will not be moving forward with your application. We wish you the best.\n\nRegards,\nMarta\nPeople Team, Juniper Grove",
+  "date": "2026-11-16T06:03:00+00:00"
+ },
+ {
+  "name": "b3-rej-41",
+  "want": "rejection",
+  "from": "Siddharth Nair <siddharth@altaira.example>",
+  "subject": "Altaira - after your onsite",
+  "text": "Hi Kiran,\n\nI'm sorry to say we've decided not to make an offer. The team thought your fundamentals were solid but wanted more experience running on-call for production data pipelines.\n\nI'd like to keep the door open. Would you be ok if I contacted you in six months?\n\nSiddharth\nEngineering Manager, Altaira",
+  "date": "2026-12-08T01:03:00+00:00"
+ },
+ {
+  "name": "b3-rej-42",
+  "want": "rejection",
+  "from": "Greenhouse <no-reply@us.greenhouse-mail.example>",
+  "subject": "Important information about your application to Parallax Games",
+  "text": "Hi Kiran,\n\nThank you for applying to Parallax Games. Unfortunately, the Data Engineer, Player Insights role you applied for is no longer available. We have closed the position and will not be moving forward with applicants at this time.\n\nWe hope you'll check our careers page for other opportunities.\n\nParallax Games Talent",
+  "date": "2026-11-03T22:52:00+00:00"
+ },
+ {
+  "name": "b3-rej-43",
+  "want": "rejection",
+  "from": "Mei Chen <mei.chen@silverpine.example>",
+  "subject": "Thank you",
+  "text": "Hi Kiran,\n\nThanks for interviewing with Silverpine. Unfortunately we won't be moving forward. We decided to hire for a more senior level than first planned.\n\nBest,\nMei",
+  "date": "2026-11-14T19:17:00+00:00"
+ },
+ {
+  "name": "b3-rej-44",
+  "want": "rejection",
+  "from": "Karthik S <karthik@hyrestaffing.example>",
+  "subject": "Rejected",
+  "text": "Kiran, client rejected after the L1 interview yesterday. They said communication good but Terraform experience not enough. Ok, we move on, I have 2 more reqs, will send today.\n\nKarthik\nSent from Outlook for Android",
+  "date": "2026-11-24T01:22:00+00:00"
+ },
+ {
+  "name": "b3-rej-45",
+  "want": "rejection",
+  "from": "Ridgeway Consulting Careers <careers@ridgewayconsult.example>",
+  "subject": "Your Ridgeway Consulting application",
+  "text": "Dear Kiran,\n\nThank you for your interest in Ridgeway Consulting. We have reviewed your application for the Senior Consultant, Data & Analytics role.\n\nUnfortunately, we are unable to offer you a position at this time. Competition was strong and we had to make difficult choices.\n\nWe wish you every success in your career.\n\nRidgeway Consulting Recruitment\nTo manage your email preferences or unsubscribe from Ridgeway Consulting career updates, click here.",
+  "list": "<careers.ridgewayconsult.example>",
+  "date": "2026-11-29T14:37:00+00:00"
+ },
+ {
+  "name": "b3-rej-46",
+  "want": "rejection",
+  "from": "Elena Fischer <efischer@novanta-labs.example>",
+  "subject": "RE: Senior Data Engineer interview",
+  "text": "Hello Kiran,\n\nthank you very much for the conversations with our team. After evaluating all candidates we have chosen a person whose profile fits better to our current needs. We regret to not have better news for you.\n\nKind regards\nElena Fischer\nTalent Acquisition, Novanta Labs GmbH",
+  "date": "2026-12-05T06:08:00+00:00"
+ },
+ {
+  "name": "b3-rej-47",
+  "want": "rejection",
+  "from": "Lever <no-reply@hire.lever.example>",
+  "subject": "Thanks for your interest in Mosaic Payments",
+  "text": "Hi Kiran,\n\nThanks for your interest in the Analytics Engineer opportunity with Mosaic Payments. After reviewing your background, we've decided to pursue candidates who more closely align with the role at this time.\n\nWe wish you all the best.\n\nMosaic Payments Talent Team",
+  "date": "2026-11-20T04:22:00+00:00"
+ },
+ {
+  "name": "b3-rej-48",
+  "want": "rejection",
+  "from": "Brian O'Neal <brian@talentforge.example>",
+  "subject": "re: GCP data engineer w2",
+  "text": "hey kiran - the client passed. they want someone who can be onsite 3 days in Irving and since you said remote only they went with another person. sorry!\n\nbrian",
+  "date": "2026-12-05T01:01:00+00:00"
+ },
+ {
+  "name": "b3-rej-49",
+  "want": "rejection",
+  "from": "Stonebridge University HR <hr-jobs@stonebridge.example>",
+  "subject": "Position: Data Systems Analyst (Posting #4417)",
+  "text": "Dear Kiran Desai,\n\nThank you for your interest in the Data Systems Analyst position at Stonebridge University. The search committee has completed its review and has selected other candidates for interview.\n\nWe appreciate your interest in employment at Stonebridge and encourage you to apply for future openings.\n\nOffice of Human Resources",
+  "auto": "auto-generated",
+  "date": "2026-12-08T09:49:00+00:00"
+ },
+ {
+  "name": "b3-rej-50",
+  "want": "rejection",
+  "from": "Yuki Tanaka <ytanaka@kumorisoft.example>",
+  "subject": "Re: Interview result",
+  "text": "Dear Mr. Kiran,\n\nThank you for joining interview with our engineering team. We discussed carefully, and we are sorry but we cannot proceed to the next step with you this time.\n\nWe thank you very much for your interest in Kumorisoft.\n\nBest regards,\nYuki Tanaka",
+  "date": "2026-11-21T23:19:00+00:00"
+ },
+ {
+  "name": "b3-rej-51",
+  "want": "rejection",
+  "from": "Recruiting at Polestar Fintech <no-reply@us.greenhouse-mail.example>",
+  "subject": "Polestar Fintech - application update",
+  "text": "Hi Kiran,\n\nThanks for completing our online coding assessment for the Backend Engineer role. We've reviewed your results and won't be moving forward with your candidacy at this time.\n\nWe appreciate your effort and encourage you to apply again in the future.\n\nPolestar Fintech Recruiting",
+  "date": "2026-11-20T12:24:00+00:00"
+ },
+ {
+  "name": "b3-rej-52",
+  "want": "rejection",
+  "from": "Ritu Agarwal <ritu@stellarinfotech.example>",
+  "subject": "Re: Submitted - Data Engineer - Granite Point (via Prime vendor)",
+  "text": "Hi Kiran,\n\nPrime vendor told us that the client already has another candidate in final round, so they closed the req for new submissions and your profile was not reviewed. Sorry, this one is not going to move.\n\nThanks,\nRitu",
+  "date": "2026-12-05T16:18:00+00:00"
+ },
+ {
+  "name": "b3-rej-53",
+  "want": "rejection",
+  "from": "Marcus Bell <marcus@clearharbor.example>",
+  "subject": "Re: Clear Harbor - Senior Analytics Engineer",
+  "text": "Kiran,\n\nThank you for the time over the last few weeks. I'm afraid we're not going to be moving forward. To be transparent: you did well in the technical rounds, but in the end we hired an internal transfer.\n\nI'm sorry the outcome wasn't different.\n\nMarcus",
+  "date": "2026-12-08T23:48:00+00:00"
+ },
+ {
+  "name": "b3-rej-54",
+  "want": "rejection",
+  "from": "Talent Team <careers@apexmutual.example>",
+  "subject": "Thank you for applying to Apex Mutual",
+  "text": "Dear Kiran,\n\nThank you for applying to the Data Governance Analyst position at Apex Mutual. At this time we have decided to move forward with other applicants. We will keep your resume on file for 12 months.\n\nSincerely,\nApex Mutual Talent Team",
+  "date": "2026-11-28T19:08:00+00:00"
+ },
+ {
+  "name": "b3-rej-55",
+  "want": "rejection",
+  "from": "Ivan Petrov <ivan@datanest.example>",
+  "subject": "Re: Re: test task",
+  "text": "Hi Kiran,\n\nwe checked your test task. The solution works but the code structure is not what we expect for senior level (no tests, everything in one file). So we will not go further with you, sorry.\n\nThanks for your time.\nIvan",
+  "date": "2026-11-22T18:38:00+00:00"
+ },
+ {
+  "name": "b3-rej-56",
+  "want": "rejection",
+  "from": "SmartRecruiters <noreply@smartrecruiters.example>",
+  "subject": "Your application for Senior BI Developer at Harlow Group",
+  "text": "Dear Kiran,\n\nThank you for your interest in the Senior BI Developer position at Harlow Group.\n\nAfter careful consideration, we regret to inform you that your application was not selected to progress further in our recruitment process.\n\nWe truly appreciate the time and effort you put into your application.\n\nKind regards,\nHarlow Group Recruitment Team",
+  "auto": "auto-generated",
+  "date": "2026-11-08T15:31:00+00:00"
+ },
+ {
+  "name": "b3-rej-57",
+  "want": "rejection",
+  "from": "Samantha Ortiz <sortiz@vantagehr.example>",
+  "subject": "Vantage - Data Engineer (contract to hire)",
+  "text": "Hi Kiran,\n\nQuick update: our client reviewed your resume and has decided not to move forward. They're prioritizing candidates with healthcare claims data experience.\n\nThank you for letting me represent you. I'll reach out with other openings.\n\nSamantha Ortiz | Vantage HR Solutions",
+  "date": "2026-11-19T04:14:00+00:00"
+ },
+ {
+  "name": "b3-rej-58",
+  "want": "rejection",
+  "from": "Workday <lakeshore@myworkday.example>",
+  "subject": "Lakeshore Medical: Thank you for your interest",
+  "text": "",
+  "html": "<html><body><table><tr><td><p>Hi Kiran,</p><p>Thank you for your interest in the <b>Data Engineer II</b> role at Lakeshore Medical. After reviewing your application, we have decided to move forward with other candidates.</p><p>We encourage you to continue exploring opportunities with us.</p><p>Lakeshore Medical Talent Acquisition</p><p style=\"font-size:10px\">You are receiving this email because you applied on our career site. <a href=\"https://lakeshore.myworkday.example/unsubscribe\">Unsubscribe</a></p></td></tr></table></body></html>",
+  "auto": "auto-generated",
+  "list": "<lakeshore.myworkday.example>",
+  "date": "2026-11-06T23:26:00+00:00"
+ },
+ {
+  "name": "b3-rej-59",
+  "want": "rejection",
+  "from": "Jordan Price <jordan.price@wavelength.example>",
+  "subject": "Wavelength / Kiran - final decision",
+  "text": "Hi Kiran,\n\nThank you for your patience while we finished the loop. I wanted to share that we've decided to move ahead with another candidate for the Senior Data Engineer role.\n\nYou were very well liked by the team and I'd encourage you to stay connected with us on future openings.\n\nThanks again,\nJordan",
+  "date": "2026-11-04T04:11:00+00:00"
+ },
+ {
+  "name": "b3-rej-60",
+  "want": "rejection",
+  "from": "Lakshmi N <lakshmi@vedasys.example>",
+  "subject": "Re: Interview tomorrow",
+  "text": "Hi Kiran,\n\nSorry for late update. The interview tomorrow is cancelled because client already selected another candidate from other vendor yesterday. So the position is closed for us.\n\nApologies,\nLakshmi",
+  "date": "2026-11-08T17:30:00+00:00"
+ },
+ {
+  "name": "b3-conf-01",
+  "want": "confirmation",
+  "from": "Halvorsen Freight Recruiting <no-reply@us.greenhouse-mail.example>",
+  "subject": "Thank you for applying to Halvorsen Freight",
+  "text": "Hi Kiran,\n\nThanks for applying to the Senior Data Engineer role at Halvorsen Freight. Your application has been received and our team will review it shortly.\n\nIf your experience matches what we're looking for, a member of our recruiting team will reach out to discuss next steps.\n\nBest,\nHalvorsen Freight Recruiting",
+  "date": "2026-11-25T01:32:00+00:00"
+ },
+ {
+  "name": "b3-conf-02",
+  "want": "confirmation",
+  "from": "Workday <brightwater@myworkday.example>",
+  "subject": "Brightwater Analytics: Application Received",
+  "text": "",
+  "html": "<html><body><p>Dear Kiran,</p><p>Thank you for applying for the <b>Cloud Data Engineer</b> position (R-10388). We have successfully received your application.</p><p>What happens next: our recruiting team will review your qualifications. If you are selected to move forward, a recruiter will contact you. You can track the status of your application in Candidate Home.</p><p>Brightwater Analytics Recruiting</p></body></html>",
+  "auto": "auto-generated",
+  "date": "2026-11-12T10:00:00+00:00"
+ },
+ {
+  "name": "b3-conf-03",
+  "want": "confirmation",
+  "from": "Quillstack <jobs-noreply@lever.example>",
+  "subject": "Thanks for applying to Quillstack!",
+  "text": "Hi Kiran,\n\nThanks for your interest in Quillstack! We've received your application for Senior Software Engineer and we're excited to learn more about you.\n\nOur team reviews every application, and we'll be in touch if there's a fit. This usually takes 1-2 weeks.\n\nCheers,\nThe Quillstack team",
+  "date": "2026-11-14T06:47:00+00:00"
+ },
+ {
+  "name": "b3-conf-04",
+  "want": "confirmation",
+  "from": "iCIMS Notification <noreply@icims.example>",
+  "subject": "Calloway Insurance Group - Application Confirmation",
+  "text": "Dear Kiran,\n\nThank you for submitting your application for the ETL Developer position (Job ID 2026-14478). This email confirms that we have received your information.\n\nOur recruiting team will review your qualifications and contact you if there is a match. Please do not reply to this message.\n\nCalloway Insurance Group Human Resources",
+  "auto": "auto-generated",
+  "date": "2026-12-03T03:02:00+00:00"
+ },
+ {
+  "name": "b3-conf-05",
+  "want": "confirmation",
+  "from": "Deepak Varma <deepak@zenithitsol.example>",
+  "subject": "Submitted: Python Developer - Ohio state agency - Columbus OH",
+  "text": "Hi Kiran,\n\nI have submitted your profile to the prime vendor for the Python Developer role (End client: Ohio state agency) at $68/hr C2C. Submission ID OH-77812.\n\nClient usually take 3-5 business days for review. I will update you once I hear anything.\n\nThanks & Regards\nDeepak Varma\nZenith IT Solutions Inc",
+  "date": "2026-11-22T09:24:00+00:00"
+ },
+ {
+  "name": "b3-conf-06",
+  "want": "confirmation",
+  "from": "Ashby <no-reply@ashbyhq.example>",
+  "subject": "Application received: Founding Data Engineer at Verdant AI",
+  "text": "Hi Kiran,\n\nThanks for applying to Verdant AI! We've got your application for the Founding Data Engineer role.\n\nWe review applications on a rolling basis and aim to respond within 10 days. In the meantime, feel free to check out our engineering blog.\n\nThe Verdant AI team",
+  "date": "2026-12-07T23:50:00+00:00"
+ },
+ {
+  "name": "b3-conf-07",
+  "want": "confirmation",
+  "from": "SmartRecruiters <noreply@smartrecruiters.example>",
+  "subject": "Thank you for your application, Kiran",
+  "text": "Hi Kiran,\n\nThank you for applying for Data Analyst III at Kestrel Retail. We confirm receipt of your application.\n\nWe'll review it carefully and contact you if your profile matches our requirements.\n\nKestrel Retail Recruitment",
+  "auto": "auto-generated",
+  "date": "2026-12-01T01:28:00+00:00"
+ },
+ {
+  "name": "b3-conf-08",
+  "want": "confirmation",
+  "from": "Greenhouse <no-reply@us.greenhouse-mail.example>",
+  "subject": "Orchard Robotics - We received your application",
+  "text": "Hello Kiran,\n\nThank you for your interest in Orchard Robotics! We wanted to let you know we received your application for Software Engineer, Data Infrastructure, and we are delighted that you would consider joining our team.\n\nOur team will review your application and will be in touch if your qualifications match our needs for the role. If you are not selected for this position, keep an eye on our jobs page as we're growing and adding openings.\n\nBest,\nOrchard Robotics",
+  "date": "2026-11-16T05:48:00+00:00"
+ },
+ {
+  "name": "b3-conf-09",
+  "want": "confirmation",
+  "from": "Sunita Rao <sunita.r@primeedgetech.example>",
+  "subject": "Profile submitted to client - Java Full stack - Dallas",
+  "text": "Hi Kiran,\n\nThanks for the RTR. Your profile is submitted to the client today with $72/hr C2C rate. I will let you know the feedback.\n\nSunita\nPrimeEdge Technologies",
+  "date": "2026-11-21T17:00:00+00:00"
+ },
+ {
+  "name": "b3-conf-10",
+  "want": "confirmation",
+  "from": "Northbeam Careers <careers-noreply@northbeam.example>",
+  "subject": "We've received your application - Req #NB-20419",
+  "text": "Dear Kiran Desai,\n\nThank you for applying to the Backend Engineer (Java) position at Northbeam. Your application is now under review.\n\nNext steps: if your qualifications match, a recruiter will contact you within 2-3 weeks to schedule an initial conversation. Please note that this role requires the ability to obtain a security clearance.\n\nThis is an automated message. Please do not reply.",
+  "auto": "auto-generated",
+  "date": "2026-11-25T15:02:00+00:00"
+ },
+ {
+  "name": "b3-conf-11",
+  "want": "confirmation",
+  "from": "Workday <cedarline@myworkday.example>",
+  "subject": "Thank you for applying to Cedarline Logistics",
+  "text": "Hi Kiran,\n\nThank you for your interest in the Data Integration Specialist role. Your application was submitted successfully on 11/03/2026.\n\nPlease log in to Candidate Home to view your application status and complete any optional questionnaires.\n\nCedarline Logistics Talent Acquisition",
+  "auto": "auto-generated",
+  "date": "2026-11-20T02:28:00+00:00"
+ },
+ {
+  "name": "b3-conf-12",
+  "want": "confirmation",
+  "from": "Gridline Energy <no-reply@hire.lever.example>",
+  "subject": "Gridline Energy: application received",
+  "text": "Hi Kiran,\n\nThank you for applying to Senior Data Engineer, Grid Analytics at Gridline Energy. We've received your application and our hiring team is reviewing it.\n\nWe'll be in touch soon about next steps.\n\nGridline Energy Recruiting",
+  "date": "2026-11-28T15:59:00+00:00"
+ },
+ {
+  "name": "b3-conf-13",
+  "want": "confirmation",
+  "from": "Pinecrest Credit Union HR <hr@pinecrestcu.example>",
+  "subject": "Application Received - Database Developer",
+  "text": "Dear Kiran Desai,\n\nThank you for applying for the Database Developer position. We have received your application and resume. Applications will be reviewed after the posting closes on December 18, 2026. Selected candidates will be contacted for interviews.\n\nHuman Resources\nPinecrest Credit Union",
+  "auto": "auto-generated",
+  "date": "2026-11-18T12:17:00+00:00"
+ },
+ {
+  "name": "b3-conf-14",
+  "want": "confirmation",
+  "from": "Anand P <anand@sriveda-consulting.example>",
+  "subject": "Re: RTR - Sr. Data Engineer - Remote",
+  "text": "Hi Kiran,\n\nReceived the signed RTR, thanks. Profile submitted to implementation partner. Will update.\n\nAnand",
+  "date": "2026-11-26T20:22:00+00:00"
+ },
+ {
+  "name": "b3-conf-15",
+  "want": "confirmation",
+  "from": "Lumen Health Talent Team <no-reply@us.greenhouse-mail.example>",
+  "subject": "Thank you for applying to Lumen Health",
+  "text": "Hi Kiran,\n\nThanks for applying to the Analytics Engineer role at Lumen Health! Your application has been received.\n\nWhat to expect: our recruiters review every application. If there's a potential match, we'll reach out to schedule a 30-minute call. If not, we'll let you know by email.\n\nLumen Health Talent Team",
+  "date": "2026-11-29T04:03:00+00:00"
+ },
+ {
+  "name": "b3-conf-16",
+  "want": "confirmation",
+  "from": "Stonebridge University HR <hr-jobs@stonebridge.example>",
+  "subject": "Application Submitted: Data Systems Analyst (Posting #4417)",
+  "text": "Dear Kiran Desai,\n\nYour application for Data Systems Analyst (Posting #4417) has been submitted. You may check the status of your application by logging into your account.\n\nPlease note that reference letters must be uploaded by the closing date for your application to be complete.\n\nOffice of Human Resources\nStonebridge University",
+  "auto": "auto-generated",
+  "date": "2026-11-21T02:10:00+00:00"
+ },
+ {
+  "name": "b3-conf-17",
+  "want": "confirmation",
+  "from": "Rahul Kumar <rahul.kumar@nexgenstaffing.example>",
+  "subject": "Submission confirmation - Data Engineer - Corvane Health - Remote",
+  "text": "Hi Kiran,\n\nThis is to confirm that I have submitted your resume for the below role:\n\nRole: Data Engineer\nClient: Corvane Health (via MSP)\nLocation: Remote\nRate: $65/hr on C2C\nDuration: 12 months\n\nPlease don't apply directly or through any other vendor for same role. I'll inform you once we hear from client.\n\nRegards\nRahul",
+  "date": "2026-11-29T03:09:00+00:00"
+ },
+ {
+  "name": "b3-conf-18",
+  "want": "confirmation",
+  "from": "Parallax Games <no-reply@us.greenhouse-mail.example>",
+  "subject": "Parallax Games - Application Received",
+  "text": "Hi Kiran,\n\nThanks for applying for the Data Engineer, Player Insights role at Parallax Games! We have received your application.\n\nWe're reviewing applications now and will be in touch if your experience is a match.\n\nGame on,\nParallax Games Talent",
+  "date": "2026-11-13T02:49:00+00:00"
+ },
+ {
+  "name": "b3-conf-19",
+  "want": "confirmation",
+  "from": "Talent Acquisition <ta@solsticemedia.example>",
+  "subject": "Solstice Media | Application acknowledgement",
+  "text": "Dear Kiran,\n\nMany thanks for your application for the role of Data Engineer. We acknowledge receipt and will be in touch once the closing date has passed.\n\nKind regards,\nSolstice Media Talent Acquisition",
+  "date": "2026-11-17T20:50:00+00:00"
+ },
+ {
+  "name": "b3-conf-20",
+  "want": "confirmation",
+  "from": "Mosaic Payments <no-reply@hire.lever.example>",
+  "subject": "Mosaic Payments - We got your application",
+  "text": "Hi Kiran,\n\nWe received your application for Analytics Engineer. Thanks for thinking of Mosaic Payments!\n\nOur team is reviewing applications and you can expect to hear from us within two weeks.\n\nMosaic Payments Talent Team",
+  "date": "2026-12-03T13:54:00+00:00"
+ },
+ {
+  "name": "b3-conf-21",
+  "want": "confirmation",
+  "from": "Ridgeway Consulting Careers <careers@ridgewayconsult.example>",
+  "subject": "Application received - Senior Consultant, Data & Analytics",
+  "text": "Dear Kiran,\n\nThank you for applying to Ridgeway Consulting. We have received your application for Senior Consultant, Data & Analytics (Ref: RC-3391).\n\nNext steps: a member of our team will review your application. Shortlisted candidates will be invited to complete an online assessment. You will hear from us either way.\n\nRidgeway Consulting Recruitment",
+  "date": "2026-11-03T20:18:00+00:00"
+ },
+ {
+  "name": "b3-conf-22",
+  "want": "confirmation",
+  "from": "Harbor Point Careers <careers@harborpoint.example>",
+  "subject": "Thanks for applying, Kiran",
+  "text": "Hi Kiran,\n\nYour application for Senior Analytics Engineer at Harborpoint is in! We review applications in batches every week.\n\nIf we'd like to move forward, Paloma from our talent team will email you to set up a quick intro call.\n\nHarborpoint Talent",
+  "date": "2026-11-15T06:29:00+00:00"
+ },
+ {
+  "name": "b3-conf-23",
+  "want": "confirmation",
+  "from": "Vikram Singh <vikram@techwaveinfo.example>",
+  "subject": "Submitted -- Azure Data Engineer -- Charlotte NC -- W2",
+  "text": "Kiran,\n\nSubmitted your profile to Bank client for Azure Data Engineer, W2 $60/hr. Manager review is this week. Keep your phone open for call.\n\nVikram\nTechWave Info",
+  "date": "2026-11-30T02:42:00+00:00"
+ },
+ {
+  "name": "b3-conf-24",
+  "want": "confirmation",
+  "from": "Rivermark Bank Recruiting <noreply@icims.example>",
+  "subject": "Rivermark Bank - Thank you for applying",
+  "text": "Dear Kiran Desai,\n\nThank you for your interest in the Senior Data Warehouse Engineer opening at Rivermark Bank. We have received your application and our talent team is reviewing your qualifications.\n\nIf your background is a match, we'll be in touch to discuss next steps.\n\nRivermark Bank Talent Acquisition",
+  "auto": "auto-generated",
+  "date": "2026-12-03T02:12:00+00:00"
+ },
+ {
+  "name": "b3-conf-25",
+  "want": "confirmation",
+  "from": "Frostline Hiring Team <hiring@frostline.example>",
+  "subject": "Application: Data Engineer (Remote)",
+  "text": "Hi Kiran,\n\nGot your application, thanks! We're a small team so it may take us a little while to reply. We'll get back to you either way.\n\nFrostline",
+  "date": "2026-12-04T04:44:00+00:00"
+ },
+ {
+  "name": "b3-conf-26",
+  "want": "confirmation",
+  "from": "Apex Mutual Careers <careers@apexmutual.example>",
+  "subject": "Apex Mutual - Your application has been submitted",
+  "text": "Dear Kiran,\n\nThank you for applying to the Data Governance Analyst position at Apex Mutual. Your application has been submitted successfully.\n\nApplication ID: AM-2026-88231\nDate submitted: November 4, 2026\n\nYou will receive a separate email if we would like to learn more about you.\n\nApex Mutual Talent Team",
+  "auto": "auto-generated",
+  "date": "2026-11-09T23:08:00+00:00"
+ },
+ {
+  "name": "b3-conf-27",
+  "want": "confirmation",
+  "from": "Neha Joshi <neha.joshi@infobridge-us.example>",
+  "subject": "Profile shared with client - Sr. Big Data Developer",
+  "text": "Hello Kiran,\nYour profile is shared with the client today for Sr. Big Data Developer, Phoenix AZ (hybrid). Rate $70/hr C2C as discussed.\nI will inform once I have interview schedule.\nThanks and regards\nNeha",
+  "date": "2026-12-04T08:04:00+00:00"
+ },
+ {
+  "name": "b3-conf-28",
+  "want": "confirmation",
+  "from": "Kumorisoft Recruiting <recruit@kumorisoft.example>",
+  "subject": "Application received",
+  "text": "Dear Kiran Desai,\n\nThank you for applying for Data Engineer position at Kumorisoft Inc. We received your documents. Our engineering team will check them and we will contact you within two weeks.\n\nBest regards,\nKumorisoft Recruiting",
+  "date": "2026-11-17T09:30:00+00:00"
+ },
+ {
+  "name": "b3-conf-29",
+  "want": "confirmation",
+  "from": "Ascend Recruiting <cdoyle@ascendrecruit.example>",
+  "subject": "Your submission - Contract Data Engineer",
+  "text": "Hi Kiran,\n\nJust confirming I've sent your resume over to the hiring manager for the 6-month Snowflake contract at $82/hr W2. I'll chase them on Thursday if I don't hear back sooner.\n\nChris",
+  "date": "2026-11-27T04:45:00+00:00"
+ },
+ {
+  "name": "b3-conf-30",
+  "want": "confirmation",
+  "from": "Crestview Health Careers <no-reply@smartrecruiters.example>",
+  "subject": "Crestview Health - Application received for BI Engineer",
+  "text": "Dear Kiran,\n\nWe have received your application for BI Engineer. Thank you for your interest in Crestview Health.\n\nOur recruiting team will review your application and contact you if your background matches our needs.\n\nCrestview Health Talent Acquisition",
+  "auto": "auto-generated",
+  "date": "2026-11-28T13:43:00+00:00"
+ },
+ {
+  "name": "b3-conf-31",
+  "want": "confirmation",
+  "from": "Bellweather Recruiting <recruiting@bellweather.example>",
+  "subject": "We received your application for Platform Engineer",
+  "text": "Hi Kiran,\n\nThanks for applying! This is a quick note to let you know your application for Platform Engineer reached us.\n\nNext steps: we will review it within 5 business days. If it's a match, we'll send you a link to book a call with our recruiter.\n\nThe Bellweather People Team",
+  "date": "2026-11-28T10:37:00+00:00"
+ },
+ {
+  "name": "b3-conf-32",
+  "want": "confirmation",
+  "from": "Karthik S <karthik@hyrestaffing.example>",
+  "subject": "submitted",
+  "text": "Hi Kiran, submitted your profile to the client for DevOps / Data Eng role, Chicago hybrid, $75 C2C. Will update once i get the interview slot.\nKarthik",
+  "date": "2026-11-07T06:40:00+00:00"
+ },
+ {
+  "name": "b3-conf-33",
+  "want": "confirmation",
+  "from": "Altaira Talent <no-reply@ashbyhq.example>",
+  "subject": "Thanks for applying to Altaira",
+  "text": "Hi Kiran,\n\nThanks for applying to the Senior Data Engineer role at Altaira. We received your application and our team will take a look.\n\nYou'll hear from us within about a week.\n\nAltaira Talent",
+  "date": "2026-12-05T00:40:00+00:00"
+ },
+ {
+  "name": "b3-conf-34",
+  "want": "confirmation",
+  "from": "Harlow Group Recruitment <noreply@smartrecruiters.example>",
+  "subject": "Application received - Senior BI Developer",
+  "text": "Dear Kiran,\n\nThank you for applying for the Senior BI Developer position at Harlow Group. We have received your application.\n\nWe will be in touch with you after reviewing your profile.\n\nKind regards,\nHarlow Group Recruitment Team",
+  "auto": "auto-generated",
+  "date": "2026-12-02T08:59:00+00:00"
+ },
+ {
+  "name": "b3-conf-35",
+  "want": "confirmation",
+  "from": "Kiran Desai <kiran.d@example.com>",
+  "subject": "Fwd: Application confirmation - Data Engineer at Wavelength",
+  "text": "Saving this for my records.\n\n---------- Forwarded message ---------\nFrom: Wavelength Careers <no-reply@us.greenhouse-mail.example>\nDate: Sat, Nov 7, 2026\nSubject: Application confirmation - Data Engineer at Wavelength\n\nHi Kiran, thanks for applying to the Senior Data Engineer position at Wavelength. Our team has received your application and will review it soon.",
+  "date": "2026-11-12T03:36:00+00:00"
+ },
+ {
+  "name": "b3-conf-36",
+  "want": "confirmation",
+  "from": "Ritu Agarwal <ritu@stellarinfotech.example>",
+  "subject": "Submitted your profile - Data Engineer - Granite Point",
+  "text": "Hi Kiran,\n\nYour profile has been submitted for Data Engineer (Granite Point via prime vendor), Westlake TX hybrid, $66/hr C2C. Thank you for sending the signed RTR quickly.\n\nThanks,\nRitu\nStellar Infotech",
+  "date": "2026-12-01T08:22:00+00:00"
+ },
+ {
+  "name": "b3-conf-37",
+  "want": "confirmation",
+  "from": "Lakeshore Medical <lakeshore@myworkday.example>",
+  "subject": "Lakeshore Medical: Application Submitted",
+  "text": "Hi Kiran,\n\nThank you for applying to Data Engineer II at Lakeshore Medical. We have received your application.\n\nNext steps: if your experience matches the needs of the role, a recruiter will reach out. Due to the volume of applications, this may take a few weeks.\n\nLakeshore Medical Talent Acquisition",
+  "auto": "auto-generated",
+  "date": "2026-11-28T15:27:00+00:00"
+ },
+ {
+  "name": "b3-conf-38",
+  "want": "confirmation",
+  "from": "Meridian Pay Recruiting <no-reply@us.greenhouse-mail.example>",
+  "subject": "Thanks for applying to Meridian Pay",
+  "text": "Hi Kiran,\n\nWe've received your application for the Senior Data Engineer role at Meridian Pay. Thanks for your interest!\n\nOur recruiting team reviews applications as they come in. If your background aligns with the role, we'll reach out to set up a technical screen.\n\nMeridian Pay Recruiting",
+  "date": "2026-11-14T16:43:00+00:00"
+ },
+ {
+  "name": "b3-conf-39",
+  "want": "confirmation",
+  "from": "Mohammed Al-Rashid <m.alrashid@unityconsult.example>",
+  "subject": "Submission done - ETL Lead - Telmara Wireless",
+  "text": "Hi Kiran,\n\nI have submitted you for the ETL Lead position with Telmara Wireless through our prime vendor. Rate submitted: $78/hr C2C. Duration 12+ months, Basking Ridge NJ, 3 days onsite.\n\nPlease keep your availability open next week for interview.\n\nBest,\nMohammed",
+  "date": "2026-11-15T12:14:00+00:00"
+ },
+ {
+  "name": "b3-conf-40",
+  "want": "confirmation",
+  "from": "Novanta Labs <jobs@novanta-labs.example>",
+  "subject": "Your application at Novanta Labs",
+  "text": "Dear Kiran,\n\nthank you for your application as Senior Data Engineer (remote, US). We have received your documents and will review them in the next days. We will contact you about the next steps.\n\nKind regards\nNovanta Labs Recruiting Team",
+  "date": "2026-11-08T04:54:00+00:00"
+ },
+ {
+  "name": "b3-conf-41",
+  "want": "confirmation",
+  "from": "Silverpine <no-reply@hire.lever.example>",
+  "subject": "Your application to Silverpine",
+  "text": "Hi Kiran,\n\nThank you for applying to Silverpine! This note confirms we've received your application for Data Engineer.\n\nWe'll review it and get back to you as soon as we can.\n\nThe Silverpine Team",
+  "date": "2026-11-05T10:18:00+00:00"
+ },
+ {
+  "name": "b3-conf-42",
+  "want": "confirmation",
+  "from": "Samantha Ortiz <sortiz@vantagehr.example>",
+  "subject": "Submitted - Data Engineer (contract to hire) - Nashville",
+  "text": "Hi Kiran,\n\nGreat talking with you today. As discussed, I've submitted your resume to my client for the Data Engineer contract-to-hire role at $70/hr W2. They typically review within the week.\n\nI'll keep you posted.\n\nSamantha Ortiz | Vantage HR Solutions",
+  "date": "2026-11-24T11:28:00+00:00"
+ },
+ {
+  "name": "b3-conf-43",
+  "want": "confirmation",
+  "from": "Tessellate Careers <careers@tessellate.example>",
+  "subject": "Thanks for applying to Tessellate",
+  "text": "Hi Kiran,\n\nThank you for applying to the Machine Learning Engineer role. We wanted to let you know your application is in our system and being reviewed by the team.\n\nTessellate Recruiting",
+  "date": "2026-12-01T14:41:00+00:00"
+ },
+ {
+  "name": "b3-conf-44",
+  "want": "confirmation",
+  "from": "Oakhurst Systems Recruiting <recruiting@oakhurst.example>",
+  "subject": "Application Received: Software Engineer II",
+  "text": "Dear Kiran,\n\nThank you for submitting your application to Oakhurst Systems. Our hiring team will review your resume. You will be contacted if your skills match the position requirements.\n\nRegards,\nOakhurst Systems",
+  "auto": "auto-generated",
+  "date": "2026-11-24T13:07:00+00:00"
+ },
+ {
+  "name": "b3-conf-45",
+  "want": "confirmation",
+  "from": "Prakash Reddy <prakash@cloudnine-it.example>",
+  "subject": "Re: Snowflake Developer - Atlanta, GA - 12+ months",
+  "text": "Hi Kiran,\n\nThank you for confirmation. Submitted your profile to the client at $70/hr on C2C. Will call you once the client responds.\n\nRegards,\nPrakash Reddy\nCloudNine IT",
+  "date": "2026-11-06T13:41:00+00:00"
+ },
+ {
+  "name": "b3-int-01",
+  "want": "interview",
+  "from": "Paloma Reyes <preyes@harborpoint.example>",
+  "subject": "Harborpoint - intro call?",
+  "text": "Hi Kiran,\n\nThanks for applying to the Senior Analytics Engineer role. I'd love to set up a 30-minute intro call to tell you more about the team and learn about your background.\n\nCould you grab a time that works for you here: https://calendly.example/preyes/30min\n\nLooking forward to it,\nPaloma",
+  "date": "2026-11-18T04:49:00+00:00"
+ },
+ {
+  "name": "b3-int-02",
+  "want": "interview",
+  "from": "Google Calendar <calendar-notification@calendar.example>",
+  "subject": "Invitation: Technical Screen - Kiran Desai / Meridian Pay @ Tue Dec 15, 2026 1pm - 2pm (EST)",
+  "text": "You have been invited to the following event.\n\nTechnical Screen - Kiran Desai / Meridian Pay\nWhen: Tuesday Dec 15, 2026 1pm - 2pm Eastern Time\nJoining info: https://meet.example/xqv-ramd-tpe\nCalendar: kiran.d@example.com\nWho: Jacqueline Okafor (organizer), Ben Holloway, Kiran Desai\n\nGoing? Yes - Maybe - No",
+  "ics": "BEGIN:VCALENDAR\nPRODID:-//Example Calendar//EN\nVERSION:2.0\nMETHOD:REQUEST\nBEGIN:VEVENT\nDTSTART;TZID=America/New_York:20261215T130000\nDTEND;TZID=America/New_York:20261215T140000\nSUMMARY:Technical Screen - Kiran Desai / Meridian Pay\nORGANIZER;CN=Jacqueline Okafor\nATTENDEE;CN=Kiran Desai;RSVP=TRUE:mailto:kiran.d@example.com\nLOCATION:https://meet.example/xqv-ramd-tpe\nUID:20261215T130000-45@calendar.example\nSTATUS:CONFIRMED\nEND:VEVENT\nEND:VCALENDAR\n",
+  "date": "2026-12-08T23:27:00+00:00"
+ },
+ {
+  "name": "b3-int-03",
+  "want": "interview",
+  "from": "Deepak Varma <deepak@zenithitsol.example>",
+  "subject": "Interview scheduled - Python Developer - Ohio state agency",
+  "text": "Hi Kiran,\n\nGood news, client wants to interview you. Details:\n\nDate: Thursday, Dec 17\nTime: 11:00 AM EST\nMode: MS Teams video (link will come from client)\nPanel: Application Dev manager + 1 tech lead\nDuration: 45 min\n\nPlease confirm asap. Be ready with Django and REST API questions.\n\nThanks\nDeepak",
+  "date": "2026-11-05T13:45:00+00:00"
+ },
+ {
+  "name": "b3-int-04",
+  "want": "interview",
+  "from": "Lumen Health Recruiting <no-reply@us.greenhouse-mail.example>",
+  "subject": "Interview availability request - Analytics Engineer at Lumen Health",
+  "text": "Hi Kiran,\n\nWe're excited to move you forward to the next stage for the Analytics Engineer role! The next step is a 60-minute technical interview with two members of the data team.\n\nPlease use the link below to share your availability for the next week:\nhttps://app.greenhouse.example/scheduling/availability/abc123\n\nThanks,\nLumen Health Recruiting",
+  "date": "2026-11-21T05:20:00+00:00"
+ },
+ {
+  "name": "b3-int-05",
+  "want": "interview",
+  "from": "Tomasz Wierzbicki <tomasz@lattice-labs.example>",
+  "subject": "Re: Data Engineer @ Lattice",
+  "text": "Hey Kiran,\n\nRead your resume, looks interesting. Want to jump on a call Friday? Anytime after 2pm Pacific works for me. Just send an invite to this address.\n\nTomasz\nCTO, Lattice Labs",
+  "date": "2026-11-09T09:40:00+00:00"
+ },
+ {
+  "name": "b3-int-06",
+  "want": "interview",
+  "from": "Sunita Rao <sunita.r@primeedgetech.example>",
+  "subject": "Interview reschedule - Java Full stack - Dallas",
+  "text": "Hi Kiran,\n\nClient asked to move the interview from Monday 10 AM CST to Tuesday 2 PM CST because the manager is travelling. Same Teams link. Please confirm if Tuesday works.\n\nSunita",
+  "date": "2026-11-03T10:58:00+00:00"
+ },
+ {
+  "name": "b3-int-07",
+  "want": "interview",
+  "from": "Microsoft Outlook <noreply@outlook-calendar.example>",
+  "subject": "Interview: Kiran Desai - ETL Lead (Telmara Wireless) - Round 2",
+  "text": "Mohammed Al-Rashid has invited you to a meeting.\n\nInterview: Kiran Desai - ETL Lead (Telmara Wireless) - Round 2\nWednesday, December 16, 2026 3:00 PM-4:00 PM (UTC-05:00) Eastern Time\n\nMicrosoft Teams meeting\nJoin on your computer, mobile app or room device\nClick here to join the meeting\nMeeting ID: 284 117 990 412\n\nAccept | Tentative | Decline",
+  "ics": "BEGIN:VCALENDAR\nPRODID:-//Example Calendar//EN\nVERSION:2.0\nMETHOD:REQUEST\nBEGIN:VEVENT\nDTSTART;TZID=America/New_York:20261216T150000\nDTEND;TZID=America/New_York:20261216T160000\nSUMMARY:Interview: Kiran Desai - ETL Lead (Telmara Wireless) - Round 2\nORGANIZER;CN=Mohammed Al-Rashid\nATTENDEE;CN=Kiran Desai;RSVP=TRUE:mailto:kiran.d@example.com\nLOCATION:Microsoft Teams Meeting\nUID:20261216T150000-62@calendar.example\nSTATUS:CONFIRMED\nEND:VEVENT\nEND:VCALENDAR\n",
+  "date": "2026-11-15T22:00:00+00:00"
+ },
+ {
+  "name": "b3-int-08",
+  "want": "interview",
+  "from": "Olena Hrytsenko <olena@cobaltwave.example>",
+  "subject": "Interview with CTO",
+  "text": "Dear Kiran,\n\nthank you for the first call with me. Our CTO Andriy would like to talk with you. He has free time on Wednesday 9:00 or Thursday 10:30 (New York time). Please tell me which one is better for you, then I send the Google Meet link.\n\nBest regards,\nOlena",
+  "date": "2026-11-21T23:33:00+00:00"
+ },
+ {
+  "name": "b3-int-09",
+  "want": "interview",
+  "from": "Ashby <no-reply@ashbyhq.example>",
+  "subject": "Interview confirmed: Kiran Desai <> Verdant AI",
+  "text": "Hi Kiran,\n\nYour interview with Verdant AI is confirmed.\n\nInterview: System Design with Raj Patel\nDate: Monday, December 14, 2026\nTime: 10:00 AM - 11:00 AM PST\nLocation: https://zoom.example/j/9917726\n\nNeed to reschedule? Use this link: https://jobs.ashbyhq.example/verdant/reschedule/77a\n\nThe Verdant AI team",
+  "ics": "BEGIN:VCALENDAR\nPRODID:-//Example Calendar//EN\nVERSION:2.0\nMETHOD:REQUEST\nBEGIN:VEVENT\nDTSTART;TZID=America/Los_Angeles:20261214T100000\nDTEND;TZID=America/Los_Angeles:20261214T110000\nSUMMARY:System Design: Kiran Desai <> Verdant AI\nORGANIZER;CN=Verdant AI Recruiting\nATTENDEE;CN=Kiran Desai;RSVP=TRUE:mailto:kiran.d@example.com\nLOCATION:https://zoom.example/j/9917726\nUID:20261214T100000-40@calendar.example\nSTATUS:CONFIRMED\nEND:VEVENT\nEND:VCALENDAR\n",
+  "date": "2026-12-07T12:43:00+00:00"
+ },
+ {
+  "name": "b3-int-10",
+  "want": "interview",
+  "from": "Gavin Marsh <gavin@marshtalent.example>",
+  "subject": "Hiring manager wants to speak",
+  "text": "Kiran - great news, the hiring manager at my fintech client liked your CV and wants a 30 min chat this week. Can you do Wed 4pm or Thu 12pm ET? Video call, informal, mostly about your Spark experience.\n\nGavin",
+  "date": "2026-11-21T10:30:00+00:00"
+ },
+ {
+  "name": "b3-int-11",
+  "want": "interview",
+  "from": "Femi Adeyemi <femi@arcturus.example>",
+  "subject": "Arcturus onsite - schedule",
+  "text": "Kiran,\n\nThanks for a great conversation. We'd like to invite you to our virtual onsite for the Data Engineering Manager role. It's four 45-minute sessions:\n\n- 10:00 Coding (Python)\n- 11:00 Data modeling\n- 12:15 Leadership / people management\n- 1:15 Chat with me\n\nOur coordinator, Bea, will send calendar invites once you confirm a date. Could you do Dec 18 or Dec 21?\n\nFemi",
+  "date": "2026-11-07T22:53:00+00:00"
+ },
+ {
+  "name": "b3-int-12",
+  "want": "interview",
+  "from": "Neha Joshi <neha.joshi@infobridge-us.example>",
+  "subject": "Interview Confirmation - Sr. Big Data Developer",
+  "text": "Hello Kiran,\nYour interview is scheduled with client on Monday 12/14 at 1:30 PM MST (Phoenix time). It is a webex call, the link is below.\nhttps://webex.example/meet/clientpanel77\nPlease join 5 min early and keep your camera on. Please reply to confirm.\nThanks\nNeha",
+  "date": "2026-11-04T13:16:00+00:00"
+ },
+ {
+  "name": "b3-int-13",
+  "want": "interview",
+  "from": "Marcus Bell <marcus@clearharbor.example>",
+  "subject": "Next round",
+  "text": "Kiran,\n\nThe team enjoyed the screen. Next step is a 90-minute pairing session with two of our analytics engineers, where you'll work in our dbt sandbox. I'll send a scheduling link from Greenhouse today - please pick any slot next week.\n\nMarcus",
+  "date": "2026-11-30T01:48:00+00:00"
+ },
+ {
+  "name": "b3-int-14",
+  "want": "interview",
+  "from": "Ivan Petrov <ivan@datanest.example>",
+  "subject": "call tomorrow?",
+  "text": "Hi Kiran,\n\nthanks for the test task, we liked it. Can we have a call tomorrow to discuss it? 15:00 your time is ok? I will send zoom.\n\nIvan",
+  "date": "2026-11-30T12:14:00+00:00"
+ },
+ {
+  "name": "b3-int-15",
+  "want": "interview",
+  "from": "Calendly <notifications@calendly.example>",
+  "subject": "New Event: Kiran Desai - Phone Screen (Data Engineer) on Fri Dec 11 2026",
+  "text": "Hi Kiran,\n\nA new event has been scheduled.\n\nEvent Type: Phone Screen - Data Engineer\nInvitee: Kiran Desai\nHost: Dana Whitfield (Kindling Partners)\nEvent Date/Time: 11:30am - 12:00pm (Eastern Time - US & Canada), Friday, December 11, 2026\nLocation: Dana will call you at the number you provided.\n\nCancel or reschedule: https://calendly.example/cancellations/4f2a",
+  "date": "2026-12-07T04:54:00+00:00"
+ },
+ {
+  "name": "b3-int-16",
+  "want": "interview",
+  "from": "Rahul Kumar <rahul.kumar@nexgenstaffing.example>",
+  "subject": "Fw: Interview Request - Data Engineer - Corvane Health",
+  "text": "Hi Kiran,\n\nClient wants to interview. Please send 3 slots for this week, 30 mins each, between 10 AM and 4 PM CST.\n\n---------- Forwarded message ---------\nFrom: Jen Holt <jholt@mspvendor-portal.example>\nSubject: Interview Request - Data Engineer - Corvane Health\n\nHi Rahul, HM would like to interview Kiran D. Please share availability. Video interview, camera required.\n\nRegards\nRahul",
+  "date": "2026-11-04T14:05:00+00:00"
+ },
+ {
+  "name": "b3-int-17",
+  "want": "interview",
+  "from": "Workday <brightwater@myworkday.example>",
+  "subject": "Brightwater Analytics: Interview Scheduled",
+  "text": "Hi Kiran,\n\nYour interview for Cloud Data Engineer (R-10388) has been scheduled.\n\nDate: December 16, 2026\nTime: 2:00 PM - 3:00 PM Central Time\nInterviewers: Laura Pemberton, Hiring Manager; Sean Duffy, Senior Engineer\nFormat: Video (Microsoft Teams). The link is included in the calendar invitation attached.\n\nPlease contact your recruiter if you need to make any changes.\n\nBrightwater Analytics Recruiting",
+  "ics": "BEGIN:VCALENDAR\nPRODID:-//Example Calendar//EN\nVERSION:2.0\nMETHOD:REQUEST\nBEGIN:VEVENT\nDTSTART;TZID=America/Chicago:20261216T140000\nDTEND;TZID=America/Chicago:20261216T150000\nSUMMARY:Interview - Cloud Data Engineer (R-10388)\nORGANIZER;CN=Brightwater Recruiting\nATTENDEE;CN=Kiran Desai;RSVP=TRUE:mailto:kiran.d@example.com\nLOCATION:Microsoft Teams Meeting\nUID:20261216T140000-41@calendar.example\nSTATUS:CONFIRMED\nEND:VEVENT\nEND:VCALENDAR\n",
+  "auto": "auto-generated",
+  "date": "2026-11-19T17:39:00+00:00"
+ },
+ {
+  "name": "b3-int-18",
+  "want": "interview",
+  "from": "Hannah Liebermann <hannah@sproutly.example>",
+  "subject": "coffee chat?",
+  "text": "Hi Kiran!\n\nI'm one of the cofounders of Sproutly (we help small farms forecast yield). Saw your application for our data role. Would you be up for a 20-min video chat this week so we can tell you what we're building and hear about you? Here's my calendar: https://cal.example/hannah/20\n\nHannah",
+  "date": "2026-12-05T05:43:00+00:00"
+ },
+ {
+  "name": "b3-int-19",
+  "want": "interview",
+  "from": "Karthik S <karthik@hyrestaffing.example>",
+  "subject": "L2 interview",
+  "text": "Kiran, you cleared L1!! Client wants L2 with director on Monday 11 am CST. Pls confirm by today evening.\nKarthik",
+  "date": "2026-11-29T05:28:00+00:00"
+ },
+ {
+  "name": "b3-int-20",
+  "want": "interview",
+  "from": "Jordan Price <jordan.price@wavelength.example>",
+  "subject": "Wavelength - final round invitation",
+  "text": "Hi Kiran,\n\nCongratulations on clearing the technical screen! We'd like to invite you to our final round, which is a virtual loop of 3 interviews (about 3.5 hours total, with breaks).\n\nOur coordinator will reach out with a few date options for the week of Dec 14. Please let me know if there are any days you can't do.\n\nJordan",
+  "date": "2026-11-17T14:29:00+00:00"
+ },
+ {
+  "name": "b3-int-21",
+  "want": "interview",
+  "from": "Mei Chen <mei.chen@silverpine.example>",
+  "subject": "Rescheduling our call",
+  "text": "Hi Kiran,\n\nSo sorry, something came up and I need to move our call today at 3pm. Would tomorrow at the same time work? If not, please send me two or three times that work for you.\n\nThanks for understanding,\nMei",
+  "date": "2026-11-27T14:40:00+00:00"
+ },
+ {
+  "name": "b3-int-22",
+  "want": "interview",
+  "from": "Prakash Reddy <prakash@cloudnine-it.example>",
+  "subject": "Client interview - Snowflake Developer",
+  "text": "Hi Kiran,\n\nClient shortlisted your profile. Interview with Implementation Partner (a large IT firm) on Tuesday 10:30 AM EST, then client round after.\n\nPlease be ready with Snowflake streams, tasks, Snowpipe and performance tuning.\n\nInterview link will be shared 1 hour before.\n\nRegards,\nPrakash",
+  "date": "2026-11-15T05:49:00+00:00"
+ },
+ {
+  "name": "b3-int-23",
+  "want": "interview",
+  "from": "Laura Kim <laura.kim@crestviewhealth.example>",
+  "subject": "Crestview Health - Phone Interview for BI Engineer",
+  "text": "Hi Kiran,\n\nThank you for applying to the BI Engineer position at Crestview Health. I'd like to schedule a 30-minute phone interview to discuss your experience with Power BI and SQL Server.\n\nAre you available Thursday between 1 and 4 pm Eastern? Please reply with a time and the best number to reach you.\n\nLaura Kim\nRecruiter",
+  "date": "2026-11-25T13:03:00+00:00"
+ },
+ {
+  "name": "b3-int-24",
+  "want": "interview",
+  "from": "Karat <scheduling@karat.example>",
+  "subject": "Schedule your technical interview with Polestar Fintech",
+  "text": "Hi Kiran,\n\nPolestar Fintech has partnered with Karat to conduct the first technical interview for the Backend Engineer role. This is a live, 60-minute video interview with a professional Interview Engineer.\n\nPlease schedule your interview within the next 5 days:\nhttps://app.karat.example/schedule/pf-2291\n\nGood luck!\nThe Karat Team",
+  "date": "2026-11-13T06:43:00+00:00"
+ },
+ {
+  "name": "b3-int-25",
+  "want": "interview",
+  "from": "Anand P <anand@sriveda-consulting.example>",
+  "subject": "Interview Tomorrow",
+  "text": "Hi Kiran\n\nInterview tomorrow 9 AM PST with client manager. Phone call. He will call your number 469-555-0148. Please be on time.\n\nAnand",
+  "date": "2026-11-04T04:20:00+00:00"
+ },
+ {
+  "name": "b3-int-26",
+  "want": "interview",
+  "from": "Kiran Desai <kiran.d@example.com>",
+  "subject": "Fwd: Panel interview details",
+  "text": "Note to self - prep for this.\n\n---------- Forwarded message ---------\nFrom: Siddharth Nair <siddharth@altaira.example>\nDate: Mon, Dec 7, 2026\nSubject: Panel interview details\n\nHi Kiran, looking forward to your panel on Thursday Dec 10, 1-4pm PT. You'll meet with Aisha (data platform), Ken (analytics) and me. Zoom links are in the invites. Let me know if you have questions.\nSiddharth",
+  "date": "2026-11-16T15:14:00+00:00"
+ },
+ {
+  "name": "b3-int-27",
+  "want": "interview",
+  "from": "Elena Fischer <efischer@novanta-labs.example>",
+  "subject": "Invitation to interview - Senior Data Engineer",
+  "text": "Hello Kiran,\n\nthank you for your application. We would like to invite you to a first interview (45 min) with our Head of Data, Mr. Becker. Please choose a slot with the following link. Note that our times are shown in CET, please consider the time difference.\n\nhttps://booking.novanta-labs.example/interview/sde\n\nKind regards\nElena Fischer",
+  "date": "2026-11-02T20:54:00+00:00"
+ },
+ {
+  "name": "b3-int-28",
+  "want": "interview",
+  "from": "Brian O'Neal <brian@talentforge.example>",
+  "subject": "re: GCP data engineer w2",
+  "text": "kiran - manager wants a quick 15 min call to check your BigQuery background before the real interview. can you take a call today around 4 ET? lmk\n\nbrian",
+  "date": "2026-11-06T01:04:00+00:00"
+ },
+ {
+  "name": "b3-int-29",
+  "want": "interview",
+  "from": "Recruiting at Gridline Energy <no-reply@hire.lever.example>",
+  "subject": "Interview with Gridline Energy - Senior Data Engineer, Grid Analytics",
+  "text": "Hi Kiran,\n\nThanks for confirming your availability. Here are the details for your upcoming interview:\n\nMonday, December 14, 2026\n1:00 PM - 1:45 PM ET: Hiring Manager Interview with Sofia Lund\n\nVideo link: https://meet.example/grid-sde-hm\n\nIf you need to reschedule, reply to this email at least 24 hours in advance.\n\nGridline Energy Recruiting",
+  "date": "2026-11-07T11:05:00+00:00"
+ },
+ {
+  "name": "b3-int-30",
+  "want": "interview",
+  "from": "Vikram Singh <vikram@techwaveinfo.example>",
+  "subject": "Teams interview - Azure Data Engineer - tomorrow 2 PM",
+  "text": "Kiran ji,\n\nManager wants to talk tomorrow 2 PM EST. Teams link in the invite. They will ask about ADF, Databricks and Synapse. Please confirm.\n\nVikram",
+  "ics": "BEGIN:VCALENDAR\nPRODID:-//Example Calendar//EN\nVERSION:2.0\nMETHOD:REQUEST\nBEGIN:VEVENT\nDTSTART;TZID=America/New_York:20261211T140000\nDTEND;TZID=America/New_York:20261211T150000\nSUMMARY:Azure Data Engineer - Interview - Kiran\nORGANIZER;CN=Vikram Singh\nATTENDEE;CN=Kiran Desai;RSVP=TRUE:mailto:kiran.d@example.com\nLOCATION:Microsoft Teams Meeting\nUID:20261211T140000-39@calendar.example\nSTATUS:CONFIRMED\nEND:VEVENT\nEND:VCALENDAR\n",
+  "date": "2026-11-29T20:06:00+00:00"
+ },
+ {
+  "name": "b3-int-31",
+  "want": "interview",
+  "from": "Bella Turner <bturner@kestrelretail.example>",
+  "subject": "Kestrel Retail - interview schedule for Monday",
+  "text": "Hi Kiran,\n\nHere's your schedule for Monday at our Columbus office (4th floor, 210 Market St). Please bring a photo ID for the front desk.\n\n9:30 - 10:15  Hiring manager (Greg Hollis)\n10:15 - 11:00 SQL exercise with Nina\n11:15 - 12:00 Meet the team\n\nParking is validated. Call me at 614-555-0192 if anything comes up.\n\nBella Turner, Recruiting Coordinator",
+  "date": "2026-11-26T21:59:00+00:00"
+ },
+ {
+  "name": "b3-int-32",
+  "want": "interview",
+  "from": "Olena Hrytsenko <olena@cobaltwave.example>",
+  "subject": "Change of time",
+  "text": "Dear Kiran,\n\nour CTO has a conflict on Wednesday. Is it possible to move the interview to Friday 9:00 New York time? Same link. Sorry for this change.\n\nOlena",
+  "date": "2026-11-03T23:16:00+00:00"
+ },
+ {
+  "name": "b3-int-33",
+  "want": "interview",
+  "from": "Samantha Ortiz <sortiz@vantagehr.example>",
+  "subject": "Interview request from my client!",
+  "text": "Hi Kiran,\n\nMy client would like to interview you for the Data Engineer contract-to-hire role. They have these openings next week:\n\n- Tue 12/15 at 10 am CT\n- Wed 12/16 at 2 pm CT\n- Thu 12/17 at 11 am CT\n\nIt's a 1-hour video call with the data manager and a senior engineer. Let me know which works best.\n\nSamantha",
+  "date": "2026-11-11T12:35:00+00:00"
+ },
+ {
+  "name": "b3-int-34",
+  "want": "interview",
+  "from": "SmartRecruiters <noreply@smartrecruiters.example>",
+  "subject": "Harlow Group invites you to an interview",
+  "text": "Dear Kiran,\n\nHarlow Group would like to invite you to an interview for the Senior BI Developer position.\n\nPlease select a time slot using the link below:\nhttps://jobs.smartrecruiters.example/harlow/interview/3381\n\nWe look forward to speaking with you.\n\nHarlow Group Recruitment Team",
+  "auto": "auto-generated",
+  "date": "2026-11-21T02:34:00+00:00"
+ },
+ {
+  "name": "b3-int-35",
+  "want": "interview",
+  "from": "Ritu Agarwal <ritu@stellarinfotech.example>",
+  "subject": "Re: Submitted your profile - Data Engineer - Granite Point",
+  "text": "Hi Kiran,\n\nGood news. Prime vendor says client wants to schedule a video interview. Can you share your availability for Thursday and Friday this week, morning CST preferred?\n\nThanks,\nRitu",
+  "date": "2026-11-15T19:31:00+00:00"
+ },
+ {
+  "name": "b3-int-36",
+  "want": "interview",
+  "from": "Jacqueline Okafor <jokafor@meridianpay.example>",
+  "subject": "Meridian Pay - updated interview time",
+  "text": "Hi Kiran,\n\nBen is out sick tomorrow, so we've moved your technical screen to Thursday, Dec 17 at 1pm ET. A new calendar invite is on the way and the old one will be cancelled. Apologies for the shuffle!\n\nJacqueline",
+  "date": "2026-11-30T07:47:00+00:00"
+ },
+ {
+  "name": "b3-int-37",
+  "want": "interview",
+  "from": "Google Calendar <calendar-notification@calendar.example>",
+  "subject": "Updated invitation: Kiran / Sproutly founders chat @ Thu Dec 17, 2026 11am - 11:30am (PST)",
+  "text": "This event has been changed.\n\nKiran / Sproutly founders chat\nWhen: Changed: Thursday Dec 17, 2026 11am - 11:30am Pacific Time\nJoining info: https://meet.example/spr-kd-chat\nWho: Hannah Liebermann (organizer), Oskar Brandt, Kiran Desai\n\nGoing? Yes - Maybe - No",
+  "ics": "BEGIN:VCALENDAR\nPRODID:-//Example Calendar//EN\nVERSION:2.0\nMETHOD:REQUEST\nBEGIN:VEVENT\nDTSTART;TZID=America/Los_Angeles:20261217T110000\nDTEND;TZID=America/Los_Angeles:20261217T113000\nSUMMARY:Kiran / Sproutly founders chat\nORGANIZER;CN=Hannah Liebermann\nATTENDEE;CN=Kiran Desai;RSVP=TRUE:mailto:kiran.d@example.com\nLOCATION:https://meet.example/spr-kd-chat\nUID:20261217T110000-30@calendar.example\nSTATUS:CONFIRMED\nEND:VEVENT\nEND:VCALENDAR\n",
+  "date": "2026-11-14T12:40:00+00:00"
+ },
+ {
+  "name": "b3-int-38",
+  "want": "interview",
+  "from": "Chris Doyle <cdoyle@ascendrecruit.example>",
+  "subject": "Interview! Contract Data Engineer",
+  "text": "Hi Kiran,\n\nThey want to meet you! 45 minutes with the hiring manager and the lead engineer on Friday at 1pm ET over Zoom. I'll send the invite once you confirm. Happy to do a quick prep call Thursday if helpful.\n\nChris",
+  "date": "2026-11-09T15:36:00+00:00"
+ },
+ {
+  "name": "b3-int-39",
+  "want": "interview",
+  "from": "Yuki Tanaka <ytanaka@kumorisoft.example>",
+  "subject": "Interview invitation",
+  "text": "Dear Mr. Kiran,\n\nThank you for your application. We would like to have an online interview with you. Our team is in Japan, so we propose the following times (your time, EST):\n\n1) December 14 (Mon) 7:00 PM\n2) December 15 (Tue) 8:00 PM\n\nPlease let us know which time is suitable.\n\nBest regards,\nYuki Tanaka",
+  "date": "2026-12-03T22:22:00+00:00"
+ },
+ {
+  "name": "b3-int-40",
+  "want": "interview",
+  "from": "Siddharth Nair <siddharth@altaira.example>",
+  "subject": "Quick chat before the panel?",
+  "text": "Hi Kiran,\n\nBefore we set up the full panel I'd like a 30 minute chat to walk you through the team and talk about on-call expectations. Are you free Tuesday afternoon? I'm flexible between 1 and 5 PT.\n\nSiddharth",
+  "date": "2026-11-04T11:21:00+00:00"
+ },
+ {
+  "name": "b3-int-41",
+  "want": "interview",
+  "from": "Lakshmi N <lakshmi@vedasys.example>",
+  "subject": "Interview Schedule: Data Engineer - Client: Medway Pharmacy",
+  "text": "Hi Kiran,\n\nYour interview has been scheduled with the client.\n\nDate: 12/15/2026\nTime: 10:00 AM CST\nDuration: 30 mins\nMode: Zoom (https://zoom.example/j/55519)\nInterviewer: Patrick Ng, Data Engineering Manager\n\nPlease acknowledge this mail.\n\nThanks,\nLakshmi",
+  "date": "2026-11-18T00:10:00+00:00"
+ },
+ {
+  "name": "b3-int-42",
+  "want": "interview",
+  "from": "Recruiting Team <recruiting@bellweather.example>",
+  "subject": "Book your call with Bellweather",
+  "text": "Hi Kiran,\n\nThanks for applying to the Platform Engineer role! We'd like to set up a 25-minute recruiter call to get to know you.\n\nPlease use this link to book a time: https://bellweather.example/book/recruiter-call\n\nTalk soon,\nBellweather People Team",
+  "date": "2026-11-16T19:47:00+00:00"
+ },
+ {
+  "name": "b3-int-43",
+  "want": "interview",
+  "from": "Daniel Moreau <dmoreau@orchardrobotics.example>",
+  "subject": "Orchard Robotics - virtual onsite reschedule",
+  "text": "Hi Kiran,\n\nOne of the interviewers on your virtual onsite has a family emergency. We need to move the onsite from Friday to next Tuesday, same times (10am-2pm PT). I've sent updated invites - please accept if that works, or let me know and we'll find another day.\n\nSorry for the inconvenience!\n\nDaniel Moreau\nRecruiting Coordinator",
+  "date": "2026-11-18T22:25:00+00:00"
+ },
+ {
+  "name": "b3-int-44",
+  "want": "interview",
+  "from": "Rahul Kumar <rahul.kumar@nexgenstaffing.example>",
+  "subject": "Re: Fw: Interview Request - Data Engineer - Corvane Health",
+  "text": "Hi Kiran,\n\nInterview confirmed for Wednesday 11:30 AM CST. Teams link will come from MSP. It is with HM Mark and one architect.\n\nRahul",
+  "date": "2026-11-08T20:05:00+00:00"
+ },
+ {
+  "name": "b3-int-45",
+  "want": "interview",
+  "from": "Priya Sharma <priya@tidewaterbio.example>",
+  "subject": "Tidewater Bio - second interview",
+  "text": "Hi Kiran,\n\nThank you for the first conversation! Dev and I would like you to meet our Director of Data, Alan, for a second interview. It's a 45-minute video call focused on your experience leading migrations.\n\nWould Monday or Tuesday afternoon next week work?\n\nBest,\nPriya",
+  "date": "2026-11-19T17:38:00+00:00"
+ },
+ {
+  "name": "b3-off-01",
+  "want": "offer",
+  "from": "Paloma Reyes <preyes@harborpoint.example>",
+  "subject": "Offer - Senior Analytics Engineer at Harborpoint",
+  "text": "Hi Kiran,\n\nI'm thrilled to share that the team would like to offer you the Senior Analytics Engineer position!\n\nHere are the main terms:\n- Base salary: $168,000 per year\n- Annual bonus target: 10%\n- Equity: 4,000 RSUs vesting over 4 years\n- Start date: January 11, 2027 (flexible)\n\nThe formal offer letter is attached. Could we hop on a call tomorrow to walk through it and answer any questions?\n\nCongratulations!\nPaloma",
+  "date": "2026-11-19T16:30:00+00:00"
+ },
+ {
+  "name": "b3-off-02",
+  "want": "offer",
+  "from": "Deepak Varma <deepak@zenithitsol.example>",
+  "subject": "Congratulations!! Selected - Python Developer - Ohio state agency",
+  "text": "Hi Kiran,\n\nCongratulations, client selected you for the Python Developer role!\n\nRate: $68/hr C2C (Net 30)\nStart date: 01/04/2027\nDuration: 12 months, extension likely\nLocation: Columbus OH, hybrid 2 days\n\nI will send the subcontractor agreement and work order today for signing. Please send your corp details (EIN, COI) also.\n\nThanks\nDeepak",
+  "date": "2026-11-23T11:53:00+00:00"
+ },
+ {
+  "name": "b3-off-03",
+  "want": "offer",
+  "from": "Tomasz Wierzbicki <tomasz@lattice-labs.example>",
+  "subject": "Re: Data Engineer @ Lattice",
+  "text": "Kiran,\n\nTeam loved you. I'd like to make you an offer: $155k base, 0.25% equity (4 yr vest, 1 yr cliff), full benefits. We'd love you to start in January. I'll get the paperwork out tomorrow - let me know if you have any questions in the meantime.\n\nTomasz",
+  "date": "2026-11-26T05:03:00+00:00"
+ },
+ {
+  "name": "b3-off-04",
+  "want": "offer",
+  "from": "Lumen Health Talent Team <talent@lumenhealth.example>",
+  "subject": "Your offer from Lumen Health",
+  "text": "Hello Kiran,\n\nOn behalf of Lumen Health, I am pleased to extend an offer of employment for the position of Analytics Engineer, reporting to Priya Malhotra.\n\nYour annual base salary will be $152,000, paid bi-weekly, with a sign-on bonus of $10,000. Your anticipated start date is January 4, 2027.\n\nPlease review and sign the offer letter in DocuSign by December 18, 2026.\n\nWelcome aboard!\nLumen Health Talent Team",
+  "date": "2026-11-20T02:49:00+00:00"
+ },
+ {
+  "name": "b3-off-05",
+  "want": "offer",
+  "from": "Sunita Rao <sunita.r@primeedgetech.example>",
+  "subject": "Client confirmed - Java Full stack - Dallas",
+  "text": "Kiran, good news! Client confirmed you after the 2nd round. Rate $72/hr C2C, start Jan 11. Background check will start once you sign the offer from our side. Please call me when free.\n\nSunita",
+  "date": "2026-12-01T20:17:00+00:00"
+ },
+ {
+  "name": "b3-off-06",
+  "want": "offer",
+  "from": "Gavin Marsh <gavin@marshtalent.example>",
+  "subject": "verbal offer!!",
+  "text": "Kiran - just got off the phone with the hiring manager, they want to offer you the role! Verbal for now: $160k base + 15% bonus. Written offer should come through by Friday once finance signs off. Call me when you can, I'm on my mobile.\n\nGavin",
+  "date": "2026-11-29T15:36:00+00:00"
+ },
+ {
+  "name": "b3-off-07",
+  "want": "offer",
+  "from": "Mira Castellanos <mira.castellanos@tidewaterbio.example>",
+  "subject": "Tidewater Bio - offer for Data Platform Engineer",
+  "text": "Hi Kiran,\n\nGreat news - we'd like to offer you the Data Platform Engineer position!\n\nBase salary: $158,000\nBonus: 8% target\nSign-on: $7,500\nPTO: 20 days plus holidays\n\nI'll send the written offer via DocuSign this afternoon. Let me know a good time to talk through benefits.\n\nMira",
+  "date": "2026-12-03T12:48:00+00:00"
+ },
+ {
+  "name": "b3-off-08",
+  "want": "offer",
+  "from": "Neha Joshi <neha.joshi@infobridge-us.example>",
+  "subject": "Offer - Sr. Big Data Developer - Phoenix",
+  "text": "Hello Kiran,\nCongratulations, client has selected you. They want you to start on 01/11/2027.\nRate: $70/hr on C2C, Net 45 payment terms.\nDuration 12 months.\nPlease confirm you accept so I can initiate onboarding and background check.\nThanks and regards\nNeha",
+  "date": "2026-11-27T23:51:00+00:00"
+ },
+ {
+  "name": "b3-off-09",
+  "want": "offer",
+  "from": "Jordan Price <jordan.price@wavelength.example>",
+  "subject": "Wavelength - revised offer",
+  "text": "Hi Kiran,\n\nThanks for sharing your feedback on the initial offer. I went back to the team and I'm happy to share a revised offer:\n\nBase salary: $172,000 (up from $162,000)\nSign-on bonus: $15,000 (new)\nEquity: unchanged at 6,000 RSUs\n\nThe updated letter is in your inbox via DocuSign. We'd love an answer by Wednesday.\n\nJordan",
+  "date": "2026-11-07T05:02:00+00:00"
+ },
+ {
+  "name": "b3-off-10",
+  "want": "offer",
+  "from": "Workday <cedarline@myworkday.example>",
+  "subject": "Cedarline Logistics: Offer Letter Ready for Review",
+  "text": "Hi Kiran,\n\nCongratulations! An offer for the Data Integration Specialist position is ready for your review. Please log in to Candidate Home to view and accept your offer.\n\nOffer details are available in the letter. This offer expires on December 17, 2026.\n\nCedarline Logistics Talent Acquisition",
+  "auto": "auto-generated",
+  "date": "2026-11-30T18:20:00+00:00"
+ },
+ {
+  "name": "b3-off-11",
+  "want": "offer",
+  "from": "Olena Hrytsenko <olena@cobaltwave.example>",
+  "subject": "Job offer",
+  "text": "Dear Kiran,\n\nI am happy to tell you that we want to offer you the position of Senior Python Engineer in Cobaltwave. The proposal is $95/hour as contractor (1099), 40 hours per week, start from January 2027. Contract is for 1 year with possibility to extend.\n\nPlease tell me if you accept, then I prepare the contract.\n\nBest regards,\nOlena",
+  "date": "2026-12-09T11:23:00+00:00"
+ },
+ {
+  "name": "b3-off-12",
+  "want": "offer",
+  "from": "Karthik S <karthik@hyrestaffing.example>",
+  "subject": "selected!!",
+  "text": "Kiran congrats you are selected by client!!! $75/hr C2C, start Jan 4th. Will send work order today. Call me.\nKarthik",
+  "date": "2026-11-25T14:48:00+00:00"
+ },
+ {
+  "name": "b3-off-13",
+  "want": "offer",
+  "from": "Femi Adeyemi <femi@arcturus.example>",
+  "subject": "Offer - Data Engineering Manager",
+  "text": "Kiran,\n\nI'm delighted to offer you the Data Engineering Manager role at Arcturus. Bea will send the formal letter, but here are the headlines:\n\n- Base: $195,000\n- Bonus: 15% target\n- Equity: 0.15% (4-year vest)\n- Start: February 1, 2027\n\nI'm really excited about what you'll build with the team. Let's talk this week.\n\nFemi",
+  "date": "2026-11-14T21:19:00+00:00"
+ },
+ {
+  "name": "b3-off-14",
+  "want": "offer",
+  "from": "Rahul Kumar <rahul.kumar@nexgenstaffing.example>",
+  "subject": "Offer confirmation - Data Engineer - Corvane Health",
+  "text": "Hi Kiran,\n\nCongratulations, MSP confirmed you are selected for the Data Engineer role. Bill rate approved. Your pay rate is $65/hr C2C as agreed.\n\nStart date: 01/04/2027 (subject to background check and drug screen)\n\nPlease fill the onboarding forms attached and send back by Friday.\n\nRegards\nRahul",
+  "date": "2026-11-22T03:58:00+00:00"
+ },
+ {
+  "name": "b3-off-15",
+  "want": "offer",
+  "from": "Laura Kim <laura.kim@crestviewhealth.example>",
+  "subject": "Crestview Health - Offer of Employment",
+  "text": "Dear Kiran,\n\nWe are pleased to offer you the position of BI Engineer at Crestview Health. Your starting salary will be $128,500 annually. This offer is contingent upon successful completion of a background check.\n\nPlease find the offer letter attached. Kindly sign and return by December 16, 2026.\n\nWe look forward to welcoming you.\n\nLaura Kim\nRecruiter",
+  "date": "2026-12-01T09:48:00+00:00"
+ },
+ {
+  "name": "b3-off-16",
+  "want": "offer",
+  "from": "Hannah Liebermann <hannah@sproutly.example>",
+  "subject": "we want you!",
+  "text": "Hi Kiran,\n\nGood news on our side - the round closed after all and we're hiring again. Oskar and I would love to have you as our first data engineer. We can offer $140k + 0.6% equity. I know it's a startup salary, happy to talk about it.\n\nCan we chat tomorrow?\n\nHannah",
+  "date": "2026-12-05T07:46:00+00:00"
+ },
+ {
+  "name": "b3-off-17",
+  "want": "offer",
+  "from": "Chris Doyle <cdoyle@ascendrecruit.example>",
+  "subject": "Offer! Contract Data Engineer",
+  "text": "Hi Kiran,\n\nGreat news - the client would like to bring you on for the 6-month Snowflake contract. Details:\n\nPay rate: $82/hr W2 (with medical benefits through Ascend)\nStart: Monday, January 4\nHours: 40/week, remote\n\nI'll send the offer letter and onboarding paperwork from DocuSign shortly. Congrats!\n\nChris",
+  "date": "2026-12-05T02:38:00+00:00"
+ },
+ {
+  "name": "b3-off-18",
+  "want": "offer",
+  "from": "Siddharth Nair <siddharth@altaira.example>",
+  "subject": "Altaira offer",
+  "text": "Hi Kiran,\n\nI'm happy to let you know we'd like to extend an offer for the Senior Data Engineer role. Our recruiter will call you today with the details, but in short: $175k base, 10% bonus, and RSUs worth about $120k over four years.\n\nWe really hope you'll join us.\n\nSiddharth",
+  "date": "2026-11-13T08:33:00+00:00"
+ },
+ {
+  "name": "b3-off-19",
+  "want": "offer",
+  "from": "Ivan Petrov <ivan@datanest.example>",
+  "subject": "Offer for you",
+  "text": "Hi Kiran,\n\nafter our call the team decided to make you offer. We propose $85/hr, contractor, full remote, 6 months to start, then we discuss full-time. Start any day in January.\n\nPlease write me your answer this week.\n\nIvan",
+  "date": "2026-11-16T05:52:00+00:00"
+ },
+ {
+  "name": "b3-off-20",
+  "want": "offer",
+  "from": "DocuSign <dse@docusign.example>",
+  "subject": "Please DocuSign: Kiran Desai - Offer Letter - Gridline Energy",
+  "text": "Gridline Energy sent you a document to review and sign.\n\nOffer Letter - Senior Data Engineer, Grid Analytics\nSofia Lund\nGridline Energy\n\nPlease review and sign your offer letter. Base salary $165,000, target bonus 10%. Let me know if you have any questions!\n\nREVIEW DOCUMENT\n\nDo Not Share This Email: this email contains a secure link to DocuSign.",
+  "auto": "auto-generated",
+  "date": "2026-11-22T10:48:00+00:00"
+ },
+ {
+  "name": "b3-off-21",
+  "want": "offer",
+  "from": "Prakash Reddy <prakash@cloudnine-it.example>",
+  "subject": "Selected - Snowflake Developer - Atlanta",
+  "text": "Hi Kiran,\n\nCongrats! Client selected you after the second round. They are offering $70/hr C2C, 12+ months, start 1/11. Please confirm your acceptance by tomorrow so we can lock it with the implementation partner.\n\nRegards,\nPrakash",
+  "date": "2026-11-14T07:03:00+00:00"
+ },
+ {
+  "name": "b3-off-22",
+  "want": "offer",
+  "from": "Elena Fischer <efischer@novanta-labs.example>",
+  "subject": "Offer Senior Data Engineer",
+  "text": "Hello Kiran,\n\nwe are very happy to offer you the role as Senior Data Engineer. The yearly gross salary is USD 150,000. Start date would be 1 February 2027. You find the contract draft in the attachment.\n\nPlease give us feedback until 18 December.\n\nKind regards\nElena Fischer",
+  "date": "2026-11-26T06:12:00+00:00"
+ },
+ {
+  "name": "b3-off-23",
+  "want": "offer",
+  "from": "Marcus Bell <marcus@clearharbor.example>",
+  "subject": "Clear Harbor offer",
+  "text": "Kiran,\n\nCongratulations, we'd like you to join Clear Harbor as Senior Analytics Engineer. Offer: $160,000 base, 10% bonus, $5,000 relocation allowance if you choose to move to Denver (remote is also fine).\n\nThe letter will come from our HR system today.\n\nMarcus",
+  "date": "2026-11-16T07:56:00+00:00"
+ },
+ {
+  "name": "b3-off-24",
+  "want": "offer",
+  "from": "Samantha Ortiz <sortiz@vantagehr.example>",
+  "subject": "Great news - offer from my client",
+  "text": "Hi Kiran,\n\nThe client has made you an offer for the Data Engineer contract-to-hire role!\n\nRate: $70/hr W2\nConversion after 6 months at $135,000 base\nStart: January 11\n\nCan you call me this afternoon to accept verbally? Then I'll send paperwork.\n\nSamantha",
+  "date": "2026-11-27T12:01:00+00:00"
+ },
+ {
+  "name": "b3-off-25",
+  "want": "offer",
+  "from": "Bella Turner <bturner@kestrelretail.example>",
+  "subject": "Kestrel Retail - Offer Letter",
+  "text": "Hi Kiran,\n\nCongratulations! Attached is your offer letter for Data Analyst III. The offer includes a base salary of $112,000, eligibility for the annual bonus program, and a start date of January 18, 2027.\n\nPlease sign and return by December 15.\n\nBella Turner",
+  "date": "2026-11-17T23:10:00+00:00"
+ },
+ {
+  "name": "b3-off-26",
+  "want": "offer",
+  "from": "Vikram Singh <vikram@techwaveinfo.example>",
+  "subject": "Offer - Azure Data Engineer - W2",
+  "text": "Kiran ji,\n\nGood news, client selected you. W2 rate $60/hr, start Jan 11. Our HR will send offer letter and I-9 forms. Please confirm acceptance.\n\nVikram",
+  "date": "2026-11-03T01:30:00+00:00"
+ },
+ {
+  "name": "b3-off-27",
+  "want": "offer",
+  "from": "Yuki Tanaka <ytanaka@kumorisoft.example>",
+  "subject": "Offer of employment",
+  "text": "Dear Mr. Kiran,\n\nWe are pleased to inform you that Kumorisoft would like to offer you the position of Data Engineer (US remote). Annual salary is USD 140,000. Details are in the attached offer document.\n\nWe hope you will accept our offer.\n\nBest regards,\nYuki Tanaka",
+  "date": "2026-12-08T10:08:00+00:00"
+ },
+ {
+  "name": "b3-off-28",
+  "want": "offer",
+  "from": "Jordan Price <jordan.price@wavelength.example>",
+  "subject": "Wavelength - your offer",
+  "text": "Hi Kiran,\n\nIt's my pleasure to share that Wavelength would like to offer you the Senior Data Engineer role!\n\nBase salary: $162,000\nEquity: 6,000 RSUs over 4 years\nBenefits: medical, dental, vision, 401(k) with 4% match\n\nThe written offer is on its way via DocuSign. Happy to set up a call to go over everything.\n\nJordan",
+  "date": "2026-11-21T10:31:00+00:00"
+ },
+ {
+  "name": "b3-off-29",
+  "want": "offer",
+  "from": "Lakshmi N <lakshmi@vedasys.example>",
+  "subject": "Selected - Data Engineer - Medway Pharmacy",
+  "text": "Hi Kiran,\n\nCongratulations, you got selected for the Medway Pharmacy Data Engineer position. Pay rate $64/hr C2C, 6 months extendable, start 01/04. We will send MSA and work order for signature. Also please complete the background check form.\n\nThanks,\nLakshmi",
+  "date": "2026-11-28T22:28:00+00:00"
+ },
+ {
+  "name": "b3-off-30",
+  "want": "offer",
+  "from": "Daniel Moreau <dmoreau@orchardrobotics.example>",
+  "subject": "Orchard Robotics - offer details",
+  "text": "Hi Kiran,\n\nCongratulations! I'm excited to share our offer for the Software Engineer, Data Infrastructure position:\n\n- Base salary: $163,000\n- Stock options: 12,000 (4-year vesting)\n- Sign-on bonus: $10,000\n- Start date: January 19, 2027\n\nPlease let us know your decision by December 17.\n\nDaniel Moreau",
+  "date": "2026-11-16T20:55:00+00:00"
+ },
+ {
+  "name": "b3-off-31",
+  "want": "offer",
+  "from": "Mohammed Al-Rashid <m.alrashid@unityconsult.example>",
+  "subject": "Congrats - ETL Lead - Telmara Wireless",
+  "text": "Hi Kiran,\n\nGreat news, client confirmed you for the ETL Lead role. Rate $78/hr C2C as submitted. Start date January 11. Onsite 3 days in Basking Ridge.\n\nPlease confirm and I'll send the agreement.\n\nBest,\nMohammed",
+  "date": "2026-11-03T10:54:00+00:00"
+ },
+ {
+  "name": "b3-off-32",
+  "want": "offer",
+  "from": "Dana Whitfield <dana@kindlingpartners.example>",
+  "subject": "Offer for Data Engineer",
+  "text": "Hi Kiran,\n\nI'm so pleased to extend you an offer for the Data Engineer role at Kindling Partners. Starting base of $138,000, standard benefits, start date January 4, 2027.\n\nYour offer letter is attached. Let me know if you have any questions.\n\nDana",
+  "date": "2026-11-19T16:15:00+00:00"
+ },
+ {
+  "name": "b3-off-33",
+  "want": "offer",
+  "from": "Paloma Reyes <preyes@harborpoint.example>",
+  "subject": "Re: Offer - Senior Analytics Engineer at Harborpoint",
+  "text": "Hi Kiran,\n\nThanks for your patience. I talked with our comp team about your request. We can increase the base to $176,000 and add a $12,000 sign-on bonus. Equity stays the same. The updated offer letter is attached.\n\nLet me know your thoughts!\n\nPaloma",
+  "date": "2026-11-30T13:36:00+00:00"
+ },
+ {
+  "name": "b3-off-34",
+  "want": "offer",
+  "from": "Brian O'Neal <brian@talentforge.example>",
+  "subject": "you got it",
+  "text": "kiran - they want you! $74/hr W2, 9 month contract, remote ok after all. start after new year. call me so we can do the paperwork\n\nbrian",
+  "date": "2026-11-29T08:34:00+00:00"
+ },
+ {
+  "name": "b3-off-35",
+  "want": "offer",
+  "from": "Mei Chen <mei.chen@silverpine.example>",
+  "subject": "Silverpine - offer",
+  "text": "Hi Kiran,\n\nI'm happy to share that we'd like to offer you the Data Engineer role. We're offering $145,000 base with a 5% annual bonus. I'll send the formal letter right after we talk. When are you free?\n\nMei",
+  "date": "2026-12-01T07:30:00+00:00"
+ },
+ {
+  "name": "b3-off-36",
+  "want": "offer",
+  "from": "Ritu Agarwal <ritu@stellarinfotech.example>",
+  "subject": "Offer - Data Engineer - Granite Point",
+  "text": "Hi Kiran,\n\nCongratulations, the client selected you. Rate is $66/hr on C2C and start date will be Jan 11 (after background verification).\n\nPlease confirm in writing that you accept. I will then send the work order.\n\nThanks,\nRitu",
+  "date": "2026-11-08T14:33:00+00:00"
+ },
+ {
+  "name": "b3-off-37",
+  "want": "offer",
+  "from": "Femi Adeyemi <femi@arcturus.example>",
+  "subject": "Re: Offer - Data Engineering Manager",
+  "text": "Kiran,\n\nWe heard you on the start date. We can move it to March 1 and keep everything else in the offer the same ($195k base, 15% bonus, 0.15% equity). Bea will send the updated letter.\n\nFemi",
+  "date": "2026-11-05T06:37:00+00:00"
+ },
+ {
+  "name": "b3-off-38",
+  "want": "offer",
+  "from": "Anand P <anand@sriveda-consulting.example>",
+  "subject": "Selected!",
+  "text": "Hi Kiran\n\nClient selected you. $67/hr C2C, Remote, 12 months, start Jan 4. Please send your voided check and insurance certificate for onboarding.\n\nAnand",
+  "date": "2026-12-01T08:59:00+00:00"
+ },
+ {
+  "name": "b3-off-39",
+  "want": "offer",
+  "from": "Greenhouse <no-reply@us.greenhouse-mail.example>",
+  "subject": "Your offer from Meridian Pay",
+  "text": "Hi Kiran,\n\nCongratulations! Meridian Pay has sent you an offer for the Senior Data Engineer position. Please review your offer letter and accept or decline using the link below.\n\nReview offer: https://app.greenhouse.example/offers/mp-5521\n\nThis link will expire on December 18, 2026.\n\nMeridian Pay Recruiting",
+  "date": "2026-12-01T02:13:00+00:00"
+ },
+ {
+  "name": "b3-off-40",
+  "want": "offer",
+  "from": "Hannah Liebermann <hannah@sproutly.example>",
+  "subject": "Re: we want you!",
+  "text": "Kiran,\n\nThanks for the honest talk yesterday. Oskar and I discussed and we can do $152k + 0.5% equity. That's the most we can stretch to at this stage. Updated offer letter attached.\n\nHannah",
+  "date": "2026-11-17T16:07:00+00:00"
+ },
+ {
+  "name": "b3-off-41",
+  "want": "offer",
+  "from": "Kiran Desai <kiran.d@example.com>",
+  "subject": "Fwd: Offer letter - Kestrel Retail",
+  "text": "For my records / compare with the other one.\n\n---------- Forwarded message ---------\nFrom: Bella Turner <bturner@kestrelretail.example>\nSubject: Kestrel Retail - Offer Letter\n\nHi Kiran, Congratulations! Attached is your offer letter for Data Analyst III. Base salary $112,000, start January 18, 2027. Please sign and return by December 15.",
+  "date": "2026-11-23T18:16:00+00:00"
+ },
+ {
+  "name": "b3-off-42",
+  "want": "offer",
+  "from": "Sarah Lindqvist <slindqvist@polestarfin.example>",
+  "subject": "Polestar Fintech - offer",
+  "text": "Hi Kiran,\n\nCongrats on the great interviews! We'd like to make you an offer for the Backend Engineer role at $158,000 base, with a 10% bonus target and 2,500 RSUs. I'll call you this afternoon to share the full details.\n\nSarah Lindqvist\nRecruiter, Polestar Fintech",
+  "date": "2026-11-18T14:28:00+00:00"
+ },
+ {
+  "name": "b3-off-43",
+  "want": "offer",
+  "from": "Sravani M <sravani@bluecoderz.example>",
+  "subject": "offer from client",
+  "text": "Hi Kiran,\nClient is ready to onboard you for Informatica developer contract. $62/hr C2C, 6 months. Start date Dec 28. Please confirm by EOD.\nThanks\nSravani",
+  "date": "2026-12-03T10:57:00+00:00"
+ },
+ {
+  "name": "b3-off-44",
+  "want": "offer",
+  "from": "Ferngrove People Ops <people@ferngrove.example>",
+  "subject": "Your written offer from Ferngrove",
+  "text": "Hi Kiran,\n\nFollowing our call earlier today, please find attached your written offer for Staff Data Engineer.\n\nBase: $190,000\nEquity: 20,000 options\nStart date: February 8, 2027\n\nPlease sign by December 21. We're so excited!\n\nFerngrove People Ops",
+  "date": "2026-11-18T14:06:00+00:00"
+ },
+ {
+  "name": "b3-off-45",
+  "want": "offer",
+  "from": "Gavin Marsh <gavin@marshtalent.example>",
+  "subject": "written offer attached",
+  "text": "Kiran - as promised, here's the written offer from my client. Same as the verbal: $160k base, 15% bonus, start date Jan 18. Have a read and give me a ring when you're ready. Don't sign anything until we've talked about the notice period.\n\nGavin",
+  "date": "2026-11-30T06:02:00+00:00"
+ },
+ {
+  "name": "b3-out-01",
+  "want": "recruiter_outreach",
+  "from": "Suresh Babu <suresh@quantumsoftinc.example>",
+  "subject": "Urgent Req: Sr. Data Engineer - Remote - C2C - 12+ months",
+  "text": "Hi,\n\nHope you are doing great. Please find the below requirement and let me know if you are interested.\n\nRole: Sr. Data Engineer\nLocation: Remote (EST hours)\nDuration: 12+ months\nClient: Healthcare (via IP)\nRate: $65/hr on C2C\nVisa: USC/GC/GC-EAD only\n\nMust have: Python, PySpark, AWS Glue, Redshift, 10+ years\n\nPlease share your updated resume, rate and contact details.\n\nThanks,\nSuresh Babu\nQuantum Soft Inc",
+  "date": "2026-12-04T17:10:00+00:00"
+ },
+ {
+  "name": "b3-out-02",
+  "want": "recruiter_outreach",
+  "from": "Emily Grant <emily.grant@northwindtalent.example>",
+  "subject": "Data Engineer opportunity at a Series B fintech",
+  "text": "Hi Kiran,\n\nI came across your profile and was impressed by your work on Airflow and Snowflake. I'm recruiting for a Senior Data Engineer role at a Series B fintech in NYC (hybrid, 2 days/week). Comp is $170-190k base plus equity.\n\nWould you be open to a quick chat this week to hear more?\n\nBest,\nEmily Grant\nNorthwind Talent",
+  "date": "2026-11-15T05:39:00+00:00"
+ },
+ {
+  "name": "b3-out-03",
+  "want": "recruiter_outreach",
+  "from": "Ramesh K <ramesh@ezenithtech.example>",
+  "subject": "Java Developer || Jersey City, NJ (Onsite) || W2/C2C",
+  "text": "Hello,\n\nThis is Ramesh from eZenith Tech. We have an urgent requirement with our direct client.\n\nTitle: Java Developer (Spring Boot, Microservices, Kafka)\nLocation: Jersey City NJ, 5 days onsite\nDuration: Long term\nRate: $70/hr C2C, $60/hr W2\nVisa: Any except OPT\n\nIf interested, reply with your updated resume and the best time to call.\n\nRegards,\nRamesh K",
+  "date": "2026-12-06T03:07:00+00:00"
+ },
+ {
+  "name": "b3-out-04",
+  "want": "recruiter_outreach",
+  "from": "Nadia Petrova <nadia@forgeworks.example>",
+  "subject": "Founding engineer at Forgeworks?",
+  "text": "Hi Kiran,\n\nI'm the cofounder of Forgeworks (we're building tooling for small manufacturers). I saw your post about migrating 200 Airflow DAGs and thought you might be a great fit for our first data hire. We're 6 people, seed-funded, remote.\n\nNot sure if you're looking, but would love to tell you more if you are.\n\nNadia",
+  "date": "2026-11-24T19:40:00+00:00"
+ },
+ {
+  "name": "b3-out-05",
+  "want": "recruiter_outreach",
+  "from": "Karan Malhotra <karan.m@infovisionsys.example>",
+  "subject": "Snowflake Architect - Remote - 6+ months - C2C",
+  "text": "Hi Kiran,\n\nI'm Karan, technical recruiter at InfoVision Systems. I have a Snowflake Architect position with our end client, a large insurance company.\n\nLocation: Remote\nDuration: 6+ months, likely extension\nRate: Open, please share expected rate\nSkills: Snowflake, dbt, data vault, Azure\n\nYour profile looks like a good match. Are you available for new projects?\n\nThanks,\nKaran",
+  "date": "2026-11-03T13:13:00+00:00"
+ },
+ {
+  "name": "b3-out-06",
+  "want": "recruiter_outreach",
+  "from": "Tyler Brooks <tbrooks@summitsearch.example>",
+  "subject": "Analytics Engineer role - fully remote",
+  "text": "Hey Kiran,\n\nI'm working with a healthcare tech company that's hiring an Analytics Engineer. Fully remote (US), $145-165k, strong dbt + Looker shop. They're moving fast and interviewing this month.\n\nAny interest? Happy to share more details.\n\nTyler Brooks | Summit Search Group",
+  "date": "2026-11-29T08:45:00+00:00"
+ },
+ {
+  "name": "b3-out-07",
+  "want": "recruiter_outreach",
+  "from": "Pooja Iyer <pooja@techsmartllc.example>",
+  "subject": "Need Azure Databricks Engineer | Houston TX | Hybrid | W2",
+  "text": "Hi Kiran,\n\nGreetings from TechSmart LLC!\n\nWe have an immediate need for an Azure Databricks Engineer with our energy client.\n\nLocation: Houston, TX (3 days onsite)\nDuration: 12 months\nRate: $62/hr W2 (no C2C)\nKey skills: Databricks, Delta Lake, ADF, PySpark, Unity Catalog\n\nIf you're interested, please reply with your resume. Do let me know if you know anyone suitable.\n\nPooja Iyer",
+  "date": "2026-11-05T07:09:00+00:00"
+ },
+ {
+  "name": "b3-out-08",
+  "want": "recruiter_outreach",
+  "from": "Ben Cartwright <ben@hollowaypartners.example>",
+  "subject": "Head of Data Engineering - confidential search",
+  "text": "Kiran,\n\nI'm leading a confidential search for a Head of Data Engineering at a public SaaS company in the Bay Area. Base up to $260k plus significant equity. Your background building platform teams caught my eye.\n\nIf you're open to a confidential conversation, I'd welcome 20 minutes.\n\nBen Cartwright\nPartner, Holloway Partners",
+  "date": "2026-12-03T07:23:00+00:00"
+ },
+ {
+  "name": "b3-out-09",
+  "want": "recruiter_outreach",
+  "from": "Lokesh Reddy <lokesh@primusglobal.example>",
+  "subject": "Python Developer with AWS -- Remote -- Long term",
+  "text": "Hi,\n\nHope you are doing well.\n\nI have a Python Developer w/ AWS (Lambda, Step Functions, DynamoDB) role, Remote, long term, rate $63/hr C2C. End client is a financial services company.\n\nKindly let me know your interest.\n\nThanks & Regards,\nLokesh Reddy\nPrimus Global",
+  "date": "2026-11-03T12:12:00+00:00"
+ },
+ {
+  "name": "b3-out-10",
+  "want": "recruiter_outreach",
+  "from": "Grace Liu <grace@helixhealth.example>",
+  "subject": "Saw your profile - Helix Health",
+  "text": "Hi Kiran,\n\nI'm a recruiter on the Helix Health talent team. We're growing our data platform group and I think your Spark and dbt experience could be a great fit for a Senior Data Engineer opening. The role is remote within the US.\n\nWould you be interested in learning more?\n\nGrace Liu\nSenior Technical Recruiter, Helix Health",
+  "date": "2026-11-19T08:13:00+00:00"
+ },
+ {
+  "name": "b3-out-11",
+  "want": "recruiter_outreach",
+  "from": "Imran Shaikh <imran@cybernetix-us.example>",
+  "subject": "Opportunity: Kafka Engineer - Plano, TX - C2C",
+  "text": "Hello Kiran,\n\nI'm reaching out regarding a Kafka Engineer opportunity in Plano, TX (hybrid). It's a 12-month contract with a telecom client. Rate up to $72/hr on C2C.\n\nIf you are interested, let me know a good time to talk.\n\nImran Shaikh\nCybernetix US",
+  "date": "2026-11-13T23:17:00+00:00"
+ },
+ {
+  "name": "b3-out-12",
+  "want": "recruiter_outreach",
+  "from": "Alex Moreno <alex@talentbridge.example>",
+  "subject": "Quick question",
+  "text": "Hi Kiran - are you open to new contract roles right now? I have a 6-month GCP data engineering contract (W2, $80-85/hr, remote) that starts in January and I think you'd be a strong fit.\n\nAlex\nTalentBridge",
+  "date": "2026-12-01T02:54:00+00:00"
+ },
+ {
+  "name": "b3-out-13",
+  "want": "recruiter_outreach",
+  "from": "Swathi G <swathi@datanovasys.example>",
+  "subject": "Hiring : ETL Informatica Developer : Richmond VA : 12 months",
+  "text": "Hi Kiran,\n\nPlease review the job description below and let me know if you are comfortable.\n\nJob Title: ETL Informatica Developer\nLocation: Richmond, VA (Hybrid)\nDuration: 12 months\nRate: $58/hr on C2C\nExperience: 8+ years\nSkills: Informatica PowerCenter, IICS, Oracle, Unix shell scripting\n\nLooking forward to hearing from you.\n\nSwathi G\nDatanova Systems",
+  "date": "2026-11-23T07:24:00+00:00"
+ },
+ {
+  "name": "b3-out-14",
+  "want": "recruiter_outreach",
+  "from": "Rachel Adams <radams@brightpathhr.example>",
+  "subject": "Contract-to-hire: Data Engineer, Minneapolis",
+  "text": "Hi Kiran,\n\nI'm a recruiter with BrightPath HR. One of our retail clients in Minneapolis has a contract-to-hire Data Engineer role: 6 months at $68-72/hr W2, then conversion at around $140k. Hybrid, 2 days a week.\n\nWould you like to hear more?\n\nRachel Adams",
+  "date": "2026-11-16T03:11:00+00:00"
+ },
+ {
+  "name": "b3-out-15",
+  "want": "recruiter_outreach",
+  "from": "Marco Bianchi <marco@finchlabs.example>",
+  "subject": "Loved your talk at the data meetup",
+  "text": "Hi Kiran,\n\nI was at the Chicago data meetup last week and really liked your talk on idempotent pipelines. I'm the engineering lead at Finch Labs and we're hiring a senior data engineer. I think you'd fit right in.\n\nNo pressure, but would you be up for a coffee or a call?\n\nMarco",
+  "date": "2026-11-29T12:21:00+00:00"
+ },
+ {
+  "name": "b3-out-16",
+  "want": "recruiter_outreach",
+  "from": "Venkat Rao <venkat@sapphiretek.example>",
+  "subject": "Long Term Contract - Data Modeler - Remote",
+  "text": "Hi Kiran,\n\nWe have an immediate opening for Data Modeler (Erwin, Snowflake, dimensional modeling) with our client in insurance. Remote, 12+ months, $68/hr C2C.\n\nPlease let me know if interested along with your updated resume.\n\nVenkat Rao\nSapphireTek",
+  "date": "2026-11-29T21:56:00+00:00"
+ },
+ {
+  "name": "b3-out-17",
+  "want": "recruiter_outreach",
+  "from": "LinkedIn Recruiter message <inmail@linkedin.example>",
+  "subject": "Dominic Hale sent you a message",
+  "text": "Dominic Hale, Technical Recruiter at Westpoint Robotics\n\n\"Hi Kiran, I'm hiring a Senior Data Engineer for our autonomy data team in Pittsburgh (hybrid, $160-185k). Your Spark and Kafka experience stands out. Interested in a quick chat?\"\n\nReply on LinkedIn\n\nYou are receiving InMail notification emails. Unsubscribe",
+  "auto": "auto-generated",
+  "list": "<inmail.linkedin.example>",
+  "date": "2026-11-17T02:33:00+00:00"
+ },
+ {
+  "name": "b3-out-18",
+  "want": "recruiter_outreach",
+  "from": "Harish M <harish@apexinfosolutions.example>",
+  "subject": "Re: Data Engineer || Remote",
+  "text": "Hi Kiran,\n\nFollowing my earlier mail. One more position matches your profile:\n\nData Engineer (dbt, Snowflake, Fivetran), Remote, 6 months, $66/hr C2C, client is a retail brand.\n\nReply if interested.\n\nHarish",
+  "date": "2026-11-10T14:47:00+00:00"
+ },
+ {
+  "name": "b3-out-19",
+  "want": "recruiter_outreach",
+  "from": "Jessica Wu <jwu@crestline.example>",
+  "subject": "Crestline is hiring - Staff Data Engineer",
+  "text": "Hi Kiran,\n\nI lead recruiting for engineering at Crestline. Our data team is looking for a Staff Data Engineer to own our lakehouse migration. Remote US, $190-220k plus equity.\n\nYour experience leading migrations looks very relevant. Would you be open to a conversation?\n\nJessica Wu",
+  "date": "2026-11-19T02:32:00+00:00"
+ },
+ {
+  "name": "b3-out-20",
+  "want": "recruiter_outreach",
+  "from": "Arun Kumar <arun@vertexcloudit.example>",
+  "subject": "Position: AWS Data Engineer | Location: Reston VA | Duration: 18 months",
+  "text": "Hello Kiran,\n\nMy name is Arun and I'm a recruiter at Vertex Cloud IT. I'm reaching out about an AWS Data Engineer position at Reston, VA (hybrid) with our federal client. 18 months, $75/hr C2C. Public Trust clearance will be sponsored.\n\nAre you interested? If yes, please send your updated resume.\n\nArun Kumar",
+  "date": "2026-11-10T23:20:00+00:00"
+ },
+ {
+  "name": "b3-asm-01",
+  "want": "assessment",
+  "from": "HackerRank <no-reply@hackerrank.example>",
+  "subject": "Polestar Fintech has invited you to a coding test",
+  "text": "Hi Kiran,\n\nPolestar Fintech has invited you to take the \"Backend Engineer - Online Assessment\" test on HackerRank.\n\nDuration: 90 minutes\nTest link: https://www.hackerrank.example/test/pf-be-2026\nPlease complete it before Dec 16, 2026 11:59 PM EST.\n\nGood luck!\nHackerRank",
+  "auto": "auto-generated",
+  "date": "2026-11-16T18:31:00+00:00"
+ },
+ {
+  "name": "b3-asm-02",
+  "want": "assessment",
+  "from": "CodeSignal <noreply@codesignal.example>",
+  "subject": "Complete your General Coding Assessment for Verdant AI",
+  "text": "Hi Kiran,\n\nVerdant AI has requested that you complete a CodeSignal General Coding Assessment.\n\nThe assessment takes 70 minutes and must be completed in one sitting. Please complete it within 7 days.\n\nStart assessment: https://app.codesignal.example/invite/verd-gca\n\nThe CodeSignal Team",
+  "auto": "auto-generated",
+  "date": "2026-12-07T01:03:00+00:00"
+ },
+ {
+  "name": "b3-asm-03",
+  "want": "assessment",
+  "from": "Ivan Petrov <ivan@datanest.example>",
+  "subject": "test task",
+  "text": "Hi Kiran,\n\nas next step we have a small test task. Please build a pipeline that loads the CSV files from the attached zip into Postgres, deduplicates the customers and produces a daily report. Use Python. Please send the GitHub link in 5 days.\n\nIvan",
+  "date": "2026-11-19T08:12:00+00:00"
+ },
+ {
+  "name": "b3-asm-04",
+  "want": "assessment",
+  "from": "Codility <no-reply@codility.example>",
+  "subject": "Your Codility test for Harlow Group",
+  "text": "Dear Kiran,\n\nYou've been invited by Harlow Group to complete an online test.\n\nTest: SQL & Data Analysis\nTime limit: 60 minutes\nDeadline: December 15, 2026\n\nBegin the test: https://app.codility.example/test/hg-sql-9921\n\nBefore starting, make sure you have a stable connection. You can take a demo test to get familiar with the interface.\n\nCodility",
+  "auto": "auto-generated",
+  "date": "2026-11-29T15:34:00+00:00"
+ },
+ {
+  "name": "b3-asm-05",
+  "want": "assessment",
+  "from": "Hannah Liebermann <hannah@sproutly.example>",
+  "subject": "take-home",
+  "text": "Hi Kiran!\n\nThanks for the chat. Next step is a short take-home: we'll share a sample of our sensor data and ask you to design a small model and a couple of dbt models. Should take 3-4 hours max, no rush - send it whenever in the next week.\n\nRepo link: https://git.example/sproutly/takehome-data\n\nHannah",
+  "date": "2026-11-14T13:30:00+00:00"
+ },
+ {
+  "name": "b3-asm-06",
+  "want": "assessment",
+  "from": "Ridgeway Consulting Careers <careers@ridgewayconsult.example>",
+  "subject": "Next step: online assessment - Senior Consultant, Data & Analytics",
+  "text": "Dear Kiran,\n\nThank you for your application. We would like to invite you to complete our online assessment, which includes a numerical reasoning test and a short case study.\n\nPlease complete the assessment within 5 days using this link: https://assess.ridgewayconsult.example/rc-3391\n\nRidgeway Consulting Recruitment",
+  "date": "2026-11-16T05:07:00+00:00"
+ },
+ {
+  "name": "b3-asm-07",
+  "want": "assessment",
+  "from": "TestGorilla <no-reply@testgorilla.example>",
+  "subject": "Kindling Partners invited you to an assessment",
+  "text": "Hi Kiran,\n\nKindling Partners has invited you to complete an assessment for the Data Engineer position. It includes tests on Python, SQL and data modeling, and takes about 50 minutes.\n\nStart assessment: https://app.testgorilla.example/kp-de\n\nGood luck!",
+  "auto": "auto-generated",
+  "date": "2026-12-08T08:56:00+00:00"
+ },
+ {
+  "name": "b3-asm-08",
+  "want": "assessment",
+  "from": "Marcus Bell <marcus@clearharbor.example>",
+  "subject": "Clear Harbor - technical exercise",
+  "text": "Kiran,\n\nThanks for the intro call. Before the next round we ask candidates to complete a short dbt exercise. Instructions and the dataset are in the attached PDF. Please return your solution within 4 days; it should take about 2 hours.\n\nMarcus",
+  "date": "2026-11-19T16:57:00+00:00"
+ },
+ {
+  "name": "b3-asm-09",
+  "want": "assessment",
+  "from": "HackerRank <no-reply@hackerrank.example>",
+  "subject": "Reminder: Your test for Polestar Fintech expires in 24 hours",
+  "text": "Hi Kiran,\n\nThis is a reminder that your \"Backend Engineer - Online Assessment\" test for Polestar Fintech expires in 24 hours.\n\nTake the test now: https://www.hackerrank.example/test/pf-be-2026\n\nHackerRank",
+  "auto": "auto-generated",
+  "date": "2026-11-07T07:32:00+00:00"
+ },
+ {
+  "name": "b3-asm-10",
+  "want": "assessment",
+  "from": "Karthik S <karthik@hyrestaffing.example>",
+  "subject": "online test from client",
+  "text": "Kiran, client sent a Glider coding test before interview. Link: https://glider.example/t/hy-9938 . 60 min, Python + SQL. Please finish by tomorrow EOD.\nKarthik",
+  "date": "2026-12-07T16:31:00+00:00"
+ },
+ {
+  "name": "b3-asm-11",
+  "want": "assessment",
+  "from": "Tessellate Careers <careers@tessellate.example>",
+  "subject": "Tessellate - next step: take-home project",
+  "text": "Hi Kiran,\n\nThanks for your interest in the Machine Learning Engineer role. The next step is a take-home project: train a simple churn model on the provided dataset and write a short report. Please submit within one week.\n\nProject brief: https://tessellate.example/takehome/mle-2026\n\nTessellate Recruiting",
+  "date": "2026-11-03T18:24:00+00:00"
+ },
+ {
+  "name": "b3-asm-12",
+  "want": "assessment",
+  "from": "CodeSignal <noreply@codesignal.example>",
+  "subject": "Reminder: Your Gridline Energy assessment is due soon",
+  "text": "Hi Kiran,\n\nYou have 2 days left to complete the Data Engineering assessment for Gridline Energy.\n\nStart assessment: https://app.codesignal.example/invite/grid-de\n\nThe CodeSignal Team",
+  "auto": "auto-generated",
+  "date": "2026-11-28T10:46:00+00:00"
+ },
+ {
+  "name": "b3-asm-13",
+  "want": "assessment",
+  "from": "Yuki Tanaka <ytanaka@kumorisoft.example>",
+  "subject": "Coding test",
+  "text": "Dear Mr. Kiran,\n\nBefore the interview, please complete the coding test. It is 3 questions about SQL and Python. Time is 90 minutes. Please do it until Friday.\n\nLink: https://test.kumorisoft.example/c/kd-221\n\nBest regards,\nYuki Tanaka",
+  "date": "2026-12-03T15:49:00+00:00"
+ },
+ {
+  "name": "b3-asm-14",
+  "want": "assessment",
+  "from": "Lumen Health Recruiting <no-reply@us.greenhouse-mail.example>",
+  "subject": "Lumen Health - SQL assessment",
+  "text": "Hi Kiran,\n\nAs the next step for the Analytics Engineer role, please complete a short SQL assessment. It should take about 45 minutes. You can take it at any time in the next 5 days.\n\nAssessment link: https://assess.lumenhealth.example/ae-sql\n\nLumen Health Recruiting",
+  "date": "2026-12-06T00:00:00+00:00"
+ },
+ {
+  "name": "b3-asm-15",
+  "want": "assessment",
+  "from": "Siddharth Nair <siddharth@altaira.example>",
+  "subject": "Pre-onsite exercise",
+  "text": "Hi Kiran,\n\nAhead of the panel, we'd like you to do a short design exercise: a one-page written design for a near-real-time event pipeline (requirements attached). Please send it 24 hours before the panel so the interviewers can read it.\n\nSiddharth",
+  "date": "2026-11-08T12:32:00+00:00"
+ },
+ {
+  "name": "b3-asm-16",
+  "want": "assessment",
+  "from": "Rahul Kumar <rahul.kumar@nexgenstaffing.example>",
+  "subject": "Client assessment - iMocha",
+  "text": "Hi Kiran,\n\nClient MSP needs all candidates to complete iMocha skill test (PySpark + SQL) before interview. Link: https://imocha.example/t/ng-77182 . 45 minutes. Please complete today if possible.\n\nRegards\nRahul",
+  "date": "2026-11-16T15:37:00+00:00"
+ },
+ {
+  "name": "b3-asm-17",
+  "want": "assessment",
+  "from": "Codility <no-reply@codility.example>",
+  "subject": "Reminder: complete your Codility test for Harlow Group",
+  "text": "Dear Kiran,\n\nYou haven't completed your test yet. The deadline is in 2 days.\n\nBegin the test: https://app.codility.example/test/hg-sql-9921\n\nCodility",
+  "auto": "auto-generated",
+  "date": "2026-11-25T07:08:00+00:00"
+ },
+ {
+  "name": "b3-asm-18",
+  "want": "assessment",
+  "from": "Femi Adeyemi <femi@arcturus.example>",
+  "subject": "Arcturus - case study before onsite",
+  "text": "Kiran,\n\nOne more step before the onsite: a short written case study. We'd like you to outline how you'd structure a 12-person data engineering team and a 6-month roadmap. Two pages max, due by Monday.\n\nFemi",
+  "date": "2026-11-12T16:04:00+00:00"
+ },
+ {
+  "name": "b3-asm-19",
+  "want": "assessment",
+  "from": "Kestrel Retail Recruiting <noreply@smartrecruiters.example>",
+  "subject": "Kestrel Retail - Skills Assessment for Data Analyst III",
+  "text": "Dear Kiran,\n\nThank you for your interest in the Data Analyst III position. As part of our process, please complete the skills assessment (Excel, SQL and a short data interpretation exercise). It takes about 40 minutes.\n\nComplete assessment: https://kestrel.assess.example/da3\n\nKestrel Retail Recruitment",
+  "auto": "auto-generated",
+  "date": "2026-12-02T07:02:00+00:00"
+ },
+ {
+  "name": "b3-asm-20",
+  "want": "assessment",
+  "from": "Olena Hrytsenko <olena@cobaltwave.example>",
+  "subject": "Home task",
+  "text": "Dear Kiran,\n\nbefore the meeting with CTO we ask to make a small home task. You find the description in attachment. It takes 3-4 hours. Please send the result until Monday.\n\nBest regards,\nOlena",
+  "date": "2026-12-09T02:58:00+00:00"
+ },
+ {
+  "name": "b3-info-01",
+  "want": "info_request",
+  "from": "Deepak Varma <deepak@zenithitsol.example>",
+  "subject": "Re: Python Developer - Ohio state agency",
+  "text": "Hi Kiran,\n\nBefore submission I need below details:\n\nFull legal name:\nCurrent location:\nVisa status and validity:\nExpected rate (C2C):\nAvailability to start:\nLast 4 digits of SSN:\nLinkedIn URL:\n\nThanks\nDeepak",
+  "date": "2026-11-14T19:13:00+00:00"
+ },
+ {
+  "name": "b3-info-02",
+  "want": "info_request",
+  "from": "Sunita Rao <sunita.r@primeedgetech.example>",
+  "subject": "RTR - Java Full stack - Dallas TX",
+  "text": "Hi Kiran,\n\nPlease reply to this email with the below RTR statement to confirm we can represent you:\n\n\"I, Kiran Desai, give PrimeEdge Technologies the exclusive right to represent me for the Java Full Stack Developer position at auto parts supplier, Dallas TX, at $72/hr C2C, for 90 days.\"\n\nThanks,\nSunita",
+  "date": "2026-11-13T09:43:00+00:00"
+ },
+ {
+  "name": "b3-info-03",
+  "want": "info_request",
+  "from": "Emily Grant <emily.grant@northwindtalent.example>",
+  "subject": "Re: Data Engineer opportunity at a Series B fintech",
+  "text": "Hi Kiran,\n\nGreat to hear you're interested! Before I submit you, could you send me:\n\n1. An updated resume (Word format if possible)\n2. Your target base salary\n3. Your notice period\n4. Whether you'd need sponsorship now or in the future\n\nThanks!\nEmily",
+  "date": "2026-11-17T11:01:00+00:00"
+ },
+ {
+  "name": "b3-info-04",
+  "want": "info_request",
+  "from": "Rahul Kumar <rahul.kumar@nexgenstaffing.example>",
+  "subject": "Need details for submission - Data Engineer - Corvane Health",
+  "text": "Hi Kiran,\n\nMSP requires below for submission:\n- 2 professional references (manager level) with phone and email\n- Copy of green card / work authorization\n- Highest degree and year\n- Updated resume with month/year for every project\n\nPlease send today.\n\nRegards\nRahul",
+  "date": "2026-11-11T01:41:00+00:00"
+ },
+ {
+  "name": "b3-info-05",
+  "want": "info_request",
+  "from": "Laura Kim <laura.kim@crestviewhealth.example>",
+  "subject": "Quick question about your application",
+  "text": "Hi Kiran,\n\nBefore we set up the phone interview, can you confirm your salary expectations for the BI Engineer role and whether you are able to work on-site in Hartford 3 days a week?\n\nThanks,\nLaura",
+  "date": "2026-12-03T09:37:00+00:00"
+ },
+ {
+  "name": "b3-info-06",
+  "want": "info_request",
+  "from": "Vikram Singh <vikram@techwaveinfo.example>",
+  "subject": "rate confirmation",
+  "text": "Kiran ji, what is your final rate on W2 for the Azure role? Client budget is max $60. Please confirm also you are ok for hybrid 2 days in Charlotte.\n\nVikram",
+  "date": "2026-11-22T08:23:00+00:00"
+ },
+ {
+  "name": "b3-info-07",
+  "want": "info_request",
+  "from": "Mohammed Al-Rashid <m.alrashid@unityconsult.example>",
+  "subject": "Documents needed",
+  "text": "Hi Kiran,\n\nFor the ETL Lead submission, please share:\n- Updated resume\n- Skill matrix (attached, please fill years for each skill)\n- Visa copy\n- DL copy (only state and expiry visible is ok)\n\nBest,\nMohammed",
+  "date": "2026-12-02T02:28:00+00:00"
+ },
+ {
+  "name": "b3-info-08",
+  "want": "info_request",
+  "from": "Paloma Reyes <preyes@harborpoint.example>",
+  "subject": "A couple of quick questions",
+  "text": "Hi Kiran,\n\nAhead of your intro call, would you mind sharing:\n- your current location and if you'd consider relocating to Austin\n- your earliest start date\n- a link to your GitHub if you have one\n\nThanks!\nPaloma",
+  "date": "2026-12-04T07:28:00+00:00"
+ },
+ {
+  "name": "b3-info-09",
+  "want": "info_request",
+  "from": "Suresh Babu <suresh@quantumsoftinc.example>",
+  "subject": "Re: Urgent Req: Sr. Data Engineer - Remote - C2C",
+  "text": "Hi Kiran,\n\nThanks for your interest. Please share the below:\n\nYour employer details (corp name, contact, email, phone)\nExpected rate on C2C\nAvailable for interview times\nVisa: GC? please confirm\n\nThanks,\nSuresh",
+  "date": "2026-11-06T22:58:00+00:00"
+ },
+ {
+  "name": "b3-info-10",
+  "want": "info_request",
+  "from": "Neha Joshi <neha.joshi@infobridge-us.example>",
+  "subject": "Need updated resume",
+  "text": "Hello Kiran,\nClient asked to update the resume with more details on the Kafka project at your last employer. Can you send updated resume today? Also please share your current address for background check.\nThanks\nNeha",
+  "date": "2026-11-07T04:14:00+00:00"
+ },
+ {
+  "name": "b3-info-11",
+  "want": "info_request",
+  "from": "Jordan Price <jordan.price@wavelength.example>",
+  "subject": "References",
+  "text": "Hi Kiran,\n\nWe're at the final step! Could you send me the names and contact details of two references, ideally a former manager and a peer? We'll reach out to them this week.\n\nThanks,\nJordan",
+  "date": "2026-11-29T21:09:00+00:00"
+ },
+ {
+  "name": "b3-info-12",
+  "want": "info_request",
+  "from": "Karthik S <karthik@hyrestaffing.example>",
+  "subject": "need your details",
+  "text": "Kiran, need 3 things for submission - updated resume in word, your rate on C2C, and earliest available date for interview. Send asap pls.\nKarthik",
+  "date": "2026-11-17T04:40:00+00:00"
+ },
+ {
+  "name": "b3-info-13",
+  "want": "info_request",
+  "from": "Elena Fischer <efischer@novanta-labs.example>",
+  "subject": "Additional information",
+  "text": "Hello Kiran,\n\nfor our internal process we need some more information: your salary expectation in USD, your notice period, and whether you are authorized to work in the US without sponsorship.\n\nKind regards\nElena Fischer",
+  "date": "2026-11-17T17:32:00+00:00"
+ },
+ {
+  "name": "b3-info-14",
+  "want": "info_request",
+  "from": "Ritu Agarwal <ritu@stellarinfotech.example>",
+  "subject": "RTR confirmation - Data Engineer - Granite Point",
+  "text": "Hi Kiran,\n\nPlease confirm the right to represent by replying \"I confirm\" to this email:\n\nCandidate: Kiran Desai\nPosition: Data Engineer\nClient: Granite Point (via prime vendor)\nRate: $66/hr C2C\nValid for: 60 days\n\nThanks,\nRitu",
+  "date": "2026-12-03T06:12:00+00:00"
+ },
+ {
+  "name": "b3-info-15",
+  "want": "info_request",
+  "from": "Greg Hollis <ghollis@kestrelretail.example>",
+  "subject": "Portfolio",
+  "text": "Hi Kiran,\n\nBefore Monday, could you send me one or two examples of dashboards or reports you've built? Screenshots with sensitive data removed are fine.\n\nThanks,\nGreg",
+  "date": "2026-11-12T18:10:00+00:00"
+ },
+ {
+  "name": "b3-info-16",
+  "want": "info_request",
+  "from": "Prakash Reddy <prakash@cloudnine-it.example>",
+  "subject": "Need your availability and rate",
+  "text": "Hi Kiran,\n\nFor the Snowflake Developer role in Atlanta, what is your expected rate on C2C and are you okay to relocate? Client needs onsite 2 days per week. Also share your notice period.\n\nRegards,\nPrakash",
+  "date": "2026-11-22T11:52:00+00:00"
+ },
+ {
+  "name": "b3-info-17",
+  "want": "info_request",
+  "from": "Chris Doyle <cdoyle@ascendrecruit.example>",
+  "subject": "Quick favor",
+  "text": "Hi Kiran,\n\nCan you send me a short write-up (3-4 bullets) about the largest Snowflake migration you've done, with data volumes? The hiring manager asked for it before they decide on an interview.\n\nChris",
+  "date": "2026-12-09T09:28:00+00:00"
+ },
+ {
+  "name": "b3-info-18",
+  "want": "info_request",
+  "from": "Lakshmi N <lakshmi@vedasys.example>",
+  "subject": "Background check form",
+  "text": "Hi Kiran,\n\nPlease fill and send the attached background check consent form, with your date of birth and full address of last 7 years. We need it before client submission.\n\nThanks,\nLakshmi",
+  "date": "2026-11-10T05:54:00+00:00"
+ },
+ {
+  "name": "b3-info-19",
+  "want": "info_request",
+  "from": "Grace Liu <grace@helixhealth.example>",
+  "subject": "Re: Saw your profile - Helix Health",
+  "text": "Hi Kiran,\n\nThanks for getting back to me! Could you share your resume and let me know what you're looking for in terms of compensation? I'll also need to know your time zone, since the team works mostly Pacific hours.\n\nGrace",
+  "date": "2026-11-06T04:19:00+00:00"
+ },
+ {
+  "name": "b3-info-20",
+  "want": "info_request",
+  "from": "Samantha Ortiz <sortiz@vantagehr.example>",
+  "subject": "Availability for next week?",
+  "text": "Hi Kiran,\n\nCan you send me your availability windows for next week? My client hasn't decided on the interview yet, but they asked me to collect times from all shortlisted candidates so they can move fast.\n\nSamantha",
+  "date": "2026-11-17T20:46:00+00:00"
+ },
+ {
+  "name": "b3-otp-01",
+  "want": "otp",
+  "from": "Workday <no-reply@myworkday.example>",
+  "subject": "Verify your email address",
+  "text": "Hi Kiran,\n\nPlease verify your email address to finish creating your candidate account for Brightwater Analytics.\n\nVerification code: 384117\n\nThis code expires in 15 minutes.",
+  "auto": "auto-generated",
+  "date": "2026-12-06T07:32:00+00:00"
+ },
+ {
+  "name": "b3-otp-02",
+  "want": "otp",
+  "from": "Greenhouse <no-reply@us.greenhouse-mail.example>",
+  "subject": "Your Greenhouse security code",
+  "text": "Your security code is 902341. Enter this code to continue your application. It will expire in 10 minutes. If you didn't request this, you can ignore this email.",
+  "auto": "auto-generated",
+  "date": "2026-12-02T03:13:00+00:00"
+ },
+ {
+  "name": "b3-otp-03",
+  "want": "otp",
+  "from": "iCIMS <noreply@icims.example>",
+  "subject": "Rivermark Bank Careers - Confirm your email",
+  "text": "Hello,\n\nThank you for creating an account on the Rivermark Bank career site. Please click the link below to confirm your email address:\n\nhttps://careers-rivermark.icims.example/confirm?token=a81f22c9\n\nThis link is valid for 24 hours.",
+  "auto": "auto-generated",
+  "date": "2026-11-12T11:08:00+00:00"
+ },
+ {
+  "name": "b3-otp-04",
+  "want": "otp",
+  "from": "LinkedIn <security-noreply@linkedin.example>",
+  "subject": "Kiran, here's your PIN",
+  "text": "Hi Kiran,\n\nPlease use this verification code to complete your sign in: 517290\n\nIf you didn't try to sign in, please change your password.\n\nThanks,\nThe LinkedIn Team",
+  "auto": "auto-generated",
+  "date": "2026-11-28T09:50:00+00:00"
+ },
+ {
+  "name": "b3-otp-05",
+  "want": "otp",
+  "from": "Indeed <no-reply@indeed.example>",
+  "subject": "Your Indeed sign-in code",
+  "text": "Your one-time passcode is 663804. It will expire in 10 minutes. Do not share this code with anyone.",
+  "auto": "auto-generated",
+  "date": "2026-11-23T01:43:00+00:00"
+ },
+ {
+  "name": "b3-otp-06",
+  "want": "otp",
+  "from": "Taleo <no-reply@taleo.example>",
+  "subject": "Account activation - Stonebridge University",
+  "text": "Dear Kiran Desai,\n\nTo activate your candidate account at Stonebridge University, click the link below:\n\nhttps://stonebridge.taleo.example/careersection/activate?k=77fa1b\n\nIf you did not create this account, please ignore this message.",
+  "auto": "auto-generated",
+  "date": "2026-11-14T20:34:00+00:00"
+ },
+ {
+  "name": "b3-otp-07",
+  "want": "otp",
+  "from": "SmartRecruiters <noreply@smartrecruiters.example>",
+  "subject": "Your verification code",
+  "text": "Hi Kiran,\n\nEnter this code to verify your email: 220947\n\nThe code is valid for 30 minutes.\n\nSmartRecruiters",
+  "auto": "auto-generated",
+  "date": "2026-11-12T18:47:00+00:00"
+ },
+ {
+  "name": "b3-otp-08",
+  "want": "otp",
+  "from": "Dice <security@dice.example>",
+  "subject": "Dice: Verify it's you",
+  "text": "We noticed a sign-in attempt from a new device. Enter the following code to continue: 448193\n\nIf this wasn't you, reset your password immediately.\n\nDice Support",
+  "auto": "auto-generated",
+  "date": "2026-12-08T08:37:00+00:00"
+ },
+ {
+  "name": "b3-otp-09",
+  "want": "otp",
+  "from": "Ashby <no-reply@ashbyhq.example>",
+  "subject": "Confirm your email to submit your application",
+  "text": "Hi Kiran,\n\nClick below to confirm your email and submit your application to Ferngrove:\n\nhttps://jobs.ashbyhq.example/ferngrove/confirm/8bd2c0\n\nThis link expires in 1 hour.",
+  "auto": "auto-generated",
+  "date": "2026-11-08T01:04:00+00:00"
+ },
+ {
+  "name": "b3-otp-10",
+  "want": "otp",
+  "from": "Workday <no-reply@myworkday.example>",
+  "subject": "Cedarline Logistics - One-Time Passcode",
+  "text": "Your one-time passcode for Cedarline Logistics Candidate Home is: 731056\n\nThe passcode will expire in 5 minutes.",
+  "auto": "auto-generated",
+  "date": "2026-11-04T02:02:00+00:00"
+ },
+ {
+  "name": "b3-otp-11",
+  "want": "otp",
+  "from": "Glassdoor <noreply@glassdoor.example>",
+  "subject": "Please confirm your email",
+  "text": "Hi there,\n\nThanks for joining Glassdoor! Please confirm your email address by clicking the button below.\n\nConfirm Email: https://www.glassdoor.example/verify?u=kd8812\n\nGlassdoor",
+  "auto": "auto-generated",
+  "date": "2026-11-26T15:29:00+00:00"
+ },
+ {
+  "name": "b3-otp-12",
+  "want": "otp",
+  "from": "Oracle Recruiting Cloud <no-reply@oraclecloud.example>",
+  "subject": "Verification code for Apex Mutual Careers",
+  "text": "Your verification code is 905218. Use this code to access your Apex Mutual job applications. The code expires in 15 minutes.",
+  "auto": "auto-generated",
+  "date": "2026-11-11T05:24:00+00:00"
+ },
+ {
+  "name": "b3-otp-13",
+  "want": "otp",
+  "from": "Lever <no-reply@hire.lever.example>",
+  "subject": "Verify your email for Mosaic Payments",
+  "text": "Hi Kiran,\n\nTo finish your application to Mosaic Payments, please enter this verification code: 318462\n\nMosaic Payments via Lever",
+  "auto": "auto-generated",
+  "date": "2026-11-16T21:13:00+00:00"
+ },
+ {
+  "name": "b3-otp-14",
+  "want": "otp",
+  "from": "ZipRecruiter <security@ziprecruiter.example>",
+  "subject": "Your login code",
+  "text": "Use code 774019 to sign in to ZipRecruiter. This code expires in 10 minutes.",
+  "auto": "auto-generated",
+  "date": "2026-12-09T06:12:00+00:00"
+ },
+ {
+  "name": "b3-otp-15",
+  "want": "otp",
+  "from": "HackerRank <no-reply@hackerrank.example>",
+  "subject": "Verify your email to start the test",
+  "text": "Hi Kiran,\n\nPlease verify your email address before starting your test for Polestar Fintech.\n\nYour code: 560731\n\nHackerRank",
+  "auto": "auto-generated",
+  "date": "2026-11-28T16:52:00+00:00"
+ },
+ {
+  "name": "b3-otp-16",
+  "want": "otp",
+  "from": "Monster <no-reply@monster.example>",
+  "subject": "Reset your password",
+  "text": "Hi Kiran,\n\nWe received a request to reset your password. Click the link below to choose a new password:\n\nhttps://www.monster.example/reset?t=93ab7c\n\nThis link expires in 30 minutes. If you didn't request this, you can ignore this email.",
+  "auto": "auto-generated",
+  "date": "2026-11-10T21:31:00+00:00"
+ },
+ {
+  "name": "b3-otp-17",
+  "want": "otp",
+  "from": "Wellfound <no-reply@wellfound.example>",
+  "subject": "Your magic sign-in link",
+  "text": "Click the link below to sign in to Wellfound. It expires in 15 minutes and can only be used once.\n\nhttps://wellfound.example/login/magic?token=f4c19a\n\nIf you didn't request this, ignore this email.",
+  "auto": "auto-generated",
+  "date": "2026-11-15T05:17:00+00:00"
+ },
+ {
+  "name": "b3-otp-18",
+  "want": "otp",
+  "from": "iCIMS <noreply@icims.example>",
+  "subject": "Calloway Insurance Group - Your verification code",
+  "text": "Your verification code is 129854. Please enter it on the Calloway Insurance Group careers site to continue.",
+  "auto": "auto-generated",
+  "date": "2026-11-18T00:29:00+00:00"
+ },
+ {
+  "name": "b3-otp-19",
+  "want": "otp",
+  "from": "Workday <no-reply@myworkday.example>",
+  "subject": "Lakeshore Medical: Verify Your Account",
+  "text": "Hi Kiran,\n\nThank you for creating a Lakeshore Medical candidate account. Please verify your account by clicking the link below within 24 hours:\n\nhttps://lakeshore.myworkday.example/verify/66c1e0\n\nLakeshore Medical Talent Acquisition",
+  "auto": "auto-generated",
+  "date": "2026-12-09T06:42:00+00:00"
+ },
+ {
+  "name": "b3-otp-20",
+  "want": "otp",
+  "from": "DocuSign <dse@docusign.example>",
+  "subject": "Your DocuSign access code",
+  "text": "Your access code to view the document from Zenith IT Solutions is: 4821 6693\n\nEnter this code on the signing page. It expires in 10 minutes.",
+  "auto": "auto-generated",
+  "date": "2026-12-01T18:10:00+00:00"
+ },
+ {
+  "name": "b3-fu-01",
+  "want": "follow_up",
+  "from": "Harish M <harish@apexinfosolutions.example>",
+  "subject": "Re: Data Engineer || Remote",
+  "text": "Hi Kiran,\n\nJust following up on my previous email. Are you interested in the Data Engineer role? Please let me know.\n\nHarish",
+  "date": "2026-11-06T10:25:00+00:00"
+ },
+ {
+  "name": "b3-fu-02",
+  "want": "follow_up",
+  "from": "Kiran Desai <kiran.d@example.com>",
+  "subject": "Following up on my application - Senior Data Engineer",
+  "text": "Hi Mira,\n\nI hope you're well. I wanted to follow up on my application for the Senior Data Engineer position, which I submitted on November 2. I'm still very interested in the role and would love to hear about next steps.\n\nBest,\nKiran",
+  "date": "2026-12-09T05:38:00+00:00"
+ },
+ {
+  "name": "b3-fu-03",
+  "want": "follow_up",
+  "from": "Paloma Reyes <preyes@harborpoint.example>",
+  "subject": "Checking in",
+  "text": "Hi Kiran,\n\nJust checking in - the team is still finishing interviews with the last couple of candidates. We expect to have an update for you by the end of next week. Thanks so much for your patience!\n\nPaloma",
+  "date": "2026-11-30T17:28:00+00:00"
+ },
+ {
+  "name": "b3-fu-04",
+  "want": "follow_up",
+  "from": "Suresh Babu <suresh@quantumsoftinc.example>",
+  "subject": "Gentle reminder",
+  "text": "Hi Kiran,\n\nGentle reminder on my below mail regarding the Sr. Data Engineer req. Please share your interest.\n\nThanks,\nSuresh",
+  "date": "2026-11-18T06:08:00+00:00"
+ },
+ {
+  "name": "b3-fu-05",
+  "want": "follow_up",
+  "from": "Kiran Desai <kiran.d@example.com>",
+  "subject": "Re: Submitted - Python Developer - Ohio state agency",
+  "text": "Hi Deepak,\n\nAny update from the client on the Python Developer submission? It has been a week.\n\nThanks,\nKiran",
+  "date": "2026-11-29T08:52:00+00:00"
+ },
+ {
+  "name": "b3-fu-06",
+  "want": "follow_up",
+  "from": "Gavin Marsh <gavin@marshtalent.example>",
+  "subject": "still waiting",
+  "text": "Hi Kiran, no news from the client yet, I've chased them twice. The hiring manager is on holiday until Monday so I expect to hear early next week. Will keep you posted.\n\nGavin",
+  "date": "2026-11-08T10:39:00+00:00"
+ },
+ {
+  "name": "b3-fu-07",
+  "want": "follow_up",
+  "from": "Kiran Desai <kiran.d@example.com>",
+  "subject": "Thank you - interview today",
+  "text": "Hi Siddharth,\n\nThank you for taking the time to talk with me today. I enjoyed learning about the team's on-call setup and the plans for the event pipeline. I'm excited about the role and look forward to the next steps.\n\nBest regards,\nKiran",
+  "date": "2026-11-21T17:08:00+00:00"
+ },
+ {
+  "name": "b3-fu-08",
+  "want": "follow_up",
+  "from": "Emily Grant <emily.grant@northwindtalent.example>",
+  "subject": "Bumping this up",
+  "text": "Hi Kiran,\n\nBumping this up in case it got buried - are you still interested in the Series B fintech role? Happy to chat whenever works for you.\n\nEmily",
+  "date": "2026-11-15T19:52:00+00:00"
+ },
+ {
+  "name": "b3-fu-09",
+  "want": "follow_up",
+  "from": "Jordan Price <jordan.price@wavelength.example>",
+  "subject": "Update on timing",
+  "text": "Hi Kiran,\n\nQuick update: the hiring committee meets on Thursday, so you'll hear from me by Friday at the latest. Thanks for hanging in there.\n\nJordan",
+  "date": "2026-11-26T03:13:00+00:00"
+ },
+ {
+  "name": "b3-fu-10",
+  "want": "follow_up",
+  "from": "Kiran Desai <kiran.d@example.com>",
+  "subject": "Checking in - Data Engineer application",
+  "text": "Hello Ritu,\n\nJust checking whether there is any feedback from the client on my Granite Point submission. Please let me know.\n\nThanks,\nKiran",
+  "date": "2026-12-08T16:06:00+00:00"
+ },
+ {
+  "name": "b3-fu-11",
+  "want": "follow_up",
+  "from": "Lokesh Reddy <lokesh@primusglobal.example>",
+  "subject": "Re: Python Developer with AWS -- Remote -- Long term",
+  "text": "Hi Kiran,\n\nDid you get a chance to check my previous email? Please let me know your interest so I can move forward.\n\nThanks & Regards,\nLokesh",
+  "date": "2026-11-14T21:11:00+00:00"
+ },
+ {
+  "name": "b3-fu-12",
+  "want": "follow_up",
+  "from": "Chris Doyle <cdoyle@ascendrecruit.example>",
+  "subject": "Re: Your submission - Contract Data Engineer",
+  "text": "Hi Kiran,\n\nChased the manager this morning - they're still reviewing CVs and will decide on interviews by Wednesday. Hang tight!\n\nChris",
+  "date": "2026-11-23T16:35:00+00:00"
+ },
+ {
+  "name": "b3-fu-13",
+  "want": "follow_up",
+  "from": "Kiran Desai <kiran.d@example.com>",
+  "subject": "Re: Arcturus onsite - schedule",
+  "text": "Hi Femi,\n\nThanks again for the onsite last week. I wanted to check if there is any update on the decision timeline.\n\nBest,\nKiran",
+  "date": "2026-11-18T07:18:00+00:00"
+ },
+ {
+  "name": "b3-fu-14",
+  "want": "follow_up",
+  "from": "Pooja Iyer <pooja@techsmartllc.example>",
+  "subject": "Following up - Azure Databricks Engineer",
+  "text": "Hi Kiran,\n\nFollowing up on the Azure Databricks Engineer role in Houston. The client is still interviewing. Let me know if you'd like me to consider your profile.\n\nPooja",
+  "date": "2026-12-01T09:41:00+00:00"
+ },
+ {
+  "name": "b3-fu-15",
+  "want": "follow_up",
+  "from": "Neha Joshi <neha.joshi@infobridge-us.example>",
+  "subject": "Status update",
+  "text": "Hello Kiran,\nNo feedback yet from client after the interview. Manager is busy with release this week. I will follow up again on Monday.\nThanks\nNeha",
+  "date": "2026-11-21T12:22:00+00:00"
+ },
+ {
+  "name": "b3-fu-16",
+  "want": "follow_up",
+  "from": "Kiran Desai <kiran.d@example.com>",
+  "subject": "Following up",
+  "text": "Hi Laura,\n\nI hope you had a great weekend. I'm following up on my phone interview for the BI Engineer role last Tuesday. Is there any update on the next steps?\n\nThank you,\nKiran",
+  "date": "2026-11-15T18:11:00+00:00"
+ },
+ {
+  "name": "b3-fu-17",
+  "want": "follow_up",
+  "from": "Tyler Brooks <tbrooks@summitsearch.example>",
+  "subject": "Re: Analytics Engineer role - fully remote",
+  "text": "Hey Kiran,\n\nCircling back on this one. The company is still interviewing and I'd love to get you in front of them before they close the process. Any interest?\n\nTyler",
+  "date": "2026-11-21T15:30:00+00:00"
+ },
+ {
+  "name": "b3-fu-18",
+  "want": "follow_up",
+  "from": "Mei Chen <mei.chen@silverpine.example>",
+  "subject": "Thanks for your patience",
+  "text": "Hi Kiran,\n\nThanks for your patience. We're still meeting with a few candidates and expect to wrap up by the middle of next week. I'll be in touch then.\n\nMei",
+  "date": "2026-11-28T09:46:00+00:00"
+ },
+ {
+  "name": "b3-fu-19",
+  "want": "follow_up",
+  "from": "Kiran Desai <kiran.d@example.com>",
+  "subject": "Any update on the Snowflake role?",
+  "text": "Hi Prakash,\n\nHope you are well. Any news from the client on the Snowflake Developer role in Atlanta?\n\nThanks,\nKiran",
+  "date": "2026-11-21T04:18:00+00:00"
+ },
+ {
+  "name": "b3-fu-20",
+  "want": "follow_up",
+  "from": "Karan Malhotra <karan.m@infovisionsys.example>",
+  "subject": "Re: Snowflake Architect - Remote - 6+ months - C2C",
+  "text": "Hi Kiran,\n\nSecond follow-up on the Snowflake Architect role. The client is closing submissions on Friday. Please reply if you are interested.\n\nKaran",
+  "date": "2026-11-04T03:49:00+00:00"
+ },
+ {
+  "name": "b3-unk-01",
+  "want": "unknown",
+  "from": "Indeed Job Alerts <alert@indeed.example>",
+  "subject": "15 new Data Engineer jobs in Remote",
+  "text": "Data Engineer - Remote\n\nSenior Data Engineer\nHalvorsen Freight - Remote\n$150,000 - $175,000 a year\nEasily apply\n\nData Engineer II\nCedarline Logistics - Remote\nResponsive employer\n\nAnalytics Engineer\nMosaic Payments - Remote\nNew\n\nSee all jobs\n\nUnsubscribe from these job alerts | Manage alerts",
+  "auto": "auto-generated",
+  "list": "<alerts.indeed.example>",
+  "date": "2026-11-21T08:23:00+00:00"
+ },
+ {
+  "name": "b3-unk-02",
+  "want": "unknown",
+  "from": "LinkedIn Job Alerts <jobalerts-noreply@linkedin.example>",
+  "subject": "\"snowflake data engineer\": 8 new jobs",
+  "text": "Your job alert for snowflake data engineer in United States\n\nSnowflake Data Engineer - Gridline Energy - Remote\nSenior Data Engineer (Snowflake) - Helix Health - Remote\nData Engineer - Crestline - Remote\n\nSee all jobs on LinkedIn\n\nYou are receiving Job Alert emails. Unsubscribe",
+  "auto": "auto-generated",
+  "list": "<jobalerts.linkedin.example>",
+  "date": "2026-11-09T15:23:00+00:00"
+ },
+ {
+  "name": "b3-unk-03",
+  "want": "unknown",
+  "from": "Ravi Teja <ravi@benchprosolutions.example>",
+  "subject": "Available consultants - Hotlist - Dec 2026",
+  "text": "Hi Partner,\n\nPlease find our available consultants below. All are ready to join immediately. Please reach out for resumes.\n\nName | Skill | Exp | Visa | Location | Relocation\nSrinivas K | Java Full Stack | 12 | H1B | TX | Yes\nAnitha R | Data Engineer | 9 | GC | NJ | Yes\nMahesh P | DevOps | 10 | H1B | CA | No\nDeepa S | Salesforce | 8 | USC | GA | Yes\n\nThanks,\nRavi Teja\nBench Sales Recruiter\nTo unsubscribe from our hotlist please reply REMOVE.",
+  "list": "<hotlist.benchprosolutions.example>",
+  "date": "2026-11-11T14:59:00+00:00"
+ },
+ {
+  "name": "b3-unk-04",
+  "want": "unknown",
+  "from": "Jacqueline Okafor <jokafor@meridianpay.example>",
+  "subject": "Automatic reply: Following up on my application",
+  "text": "Thank you for your email. I'm out of office until December 14 with limited access to email. For urgent recruiting questions, please contact recruiting@meridianpay.example.\n\nJacqueline",
+  "auto": "auto-replied",
+  "date": "2026-11-02T18:05:00+00:00"
+ },
+ {
+  "name": "b3-unk-05",
+  "want": "unknown",
+  "from": "Data Weekly <hello@dataweekly.example>",
+  "subject": "Data Weekly #412: Iceberg vs Delta, and why your pipelines fail",
+  "text": "This week in data engineering:\n\n- Iceberg vs Delta in 2026: an honest comparison\n- Why 70% of pipeline failures are schema changes\n- Job board: 40 new data roles, including Senior Data Engineer at Wavelength\n\nSponsored: Try Streamwise free for 30 days.\n\nYou're receiving this because you subscribed to Data Weekly. Unsubscribe",
+  "list": "<dataweekly.example>",
+  "date": "2026-11-24T06:23:00+00:00"
+ },
+ {
+  "name": "b3-unk-06",
+  "want": "unknown",
+  "from": "Glassdoor <noreply@glassdoor.example>",
+  "subject": "Kiran, companies are hiring for jobs like yours",
+  "text": "Recommended for you\n\nData Engineer at Lumen Health - 4.1 stars - $140K-$165K (Employer est.)\nSenior Data Engineer at Orchard Robotics - 4.3 stars\nPlatform Engineer at Bellweather - 3.9 stars\n\nUnsubscribe or change email preferences.",
+  "auto": "auto-generated",
+  "list": "<recs.glassdoor.example>",
+  "date": "2026-11-30T21:06:00+00:00"
+ },
+ {
+  "name": "b3-unk-07",
+  "want": "unknown",
+  "from": "Lakeview Bank <no-reply@alerts.lakeviewbank.example>",
+  "subject": "Your statement is ready",
+  "text": "Your November statement for your checking account ending in 4421 is ready to view online. Sign in to see your statement.",
+  "auto": "auto-generated",
+  "date": "2026-11-25T18:12:00+00:00"
+ },
+ {
+  "name": "b3-unk-08",
+  "want": "unknown",
+  "from": "Resume Rocket <offers@resumerocket.example>",
+  "subject": "Kiran, 3x more interviews with a pro resume (40% off)",
+  "text": "Hi Kiran,\n\nJob seekers who used Resume Rocket got 3x more interview invitations. For this week only, get your resume rewritten by a certified writer for 40% off.\n\nGet started\n\nUnsubscribe",
+  "list": "<marketing.resumerocket.example>",
+  "date": "2026-11-22T07:25:00+00:00"
+ },
+ {
+  "name": "b3-unk-09",
+  "want": "unknown",
+  "from": "Neha Joshi <neha.joshi@infobridge-us.example>",
+  "subject": "Out of Office Re: Status update",
+  "text": "I am on leave from 12/18 to 12/28 and will reply after I return. For urgent matters, please contact recruiting@infobridge-us.example.\n\nThanks\nNeha",
+  "auto": "auto-replied",
+  "date": "2026-11-27T23:26:00+00:00"
+ },
+ {
+  "name": "b3-unk-10",
+  "want": "unknown",
+  "from": "Dice Insights <insights@dice.example>",
+  "subject": "2026 Tech Salary Report: what data engineers earn",
+  "text": "The 2026 Dice Tech Salary Report is here. Average data engineer salary rose 4.2% to $146,000. Contract rates for senior data engineers averaged $78/hr.\n\nDownload the full report.\n\nManage your email preferences | Unsubscribe",
+  "list": "<insights.dice.example>",
+  "date": "2026-12-05T04:26:00+00:00"
+ },
+ {
+  "name": "b3-unk-11",
+  "want": "unknown",
+  "from": "Mail Delivery Subsystem <mailer-daemon@mail.example.com>",
+  "subject": "Delivery Status Notification (Failure)",
+  "text": "Address not found\n\nYour message wasn't delivered to recruiting@oldcompany-hr.example because the address couldn't be found, or is unable to receive mail.\n\nThe response from the remote server was:\n550 5.1.1 The email account that you tried to reach does not exist.",
+  "auto": "auto-generated",
+  "date": "2026-11-12T15:34:00+00:00"
+ },
+ {
+  "name": "b3-unk-12",
+  "want": "unknown",
+  "from": "LinkedIn <notifications-noreply@linkedin.example>",
+  "subject": "Kiran, you appeared in 23 searches this week",
+  "text": "You appeared in 23 searches this week.\n\nYour profile was found by people from: Helix Health, Northwind Talent, Crestline\n\nSee who's looking\n\nUnsubscribe",
+  "auto": "auto-generated",
+  "list": "<notifications.linkedin.example>",
+  "date": "2026-11-04T00:18:00+00:00"
+ },
+ {
+  "name": "b3-unk-13",
+  "want": "unknown",
+  "from": "Anjali Desai <anjali.desai@example.net>",
+  "subject": "dinner sunday?",
+  "text": "hey, mom wants everyone for dinner on sunday at 6. can you bring the dessert? also good luck with the interviews this week!!",
+  "date": "2026-12-06T11:18:00+00:00"
+ },
+ {
+  "name": "b3-unk-14",
+  "want": "unknown",
+  "from": "Snowflake Events <events@snowflake-events.example>",
+  "subject": "You're invited: Data Cloud World Tour - Chicago",
+  "text": "Join us at the Data Cloud World Tour in Chicago on January 21. Hear from customers, attend hands-on labs, and meet the community. Registration is free.\n\nRegister now\n\nUnsubscribe from Snowflake event emails.",
+  "list": "<events.snowflake-events.example>",
+  "date": "2026-11-23T07:48:00+00:00"
+ },
+ {
+  "name": "b3-unk-15",
+  "want": "unknown",
+  "from": "Wellfound <digest@wellfound.example>",
+  "subject": "Startups that viewed your profile + new roles this week",
+  "text": "Hi Kiran,\n\n3 startups viewed your profile this week: Verdant AI, Sproutly, Forgeworks.\n\nNew roles matching your preferences:\n- Founding Data Engineer, Verdant AI ($150k-$180k, 0.5%-1%)\n- Data Engineer, Finch Labs ($140k-$165k)\n\nUpdate your preferences | Unsubscribe",
+  "auto": "auto-generated",
+  "list": "<digest.wellfound.example>",
+  "date": "2026-12-06T19:53:00+00:00"
+ },
+ {
+  "name": "b3-unk-16",
+  "want": "unknown",
+  "from": "Coursera <no-reply@coursera.example>",
+  "subject": "Your certificate is ready!",
+  "text": "Congratulations, Kiran! You've completed \"Data Engineering on Google Cloud\". Your certificate is ready to download and share on LinkedIn.\n\nView certificate",
+  "auto": "auto-generated",
+  "date": "2026-12-02T17:09:00+00:00"
+ },
+ {
+  "name": "b3-unk-17",
+  "want": "unknown",
+  "from": "Prakash Reddy <prakash@cloudnine-it.example>",
+  "subject": "Hotlist - Data Engineers available - Immediate join",
+  "text": "Hello,\n\nHope you are doing well. Please find our updated list of consultants available for C2C projects:\n\n1) Kiran D - Data Engineer - 11 yrs - GC - Remote/Relocate\n2) Bhavana T - Snowflake Developer - 8 yrs - H4 EAD - TX\n3) Rohit M - Python/AWS - 10 yrs - H1B - NJ\n\nPlease share your requirements at prakash@cloudnine-it.example.\n\nRegards,\nPrakash",
+  "date": "2026-12-06T14:01:00+00:00"
+ },
+ {
+  "name": "b3-unk-18",
+  "want": "unknown",
+  "from": "Ivan Petrov <ivan@datanest.example>",
+  "subject": "Autoreply: test task",
+  "text": "I am on vacation until January 4 without internet. Your email will not be forwarded.",
+  "auto": "auto-replied",
+  "date": "2026-11-26T03:54:00+00:00"
+ },
+ {
+  "name": "b3-unk-19",
+  "want": "unknown",
+  "from": "ZipRecruiter <newsletter@ziprecruiter.example>",
+  "subject": "Job search tips: how to handle rejection and keep going",
+  "text": "Hi Kiran,\n\nRejection is part of every job search. This week: 5 ways to bounce back after hearing \"we've decided to move forward with other candidates\", plus how to follow up after an interview without being pushy.\n\nRead more on our blog.\n\nPlus: 12 new jobs near you.\n\nUnsubscribe",
+  "list": "<newsletter.ziprecruiter.example>",
+  "date": "2026-11-15T16:42:00+00:00"
+ },
+ {
+  "name": "b3-unk-20",
+  "want": "unknown",
+  "from": "Zoom <no-reply@zoom.example>",
+  "subject": "Cloud Recording - Kiran Desai's Personal Meeting Room is now available",
+  "text": "Hi Kiran,\n\nYour cloud recording is now available.\n\nTopic: Kiran Desai's Personal Meeting Room\nDate: Dec 3, 2026 10:02 AM Central Time\n\nClick here to view the recording. Recordings are deleted after 30 days.",
+  "auto": "auto-generated",
+  "date": "2026-11-27T07:02:00+00:00"
+ }
+]

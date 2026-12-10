@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from enum import IntEnum
 from typing import Any, Literal
@@ -8,6 +8,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from careeros_api.applications import MyApplication
+from careeros_api.apply_source.schemas import ApplyAtSourceOut
 from careeros_api.matching.fit import Fact as FitFact
 
 
@@ -85,6 +86,10 @@ QualityCode = Literal[
     "early_id_request",
     "sender_mismatch",
     "ghost_evergreen",
+    "long_unpaid_task",
+    "you_pay_costs",
+    "many_assessments",
+    "long_application",
 ]
 
 
@@ -212,6 +217,22 @@ class FitOut(BaseModel):
     reasons: list[FitReason]
 
 
+class OpenToYouOut(BaseModel):
+    """Can YOU take this job, from your saved work status and the posting's own words (the same
+    rules as the fit's eligibility part; general information, never legal advice). Absent when you
+    have not saved a work status."""
+
+    state: Literal["open", "check", "not_open"]
+    reason: str  # plain words
+    quote: str | None  # the posting's sentence behind the reason, when it has one
+    # CO-LEGAL-03: the rule behind the answer, its official page, the date the rules were written
+    # from it (the page was not re-read then), and that this is not legal advice.
+    rule: str
+    rule_link: str | None  # none when CareerOS has no rule for the status
+    as_of: date
+    note: str
+
+
 class RequisitionOut(BaseModel):
     """The real opening this posting is a copy of. Copies join only on proof: the same
     requisition id for the same employer, the same link, or the same ATS posting."""
@@ -258,6 +279,11 @@ class FromMailOut(BaseModel):
     alert_only: bool = Field(
         description="Only from board alert mail: title, company, place and link, nothing more"
     )
+    page: Literal["read", "not_readable"] | None = Field(
+        default=None,
+        description="An alert job's own board page: read (its text and facts are in), or"
+        " not_readable (gone, blocked or not a job page; not tried again). Null until then",
+    )
 
 
 SAME_OPENING_CAP = 20
@@ -294,7 +320,10 @@ class JobCard(BaseModel):
     end_client: TextFact
     posted_at: datetime | None
     first_seen_at: datetime
-    fit: FitOut | None
+    # The last time a read saw the posting still open; None for rows built without it.
+    last_checked_at: datetime | None = None
+    fit: FitOut | None  # null when open_to_you is not_open: no score for a job you cannot take
+    open_to_you: OpenToYouOut | None = None  # null when you have not saved a work status
     closed: bool
     my_application: MyApplication | None
     apply_url: str | None
@@ -303,6 +332,10 @@ class JobCard(BaseModel):
     passed: PassedOut | None = None  # only ever your own pass
     quality: JobQualityOut | None = None
     from_mail: FromMailOut | None = None  # None unless the job came from the person's mail
+    watching: list[str] = Field(
+        default=[],
+        description="Your watched companies and skills this job matches (search and job detail)",
+    )
 
 
 class SourceOut(BaseModel):
@@ -314,11 +347,60 @@ class ActivityOut(BaseModel):
     days_open: int
 
 
+class SponsorYearOut(BaseModel):
+    fiscal_year: int
+    filings: int = Field(description="H-1B LCAs decided that fiscal year")
+    certified: int
+    new_positions: int = Field(
+        description="Positions requested for workers new to this employer, on certified filings"
+        " (requested, not people hired)"
+    )
+
+
+class SponsorHistoryOut(BaseModel):
+    """The employer's H-1B wage filings, newest fiscal year first. Information with its source
+    and date; never a grade and never a promise."""
+
+    legal_name: str = Field(description="The employer's name as filed, matched to the job by name")
+    years: list[SponsorYearOut]
+    source: str
+    files: str = Field(description="The newest year's quarter files")
+    as_of: date = Field(description="The newest decision in those files")
+    note: str
+
+
+class SkillAsked(BaseModel):
+    name: str
+    quote: str  # the posting's sentence that asks for it (at most 120 characters)
+    have: bool  # in your profile skills (also by another name: Postgres = PostgreSQL)
+
+
+class JobSkillsOut(BaseModel):
+    """Skills from the skills dictionary and your own skills that the posting names. Required
+    unless the posting puts them under a nice-to-have heading or says "is a plus"."""
+
+    required: list[SkillAsked]
+    nice_to_have: list[SkillAsked]
+    summary: str  # "You match 6 of 8 required skills and 2 of 5 nice-to-have."
+
+
 class JobDetail(JobCard):
     description: str
     source: SourceOut
     activity: ActivityOut
     work_authorization: WorkAuthorizationOut
+    sponsor_history: SponsorHistoryOut | None = Field(
+        default=None,
+        description="The employer's H-1B filings (DOL LCA data) in the 3 newest loaded fiscal"
+        " years, 0 for a loaded year without filings; null when none were found. Sent to everyone;"
+        " the web shows it only to people whose work status needs sponsorship.",
+    )
+    apply_at_source: ApplyAtSourceOut | None = Field(
+        default=None,
+        description="For a job from an agency or a captured page: the same opening on the"
+        " employer's own board, with the evidence; null when none is found",
+    )
+    skills: JobSkillsOut
     same_opening: list[OpeningCopyOut] = Field(
         default=[],
         description="Other copies of this opening (other vendors' mail, the company's own posting),"
@@ -327,6 +409,9 @@ class JobDetail(JobCard):
         " and duration in months.",
     )
 
+
+# Search counts stop here: counting every match of a broad search takes seconds at a million jobs.
+COUNT_CAP = 1000
 
 # "last_visit": only jobs first seen after the person last looked at the jobs list.
 Since = Literal["last_visit"]
@@ -337,13 +422,36 @@ class JobsVisitOut(BaseModel):
         description="When you last looked at the jobs list before this visit; jobs first seen"
         " later are new. Null on a first visit."
     )
-    count: int = Field(description="Open jobs first seen after `since` (passed jobs left out).")
+    count: int = Field(
+        description="Open jobs first seen after `since` (passed jobs left out), counted up to"
+        f" {COUNT_CAP:,}: {COUNT_CAP:,} means that many or more."
+    )
 
 
 class JobSearchOut(BaseModel):
     items: list[JobCard]
     next_cursor: str | None
-    approx_total: int
+    approx_total: int = Field(
+        description=f"Jobs that match, counted up to {COUNT_CAP:,}: {COUNT_CAP:,} means that many"
+        " or more."
+    )
+    hidden_applied: int = Field(
+        default=0,
+        description="With hide_applied, on the first page: matching jobs it hid (you applied, or"
+        f" were not selected), counted among the newest {COUNT_CAP:,} (a lower bound when"
+        " approx_total is that large). 0 without hide_applied.",
+    )
+    hidden_not_open: int = Field(
+        default=0,
+        description="With hide_not_open: jobs left out because they are not open to your work"
+        f" status, found among the newest {COUNT_CAP:,} matches only (a lower bound). 0 otherwise.",
+    )
+    hidden_below_floor: int = Field(
+        default=0,
+        description="With min_rate: jobs the other filters keep that min_rate hides because their"
+        f" stated pay is below it, counted among the newest {COUNT_CAP:,} jobs that match (a lower"
+        " bound when approx_total is that large). 0 without min_rate.",
+    )
 
 
 class PassedJobsOut(BaseModel):
@@ -378,3 +486,29 @@ class JobCaptureIn(BaseModel):
     text: str | None = Field(
         default=None, max_length=MAX_PASTED_TEXT, description="Job text the person pasted"
     )
+
+
+# The on/off chips, named as searchJobs' own query parameters.
+Chip = Literal[
+    "sponsors_visa",
+    "no_citizenship_required",
+    "hide_staffing",
+    "hide_ghost",
+    "hide_applied",
+    "new_grad",
+    "opt_cpt_ok",
+    "nonprofit",
+]
+
+
+class ChipCountOut(BaseModel):
+    chip: Chip
+    count: int = Field(description=f"Jobs listed with this chip on too, up to {COUNT_CAP:,}")
+    at_least: bool = Field(description=f"The count stopped at {COUNT_CAP:,}: there may be more")
+
+
+class JobChipCountsOut(BaseModel):
+    """CO-SRCH-02 live counts for the current search, one per on/off chip."""
+
+    chips: list[ChipCountOut]
+    note: str

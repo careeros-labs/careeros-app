@@ -5,15 +5,30 @@ import type {
   ApplicationCreateIn,
   ApplicationOut,
   ApplicationUpdateIn,
+  ApplicationViewIn,
+  ApplicationViewOut,
+  Availability,
+  BulkResult,
+  BulkUpdateIn,
   ContactDetails,
+  DismissIn,
   DeletionOut,
   ExportOut,
   FollowUpOut,
   FollowUpWaits,
+  FindableIn,
   Health,
+  HiringSignalIn,
+  HiringSignalOut,
+  JobCaptureIn,
+  JournalEntryIn,
+  JournalEntryOut,
   FitOut,
   JobDetail,
+  MailMessageOut,
   MeOut,
+  MeUpdateIn,
+  WeeklyPlanIn,
   PassIn,
   PassedJobsOut,
   PassedOut,
@@ -23,6 +38,12 @@ import type {
   SavedSearchIn,
   SavedSearchOut,
   SavedSearchPatch,
+  SourceHealth,
+  SourceIn,
+  SourceUpdateIn,
+  WatchIn,
+  SkillIn,
+  StoryCheckOut,
   UsageOut,
 } from "@careeros/api-client";
 import { HttpResponse, http } from "msw";
@@ -31,22 +52,71 @@ import { setupWorker } from "msw/browser";
 import { ANSWER_KEYS } from "../features/profile/answers";
 import { applicationPage, importHandlers, makeApplication } from "./applications";
 import { autopilotApi } from "./autopilot";
+import { callsApi } from "./calls";
+import { peopleApi } from "./contacts";
+import { referralsApi } from "./referrals";
 import { INSIGHTS } from "./insights";
 import { makeContract, moneyApi } from "./money";
 import { networkApi } from "./network";
+import { planApi } from "./plan";
 import { PROFILE, makeResume } from "./profile";
 import { roundsApi } from "./rounds";
-import { SOURCES } from "./sources";
+import { SOURCES, SUGGESTIONS, SYSTEM_HEALTH } from "./sources";
 import { makeDocument, tailorApi } from "./tailor";
 import { makeSavedSearch } from "./saved-searches";
 import { makeEvent, timelineApi } from "./timeline";
-import { makeToday } from "./today";
-import { CONTRACT_JOB, JOB_RUBRIC, JOBS as TEST_JOBS, searchPage, toCard } from "./jobs";
+import { PIPELINE_APPS, PIPELINE_MAIL, pipelineToday } from "./pipeline";
+import { demoLegal, makeToday, makeTodayApplication } from "./today";
+import { watchesApi } from "./watches";
+import {
+  CONTRACT_JOB,
+  JOB_RUBRIC,
+  JOBS as TEST_JOBS,
+  LIKELY_FIRST_COPY,
+  makeJob,
+  rubricFor,
+  searchPage,
+  toCard,
+} from "./jobs";
 
 const JOBS = [...TEST_JOBS, CONTRACT_JOB];
 
 // Saved jobs live only in this page's memory, so a reload starts empty.
 const saved = new Map<string, ApplicationOut>();
+// An e2e test or the demo sets this key to start with a fictional job hunt (applications, vendor mail, an interview).
+const PIPELINE = localStorage.getItem("careeros.mock.pipeline") === "1";
+if (PIPELINE) for (const a of PIPELINE_APPS) saved.set(a.job.id, a);
+const views = new Map<string, ApplicationViewOut>();
+
+// shortcut: the mock does not check the stage rules; the real API does.
+function bulkChange(body: BulkUpdateIn, item: BulkUpdateIn["items"][number]): BulkResult {
+  const current = [...saved.values()].find((a) => a.id === item.id);
+  if (!current) return { id: item.id, outcome: "not_found", application: null };
+  if (current.version !== item.version)
+    return { id: item.id, outcome: "conflict", application: null };
+  const tag = (body.tag ?? "").toLowerCase();
+  const next: ApplicationOut = {
+    ...current,
+    stage: body.stage ?? current.stage,
+    tags:
+      body.action === "add_tag" && !current.tags.includes(tag)
+        ? [...current.tags, tag]
+        : body.action === "remove_tag"
+          ? current.tags.filter((t) => t !== tag)
+          : current.tags,
+    archived_at:
+      body.action === "archive"
+        ? (current.archived_at ?? new Date().toISOString())
+        : body.action === "unarchive"
+          ? null
+          : current.archived_at,
+  };
+  if (JSON.stringify(next) === JSON.stringify(current))
+    return { id: item.id, outcome: "unchanged", application: current };
+  const changed = { ...next, version: current.version + 1 };
+  saved.set(current.job.id, changed);
+  return { id: item.id, outcome: "changed", application: changed };
+}
 
 // Passes too: only in this page's memory.
 const passes = new Map<string, PassedOut>();
@@ -54,8 +124,66 @@ const passes = new Map<string, PassedOut>();
 // An e2e test sets this key to start as a new person who still has to accept the terms.
 const NEW_PERSON = "careeros.mock.new-person";
 let accepted = localStorage.getItem(NEW_PERSON) !== "1";
+// An e2e test sets this key to be Lina from the team (role admin): board tools and system health.
+const ADMIN = localStorage.getItem("careeros.mock.admin") === "1";
+// Boards live only in this page's memory; a check reads the board at once.
+let boards: SourceHealth[] = [...SOURCES];
+// A suggestion leaves the list once its board is added or it is dismissed.
+let suggestions = [...SUGGESTIONS];
 // An e2e test sets this key to see the Google button; the demo has no Google, so it is off.
 const GOOGLE_ON = localStorage.getItem("careeros.mock.google") === "1";
+// An e2e test sets this key to see Gmail connected with a few fictional job mails.
+const MAIL_ON = localStorage.getItem("careeros.mock.mail") === "1";
+const demoMail = (
+  id: string,
+  fields: Pick<MailMessageOut, "from_address" | "subject" | "category" | "kind" | "reason">,
+): MailMessageOut => ({
+  id: `0193b0a0-0000-7000-8000-00000000d${id}`,
+  received_at: "2026-12-10T14:0" + id.slice(-1) + ":00Z",
+  direction: "received",
+  last_contact_at: "2026-12-10T14:0" + id.slice(-1) + ":00Z",
+  sender_warnings: [],
+  document_mention: null,
+  application: null,
+  suggestions: [],
+  moved: null,
+  ...fields,
+});
+const DEMO_MAIL: MailMessageOut[] = [
+  {
+    ...demoMail("0a1", {
+      from_address: "priya@apex-staffing.example",
+      subject: "C2C Sr Data Engineer, Charlotte NC",
+      category: "recruiter_outreach",
+      kind: "vendor_requirement",
+      reason: "Lists a requirement with a client and a rate.",
+    }),
+    understood: {
+      tax_terms: { value: ["c2c"], quote: "Rate: $70-75/hr C2C" },
+      pay: {
+        min: { amount: "70", currency: "USD", period: "hour" },
+        max: { amount: "75", currency: "USD", period: "hour" },
+        quote: "Rate: $70-75/hr C2C",
+      },
+      end_client: { value: "Example Bank", quote: "Client: Example Bank" },
+    },
+  },
+  demoMail("0a2", {
+    from_address: "lee@example-bank.example",
+    subject: "Re: Platform Engineer",
+    category: "recruiter_outreach",
+    kind: null,
+    reason: "A person at the company writes back.",
+  }),
+  demoMail("0a3", {
+    from_address: "no-reply@hire.example",
+    subject: "Thanks for applying",
+    category: "confirmation",
+    kind: null,
+    reason: "Says the application was received.",
+  }),
+];
+let fillSharing = true;
 // Signed in until Sign out; a reload signs in again.
 let signedIn = true;
 const NOTICE = "draft-2026-12";
@@ -168,14 +296,44 @@ const usage: UsageOut = {
     { feature: "tailor", period: "month", used: 12, limit: 100, resets_at: "2027-01-01T00:00:00Z" },
   ],
 };
-const rounds = roundsApi((id) => [...saved.values()].find((a) => a.id === id)?.job);
+const jobOfApplication = (id: string) => [...saved.values()].find((a) => a.id === id)?.job;
+const rounds = roundsApi(jobOfApplication);
+const people = peopleApi(jobOfApplication);
+const referrals = referralsApi(
+  (id) => people.people.find((p) => p.id === id)?.name,
+  jobOfApplication,
+);
+const calls = callsApi(
+  (id) => [...saved.values()].find((a) => a.id === id),
+  (contactId) =>
+    people.people.find((p) => p.id === contactId)?.applications.map((a) => a.application_id) ?? [],
+);
 // Like saved jobs: only in this page's memory.
 let searches: SavedSearchOut[] = [];
+const watches = watchesApi();
 const timeline = timelineApi();
 // Each export is "preparing" the first time it is checked and ready after that.
 const exportsChecked = new Map<string, number>();
 let deletion: DeletionOut | null = null;
 let waits: FollowUpWaits = { follow_up_days: 7, ghost_days: 21 };
+let timezone: string | null = null;
+let callTimes: Availability = {
+  time_zone: "America/Chicago",
+  weekly: [{ weekday: 1, starts: "09:00:00", ends: "11:00:00" }],
+  dates: [],
+};
+// A made-up award and no noted signals, for the "Before it is posted" page.
+const AWARD: HiringSignalOut = {
+  id: "0193b0a0-0000-7000-8000-0000000007a1",
+  kind: "award",
+  company: "Example Systems",
+  summary: "Cloud data platform support for the Department of Example",
+  source_url: "https://www.usaspending.gov/search",
+  happened_on: "2026-12-03",
+  amount_usd: "4000000.00",
+  created_at: "2026-12-04T06:00:00Z",
+};
+let noted: HiringSignalOut[] = [];
 const QUIET = new Set(["follow_up_sent", "reply_received", "follow_up_snoozed"]);
 
 // shortcut: no clock here. Applied counts as quiet for weeks and Screening as due for a follow-up,
@@ -201,7 +359,12 @@ function followUps(): FollowUpOut[] {
 }
 let preferences: PreferencesOutput | null = null;
 let contact: ContactDetails = { phone_consent: false };
+// Skills added with "I have this"; only in this page's memory.
+let mySkills: string[] = [];
 const answers = new Map<string, AnswerOut>();
+const plan = planApi();
+// Journal entries, newest first; only in this page's memory.
+let journal: JournalEntryOut[] = [];
 
 // shortcut: a tiny stand-in for the backend's fit, only the C2C pay floor; enough to show the screens.
 function fitFor(job: JobDetail): FitOut | null {
@@ -236,7 +399,24 @@ function withApplication(job: JobDetail): JobDetail {
     ...job,
     fit: fitFor(job),
     my_application: application ? { id: application.id, stage: application.stage } : null,
+    watching: watches.watching(job),
+    skills: withMySkills(job.skills),
     passed: passes.get(job.id) ?? null,
+  };
+}
+
+// shortcut: the mock only marks skills added with "I have this"; the API also reads your profile.
+function withMySkills(skills: JobDetail["skills"]): JobDetail["skills"] {
+  const mine = new Set(mySkills.map((s) => s.toLowerCase()));
+  const required = skills.required.map((s) => ({
+    ...s,
+    have: s.have || mine.has(s.name.toLowerCase()),
+  }));
+  const have = required.filter((s) => s.have).length;
+  return {
+    ...skills,
+    required,
+    summary: `You match ${have} of ${required.length} required skills.`,
   };
 }
 
@@ -266,17 +446,14 @@ export const worker = setupWorker(
   http.get("/api/v1/auth/options", () => HttpResponse.json({ google: GOOGLE_ON })),
   http.get("/api/v1/me", () =>
     signedIn
-      ? HttpResponse.json<MeOut>({
-          id: "0193b0a0-0000-7000-8000-000000000001",
-          email: "ravi@example.com",
-          name: "Ravi",
-          role: "member",
-          workspace_id: "0193b0a0-0000-7000-8000-000000000002",
-          flags: { jobs: true, tracker: true, profile: true },
-          needs_acceptance: !accepted,
-        })
+      ? HttpResponse.json<MeOut>(me())
       : HttpResponse.json({ error: { code: "unauthenticated", message: "" } }, { status: 401 }),
   ),
+  // shortcut: any name is saved here; the real API accepts only real IANA zones.
+  http.patch("/api/v1/me", async ({ request }) => {
+    timezone = ((await request.json()) as MeUpdateIn).timezone;
+    return HttpResponse.json<MeOut>(me());
+  }),
   // No live stream in the mocks (204 closes it): the screens poll for their answers, as they do
   // whenever the real stream is down.
   http.get("/api/v1/live", () => new HttpResponse(null, { status: 204 })),
@@ -285,15 +462,53 @@ export const worker = setupWorker(
     const params = new URL(request.url).searchParams;
     const q = params.get("q")?.toLowerCase() ?? "";
     const terms = params.getAll("tax_terms");
+    const onlyWatched = params.get("watched") === "true";
     const withPassed = params.get("include_passed") === "true";
-    const found = JOBS.filter(
+    const found = JOBS.map(withApplication).filter(
       (job) =>
         (withPassed || !passes.has(job.id)) &&
         job.title.toLowerCase().includes(q) &&
-        (terms.length === 0 || terms.some((t) => job.tax_terms.value?.some((v) => v === t))),
+        (terms.length === 0 || terms.some((t) => job.tax_terms.value?.some((v) => v === t))) &&
+        (!onlyWatched || (job.watching ?? []).length > 0),
     );
-    return HttpResponse.json(searchPage(found.map(withApplication)));
+    return HttpResponse.json(searchPage(found));
   }),
+  // shortcut: like the API, a link alone answers not_built; pasted text makes a private job titled by its first line.
+  http.post("/api/v1/jobs/capture", async ({ request }) => {
+    const { url, text } = (await request.json()) as JobCaptureIn;
+    const title = text
+      ?.split("\n")
+      .find((line) => line.trim())
+      ?.trim();
+    if (!title) {
+      const error = { code: "not_built", message: "Reading pages is not built yet." };
+      return HttpResponse.json({ error }, { status: 501 });
+    }
+    const unknown = { value: null, quote: null, source: null, confidence: null };
+    const job = makeJob({
+      id: crypto.randomUUID(),
+      title,
+      company: null,
+      tax_terms: unknown,
+      employment_type: unknown,
+      pay: null,
+      description: text ?? "",
+      apply_url: url,
+      source: { name: "Added by you", url },
+    });
+    JOBS.push(job);
+    return HttpResponse.json(toCard(withApplication(job)), { status: 201 });
+  }),
+  http.get("/api/v1/watches", () => HttpResponse.json(watches.list())),
+  http.post("/api/v1/watches", async ({ request }) => {
+    const [watch, created] = watches.add((await request.json()) as WatchIn);
+    return HttpResponse.json(watch, { status: created ? 201 : 200 });
+  }),
+  http.delete("/api/v1/watches/:watchId", ({ params }) =>
+    watches.remove(String(params.watchId))
+      ? new HttpResponse(null, { status: 204 })
+      : HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 }),
+  ),
   // Last looked on 8 Dec: the jobs first seen later count as new.
   http.post("/api/v1/jobs/visit", () =>
     HttpResponse.json({ since: "2026-12-08T09:05:00Z", count: 1 }),
@@ -311,8 +526,13 @@ export const worker = setupWorker(
     passes.delete(String(params.jobId));
     return new HttpResponse(null, { status: 204 });
   }),
-  // shortcut: every job shows the same fictional data-job rubric.
-  http.get("/api/v1/jobs/:jobId/rubric", () => HttpResponse.json(JOB_RUBRIC)),
+  // shortcut: every job shows the same fictional data-job rubric, except its work-authorization line.
+  http.get("/api/v1/jobs/:jobId/rubric", ({ params }) => {
+    const job = JOBS.find((j) => j.id === params.jobId);
+    return HttpResponse.json(job ? rubricFor(job) : JOB_RUBRIC);
+  }),
+  // Shown only for a job with other copies of its opening.
+  http.get("/api/v1/jobs/:jobId/likely-first-copy", () => HttpResponse.json(LIKELY_FIRST_COPY)),
   http.get("/api/v1/jobs/:jobId", ({ params }) => {
     const job = JOBS.find((j) => j.id === params.jobId);
     return job
@@ -341,12 +561,43 @@ export const worker = setupWorker(
     return HttpResponse.json(saved.get(job.id), { status: 201 });
   }),
   http.get("/api/v1/applications", ({ request }) => {
-    const stages = new URL(request.url).searchParams.getAll("stage");
+    const params = new URL(request.url).searchParams;
+    const stages = params.getAll("stage");
+    const tag = params.get("tag");
+    const archived = params.get("archived") === "true";
     const items = [...saved.values()].filter(
-      (a) => stages.length === 0 || stages.includes(a.stage),
+      (a) =>
+        (stages.length === 0 || stages.includes(a.stage)) &&
+        (!tag || a.tags.includes(tag)) &&
+        (a.archived_at !== null) === archived,
     );
+    if (params.get("sort") === "changed_asc") items.reverse();
     return HttpResponse.json(applicationPage(items));
   }),
+  http.post("/api/v1/applications/bulk", async ({ request }) => {
+    const body = (await request.json()) as BulkUpdateIn;
+    return HttpResponse.json({ results: body.items.map((item) => bulkChange(body, item)) });
+  }),
+  http.get("/api/v1/applications/views", () =>
+    HttpResponse.json([...views.values()].sort((a, b) => a.name.localeCompare(b.name))),
+  ),
+  http.post("/api/v1/applications/views", async ({ request }) => {
+    const body = (await request.json()) as ApplicationViewIn;
+    const before = [...views.values()].find((v) => v.name === body.name);
+    const view = {
+      id: before?.id ?? crypto.randomUUID(),
+      name: body.name,
+      settings: body.settings,
+      updated_at: new Date().toISOString(),
+    };
+    views.set(view.id, view);
+    return HttpResponse.json(view, { status: before ? 200 : 201 });
+  }),
+  http.delete("/api/v1/applications/views/:id", ({ params }) =>
+    views.delete(String(params.id))
+      ? new HttpResponse(null, { status: 204 })
+      : HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 }),
+  ),
   ...importHandlers,
   http.get("/api/v1/applications/:id", ({ params }) => {
     const current = [...saved.values()].find((a) => a.id === params.id);
@@ -404,6 +655,36 @@ export const worker = setupWorker(
       { headers: { "Content-Disposition": 'attachment; filename="careeros-export.json"' } },
     ),
   ),
+  http.get("/api/v1/availability", () => HttpResponse.json(callTimes)),
+  http.put("/api/v1/availability", async ({ request }) => {
+    callTimes = (await request.json()) as Availability;
+    return HttpResponse.json(callTimes);
+  }),
+  http.get("/api/v1/signals", ({ request }) => {
+    const kind = new URL(request.url).searchParams.get("kind");
+    // Like the API: one kind at a time; without a kind, the ones you noted.
+    const items = kind === "award" ? [AWARD] : noted;
+    return HttpResponse.json({ items, next_cursor: null });
+  }),
+  http.post("/api/v1/signals", async ({ request }) => {
+    const body = (await request.json()) as HiringSignalIn;
+    const made: HiringSignalOut = {
+      id: crypto.randomUUID(),
+      kind: "mine",
+      company: body.company,
+      summary: body.summary,
+      source_url: body.source_url ?? null,
+      happened_on: body.happened_on ?? null,
+      amount_usd: null,
+      created_at: new Date().toISOString(),
+    };
+    noted = [made, ...noted];
+    return HttpResponse.json(made, { status: 201 });
+  }),
+  http.delete("/api/v1/signals/:id", ({ params }) => {
+    noted = noted.filter((s) => s.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
   http.get("/api/v1/follow-ups/settings", () => HttpResponse.json(waits)),
   http.put("/api/v1/follow-ups/settings", async ({ request }) => {
     waits = (await request.json()) as FollowUpWaits;
@@ -433,12 +714,16 @@ export const worker = setupWorker(
   }),
   // shortcut: new matches are the jobs the mock fit calls excellent; follow-ups and saved jobs stay empty.
   http.get("/api/v1/today", () => {
+    if (PIPELINE) return HttpResponse.json(pipelineToday());
     const now = Date.now();
     const soon = rounds.rounds.filter(
       (r) => Date.parse(r.starts_at) > now && Date.parse(r.starts_at) < now + 7 * 86_400_000,
     );
     return HttpResponse.json(
       makeToday({
+        follow_ups_due: [
+          makeTodayApplication({ company_name: "Apex Staffing", job_title: "Data Engineer (C2C)" }),
+        ],
         new_matches: JOBS.map(withApplication)
           .filter((job) => job.fit?.label === "excellent" && !job.my_application && !job.passed)
           .slice(0, 5),
@@ -446,9 +731,21 @@ export const worker = setupWorker(
           const job = [...saved.values()].find((a) => a.id === r.application_id)?.job;
           return job ? [{ ...r, job }] : [];
         }),
+        legal_reconfirm: demoLegal.stale ? { items: [demoLegal.question] } : null,
       }),
     );
   }),
+  http.post("/api/v1/me/legal/confirm", () => {
+    demoLegal.stale = false;
+    return HttpResponse.json({ items: [] });
+  }),
+  http.get("/api/v1/plan", () => HttpResponse.json(plan.get())),
+  http.put("/api/v1/plan", async ({ request }) =>
+    HttpResponse.json(plan.put((await request.json()) as WeeklyPlanIn)),
+  ),
+  http.post("/api/v1/plan/findable", async ({ request }) =>
+    HttpResponse.json(plan.findable((await request.json()) as FindableIn)),
+  ),
   // Work permit dates: kept in this page only; days left counted like the API, in UTC.
   http.get("/api/v1/me/status", () =>
     HttpResponse.json({
@@ -504,6 +801,40 @@ export const worker = setupWorker(
   http.get("/api/v1/applications/:id/receipts", ({ params }) =>
     HttpResponse.json({ items: receiptsOf(String(params.id)) }),
   ),
+  // Same story check: the vendor's mail said $70/hr, the RTR says $65/hr (fictional).
+  http.get("/api/v1/applications/:id/story-check", ({ params }) =>
+    HttpResponse.json<StoryCheckOut>({
+      application_id: String(params.id),
+      all_consistent: false,
+      differences: [
+        {
+          field: "rate",
+          level: "differs",
+          different_tax_terms: false,
+          missing_in: [],
+          values: [
+            {
+              source: "vendor_mail",
+              vendor: "Meera Shah",
+              value: "$70/hr",
+              quote: "$70/hr C2C",
+              at: "2026-12-03T15:00:00Z",
+            },
+            {
+              source: "rtr",
+              vendor: "Apex Staffing",
+              value: "$65/hr",
+              quote: "Rate per hour: 65.00",
+              at: "2026-12-05T15:00:00Z",
+            },
+          ],
+        },
+      ],
+      sources_read: ["vendor_mail", "rtr"],
+      fields_compared: ["rate"],
+      not_checked: ["availability"],
+    }),
+  ),
   http.post("/api/v1/applications/:id/receipts/:what", ({ params }) => {
     const what = String(params.what);
     const kind = what === "posting" ? "posting" : what === "text" ? "confirmation_text" : "file";
@@ -528,6 +859,24 @@ export const worker = setupWorker(
     );
     return new HttpResponse(null, { status: 204 });
   }),
+  // Posting changes since applying: one fixed fictional change.
+  http.get("/api/v1/applications/:id/posting-changes", () =>
+    HttpResponse.json({
+      has_copy: true,
+      applied_at: "2026-12-03T15:00:00Z",
+      checked_at: "2026-12-09T08:00:00Z",
+      board_unchecked_since: null,
+      changes: [
+        {
+          field: "pay",
+          before: "$75/hr",
+          after: "$70/hr",
+          before_quote: "Rate: $75/hr C2C.",
+          after_quote: "Rate: $70/hr C2C.",
+        },
+      ],
+    }),
+  ),
   // LinkedIn check: a fixed demo answer; the real API compares with the newest resume.
   http.post("/api/v1/linkedin-check", () =>
     HttpResponse.json({
@@ -1066,6 +1415,15 @@ export const worker = setupWorker(
     );
   }),
   http.get("/api/v1/profiles", () => HttpResponse.json(profiles)),
+  http.post("/api/v1/profiles/default/skills", async ({ request }) => {
+    if (profiles.length === 0) {
+      return HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 });
+    }
+    const { skill } = (await request.json()) as SkillIn;
+    if (!mySkills.some((s) => s.toLowerCase() === skill.toLowerCase()))
+      mySkills = [...mySkills, skill];
+    return HttpResponse.json({ skills: mySkills });
+  }),
   http.post("/api/v1/profiles", () => {
     profiles = [PROFILE];
     return HttpResponse.json(PROFILE, { status: 201 });
@@ -1099,6 +1457,10 @@ export const worker = setupWorker(
   // One resume, so a job's "Tailor my resume" can be tried here.
   http.get("/api/v1/resumes", () => HttpResponse.json([makeResume()])),
   http.get("/api/v1/resumes/warnings", () => HttpResponse.json([])),
+  http.get("/api/v1/resumes/date-checks", () => HttpResponse.json({ items: [], more: 0 })),
+  http.get("/api/v1/resumes/background-check-sheet", () =>
+    HttpResponse.json({ resume_id: null, periods: [], warnings: [], more_lines: false }),
+  ),
   http.get("/api/v1/resumes/:id/lines", () => HttpResponse.json({ lines: makeDocument().lines })),
   // A fictional contractor entry read from the demo resume, waiting for the person to confirm.
   http.get("/api/v1/resumes/:id/engagements", () =>
@@ -1149,19 +1511,35 @@ export const worker = setupWorker(
     return new HttpResponse(null, { status: 204 });
   }),
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
-  http.get("/api/v1/sources/health", () => HttpResponse.json(SOURCES)),
+  // "Help others fill forms": on unless turned off (kept in this page only).
+  http.get("/api/v1/fill/question-map/sharing", () =>
+    HttpResponse.json({
+      share: fillSharing,
+      disclosure:
+        "Help others fill forms: share which saved-answer KEY fits a form question (never your answers; counted only when 10+ people agree)",
+    }),
+  ),
+  http.put("/api/v1/fill/question-map/sharing", async ({ request }) => {
+    fillSharing = ((await request.json()) as { share: boolean }).share;
+    return HttpResponse.json({
+      share: fillSharing,
+      disclosure:
+        "Help others fill forms: share which saved-answer KEY fits a form question (never your answers; counted only when 10+ people agree)",
+    });
+  }),
   http.get("/api/v1/usage", () => HttpResponse.json(usage)),
   http.patch("/api/v1/usage", async ({ request }) => {
     usage.ai_paused = ((await request.json()) as { ai_paused: boolean }).ai_paused;
     return HttpResponse.json(usage);
   }),
-  // Mocks cannot reach Google, so connecting Gmail is shown as not open to this person.
+  // Mocks cannot reach Google, so connecting Gmail is shown as not open to this person,
+  // unless an e2e test turned on the fictional mailbox.
   http.get("/api/v1/mail/status", () =>
     HttpResponse.json({
-      connected: false,
+      connected: MAIL_ON || PIPELINE,
       can_connect: false,
-      provider: null,
-      address: null,
+      provider: MAIL_ON || PIPELINE ? "google" : null,
+      address: MAIL_ON || PIPELINE ? "ravi@example.com" : null,
       scopes: [],
       connected_at: null,
       last_sync_at: null,
@@ -1169,14 +1547,125 @@ export const worker = setupWorker(
       paused: false,
       still_looking_due: false,
       last_run: null,
-      counts: { messages: 0, jobs: 0, by_category: [] },
+      skip_streak: 0,
+      reading_broken: false,
+      counts: MAIL_ON
+        ? {
+            messages: DEMO_MAIL.length,
+            jobs: 0,
+            by_category: [
+              { category: "recruiter_outreach", messages: 2 },
+              { category: "confirmation", messages: 1 },
+            ],
+          }
+        : { messages: 0, jobs: 0, by_category: [] },
       unknown_share: null,
     }),
   ),
+  http.get("/api/v1/mail/messages", ({ request }) => {
+    const category = new URL(request.url).searchParams.get("category");
+    const items = PIPELINE
+      ? PIPELINE_MAIL
+      : MAIL_ON
+        ? DEMO_MAIL.filter((m) => !category || m.category === category)
+        : [];
+    return HttpResponse.json({ items, next_cursor: null });
+  }),
+  http.get("/api/v1/mail/messages/:id", ({ params }) => {
+    const mail = (PIPELINE ? PIPELINE_MAIL : DEMO_MAIL).find((m) => m.id === params.id);
+    if (!mail || !(PIPELINE || MAIL_ON)) {
+      return HttpResponse.json(
+        { error: { code: "not_found", message: "No such mail." } },
+        { status: 404 },
+      );
+    }
+    return HttpResponse.json({ ...mail, body: `Hi Ravi,\n\n${mail.subject}.\n\nThanks, Sam` });
+  }),
+  http.get("/api/v1/sources/health", () => HttpResponse.json(boards)),
+  http.post("/api/v1/admin/sources", async ({ request }) => {
+    const { url, company, tier = "normal" } = (await request.json()) as SourceIn;
+    const reader = url.includes("jobs.lever.co/") ? "lever" : null;
+    if (!reader) {
+      const error = { code: "validation_failed", message: "CareerOS cannot read that link yet." };
+      return HttpResponse.json({ error }, { status: 422 });
+    }
+    const board: SourceHealth = {
+      ...SOURCES[0]!,
+      id: crypto.randomUUID(),
+      company,
+      reader,
+      url,
+      tier,
+      jobs: 0,
+      jobs_today: 0,
+      last_read_at: null,
+      last_checked_at: null,
+    };
+    boards = [...boards, board];
+    suggestions = suggestions.filter((s) => s.url !== url);
+    return HttpResponse.json(board, { status: 201 });
+  }),
+  http.patch("/api/v1/admin/sources/:id", async ({ params, request }) => {
+    const { status, tier } = (await request.json()) as SourceUpdateIn;
+    boards = boards.map((b) =>
+      b.id !== params.id
+        ? b
+        : {
+            ...b,
+            tier: tier ?? b.tier,
+            status: status === "paused" ? "paused" : status === "active" ? "ok" : b.status,
+            fail_count: status === "active" ? 0 : b.fail_count,
+          },
+    );
+    return HttpResponse.json(boards.find((b) => b.id === params.id));
+  }),
+  http.post("/api/v1/admin/sources/:id/check", ({ params }) => {
+    const before = boards.find((b) => b.id === params.id);
+    const now = new Date().toISOString();
+    boards = boards.map((b) =>
+      b.id === params.id
+        ? { ...b, status: "ok", jobs: 12, last_error: null, last_checked_at: now }
+        : b,
+    );
+    return HttpResponse.json(before, { status: 202 });
+  }),
+  http.get("/api/v1/admin/health", () => HttpResponse.json(SYSTEM_HEALTH)),
+  http.get("/api/v1/admin/sources/suggestions", () => HttpResponse.json(suggestions)),
+  http.post("/api/v1/admin/sources/suggestions/dismiss", async ({ request }) => {
+    const { url } = (await request.json()) as DismissIn;
+    suggestions = suggestions.filter((s) => s.url !== url);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.get("/api/v1/journal", () => HttpResponse.json({ items: journal, next_cursor: null })),
+  http.post("/api/v1/journal", async ({ request }) => {
+    const { text } = (await request.json()) as JournalEntryIn;
+    const now = new Date().toISOString();
+    const entry = { id: crypto.randomUUID(), text: text.trim(), created_at: now, updated_at: now };
+    journal = [entry, ...journal];
+    return HttpResponse.json(entry, { status: 201 });
+  }),
+  http.patch("/api/v1/journal/:id", async ({ request, params }) => {
+    const { text } = (await request.json()) as JournalEntryIn;
+    const now = new Date().toISOString();
+    journal = journal.map((e) =>
+      e.id === params.id ? { ...e, text: text.trim(), updated_at: now } : e,
+    );
+    const changed = journal.find((e) => e.id === params.id);
+    return changed
+      ? HttpResponse.json(changed)
+      : HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 });
+  }),
+  http.delete("/api/v1/journal/:id", ({ params }) => {
+    journal = journal.filter((e) => e.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
   ...rounds.handlers,
   ...networkApi().handlers,
   // One contract to open, so its page can be checked without accepting an offer first.
   ...moneyApi([], [makeContract()]).handlers,
+  ...people.handlers,
+  ...calls.handlers,
+  ...referrals.handlers,
   ...autopilotApi().handlers,
   http.get("/api/v1/saved-searches", () => HttpResponse.json(searches)),
   http.post("/api/v1/saved-searches", async ({ request }) => {
@@ -1205,3 +1694,16 @@ export const worker = setupWorker(
     return new HttpResponse(null, { status: 204 });
   }),
 );
+
+function me(): MeOut {
+  return {
+    id: "0193b0a0-0000-7000-8000-000000000001",
+    email: "ravi@example.com",
+    name: "Ravi",
+    role: ADMIN ? "admin" : "member",
+    workspace_id: "0193b0a0-0000-7000-8000-000000000002",
+    flags: { jobs: true, tracker: true, profile: true },
+    needs_acceptance: !accepted,
+    timezone,
+  };
+}
