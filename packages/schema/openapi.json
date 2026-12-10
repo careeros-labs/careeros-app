@@ -8525,6 +8525,18 @@
             "description": "Your proof; null when stories cannot prove it (work status, years)",
             "title": "Proof"
           },
+          "proof_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where a \"mentioned\" proof comes from, e.g. \"mentioned on your resume (line 6)\": a tool on a confirmed entry's Environment line (CO-PARSE-05). Never makes it proven",
+            "title": "Proof Note"
+          },
           "quote": {
             "description": "The posting's own words it came from",
             "title": "Quote",
@@ -10162,6 +10174,10 @@
       },
       "MeOut": {
         "properties": {
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
           "email": {
             "title": "Email",
             "type": "string"
@@ -10176,6 +10192,10 @@
           "id": {
             "format": "uuid",
             "title": "Id",
+            "type": "string"
+          },
+          "locale": {
+            "title": "Locale",
             "type": "string"
           },
           "name": {
@@ -10222,15 +10242,52 @@
           "workspace_id",
           "flags",
           "needs_acceptance",
-          "timezone"
+          "timezone",
+          "locale",
+          "currency"
         ],
         "title": "MeOut",
         "type": "object"
       },
       "MeUpdateIn": {
         "additionalProperties": false,
-        "description": "Only the time zone for now; null clears it.",
+        "description": "Leave a field out to keep it; send at least one. timezone: null clears it. locale and\ncurrency (CO-FND-13): null is refused.",
         "properties": {
+          "currency": {
+            "anyOf": [
+              {
+                "enum": [
+                  "USD",
+                  "INR",
+                  "CAD",
+                  "GBP",
+                  "EUR"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "locale": {
+            "anyOf": [
+              {
+                "enum": [
+                  "en-US",
+                  "en-IN",
+                  "en-CA",
+                  "en-GB"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locale"
+          },
           "timezone": {
             "anyOf": [
               {
@@ -10244,9 +10301,6 @@
             "title": "Timezone"
           }
         },
-        "required": [
-          "timezone"
-        ],
         "title": "MeUpdateIn",
         "type": "object"
       },
@@ -35685,7 +35739,7 @@
         ]
       },
       "patch": {
-        "description": "Saves the person's time zone (an IANA name such as \"America/Chicago\"; null clears it).\n422 validation_failed for anything else, such as \"UTC+5\" or \"CST\".",
+        "description": "Saves what is sent, keeps what is left out: the time zone (an IANA name such as\n\"America/Chicago\"; null clears it), and the locale and currency (CO-FND-13). 422\nvalidation_failed for an empty body, a made-up zone such as \"UTC+5\" or \"CST\", a locale or\ncurrency the app cannot format yet, or a null locale or currency.",
         "operationId": "updateMe",
         "requestBody": {
           "content": {

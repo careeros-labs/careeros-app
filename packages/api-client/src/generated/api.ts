@@ -3353,6 +3353,8 @@ export interface JobPriority {
   need: JobPriorityNeed;
   /** Your proof; null when stories cannot prove it (work status, years) */
   proof: JobPriorityProof;
+  /** Where a "mentioned" proof comes from, e.g. "mentioned on your resume (line 6)": a tool on a confirmed entry's Environment line (CO-PARSE-05). Never makes it proven */
+  proof_note?: string | null;
   /** The posting's own words it came from */
   quote: string;
   /** Your confirmed stories that show it */
@@ -3990,9 +3992,11 @@ export interface MatchOut {
 export type MeOutFlags = {[key: string]: boolean};
 
 export interface MeOut {
+  currency: string;
   email: string;
   flags: MeOutFlags;
   id: string;
+  locale: string;
   name: string | null;
   needs_acceptance: boolean;
   role: string;
@@ -4000,11 +4004,35 @@ export interface MeOut {
   workspace_id: string;
 }
 
+export type MeUpdateInCurrency = typeof MeUpdateInCurrency[keyof typeof MeUpdateInCurrency] | null;
+
+
+export const MeUpdateInCurrency = {
+  USD: 'USD',
+  INR: 'INR',
+  CAD: 'CAD',
+  GBP: 'GBP',
+  EUR: 'EUR',
+} as const;
+
+export type MeUpdateInLocale = typeof MeUpdateInLocale[keyof typeof MeUpdateInLocale] | null;
+
+
+export const MeUpdateInLocale = {
+  'en-US': 'en-US',
+  'en-IN': 'en-IN',
+  'en-CA': 'en-CA',
+  'en-GB': 'en-GB',
+} as const;
+
 /**
- * Only the time zone for now; null clears it.
+ * Leave a field out to keep it; send at least one. timezone: null clears it. locale and
+ * currency (CO-FND-13): null is refused.
  */
 export interface MeUpdateIn {
-  timezone: string | null;
+  currency?: MeUpdateInCurrency;
+  locale?: MeUpdateInLocale;
+  timezone?: string | null;
 }
 
 export interface OAuthErrorOut {
@@ -21988,8 +22016,10 @@ export const getUpdateMeUrl = () => {
 }
 
 /**
- * Saves the person's time zone (an IANA name such as "America/Chicago"; null clears it).
- * 422 validation_failed for anything else, such as "UTC+5" or "CST".
+ * Saves what is sent, keeps what is left out: the time zone (an IANA name such as
+ * "America/Chicago"; null clears it), and the locale and currency (CO-FND-13). 422
+ * validation_failed for an empty body, a made-up zone such as "UTC+5" or "CST", a locale or
+ * currency the app cannot format yet, or a null locale or currency.
  * @summary Update Me
  */
 export const updateMe = async (meUpdateIn: MeUpdateIn, options?: Parameters<typeof apiFetch>[1]): Promise<MeOut> => {
@@ -22042,8 +22072,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateMeMutationVariables = {data: MeUpdateIn}
 
     /**
- * Saves the person's time zone (an IANA name such as "America/Chicago"; null clears it).
- * 422 validation_failed for anything else, such as "UTC+5" or "CST".
+ * Saves what is sent, keeps what is left out: the time zone (an IANA name such as
+ * "America/Chicago"; null clears it), and the locale and currency (CO-FND-13). 422
+ * validation_failed for an empty body, a made-up zone such as "UTC+5" or "CST", a locale or
+ * currency the app cannot format yet, or a null locale or currency.
  * @summary Update Me
  */
 export const useUpdateMe = <TError = ErrorOut | HTTPValidationError,

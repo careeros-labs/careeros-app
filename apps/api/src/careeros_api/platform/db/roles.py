@@ -204,7 +204,16 @@ ADMIN_COLUMN_GRANTS: dict[str, dict[str, frozenset[str]]] = {
 }
 # The only users columns the app may UPDATE (never role, email, id or age_confirmed_18).
 APP_UPDATABLE_USER_COLUMNS = frozenset(
-    {"name", "country", "settings", "last_feed_visit_at", "previous_feed_visit_at", "time_zone"}
+    {
+        "name",
+        "country",
+        "settings",
+        "last_feed_visit_at",
+        "previous_feed_visit_at",
+        "time_zone",
+        "locale",  # CO-FND-13: how numbers are written, and the person's currency
+        "currency",
+    }
 )
 # Functions the app may call, each run as a narrow role nobody can log in as. Nobody else may run
 # them.
