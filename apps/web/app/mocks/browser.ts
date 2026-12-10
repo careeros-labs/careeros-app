@@ -756,6 +756,23 @@ export const worker = setupWorker(
     );
     return new HttpResponse(null, { status: 204 });
   }),
+  // Posting changes since applying: one fixed fictional change.
+  http.get("/api/v1/applications/:id/posting-changes", () =>
+    HttpResponse.json({
+      has_copy: true,
+      applied_at: "2026-12-03T15:00:00Z",
+      checked_at: "2026-12-09T08:00:00Z",
+      changes: [
+        {
+          field: "pay",
+          before: "$75/hr",
+          after: "$70/hr",
+          before_quote: "Rate: $75/hr C2C.",
+          after_quote: "Rate: $70/hr C2C.",
+        },
+      ],
+    }),
+  ),
   // LinkedIn check: a fixed demo answer; the real API compares with the newest resume.
   http.post("/api/v1/linkedin-check", () =>
     HttpResponse.json({

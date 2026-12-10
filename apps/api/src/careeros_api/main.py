@@ -24,6 +24,7 @@ from careeros_api.calls.router import router as calls_router
 from careeros_api.career_paths.router import router as career_paths_router
 from careeros_api.channels.router import router as channels_router
 from careeros_api.contacts.router import router as contacts_router
+from careeros_api.editwatch.router import router as posting_changes_router
 from careeros_api.events.router import router as events_router
 from careeros_api.evidence.case_studies_router import router as case_studies_router
 from careeros_api.evidence.router import router as evidence_router
@@ -207,6 +208,7 @@ def create_app(
     app.include_router(case_studies_router, responses=errors.COUNTED)
     app.include_router(status_router, responses=errors.COUNTED)
     app.include_router(receipts_router, responses=errors.COUNTED)
+    app.include_router(posting_changes_router, responses=errors.COUNTED)
     app.include_router(channels_router, responses=errors.COUNTED)
     app.include_router(bench_router, responses=errors.COUNTED)
     app.include_router(excludes_router, responses=errors.COUNTED)

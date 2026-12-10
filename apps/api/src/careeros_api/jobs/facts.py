@@ -73,7 +73,7 @@ _NEGATED = re.compile(r"\b(no|not|non)\b", re.IGNORECASE)
 def to_facts(job: RawJob, company: str | None = None) -> dict[str, Any]:
     """company: the employer's name: the job's own (a feed of many companies) or else the company
     whose own job board listed it."""
-    tax_terms = _tax_terms("\n".join([*_title_terms(job.title), job.text]))
+    tax_terms = tax_terms_in(job.title, job.text)
     given = _employment(job.employment)
     return {
         "location": _given(list(job.locations)) if job.locations else UNKNOWN,
@@ -167,6 +167,11 @@ def _employment(text: str | None) -> dict[str, Any]:
         if text and pattern.search(text):
             return _given(value, text)
     return UNKNOWN
+
+
+def tax_terms_in(title: str, text: str) -> dict[str, Any]:
+    """The tax-terms fact of a posting: its text and the title parts that only name terms."""
+    return _tax_terms("\n".join([*_title_terms(title), text]))
 
 
 def _tax_terms(text: str) -> dict[str, Any]:
