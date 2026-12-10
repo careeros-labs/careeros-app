@@ -151,7 +151,9 @@ export function OfferCard({ offer, comparing, compareFull, onCompare }: Props) {
           </div>
         )
       )}
-      {offer.status === "open" && !contract && <CounterDraft offerId={offer.id} />}
+      {offer.status === "open" && !contract && (
+        <CounterDraft offerId={offer.id} offerRate={offer.rate_amount} />
+      )}
       {((justAccepted && contract) || quiet) && <GoQuiet state={quiet} onChange={setQuiet} />}
       {failed && (
         <p role="alert" className="text-small text-danger">

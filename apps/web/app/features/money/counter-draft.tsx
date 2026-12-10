@@ -7,11 +7,12 @@ import { LoadError } from "../../lib/load-error";
 const AMOUNT = /^[0-9]{1,7}(\.[0-9]{1,2})?$/;
 
 /** CO-OFR-06: a draft reply asking for more, from the person's own numbers. Copied, never sent. */
-export function CounterDraft({ offerId }: { offerId: string }) {
+export function CounterDraft({ offerId, offerRate }: { offerId: string; offerRate: string }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [ask, setAsk] = useState<string | undefined>(undefined);
   const [copied, setCopied] = useState<"yes" | "no" | null>(null);
+  const [problem, setProblem] = useState("");
   const draft = useGetCounterDraft(offerId, ask ? { ask } : undefined, {
     // The last draft stays on screen while a new number is worked out.
     query: { enabled: open, placeholderData: (previous) => previous },
@@ -19,10 +20,13 @@ export function CounterDraft({ offerId }: { offerId: string }) {
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (AMOUNT.test(typed.trim()) && Number(typed) > 0) {
-      setCopied(null);
-      setAsk(typed.trim());
+    const amount = typed.trim();
+    if (!AMOUNT.test(amount) || Number(amount) <= Number(offerRate)) {
+      return setProblem("A counter-offer asks for more than the offer. Type a higher number.");
     }
+    setProblem("");
+    setCopied(null);
+    setAsk(amount);
   }
 
   return (
@@ -77,6 +81,11 @@ export function CounterDraft({ offerId }: { offerId: string }) {
                 Copy draft
               </SecondaryButton>
             </form>
+            {problem && (
+              <p role="alert" className="text-danger">
+                {problem}
+              </p>
+            )}
             <output>
               {copied === "yes" && "Copied. Paste it into your reply; CareerOS sends nothing."}
               {copied === "no" && "Could not copy. Select the text and copy it yourself."}

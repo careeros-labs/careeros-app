@@ -16,12 +16,19 @@ from careeros_api.evidence.schemas import EvidenceOut
 from careeros_api.evidence.service import names_skill
 from careeros_api.offers.rates import convert
 from careeros_api.offers.schemas import CounterDraftOut, OfferOut, RateConvertIn
+from careeros_api.platform.errors import AppError
 
 STEP = Decimal("1.05")
 MAX_REASONS = 2
 _FLOOR_FOR = {"c2c": "c2c", "1099": "1099", "w2": "w2", "salary": "full_time"}
 _TERM = {"c2c": "C2C", "w2": "W2", "1099": "1099", "salary": "salary"}
 _FIRST = re.compile(r"(?<=[.!?])\s")
+
+
+class AskNotHigherError(AppError):
+    status = 422
+    code = "ask_not_higher"
+    message = "A counter-offer asks for more than the offer. Type a higher number."
 
 
 def _round_up(amount: Decimal, period: str) -> Decimal:
@@ -36,26 +43,26 @@ def _money(amount: Decimal, period: str) -> str:
 
 
 def floor_for(offer: OfferOut, floors: dict[str, Any]) -> tuple[Decimal | None, bool]:
-    """(the floor in the offer's own terms, worked out from another tax term?)."""
+    """(the floor in the offer's own terms, worked out from another tax term?). The converter
+    works per hour, so only an hourly offer gets a floor worked out from another hourly floor;
+    a yearly offer uses a yearly floor of its own term or none (never a guess)."""
     period = offer.rate_period
     same = floors.get(_FLOOR_FOR[offer.tax_term])
     if isinstance(same, dict) and same.get("currency") == "USD" and same.get("period") == period:
         return Decimal(str(same["amount"])), False
-    if offer.tax_term == "salary":
+    if period != "hour":
         return None, False
     for term in ("c2c", "w2", "1099"):
         other = floors.get(term)
-        if (
-            isinstance(other, dict)
-            and other.get("currency") == "USD"
-            and other.get("period") == "hour"
-        ):
-            case = convert(
-                RateConvertIn(amount=Decimal(str(other["amount"])), from_tax_type=term)
-            ).cases[0]
-            worked = next(e.amount for e in case.equivalents if e.tax_type == offer.tax_term)
-            if worked is not None:
-                return worked, True
+        if term == offer.tax_term or not isinstance(other, dict):
+            continue
+        if other.get("currency") != "USD" or other.get("period") != "hour":
+            continue
+        amount = Decimal(str(other["amount"]))
+        case = convert(RateConvertIn(amount=amount, from_tax_type=term)).cases[0]
+        worked = next((e.amount for e in case.equivalents if e.tax_type == offer.tax_term), None)
+        if worked is not None:
+            return worked, True
     return None, False
 
 
@@ -87,6 +94,8 @@ def draft(
 ) -> CounterDraftOut:
     period = offer.rate_period
     floor, worked_out = floor_for(offer, floors)
+    if ask is not None and ask <= offer.rate_amount:
+        raise AskNotHigherError
     if ask is None:
         base = (
             floor if floor is not None and offer.rate_amount < floor else offer.rate_amount * STEP

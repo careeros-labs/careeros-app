@@ -35,7 +35,7 @@ describe("Counter-offer draft (CO-OFR-06)", () => {
     const writeText = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve());
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
     renderScreens(
-      { "/": () => <CounterDraft offerId="0193b0a0-0000-7000-8000-0000000000a1" /> },
+      { "/": () => <CounterDraft offerId="0193b0a0-0000-7000-8000-0000000000a1" offerRate="80" /> },
       "/",
     );
     expect(asked).toEqual([]);
@@ -48,6 +48,11 @@ describe("Counter-offer draft (CO-OFR-06)", () => {
     expect(screen.getByText(/Only you see this: Private: your lowest is \$90/)).toBeTruthy();
     expect(box.textContent).not.toContain("lowest");
 
+    fireEvent.change(screen.getByLabelText("Ask for (USD)"), { target: { value: "75" } });
+    fireEvent.click(screen.getByRole("button", { name: "Redo the draft" }));
+    expect(screen.getByRole("alert").textContent).toBe(
+      "A counter-offer asks for more than the offer. Type a higher number.",
+    );
     fireEvent.change(screen.getByLabelText("Ask for (USD)"), { target: { value: "120" } });
     fireEvent.click(screen.getByRole("button", { name: "Redo the draft" }));
     await waitFor(() => expect(box.textContent).toContain("$120/hr C2C"));

@@ -3,13 +3,15 @@ no AI; it never mentions another offer; nothing is sent. Fictional people, jobs 
 
 from decimal import Decimal
 from typing import Any
+from uuid import uuid7
 
 import pytest
 from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.offers import counter
 from careeros_api.offers.rates import convert
-from careeros_api.offers.schemas import RateConvertIn
+from careeros_api.offers.schemas import OfferOut, RateConvertIn
 from tests.conftest import World
 from tests.interviews.test_rounds import applications
 from tests.offers.test_offers import add
@@ -100,3 +102,42 @@ def test_co_ofr_06_another_persons_offer_is_not_found(world: World) -> None:
         offer = add(owner, rate_amount="80", end_client="Example Bank")
     with signed_in_client(fresh_email()) as other:
         assert other.get(URL.format(offer["id"])).status_code == 404
+
+
+def _offer(tax_term: str, amount: str, period: str) -> OfferOut:
+    # model_construct: a yearly C2C or W2 offer the API never makes today, to prove the rule holds.
+    return OfferOut.model_construct(
+        id=uuid7(),
+        application_id=None,
+        end_client="Example Bank",
+        rate_amount=Decimal(amount),
+        rate_period=period,
+        tax_term=tax_term,
+    )
+
+
+def test_co_ofr_06_a_yearly_offer_never_gets_an_hourly_floor() -> None:
+    floors = {"c2c": hourly("c2c", "80.00")}
+    c2c = counter.draft(_offer("c2c", "150000", "year"), floors, [], None, None, None)
+    w2 = counter.draft(_offer("w2", "120000", "year"), floors, [], None, None, None)
+    assert (c2c.floor, c2c.walk_away) == (None, None)
+    assert c2c.ask == Decimal(158000)  # 157,500 rounded up to $1,000
+    assert (w2.floor, w2.walk_away) == (None, None)  # never an hourly number as a yearly floor
+
+
+def test_co_ofr_06_a_salary_offer_with_only_an_hourly_floor_has_no_floor(world: World) -> None:
+    with signed_in_client(fresh_email()) as client:
+        floors(client, hourly("c2c", "80.00"))
+        offer = add(client, tax_term="salary", rate_amount="140000")
+        body = client.get(URL.format(offer["id"]))
+    assert body.status_code == 200, body.text
+    assert (body.json()["floor"], body.json()["period"]) == (None, "year")
+
+
+def test_co_ofr_06_a_typed_ask_must_be_more_than_the_offer(world: World) -> None:
+    with signed_in_client(fresh_email()) as client:
+        offer = add(client, rate_amount="95", end_client="Example Bank")
+        same = client.get(URL.format(offer["id"]), params={"ask": "95"})
+        lower = client.get(URL.format(offer["id"]), params={"ask": "80"})
+    assert (same.status_code, lower.status_code) == (422, 422)
+    assert same.json()["error"]["code"] == "ask_not_higher"
