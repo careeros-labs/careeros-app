@@ -45,7 +45,7 @@ function TextFilter({ name, label }: { name: string; label: string }) {
         value={text}
         onChange={(e) => type(e.target.value)}
         onBlur={commitNow}
-        className="min-h-9 rounded-xl border border-line-strong bg-surface px-3"
+        className="min-h-11 rounded-xl border border-line-strong bg-surface px-3"
       />
     </div>
   );

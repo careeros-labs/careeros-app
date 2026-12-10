@@ -38,7 +38,7 @@ function TextField({ field, value, error, onChange }: TextFieldProps) {
           aria-describedby={error ? errorId : undefined}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className="min-h-9 rounded-full border border-line-strong bg-surface px-3 font-normal"
+          className="min-h-11 rounded-full border border-line-strong bg-surface px-3 font-normal"
         />
       </label>
       {error && (

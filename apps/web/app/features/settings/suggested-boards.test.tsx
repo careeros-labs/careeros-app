@@ -16,6 +16,8 @@ const lina: MeOut = {
   flags: { jobs: true, tracker: true, profile: true },
   needs_acceptance: false,
   timezone: null,
+  locale: "en-US",
+  currency: "USD",
 };
 
 function openAsAdmin() {

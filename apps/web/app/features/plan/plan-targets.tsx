@@ -8,7 +8,7 @@ import { useState } from "react";
 import { PrimaryButton } from "../../components/button";
 
 const MINUTES = Object.values(WeeklyPlanInDayMinutes);
-const field = "min-h-9 w-28 rounded-full border border-line-strong bg-surface px-3 font-normal";
+const field = "min-h-11 w-28 rounded-full border border-line-strong bg-surface px-3 font-normal";
 
 function numberOrNull(text: string) {
   return text.trim() === "" ? null : Number(text);
