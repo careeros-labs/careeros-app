@@ -96,6 +96,17 @@ export function SignInForm() {
     <AuthPage>
       <h1 className="text-2xl font-semibold">Sign in</h1>
       {params.has("signed-out") && <p className="mt-2 text-muted">You are signed out.</p>}
+      <ul className="mt-3 list-disc space-y-1 pl-5 text-muted">
+        <li>
+          CareerOS helps you run a job search: find jobs, track applications, keep your mail in one
+          place.
+        </li>
+        <li>
+          Google sign-in is used only to sign you in. Reading your Gmail is a separate choice you
+          make later: read only, and you can turn it off any time.
+        </li>
+        <li>Nothing is sent or applied for you unless you click, or switch on a rule yourself.</li>
+      </ul>
       {googleError && (
         <p role="alert" className="mt-2 text-danger">
           {Object.hasOwn(GOOGLE_ERRORS, googleError) ? GOOGLE_ERRORS[googleError] : GOOGLE_FAILED}
