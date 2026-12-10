@@ -5,6 +5,7 @@ import { Link, useSearchParams } from "react-router";
 
 import { Chip } from "../../components/chip";
 import { SearchBar } from "../../components/search-bar";
+import { useDefaultProfile } from "../../lib/default-profile";
 import { useListKeys } from "../../shell/list-keys";
 import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
@@ -40,6 +41,10 @@ export function JobsPage() {
   const onlyNew = url.get("since") === "last_visit";
 
   const filters = readFilters(url);
+  // Students and new graduates get "Entry level" first; everyone else the contract tax terms.
+  const prefs = useDefaultProfile().preferences.data;
+  const student =
+    prefs?.work_status === "opt" || (prefs?.employment_types ?? []).includes("internship");
   const view = url.get("view") === "cards" ? "cards" : "list";
   const selected = url.get("job");
   const split = view === "list" && wide;
@@ -77,7 +82,7 @@ export function JobsPage() {
           onSearch={(q) => change({ q })}
         />
         <SearchTips />
-        <FilterBar filters={filters} onChange={change} />
+        <FilterBar filters={filters} onChange={change} lead={student ? "level" : "tax"} />
         <Excludes />
         <div className="flex flex-wrap items-center gap-2">
           <AddJob />

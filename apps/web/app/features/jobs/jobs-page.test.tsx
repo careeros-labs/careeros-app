@@ -113,13 +113,15 @@ describe("Jobs list", () => {
     openJobs("/jobs?q=python");
     await screen.findByText("About 3 jobs");
 
-    const c2c = within(screen.getByRole("group", { name: "Contract" })).getByRole("button", {
+    const c2c = within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", {
       name: "C2C",
     });
     expect(c2c.getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(c2c);
     fireEvent.click(screen.getByRole("button", { name: "Remote" }));
-    fireEvent.click(screen.getByRole("button", { name: "3 days" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Posted within" }), {
+      target: { value: "3" },
+    });
 
     await waitFor(() =>
       expect(address()).toBe("/jobs?q=python&workplace=remote&tax_terms=c2c&posted_within=3"),
@@ -137,6 +139,7 @@ describe("Jobs list", () => {
     openJobs("/jobs?q=python");
     await screen.findByText("About 3 jobs");
 
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     fireEvent.click(screen.getByRole("button", { name: "Staffing agencies" }));
     fireEvent.click(screen.getByRole("button", { name: "No citizenship needed" }));
 
@@ -163,7 +166,11 @@ describe("Jobs list", () => {
     expect(screen.getByRole<HTMLInputElement>("searchbox", { name: "Search jobs" }).value).toBe(
       "python",
     );
-    for (const name of ["W2", "Contract", "7 days"]) {
+    expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Posted within" }).value).toBe(
+      "7",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Filters (1)" }));
+    for (const name of ["W2", "Contract"]) {
       expect(screen.getByRole("button", { name }).getAttribute("aria-pressed")).toBe("true");
     }
   });
@@ -194,6 +201,7 @@ describe("Jobs list", () => {
     openJobs("/jobs?q=python&tax_terms=c2c");
     await screen.findByText("About 3 jobs");
 
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     const sort = screen.getByRole("group", { name: "Sort" });
     expect(
       within(sort).getByRole("button", { name: "Newest first" }).getAttribute("aria-pressed"),

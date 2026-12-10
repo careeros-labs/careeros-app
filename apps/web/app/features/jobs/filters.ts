@@ -13,6 +13,7 @@ const KEYS = [
   "workplace",
   "employment_type",
   "tax_terms",
+  "level",
   "posted_within",
   "watched",
   ...([
@@ -24,6 +25,25 @@ const KEYS = [
   ] as const),
   "sort",
 ] as const satisfies readonly (keyof JobFilters)[];
+
+type Level = NonNullable<JobFilters["level"]>[number];
+// Every level the API knows, so an unknown one in an old link is dropped.
+const LEVELS: Record<Level, string> = {
+  internship: "",
+  entry_level: "",
+  junior: "",
+  mid_level: "",
+  senior: "",
+  staff: "",
+  principal: "",
+  lead: "",
+  architect: "",
+  manager: "",
+  director: "",
+  executive: "",
+};
+/** "Entry level": the levels a student or new graduate applies for. */
+export const ENTRY_LEVELS: Level[] = ["internship", "entry_level", "junior"];
 
 /** CO-SRCH-02 chips: each one is on or off; on is "true" in the URL. */
 export const CHIPS = {
@@ -54,6 +74,7 @@ export function readFilters(url: URLSearchParams): JobFilters {
     workplace: known(url, "workplace", WORKPLACE_LABELS),
     employment_type: known(url, "employment_type", EMPLOYMENT_LABELS),
     tax_terms: known(url, "tax_terms", TAX_TERM_LABELS),
+    level: known(url, "level", LEVELS),
     posted_within: Object.values(PostedWithin).find((d) => String(d) === days),
     watched: url.get("watched") === "true" || undefined,
     ...Object.fromEntries(CHIP_KEYS.map((key) => [key, url.get(key) === "true" || undefined])),
