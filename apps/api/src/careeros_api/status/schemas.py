@@ -63,6 +63,20 @@ class UnemploymentOut(BaseModel):
     version: int
 
 
+class H1bGraceOut(BaseModel):
+    """H-1B grace period after work ends (8 CFR 214.1(l)(2)), worked out on read. An estimate."""
+
+    last_work_day: date
+    i94_end: date | None
+    ends_on: date = Field(description="The earlier of last work day + 60 days and the I-94 end")
+    total_days: int = Field(description="60, or fewer when the I-94 ends sooner")
+    days_used: int
+    days_left: int
+    ended: bool = Field(description="Today is after the end date")
+    note: str
+    source: str
+
+
 class StatusOut(BaseModel):
     """Worked out on read from the person's own dates; nothing here is stored."""
 
@@ -71,3 +85,6 @@ class StatusOut(BaseModel):
     rules_may_have_changed: bool = Field(description="The rules were checked over 90 days ago")
     note: str
     unemployment: UnemploymentOut | None = None
+    h1b_grace: H1bGraceOut | None = Field(
+        default=None, description="Only for an H-1B work status with a last work day saved"
+    )

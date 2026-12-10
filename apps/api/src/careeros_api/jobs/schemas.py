@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from enum import IntEnum
 from typing import Any, Literal
@@ -334,6 +334,28 @@ class ActivityOut(BaseModel):
     days_open: int
 
 
+class SponsorYearOut(BaseModel):
+    fiscal_year: int
+    filings: int = Field(description="H-1B LCAs decided that fiscal year")
+    certified: int
+    new_positions: int = Field(
+        description="Positions requested for workers new to this employer, on certified filings"
+        " (requested, not people hired)"
+    )
+
+
+class SponsorHistoryOut(BaseModel):
+    """The employer's H-1B wage filings, newest fiscal year first. Information with its source
+    and date; never a grade and never a promise."""
+
+    legal_name: str = Field(description="The employer's name as filed, matched to the job by name")
+    years: list[SponsorYearOut]
+    source: str
+    files: str = Field(description="The newest year's quarter files")
+    as_of: date = Field(description="The newest decision in those files")
+    note: str
+
+
 class SkillAsked(BaseModel):
     name: str
     quote: str  # the posting's sentence that asks for it (at most 120 characters)
@@ -354,6 +376,12 @@ class JobDetail(JobCard):
     source: SourceOut
     activity: ActivityOut
     work_authorization: WorkAuthorizationOut
+    sponsor_history: SponsorHistoryOut | None = Field(
+        default=None,
+        description="The employer's H-1B filings (DOL LCA data) in the 3 newest loaded fiscal"
+        " years, 0 for a loaded year without filings; null when none were found. Sent to everyone;"
+        " the web shows it only to people whose work status needs sponsorship.",
+    )
     apply_at_source: ApplyAtSourceOut | None = Field(
         default=None,
         description="For a job from an agency or a captured page: the same opening on the"
@@ -398,6 +426,12 @@ class JobSearchOut(BaseModel):
         default=0,
         description="With hide_not_open: jobs left out because they are not open to your work"
         f" status, found among the newest {COUNT_CAP:,} matches only (a lower bound). 0 otherwise.",
+    )
+    hidden_below_floor: int = Field(
+        default=0,
+        description="With min_rate: jobs the other filters keep that min_rate hides because their"
+        f" stated pay is below it, counted among the newest {COUNT_CAP:,} jobs that match (a lower"
+        " bound when approx_total is that large). 0 without min_rate.",
     )
 
 
