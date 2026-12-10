@@ -694,6 +694,11 @@ export interface BodyAddFileReceipt {
   file: Blob | File;
 }
 
+export interface BodyCheckVendorResume {
+  file: Blob | File;
+  version_id?: string | null;
+}
+
 export interface BodyImportLinkedin {
   file: Blob | File;
 }
@@ -6521,6 +6526,46 @@ export interface VendorPatch {
   notes?: string | null;
 }
 
+/**
+ * The weakest proof your evidence bank has for those skills; none = not in it
+ */
+export type VendorResumeAddedLineEvidence = typeof VendorResumeAddedLineEvidence[keyof typeof VendorResumeAddedLineEvidence];
+
+
+export const VendorResumeAddedLineEvidence = {
+  proven: 'proven',
+  mentioned: 'mentioned',
+  none: 'none',
+} as const;
+
+export interface VendorResumeAddedLine {
+  /** The weakest proof your evidence bank has for those skills; none = not in it */
+  evidence: VendorResumeAddedLineEvidence;
+  /** Skills the line names */
+  skills: string[];
+  /** The vendor's line as written, at most 300 characters */
+  text: string;
+}
+
+export interface VendorResumeDateChange {
+  employer: string;
+  theirs: string;
+  yours: string;
+}
+
+export interface VendorResumeCheckOut {
+  added: VendorResumeAddedLine[];
+  dates_changed: VendorResumeDateChange[];
+  /** A polite reply asking for the fixes, gaps as "[please fill: ...]"; never sent by CareerOS. None when there is nothing to fix */
+  draft: string | null;
+  /** A copy was too long to check fully: only its start was compared, and jobs left out or added are not said for the side that was cut */
+  partial: boolean;
+  /** Titles changed, jobs left out or added */
+  roles_changed: string[];
+  /** The resume version the copy was compared with */
+  version_id: string;
+}
+
 export type VersionOutPinnedForItem = typeof VersionOutPinnedForItem[keyof typeof VersionOutPinnedForItem];
 
 
@@ -10520,6 +10565,94 @@ export function useGetApplicationTimeline<TData = Awaited<ReturnType<typeof getA
 
 
 
+
+export const getCheckVendorResumeUrl = (applicationId: string,) => {
+
+
+
+
+  return `/api/v1/applications/${applicationId}/vendor-resume-check`
+}
+
+/**
+ * The vendor's copy of your resume (PDF or DOCX up to 10 MB), compared with `version_id`,
+ * else with the newest version you sent or approved for this job: lines they added, dates and
+ * titles they changed, jobs left out. Rules only; the file is read and forgotten, never stored.
+ * 422 when no version is given and none is linked.
+ * @summary Check Vendor Resume
+ */
+export const checkVendorResume = async (applicationId: string,
+    bodyCheckVendorResume: BodyCheckVendorResume, options?: Parameters<typeof apiFetch>[1]): Promise<VendorResumeCheckOut> => {
+    const formData = new FormData();
+formData.append(`file`, bodyCheckVendorResume.file);
+if(bodyCheckVendorResume.version_id !== undefined && bodyCheckVendorResume.version_id !== null) {
+ formData.append(`version_id`, bodyCheckVendorResume.version_id);
+ }
+
+  return apiFetch<VendorResumeCheckOut>(getCheckVendorResumeUrl(applicationId),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getCheckVendorResumeMutationKey = () => ['checkVendorResume'] as const;
+
+export const getCheckVendorResumeMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkVendorResume>>, TError,CheckVendorResumeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkVendorResume>>, TError,CheckVendorResumeMutationVariables, TContext> => {
+
+const mutationKey = getCheckVendorResumeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkVendorResume>>, CheckVendorResumeMutationVariables> = (props) => {
+          const {applicationId,data} = props ?? {};
+
+          return  checkVendorResume(applicationId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckVendorResumeMutationResult = NonNullable<Awaited<ReturnType<typeof checkVendorResume>>>
+    export type CheckVendorResumeMutationBody = BodyCheckVendorResume
+    export type CheckVendorResumeMutationError = ErrorOut
+    export type CheckVendorResumeMutationVariables = {applicationId: string;data: BodyCheckVendorResume}
+
+    /**
+ * The vendor's copy of your resume (PDF or DOCX up to 10 MB), compared with `version_id`,
+ * else with the newest version you sent or approved for this job: lines they added, dates and
+ * titles they changed, jobs left out. Rules only; the file is read and forgotten, never stored.
+ * 422 when no version is given and none is linked.
+ * @summary Check Vendor Resume
+ */
+export const useCheckVendorResume = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkVendorResume>>, TError,CheckVendorResumeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkVendorResume>>,
+        TError,
+        CheckVendorResumeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCheckVendorResumeMutationOptions(options), queryClient);
+    }
 
 export const getGetAuthOptionsUrl = () => {
 

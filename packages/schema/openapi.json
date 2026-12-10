@@ -1533,6 +1533,33 @@
         "title": "Body_addFileReceipt",
         "type": "object"
       },
+      "Body_checkVendorResume": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_checkVendorResume",
+        "type": "object"
+      },
       "Body_importLinkedin": {
         "properties": {
           "file": {
@@ -19135,6 +19162,122 @@
         "title": "VendorPatch",
         "type": "object"
       },
+      "VendorResumeAddedLine": {
+        "properties": {
+          "evidence": {
+            "description": "The weakest proof your evidence bank has for those skills; none = not in it",
+            "enum": [
+              "proven",
+              "mentioned",
+              "none"
+            ],
+            "title": "Evidence",
+            "type": "string"
+          },
+          "skills": {
+            "description": "Skills the line names",
+            "items": {
+              "type": "string"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "text": {
+            "description": "The vendor's line as written, at most 300 characters",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "skills",
+          "evidence"
+        ],
+        "title": "VendorResumeAddedLine",
+        "type": "object"
+      },
+      "VendorResumeCheckOut": {
+        "properties": {
+          "added": {
+            "items": {
+              "$ref": "#/components/schemas/VendorResumeAddedLine"
+            },
+            "title": "Added",
+            "type": "array"
+          },
+          "dates_changed": {
+            "items": {
+              "$ref": "#/components/schemas/VendorResumeDateChange"
+            },
+            "title": "Dates Changed",
+            "type": "array"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A polite reply asking for the fixes, gaps as \"[please fill: ...]\"; never sent by CareerOS. None when there is nothing to fix",
+            "title": "Draft"
+          },
+          "partial": {
+            "description": "A copy was too long to check fully: only its start was compared, and jobs left out or added are not said for the side that was cut",
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "roles_changed": {
+            "description": "Titles changed, jobs left out or added",
+            "items": {
+              "type": "string"
+            },
+            "title": "Roles Changed",
+            "type": "array"
+          },
+          "version_id": {
+            "description": "The resume version the copy was compared with",
+            "format": "uuid",
+            "title": "Version Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "added",
+          "dates_changed",
+          "roles_changed",
+          "draft",
+          "partial",
+          "version_id"
+        ],
+        "title": "VendorResumeCheckOut",
+        "type": "object"
+      },
+      "VendorResumeDateChange": {
+        "properties": {
+          "employer": {
+            "title": "Employer",
+            "type": "string"
+          },
+          "theirs": {
+            "title": "Theirs",
+            "type": "string"
+          },
+          "yours": {
+            "title": "Yours",
+            "type": "string"
+          }
+        },
+        "required": [
+          "employer",
+          "yours",
+          "theirs"
+        ],
+        "title": "VendorResumeDateChange",
+        "type": "object"
+      },
       "VendorScorecard": {
         "description": "Counted from the user's own RTR ledger; facts, never a verdict.",
         "properties": {
@@ -23198,6 +23341,148 @@
         "summary": "Get Timeline",
         "tags": [
           "applications"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/vendor-resume-check": {
+      "post": {
+        "description": "The vendor's copy of your resume (PDF or DOCX up to 10 MB), compared with `version_id`,\nelse with the newest version you sent or approved for this job: lines they added, dates and\ntitles they changed, jobs left out. Rules only; the file is read and forgotten, never stored.\n422 when no version is given and none is linked.",
+        "operationId": "checkVendorResume",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_checkVendorResume"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorResumeCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Check Vendor Resume",
+        "tags": [
+          "tailor"
         ]
       }
     },
