@@ -137,7 +137,8 @@ def _types_in(sentence: str) -> tuple[set[str], re.Match[str]] | None:
 # "no", or after a negation ("will not be hired as a full-time employee"). A wrong type is worse
 # than none, so anything else counts as about the staff.
 _EMPLOYEE_AFTER = re.compile(
-    r"\s+employee\b(?P<no>\s*:\s*(?:no|none|n/?a)\b)?(?:\s+(?P<next>[a-z]+))?", re.IGNORECASE
+    r"\s+employee\b(?P<no>\s*[:(\-\u2013\u2014]\s*(?:no|none|n/?a)\b)?(?:\s+(?P<next>[a-z]+))?",
+    re.IGNORECASE,
 )
 _MODIFIED = {
     "referral",
@@ -158,6 +159,8 @@ _THIS_JOB_BEFORE = re.compile(
 )
 _NEGATED_BEFORE = re.compile(r"\b(?:not|never|no\s+longer|won't|will\s+not|cannot|can't)\b", re.I)
 _NO_AFTER = re.compile(r"\?|\bno\b", re.IGNORECASE)
+# The "no" or "?" must be in the same clause: "hiring a full-time employee; no relocation".
+_CLAUSE_END = re.compile(r"[;,.]")
 
 
 def _employee_is_this_job(sentence: str, m: re.Match[str]) -> bool:
@@ -165,6 +168,8 @@ def _employee_is_this_job(sentence: str, m: re.Match[str]) -> bool:
     if after is None:
         return True
     rest, before = sentence[after.end() :], sentence[: m.start()]
+    if end := _CLAUSE_END.search(rest):
+        rest = rest[: end.start()]
     if after["no"] or (after["next"] or "").lower() in _MODIFIED:
         return False
     if _NO_AFTER.search(rest) or _NEGATED_BEFORE.search(before):
