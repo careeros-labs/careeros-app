@@ -45,7 +45,7 @@ export default function Shell() {
           <main
             id="main"
             tabIndex={-1}
-            className="mx-auto w-full max-w-[1600px] px-4 py-5 pb-24 md:px-6 md:pb-6 lg:px-8"
+            className="mx-auto w-full max-w-[1600px] px-4 py-5 pb-24 md:px-6 md:py-4 md:pb-6"
           >
             <Outlet />
           </main>
