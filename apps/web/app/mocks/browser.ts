@@ -126,6 +126,7 @@ let channelPlan: Record<string, number> | null = null;
 type DemoEvidence = { id: string; verified: boolean; version: number } & Record<string, unknown>;
 let evidence: DemoEvidence[] = [];
 let caseStudies: { id: string }[] = [];
+let cardShares: ({ id: string; withdrawn_at: string | null } & Record<string, unknown>)[] = [];
 let searchExcludes: { id: string; kind: string; value: string; created_at: string }[] = [];
 let events: ({ id: string; on: unknown } & Record<string, unknown>)[] = [];
 type DemoBrief = { id: string; skill: string; status: string; version: number } & Record<
@@ -680,6 +681,27 @@ export const worker = setupWorker(
       history: channelPlan ? [{ shares: channelPlan, approved_at: new Date().toISOString() }] : [],
     }),
   ),
+  // Submit card shares: kept in this page only, newest first; no check-in is due in the demo.
+  http.get("/api/v1/me/bench-card/shares", () =>
+    HttpResponse.json({ items: cardShares, still_looking_needed: false }),
+  ),
+  http.post("/api/v1/me/bench-card/shares", async ({ request }) => {
+    const body = (await request.json()) as Record<string, unknown>;
+    const made = {
+      id: crypto.randomUUID(),
+      ...body,
+      shared_at: new Date().toISOString(),
+      withdrawn_at: null,
+    };
+    cardShares = [made, ...cardShares];
+    return HttpResponse.json(made, { status: 201 });
+  }),
+  http.post("/api/v1/me/bench-card/shares/:id/withdraw", ({ params }) => {
+    cardShares = cardShares.map((s) =>
+      s.id === params.id ? { ...s, withdrawn_at: new Date().toISOString() } : s,
+    );
+    return HttpResponse.json(cardShares.find((s) => s.id === params.id));
+  }),
   // Submit card: built from the demo profile, like the API (no work status, no private numbers).
   http.get("/api/v1/me/bench-card", () => {
     const name = [contact.first_name, contact.last_name].filter(Boolean).join(" ") || null;

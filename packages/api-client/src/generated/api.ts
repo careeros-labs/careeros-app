@@ -3898,6 +3898,90 @@ export interface SavedSearchPatch {
   notify?: boolean | null;
 }
 
+export type ShareInFieldsItem = typeof ShareInFieldsItem[keyof typeof ShareInFieldsItem];
+
+
+export const ShareInFieldsItem = {
+  name: 'name',
+  title: 'title',
+  location: 'location',
+  rate: 'rate',
+  work_status: 'work_status',
+  available: 'available',
+  notice: 'notice',
+  skills: 'skills',
+  highlights: 'highlights',
+  links: 'links',
+} as const;
+
+export type ShareInHow = typeof ShareInHow[keyof typeof ShareInHow];
+
+
+export const ShareInHow = {
+  copy: 'copy',
+  print: 'print',
+  download: 'download',
+} as const;
+
+/**
+ * The person is about to copy, print or save their card for this vendor or recruiter.
+ */
+export interface ShareIn {
+  /**
+     * @minItems 1
+     * @maxItems 10
+     */
+  fields: ShareInFieldsItem[];
+  /**
+     * Who the card is for, in the person's words
+     * @minLength 1
+     * @maxLength 200
+     */
+  grantee: string;
+  how: ShareInHow;
+}
+
+export type ShareOutFieldsItem = typeof ShareOutFieldsItem[keyof typeof ShareOutFieldsItem];
+
+
+export const ShareOutFieldsItem = {
+  name: 'name',
+  title: 'title',
+  location: 'location',
+  rate: 'rate',
+  work_status: 'work_status',
+  available: 'available',
+  notice: 'notice',
+  skills: 'skills',
+  highlights: 'highlights',
+  links: 'links',
+} as const;
+
+export type ShareOutHow = typeof ShareOutHow[keyof typeof ShareOutHow];
+
+
+export const ShareOutHow = {
+  copy: 'copy',
+  print: 'print',
+  download: 'download',
+} as const;
+
+export interface ShareOut {
+  fields: ShareOutFieldsItem[];
+  grantee: string;
+  how: ShareOutHow;
+  id: string;
+  shared_at: string;
+  withdrawn_at: string | null;
+}
+
+export interface ShareListOut {
+  /** Newest first; withdrawn ones stay, marked */
+  items: ShareOut[];
+  /** 14 days with no share and no check-in: answer before sharing again */
+  still_looking_needed: boolean;
+}
+
 export interface SignalGroup {
   interview: Rate;
   label: string;
@@ -14013,6 +14097,350 @@ export function useGetBenchCard<TData = Awaited<ReturnType<typeof getBenchCard>>
 
 
 
+
+export const getListCardSharesUrl = () => {
+
+
+
+
+  return `/api/v1/me/bench-card/shares`
+}
+
+/**
+ * Who you gave your card to, newest first, and whether a "still looking?" answer is due.
+ * @summary List Shares
+ */
+export const listCardShares = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ShareListOut> => {
+
+  return apiFetch<ShareListOut>(getListCardSharesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCardSharesQueryKey = () => {
+    return [
+    `/api/v1/me/bench-card/shares`
+    ] as const;
+    }
+
+
+export const getListCardSharesQueryOptions = <TData = Awaited<ReturnType<typeof listCardShares>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCardShares>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCardSharesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCardShares>>> = ({ signal }) => listCardShares({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCardShares>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListCardSharesQueryResult = NonNullable<Awaited<ReturnType<typeof listCardShares>>>
+export type ListCardSharesQueryError = ErrorOut
+
+
+/**
+ * Who you gave your card to, newest first, and whether a "still looking?" answer is due.
+ * @summary List Shares
+ */
+export function useListCardShares<TData = Awaited<ReturnType<typeof listCardShares>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCardShares>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCardShares>>,
+          TError,
+          Awaited<ReturnType<typeof listCardShares>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Who you gave your card to, newest first, and whether a "still looking?" answer is due.
+ * @summary List Shares
+ */
+export function useListCardShares<TData = Awaited<ReturnType<typeof listCardShares>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCardShares>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listCardShares>>,
+          TError,
+          Awaited<ReturnType<typeof listCardShares>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Who you gave your card to, newest first, and whether a "still looking?" answer is due.
+ * @summary List Shares
+ */
+export function useListCardShares<TData = Awaited<ReturnType<typeof listCardShares>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCardShares>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Who you gave your card to, newest first, and whether a "still looking?" answer is due.
+ * @summary List Shares
+ */
+export function useListCardShares<TData = Awaited<ReturnType<typeof listCardShares>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listCardShares>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListCardSharesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getShareCardUrl = () => {
+
+
+
+
+  return `/api/v1/me/bench-card/shares`
+}
+
+/**
+ * Record that you are copying, printing or saving your card for this vendor (a consent row).
+ * Nothing is sent. 409 still_looking after 14 quiet days.
+ * @summary Share Card
+ */
+export const shareCard = async (shareIn: ShareIn, options?: Parameters<typeof apiFetch>[1]): Promise<ShareOut> => {
+
+  return apiFetch<ShareOut>(getShareCardUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(shareIn)
+  }
+);}
+
+
+
+
+
+export const getShareCardMutationKey = () => ['shareCard'] as const;
+
+export const getShareCardMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof shareCard>>, TError,ShareCardMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof shareCard>>, TError,ShareCardMutationVariables, TContext> => {
+
+const mutationKey = getShareCardMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof shareCard>>, ShareCardMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  shareCard(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ShareCardMutationResult = NonNullable<Awaited<ReturnType<typeof shareCard>>>
+    export type ShareCardMutationBody = ShareIn
+    export type ShareCardMutationError = ErrorOut
+    export type ShareCardMutationVariables = {data: ShareIn}
+
+    /**
+ * Record that you are copying, printing or saving your card for this vendor (a consent row).
+ * Nothing is sent. 409 still_looking after 14 quiet days.
+ * @summary Share Card
+ */
+export const useShareCard = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof shareCard>>, TError,ShareCardMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof shareCard>>,
+        TError,
+        ShareCardMutationVariables,
+        TContext
+      > => {
+      return useMutation(getShareCardMutationOptions(options), queryClient);
+    }
+
+export const getStillLookingUrl = () => {
+
+
+
+
+  return `/api/v1/me/bench-card/shares/still-looking`
+}
+
+/**
+ * You are still looking: sharing your card is open again for 14 days.
+ * @summary Still Looking
+ */
+export const stillLooking = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ShareListOut> => {
+
+  return apiFetch<ShareListOut>(getStillLookingUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getStillLookingMutationKey = () => ['stillLooking'] as const;
+
+export const getStillLookingMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stillLooking>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof stillLooking>>, TError,void, TContext> => {
+
+const mutationKey = getStillLookingMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof stillLooking>>, void> = () => {
+
+
+          return  stillLooking(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type StillLookingMutationResult = NonNullable<Awaited<ReturnType<typeof stillLooking>>>
+
+    export type StillLookingMutationError = ErrorOut
+
+
+    /**
+ * You are still looking: sharing your card is open again for 14 days.
+ * @summary Still Looking
+ */
+export const useStillLooking = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof stillLooking>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof stillLooking>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getStillLookingMutationOptions(options), queryClient);
+    }
+
+export const getWithdrawCardShareUrl = (shareId: string,) => {
+
+
+
+
+  return `/api/v1/me/bench-card/shares/${shareId}/withdraw`
+}
+
+/**
+ * Withdraw your OK for this vendor to use your card. The record stays, marked withdrawn.
+ * @summary Withdraw Share
+ */
+export const withdrawCardShare = async (shareId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ShareOut> => {
+
+  return apiFetch<ShareOut>(getWithdrawCardShareUrl(shareId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getWithdrawCardShareMutationKey = () => ['withdrawCardShare'] as const;
+
+export const getWithdrawCardShareMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof withdrawCardShare>>, TError,WithdrawCardShareMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof withdrawCardShare>>, TError,WithdrawCardShareMutationVariables, TContext> => {
+
+const mutationKey = getWithdrawCardShareMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof withdrawCardShare>>, WithdrawCardShareMutationVariables> = (props) => {
+          const {shareId} = props ?? {};
+
+          return  withdrawCardShare(shareId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WithdrawCardShareMutationResult = NonNullable<Awaited<ReturnType<typeof withdrawCardShare>>>
+
+    export type WithdrawCardShareMutationError = ErrorOut
+    export type WithdrawCardShareMutationVariables = {shareId: string}
+
+    /**
+ * Withdraw your OK for this vendor to use your card. The record stays, marked withdrawn.
+ * @summary Withdraw Share
+ */
+export const useWithdrawCardShare = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof withdrawCardShare>>, TError,WithdrawCardShareMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof withdrawCardShare>>,
+        TError,
+        WithdrawCardShareMutationVariables,
+        TContext
+      > => {
+      return useMutation(getWithdrawCardShareMutationOptions(options), queryClient);
+    }
 
 export const getCancelAccountDeletionUrl = () => {
 

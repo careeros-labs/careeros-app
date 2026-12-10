@@ -1,9 +1,17 @@
 import {
   type BenchCardOut,
   type RateFloorOutput as RateFloor,
+  type ShareInFieldsItem,
+  type ShareOut,
+  getListCardSharesQueryKey,
   useConvertRate,
   useGetBenchCard,
+  useListCardShares,
+  useShareCard,
+  useStillLooking,
+  useWithdrawCardShare,
 } from "@careeros/api-client";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
 
@@ -11,6 +19,7 @@ import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { Checkbox } from "../../components/checkbox";
 import { useDefaultProfile } from "../../lib/default-profile";
 import { SafeLink } from "../../lib/safe-link";
+import { serverReason } from "../../lib/server-reason";
 
 const FLOOR_TERMS: Record<RateFloor["tax_term"], string> = {
   c2c: "C2C",
@@ -104,6 +113,92 @@ export function cardLines(
   ].filter(Boolean);
 }
 
+/** Which parts of the card are on it now, for the share record (CO-PROF-09). */
+function shownFields(
+  card: BenchCardOut,
+  { showStatus, rates, picks }: { showStatus: boolean; rates: RateFloor[]; picks: Set<Pick> },
+): ShareInFieldsItem[] {
+  const shown: [ShareInFieldsItem, unknown][] = [
+    ["name", card.name],
+    ["title", card.title ?? card.years_experience],
+    ["location", picks.has("place") && (card.location || card.workplace || card.relocate)],
+    ["rate", rates.length],
+    ["work_status", showStatus && card.work_status],
+    ["available", card.available_from],
+    ["notice", card.notice],
+    ["skills", picks.has("skills") && card.skills.length],
+    ["highlights", picks.has("highlights") && card.highlights.length],
+    ["links", picks.has("links") && card.links.length],
+  ];
+  return shown
+    .filter(([, value]) => value != null && value !== false && value !== 0)
+    .map(([f]) => f);
+}
+
+const HOW: Record<ShareOut["how"], string> = {
+  copy: "copied",
+  print: "printed",
+  download: "saved as .txt",
+};
+const when = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", year: "numeric" });
+
+function SharedWith({ items }: { items: ShareOut[] }) {
+  const queryClient = useQueryClient();
+  const withdraw = useWithdrawCardShare({
+    mutation: {
+      onSettled: () => queryClient.invalidateQueries({ queryKey: getListCardSharesQueryKey() }),
+    },
+  });
+  const [asking, setAsking] = useState<string | null>(null);
+  if (items.length === 0) return null;
+  return (
+    <section aria-labelledby="shared-heading" className="flex flex-col gap-2 print:hidden">
+      <h3 id="shared-heading" className="font-semibold">
+        Shared with
+      </h3>
+      <ul className="flex flex-col gap-2 text-small">
+        {items.map((s) => (
+          <li key={s.id} className="flex flex-wrap items-center gap-2">
+            <span dir="auto">
+              {s.grantee} · {when.format(new Date(s.shared_at))} · {HOW[s.how]} ·{" "}
+              {s.fields.join(", ")}
+              {s.withdrawn_at && ` · withdrawn ${when.format(new Date(s.withdrawn_at))}`}
+            </span>
+            {!s.withdrawn_at &&
+              (asking === s.id ? (
+                <>
+                  <SecondaryButton
+                    disabled={withdraw.isPending}
+                    onClick={() => withdraw.mutate({ shareId: s.id })}
+                  >
+                    Yes, withdraw
+                  </SecondaryButton>
+                  <SecondaryButton onClick={() => setAsking(null)}>Keep it</SecondaryButton>
+                </>
+              ) : (
+                <SecondaryButton
+                  aria-label={`Withdraw the card shared with ${s.grantee}`}
+                  onClick={() => setAsking(s.id)}
+                >
+                  Withdraw
+                </SecondaryButton>
+              ))}
+          </li>
+        ))}
+      </ul>
+      {withdraw.isError && (
+        <p role="alert" className="text-danger">
+          {serverReason(withdraw.error, "That did not work. Try again.")}
+        </p>
+      )}
+      <p className="text-muted">
+        Withdrawing tells you and CareerOS that this vendor no longer has your OK. Tell the vendor
+        too: CareerOS sends nothing.
+      </p>
+    </section>
+  );
+}
+
 function download(text: string) {
   const url = URL.createObjectURL(new Blob([text + "\n"], { type: "text/plain" }));
   const link = document.createElement("a");
@@ -126,6 +221,14 @@ export function SubmitCard() {
   const [estimate, setEstimate] = useState<Estimate | null>(null);
   const [picks, setPicks] = useState<Set<Pick>>(() => new Set(PICKS.map(([key]) => key)));
   const [copied, setCopied] = useState<"yes" | "no" | null>(null);
+  const [grantee, setGrantee] = useState("");
+  const [problem, setProblem] = useState("");
+  const queryClient = useQueryClient();
+  const reloadShares = () =>
+    queryClient.invalidateQueries({ queryKey: getListCardSharesQueryKey() });
+  const shared = useListCardShares({ query: { enabled: !!profile } });
+  const shareCard = useShareCard({ mutation: { onSettled: reloadShares } });
+  const checkIn = useStillLooking({ mutation: { onSettled: reloadShares } });
 
   if (profiles.isSuccess && !profile) {
     return (
@@ -161,6 +264,48 @@ export function SubmitCard() {
       : null;
   const text = cardLines(card, { showStatus, rates, estimate: fresh, picks }).join("\n");
   const hasStatus = !!card?.work_status;
+  const needed = shared.data?.still_looking_needed ?? false;
+  const blocked = !text || needed || shareCard.isPending;
+
+  /** Each copy, print or save is recorded first: who it is for and which fields (CO-PROF-09). */
+  function shareData(how: ShareOut["how"]) {
+    if (!grantee.trim()) {
+      setProblem("Write who this card is for first.");
+      return null;
+    }
+    if (!card) return null;
+    setProblem("");
+    return {
+      grantee: grantee.trim(),
+      how,
+      fields: shownFields(card, { showStatus, rates, picks }),
+    };
+  }
+
+  function act(how: ShareOut["how"], then: () => void) {
+    const data = shareData(how);
+    if (data) shareCard.mutate({ data }, { onSuccess: then });
+  }
+
+  /** Safari copies only inside the click itself, so the clipboard write starts now, with text
+   * that arrives once the share is recorded: a refused share copies nothing. */
+  function copy() {
+    const data = shareData("copy");
+    if (!data) return;
+    let recorded = false;
+    const saving = shareCard.mutateAsync({ data }).then(() => {
+      recorded = true;
+    });
+    const failed = () => setCopied(recorded ? "no" : null);
+    if (typeof ClipboardItem !== "undefined" && navigator.clipboard.write) {
+      const blob = saving.then(() => new Blob([text], { type: "text/plain" }));
+      navigator.clipboard
+        .write([new ClipboardItem({ "text/plain": blob })])
+        .then(() => setCopied("yes"), failed);
+    } else {
+      saving.then(() => navigator.clipboard.writeText(text)).then(() => setCopied("yes"), failed);
+    }
+  }
 
   function workOut(from: RateFloor) {
     convert.mutate(
@@ -283,22 +428,36 @@ export function SubmitCard() {
           />
         </div>
       )}
+      {needed && (
+        <div className="flex flex-col gap-2 rounded-2xl bg-soft p-3 print:hidden">
+          <p>
+            Still looking? You have not shared your card for 14 days. Vendors keep old cards, so
+            CareerOS asks before you share it again.
+          </p>
+          <div>
+            <PrimaryButton disabled={checkIn.isPending} onClick={() => checkIn.mutate()}>
+              Yes, I am still looking
+            </PrimaryButton>
+          </div>
+        </div>
+      )}
+      <label className="flex flex-col gap-1 print:hidden">
+        Who is this card for? (vendor or recruiter)
+        <input
+          value={grantee}
+          maxLength={200}
+          onChange={(e) => setGrantee(e.target.value)}
+          className="min-h-9 rounded-full border border-line-strong bg-surface px-3"
+        />
+      </label>
       <div className="flex flex-wrap items-center gap-3 print:hidden">
-        <PrimaryButton
-          disabled={!text}
-          onClick={() =>
-            navigator.clipboard.writeText(text).then(
-              () => setCopied("yes"),
-              () => setCopied("no"),
-            )
-          }
-        >
+        <PrimaryButton disabled={blocked} onClick={copy}>
           Copy card
         </PrimaryButton>
-        <SecondaryButton disabled={!text} onClick={() => download(text)}>
+        <SecondaryButton disabled={blocked} onClick={() => act("download", () => download(text))}>
           Download .txt
         </SecondaryButton>
-        <SecondaryButton disabled={!text} onClick={() => window.print()}>
+        <SecondaryButton disabled={blocked} onClick={() => act("print", () => window.print())}>
           Print
         </SecondaryButton>
         <output>
@@ -306,6 +465,11 @@ export function SubmitCard() {
           {copied === "no" && "Could not copy. Select the card text and copy it yourself."}
         </output>
       </div>
+      <p role="alert" className="text-danger print:hidden">
+        {problem ||
+          (shareCard.isError ? serverReason(shareCard.error, "That did not work. Try again.") : "")}
+      </p>
+      <SharedWith items={shared.data?.items ?? []} />
     </div>
   );
 }
