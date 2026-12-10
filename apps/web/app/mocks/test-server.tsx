@@ -59,6 +59,7 @@ export const server = setupServer(
   // No interviews, follow-ups or job boards, unless a test says otherwise.
   http.get("/api/v1/interviews", () => HttpResponse.json({ items: [] })),
   http.get("/api/v1/follow-ups", () => HttpResponse.json({ items: [] })),
+  http.get("/api/v1/rounds/:id/drafts", () => HttpResponse.json({})),
   http.get("/api/v1/follow-ups/settings", () =>
     HttpResponse.json({ follow_up_days: 7, ghost_days: 21 }),
   ),

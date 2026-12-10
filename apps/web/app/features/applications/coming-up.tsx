@@ -1,6 +1,7 @@
 import {
   type InterviewOut,
   type QuestionReview,
+  type RoundNudge,
   getGetTodayQueryKey,
   useMarkQuestionReviewed,
 } from "@careeros/api-client";
@@ -23,12 +24,15 @@ function useComingUp() {
     rounds: today.data?.interviews_soon ?? [],
     debriefs: today.data?.debriefs_due ?? [],
     reviews: today.data?.reviews_due ?? [],
+    nudges: today.data?.round_nudges ?? [],
   };
 }
 
 export function useComingUpStatus(): BlockStatus {
-  const { off, today, rounds, debriefs, reviews } = useComingUp();
-  return off ? "empty" : blockStatus(today, rounds.length + debriefs.length + reviews.length);
+  const { off, today, rounds, debriefs, reviews, nudges } = useComingUp();
+  return off
+    ? "empty"
+    : blockStatus(today, rounds.length + debriefs.length + reviews.length + nudges.length);
 }
 
 /** CO-INT-04: rounds that ended 2 hours ago or more without a question list, and questions that
@@ -36,9 +40,11 @@ export function useComingUpStatus(): BlockStatus {
 function AfterInterviews({
   debriefs,
   reviews,
+  nudges,
 }: {
   debriefs: InterviewOut[];
   reviews: QuestionReview[];
+  nudges: RoundNudge[];
 }) {
   const queryClient = useQueryClient();
   const reviewed = useMarkQuestionReviewed({
@@ -55,6 +61,25 @@ function AfterInterviews({
               <p className="font-medium">1 minute: which questions did they ask?</p>
               <InterviewCard interview={round} />
               <AfterRound round={round} job={round.job} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {nudges.length > 0 && (
+        <ul aria-label="Notes to send after interviews" className="flex flex-col gap-2">
+          {nudges.map((n) => (
+            <li key={`${n.round_id} ${n.kind}`} className="flex flex-wrap items-center gap-2">
+              <span className="min-w-48 flex-1">
+                {n.kind === "thank_you" ? "Thank-you" : "Follow-up"} note to{" "}
+                <bdi>{n.job.company_name || n.job.title}</bdi> is ready to send
+              </span>
+              <Link
+                to="/applications?tab=interviews"
+                aria-label={`Open the interview with ${n.job.company_name || n.job.title}`}
+                className="inline-flex min-h-11 items-center text-small text-primary underline"
+              >
+                Open the interview
+              </Link>
             </li>
           ))}
         </ul>
@@ -112,7 +137,7 @@ function AfterInterviews({
 }
 
 export function ComingUp() {
-  const { off, today, rounds, debriefs, reviews } = useComingUp();
+  const { off, today, rounds, debriefs, reviews, nudges } = useComingUp();
   if (off) return null;
   let body;
   if (today.isPending) body = <p className="text-muted">Loading your interviews…</p>;
@@ -123,7 +148,7 @@ export function ComingUp() {
   } else {
     body = (
       <>
-        <AfterInterviews debriefs={debriefs} reviews={reviews} />
+        <AfterInterviews debriefs={debriefs} reviews={reviews} nudges={nudges} />
         {rounds.length === 0 ? (
           <p className="text-muted">No interviews in the next 7 days.</p>
         ) : (

@@ -1,4 +1,8 @@
-import type { ApplicationJobOut, RoundOut } from "@careeros/api-client";
+import {
+  type ApplicationJobOut,
+  type RoundOut,
+  getGetRoundCalendarFileUrl,
+} from "@careeros/api-client";
 import { useState } from "react";
 
 import { SafeLink } from "../../lib/safe-link";
@@ -69,9 +73,15 @@ export function RoundSummary({ round, job }: { round: RoundOut; job: Application
         <a
           href={icsHref(round, job, now)}
           download={`interview-${round.starts_at.slice(0, 10)}.ics`}
-          className="font-medium text-primary underline"
+          className="inline-flex min-h-11 items-center font-medium text-primary underline"
         >
           Download .ics
+        </a>
+        <a
+          href={getGetRoundCalendarFileUrl(round.id)}
+          className="inline-flex min-h-11 items-center font-medium text-primary underline"
+        >
+          Add to calendar (.ics)
         </a>
       </p>
     </div>

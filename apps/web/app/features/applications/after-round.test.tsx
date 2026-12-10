@@ -150,4 +150,71 @@ describe("Debrief after a round", () => {
     expect(await within(form).findByText("Write what you promised, or remove it.")).toBeTruthy();
     expect(fake.rounds[0]?.debrief).toBeUndefined();
   });
+
+  it("shows the notes to send from the server, copies them, and marks one sent", async () => {
+    const round = makeRound({ starts_at: inDays(-1), ends_at: null });
+    const fake = api(round);
+    const copied: string[] = [];
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: (text: string) => Promise.resolve(void copied.push(text)) },
+    });
+    let sent = false;
+    server.use(
+      http.get(`/api/v1/rounds/${round.id}/drafts`, () =>
+        HttpResponse.json(
+          sent
+            ? {}
+            : {
+                thank_you: {
+                  subject: "Thank you",
+                  body: "Hello Lina, thank you.",
+                  due_on: "2027-01-01",
+                },
+              },
+        ),
+      ),
+    );
+    const panel = await openRounds();
+
+    const note = await within(panel).findByRole("group", { name: "Thank-you note to send" });
+    expect(within(note).getByDisplayValue("Hello Lina, thank you.")).toBeTruthy();
+    expect(
+      within(panel).getByRole("link", { name: "Add to calendar (.ics)" }).getAttribute("href"),
+    ).toBe(`/api/v1/rounds/${round.id}/calendar.ics`);
+    fireEvent.click(within(note).getByRole("button", { name: "Copy note" }));
+    expect(await within(note).findByText("Copied. CareerOS never sends it.")).toBeTruthy();
+    expect(copied).toEqual(["Hello Lina, thank you."]);
+    sent = true;
+    fireEvent.click(within(note).getByRole("button", { name: "Mark as sent" }));
+    await waitFor(() => expect(fake.rounds[0]?.debrief?.thank_you_sent).toBe(true));
+    await waitFor(() =>
+      expect(within(panel).queryByRole("group", { name: "Thank-you note to send" })).toBeNull(),
+    );
+  });
+
+  it("marks a follow-up sent with today's date", async () => {
+    const round = makeRound({
+      starts_at: inDays(-9),
+      ends_at: null,
+      debrief: { thank_you_sent: true },
+    });
+    const fake = api(round);
+    server.use(
+      http.get(`/api/v1/rounds/${round.id}/drafts`, () =>
+        HttpResponse.json({
+          follow_up: { subject: "Following up", body: "Any update?", due_on: "2027-01-01" },
+        }),
+      ),
+    );
+    const panel = await openRounds();
+    const note = await within(panel).findByRole("group", { name: "Follow-up note to send" });
+    fireEvent.click(within(note).getByRole("button", { name: "Mark as sent" }));
+    await waitFor(() =>
+      expect(fake.rounds[0]?.debrief?.follow_ups_sent).toEqual([
+        new Date().toLocaleDateString("en-CA"),
+      ]),
+    );
+    expect(fake.rounds[0]?.debrief?.thank_you_sent).toBe(true);
+  });
 });

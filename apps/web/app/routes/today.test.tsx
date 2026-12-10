@@ -392,6 +392,24 @@ describe("Today", () => {
     expect(screen.queryByText("You're done for today.")).toBeNull();
   });
 
+  it("lists the notes to send after an interview, with a link to the interviews", async () => {
+    const ended = makeInterview();
+    api({
+      today: makeToday({
+        round_nudges: [
+          { round_id: ended.id, kind: "thank_you", due_on: "2026-01-05", job: ended.job },
+        ],
+      }),
+    });
+    open();
+    const block = await screen.findByRole("region", { name: "Coming up" });
+    const list = await within(block).findByRole("list", { name: "Notes to send after interviews" });
+    expect(list.textContent).toContain("Thank-you note to");
+    expect(list.textContent).toContain("is ready to send");
+    expect(within(list).getByRole("link", { name: /Open the interview/ })).toBeTruthy();
+    expect(screen.queryByText("You're done for today.")).toBeNull();
+  });
+
   it("says each block is empty in plain words, and Done for today when nothing is left", async () => {
     api();
     open();

@@ -1082,6 +1082,8 @@ export const worker = setupWorker(
       ],
     });
   }),
+  // Notes to send after a round: none in the demo.
+  http.get("/api/v1/rounds/:id/drafts", () => HttpResponse.json({})),
   // Interview prep: a fixed demo plan that adds up to the time chosen; the API fills it from records.
   http.get("/api/v1/rounds/:id/prep", ({ request }) => {
     const minutes = Number(new URL(request.url).searchParams.get("minutes"));

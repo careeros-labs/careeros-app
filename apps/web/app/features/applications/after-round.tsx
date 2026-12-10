@@ -14,6 +14,7 @@ import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { Checkbox } from "../../components/checkbox";
 import { DayChecklist, useChangeRound } from "./day-checklist";
 import { failureText } from "./round-reload";
+import { RoundNotes } from "./round-notes";
 import { thankYouDraft } from "./thank-you";
 
 const HOUR = 3_600_000;
@@ -316,6 +317,7 @@ export function AfterRound({ round, job }: { round: RoundOut; job: ApplicationJo
       {now >= start && (
         <>
           <OpenPromises round={round} />
+          <RoundNotes round={round} />
           <details>
             <summary className="cursor-pointer text-small font-medium">
               Debrief and thank-you note
