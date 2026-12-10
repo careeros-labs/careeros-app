@@ -2,8 +2,9 @@ import { ApiError, useGetMailMessage } from "@careeros/api-client";
 import { Link } from "react-router";
 
 import { LoadError } from "../../lib/load-error";
-import { InterviewCard } from "./interview-card";
+import { InterviewCard, asksForLink } from "./interview-card";
 import { MailWarnings } from "./mail-card";
+import { MailLink } from "./mail-link";
 import { ReplyDraft } from "./reply-draft";
 import { shownTime } from "./inbox-words";
 
@@ -35,6 +36,7 @@ export function MailView({ mailId, closeHref }: { mailId: string; closeHref: str
           From <bdi>{mail.data.from_address}</bdi> · {shownTime(mail.data.received_at)}
         </p>
         <MailWarnings mail={mail.data} />
+        {!asksForLink(mail.data) && <MailLink mail={mail.data} />}
         <InterviewCard mail={mail.data} />
         <pre
           aria-label="Mail text"

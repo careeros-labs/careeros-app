@@ -178,7 +178,7 @@ export function RoundForm({ name, initial, saving, failure, onSave, onCancel }: 
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
-        <PrimaryButton type="submit" disabled={saving}>
+        <PrimaryButton type="submit" busy={saving}>
           Save round
         </PrimaryButton>
         <SecondaryButton onClick={onCancel}>Cancel</SecondaryButton>

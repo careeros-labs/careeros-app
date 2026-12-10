@@ -62,7 +62,7 @@ function WaitsForm({ initial }: { initial: FollowUpWaits }) {
       <div className="flex flex-wrap items-center gap-3">
         {field("follow_up_days", "Days before a follow-up")}
         {field("ghost_days", "Days before “no reply?”")}
-        <SecondaryButton disabled={save.isPending} onClick={submit}>
+        <SecondaryButton busy={save.isPending} onClick={submit}>
           Save
         </SecondaryButton>
       </div>

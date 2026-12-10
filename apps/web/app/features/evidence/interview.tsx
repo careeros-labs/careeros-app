@@ -73,7 +73,7 @@ export function Questions({
         </label>
       ))}
       <div className="flex flex-wrap gap-2">
-        <PrimaryButton type="submit" disabled={pending}>
+        <PrimaryButton type="submit" busy={pending}>
           Save as a draft
         </PrimaryButton>
         <SecondaryButton onClick={onCancel}>Not now</SecondaryButton>
@@ -127,7 +127,7 @@ function AskAbout({
       onCancel={() => onDone("")}
     >
       <SecondaryButton
-        disabled={plan.isPending}
+        busy={plan.isPending}
         onClick={() =>
           plan.mutate(
             { data: { skill } },

@@ -1,6 +1,14 @@
 import type { MailMessageDetailOut } from "@careeros/api-client";
 
+import { MailLink } from "./mail-link";
 import { SuggestionRow } from "./suggestion-row";
+
+/** An invite that can be added once the person links the mail: the card holds the link picker. */
+export function asksForLink(mail: MailMessageDetailOut): boolean {
+  return (
+    !mail.interview_unclear && !mail.application && mail.suggestions.some((s) => s.kind === "round")
+  );
+}
 
 /** An interview read from the opened mail: added only when the person confirms it, and only to a
  * linked application. An unclear time shows why, with nothing to confirm: CareerOS never guesses. */
@@ -33,14 +41,16 @@ export function InterviewCard({ mail }: { mail: MailMessageDetailOut }) {
             <SuggestionRow key={s.id} suggestion={s} />
           ))}
         </ul>
+        <p>Or find it among all your applications:</p>
+        <MailLink mail={mail} />
       </>
     );
   } else {
     body = (
-      <p>
-        This mail is not linked to any of your applications, so the interview cannot be added from
-        here. Add the round yourself on the application it is about.
-      </p>
+      <>
+        <p>Link this mail to the application it is about; then you can add the interview.</p>
+        <MailLink mail={mail} />
+      </>
     );
   }
   return (

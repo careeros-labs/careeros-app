@@ -9,7 +9,7 @@ normalised company or end client name, so "Acme, Inc." and "ACME" are one pin.
 from alembic import op
 
 revision = "0078"
-down_revision = "0113"
+down_revision = "0115"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';

@@ -1,34 +1,44 @@
 import { type RtrOut, useUpdateRtr } from "@careeros/api-client";
-import { useId, useState } from "react";
+import { useId } from "react";
 
 import { SecondaryButton } from "../../components/button";
+import { focusOnOpen, useAskFirst } from "../../lib/focus-later";
 import { STATUS_LABELS, TAX_LABELS, dateText, rateText, useReloadNetwork } from "./words";
 
 const pill = "rounded-full bg-soft px-2 text-small font-medium";
 
-function WithdrawButton({ rtr }: { rtr: RtrOut }) {
-  const [confirming, setConfirming] = useState(false);
+function WithdrawButton({ rtr, headingId }: { rtr: RtrOut; headingId: string }) {
+  const ask = useAskFirst();
   const reload = useReloadNetwork();
+  // A withdrawn RTR has no buttons left, so the focus goes to its heading.
   const withdraw = useUpdateRtr({
-    mutation: { onSuccess: () => setConfirming(false), onSettled: reload },
+    mutation: {
+      onSuccess: () => document.getElementById(headingId)?.focus(),
+      onSettled: reload,
+    },
   });
   return (
     <div className="flex flex-wrap items-center gap-2 pt-1">
-      {confirming ? (
+      {ask.asking ? (
         <>
           <p className="text-small">
             Withdraw this RTR? <bdi>{rtr.vendor}</bdi> may no longer submit you for it.
           </p>
           <SecondaryButton
-            disabled={withdraw.isPending}
+            busy={withdraw.isPending}
             onClick={() => withdraw.mutate({ rtrId: rtr.id, data: { status: "withdrawn" } })}
+            onKeyDown={ask.keepOnEscape}
           >
             Yes, withdraw
           </SecondaryButton>
-          <SecondaryButton onClick={() => setConfirming(false)}>Keep it</SecondaryButton>
+          <SecondaryButton ref={focusOnOpen} onClick={ask.keep} onKeyDown={ask.keepOnEscape}>
+            Keep it
+          </SecondaryButton>
         </>
       ) : (
-        <SecondaryButton onClick={() => setConfirming(true)}>Withdraw</SecondaryButton>
+        <SecondaryButton ref={ask.askRef} onClick={ask.ask}>
+          Withdraw
+        </SecondaryButton>
       )}
       {withdraw.isError && (
         <p role="alert" className="text-small text-danger">
@@ -54,7 +64,7 @@ export function RtrCard({ rtr }: { rtr: RtrOut }) {
       className="flex flex-col gap-1 rounded-2xl border border-line p-4"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <h3 id={id} className="font-semibold">
+        <h3 id={id} tabIndex={-1} className="font-semibold">
           <bdi>{rtr.title}</bdi>
         </h3>
         <span className={pill}>{STATUS_LABELS[rtr.status]}</span>
@@ -83,7 +93,7 @@ export function RtrCard({ rtr }: { rtr: RtrOut }) {
           <p className="mt-1 whitespace-pre-wrap">{rtr.rtr_text}</p>
         </details>
       )}
-      {rtr.status === "active" && <WithdrawButton rtr={rtr} />}
+      {rtr.status === "active" && <WithdrawButton rtr={rtr} headingId={id} />}
     </article>
   );
 }

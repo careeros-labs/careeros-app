@@ -27,6 +27,7 @@ from careeros_api.autopilot.schemas import (
     RunUpdateIn,
     StopCode,
 )
+from careeros_api.bench.shares import still_looking_due
 from careeros_api.identity import Principal
 from careeros_api.jobs.repo import jobs_to_apply
 from careeros_api.jobs.schemas import JobCard
@@ -44,6 +45,10 @@ INTERVIEW_PAUSE = timedelta(hours=48)
 CANDIDATES = 200
 CLOSED = ("submitted", "skipped")
 NO_PROFILE = "Add the roles you want to your profile first, so CareerOS can judge fit."
+STILL_LOOKING = (
+    "Still looking? Nothing new is prepared until you answer on your submit card: you have not"
+    " shared it or checked in for 14 days."
+)
 
 
 class RunClosedError(AppError):
@@ -54,7 +59,7 @@ class RunClosedError(AppError):
 
 async def get_settings(pool: AsyncConnectionPool, who: Principal) -> AutopilotSettingsOut:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        return _settings_out(await _settings(conn, who))
+        return _settings_out(await _settings(conn, who), await still_looking_due(conn, who))
 
 
 async def put_settings(
@@ -62,7 +67,8 @@ async def put_settings(
 ) -> AutopilotSettingsOut:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         await repo.save_settings(conn, who.workspace_id, who.user_id, body.model_dump())
-    return _settings_out(body)
+        due = await still_looking_due(conn, who)
+    return _settings_out(body, due)
 
 
 async def pause(
@@ -71,7 +77,8 @@ async def pause(
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         changed = (await _settings(conn, who)).model_copy(update={"pause_until": until})
         await repo.save_settings(conn, who.workspace_id, who.user_id, changed.model_dump())
-    return _settings_out(changed)
+        due = await still_looking_due(conn, who)
+    return _settings_out(changed, due)
 
 
 async def prepare(pool: AsyncConnectionPool, kek: Kek, who: Principal, key: UUID) -> PrepareOut:
@@ -86,6 +93,10 @@ async def prepare(pool: AsyncConnectionPool, kek: Kek, who: Principal, key: UUID
         stop = await _stop(conn, who, settings, now)
         if stop is not None:
             return PrepareOut(items=[], stopped=stop[0], message=stop[1])
+        if await still_looking_due(conn, who):
+            return PrepareOut(
+                items=[], stopped="paused", message=STILL_LOOKING, still_looking_due=True
+            )
         prefs = await default_preferences(conn, kek, who.workspace_id)
         if prefs is None:
             return PrepareOut(items=[], stopped="no_profile", message=NO_PROFILE)
@@ -228,10 +239,12 @@ async def _settings(conn: AsyncConnection, who: Principal) -> AutopilotSettingsI
     return AutopilotSettingsIn(**row) if row else AutopilotSettingsIn()
 
 
-def _settings_out(settings: AutopilotSettingsIn) -> AutopilotSettingsOut:
+def _settings_out(settings: AutopilotSettingsIn, still_looking: bool) -> AutopilotSettingsOut:
     until = settings.pause_until
     paused = until is not None and until >= datetime.now(UTC).date()
-    return AutopilotSettingsOut(**settings.model_dump(), paused=paused)
+    return AutopilotSettingsOut(
+        **settings.model_dump(), paused=paused, still_looking_due=still_looking
+    )
 
 
 def _run(row: dict[str, Any]) -> RunOut:

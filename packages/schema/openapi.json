@@ -742,6 +742,47 @@
         "title": "ApplicationUpdateIn",
         "type": "object"
       },
+      "AskedBefore": {
+        "description": "CO-INT-05: one question from the person's own debrief of an earlier round there.",
+        "properties": {
+          "asked_at": {
+            "description": "When that round started; show its day in the person's zone",
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "job_title": {
+            "title": "Job Title",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "round_type": {
+            "enum": [
+              "vendor_screen",
+              "prime_screen",
+              "client_technical",
+              "client_coding",
+              "client_manager",
+              "client_panel",
+              "hr_final",
+              "other"
+            ],
+            "title": "Round Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "asked_at",
+          "round_type",
+          "job_title"
+        ],
+        "title": "AskedBefore",
+        "type": "object"
+      },
       "AssumptionOut": {
         "properties": {
           "checked_on": {
@@ -1036,6 +1077,12 @@
             "title": "Paused",
             "type": "boolean"
           },
+          "still_looking_due": {
+            "default": false,
+            "description": "14 days with no card share and no 'still looking' answer: nothing new is prepared until the person answers on their submit card",
+            "title": "Still Looking Due",
+            "type": "boolean"
+          },
           "tax_terms": {
             "default": [],
             "description": "Empty: any. Else the job must state one of these",
@@ -1060,7 +1107,8 @@
           "min_fit",
           "tax_terms",
           "pause_until",
-          "paused"
+          "paused",
+          "still_looking_due"
         ],
         "title": "AutopilotSettingsOut",
         "type": "object"
@@ -2939,6 +2987,88 @@
         "title": "ContractPatch",
         "type": "object"
       },
+      "CounterDraftOut": {
+        "description": "CO-OFR-06: a draft reply asking for a higher number. Nothing is sent.",
+        "properties": {
+          "ask": {
+            "description": "The number the draft asks for",
+            "title": "Ask",
+            "type": "string"
+          },
+          "floor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your floor in this offer's terms, if you set one",
+            "title": "Floor"
+          },
+          "floor_worked_out": {
+            "description": "The floor came from another tax term through the rate converter",
+            "title": "Floor Worked Out",
+            "type": "boolean"
+          },
+          "period": {
+            "enum": [
+              "hour",
+              "year"
+            ],
+            "title": "Period",
+            "type": "string"
+          },
+          "reasons": {
+            "description": "Up to two lines from your confirmed stories",
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "tax_term": {
+            "enum": [
+              "c2c",
+              "1099",
+              "w2",
+              "salary"
+            ],
+            "title": "Tax Term",
+            "type": "string"
+          },
+          "text": {
+            "description": "The draft to copy; it never mentions another offer",
+            "title": "Text",
+            "type": "string"
+          },
+          "walk_away": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Private: your lowest number, never in the text",
+            "title": "Walk Away"
+          }
+        },
+        "required": [
+          "ask",
+          "tax_term",
+          "period",
+          "floor",
+          "floor_worked_out",
+          "reasons",
+          "text",
+          "walk_away"
+        ],
+        "title": "CounterDraftOut",
+        "type": "object"
+      },
       "CoverLetterIn": {
         "additionalProperties": false,
         "properties": {
@@ -2964,6 +3094,48 @@
           "resume_id"
         ],
         "title": "CoverLetterIn",
+        "type": "object"
+      },
+      "DataCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "description": "The kind of record, stable for the web to pick (e.g. mail_messages)",
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "description": "In plain words, singular or plural to match the count",
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "count"
+        ],
+        "title": "DataCount",
+        "type": "object"
+      },
+      "DataCountsOut": {
+        "properties": {
+          "items": {
+            "description": "Only kinds the person has, in a fixed order",
+            "items": {
+              "$ref": "#/components/schemas/DataCount"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "DataCountsOut",
         "type": "object"
       },
       "Debrief": {
@@ -4073,6 +4245,82 @@
         "title": "EvidencePatch",
         "type": "object"
       },
+      "ExcludeIn": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "company",
+              "keyword"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "value"
+        ],
+        "title": "ExcludeIn",
+        "type": "object"
+      },
+      "ExcludeListOut": {
+        "properties": {
+          "items": {
+            "description": "Companies first, then words, oldest first",
+            "items": {
+              "$ref": "#/components/schemas/ExcludeOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ExcludeListOut",
+        "type": "object"
+      },
+      "ExcludeOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "company",
+              "keyword"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "value",
+          "created_at"
+        ],
+        "title": "ExcludeOut",
+        "type": "object"
+      },
       "ExportControlFact": {
         "properties": {
           "confidence": {
@@ -5091,6 +5339,14 @@
             "title": "Checklist",
             "type": "array"
           },
+          "clashes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RoundClashOut"
+            },
+            "title": "Clashes",
+            "type": "array"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -5206,6 +5462,14 @@
             "format": "date-time",
             "title": "Starts At",
             "type": "string"
+          },
+          "too_close": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RoundClashOut"
+            },
+            "title": "Too Close",
+            "type": "array"
           },
           "updated_at": {
             "format": "date-time",
@@ -6227,6 +6491,34 @@
         "title": "JobSearchOut",
         "type": "object"
       },
+      "JobsVisitOut": {
+        "properties": {
+          "count": {
+            "description": "Open jobs first seen after `since` (passed jobs left out).",
+            "title": "Count",
+            "type": "integer"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When you last looked at the jobs list before this visit; jobs first seen later are new. Null on a first visit.",
+            "title": "Since"
+          }
+        },
+        "required": [
+          "since",
+          "count"
+        ],
+        "title": "JobsVisitOut",
+        "type": "object"
+      },
       "LevelFact": {
         "properties": {
           "confidence": {
@@ -6484,6 +6776,29 @@
           "hints"
         ],
         "title": "MailDraftOut",
+        "type": "object"
+      },
+      "MailLinkIn": {
+        "additionalProperties": false,
+        "properties": {
+          "application_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One of the person's own applications; null removes the link",
+            "title": "Application Id"
+          }
+        },
+        "required": [
+          "application_id"
+        ],
+        "title": "MailLinkIn",
         "type": "object"
       },
       "MailMessageDetailOut": {
@@ -8772,6 +9087,15 @@
             "title": "Ask Them",
             "type": "array"
           },
+          "asked_before": {
+            "default": [],
+            "description": "Questions asked at this company before, from your own debriefs, newest first",
+            "items": {
+              "$ref": "#/components/schemas/AskedBefore"
+            },
+            "title": "Asked Before",
+            "type": "array"
+          },
           "hidden": {
             "title": "Hidden",
             "type": "boolean"
@@ -8922,6 +9246,12 @@
           "message": {
             "title": "Message",
             "type": "string"
+          },
+          "still_looking_due": {
+            "default": false,
+            "description": "Stopped as paused until 'still looking?' is answered",
+            "title": "Still Looking Due",
+            "type": "boolean"
           },
           "stopped": {
             "anyOf": [
@@ -9920,6 +10250,65 @@
         "title": "ResumeOut",
         "type": "object"
       },
+      "RoundClashOut": {
+        "description": "Another round of the same person whose time overlaps this one (any application).",
+        "properties": {
+          "application_id": {
+            "format": "uuid",
+            "title": "Application Id",
+            "type": "string"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "job": {
+            "$ref": "#/components/schemas/ApplicationJobOut"
+          },
+          "round_type": {
+            "enum": [
+              "vendor_screen",
+              "prime_screen",
+              "client_technical",
+              "client_coding",
+              "client_manager",
+              "client_panel",
+              "hr_final",
+              "other"
+            ],
+            "title": "Round Type",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "application_id",
+          "round_type",
+          "starts_at",
+          "ends_at",
+          "job"
+        ],
+        "title": "RoundClashOut",
+        "type": "object"
+      },
       "RoundIn": {
         "additionalProperties": false,
         "description": "Times need their offset (\"2027-03-16T10:00:00-05:00\" or \"\u2026Z\"): a time without one is\nrefused, because nobody could tell whose 10 am it is.",
@@ -10080,6 +10469,14 @@
             "title": "Checklist",
             "type": "array"
           },
+          "clashes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RoundClashOut"
+            },
+            "title": "Clashes",
+            "type": "array"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -10192,6 +10589,14 @@
             "format": "date-time",
             "title": "Starts At",
             "type": "string"
+          },
+          "too_close": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RoundClashOut"
+            },
+            "title": "Too Close",
+            "type": "array"
           },
           "updated_at": {
             "format": "date-time",
@@ -11357,6 +11762,147 @@
           }
         },
         "title": "SearchFilters",
+        "type": "object"
+      },
+      "ShareIn": {
+        "additionalProperties": false,
+        "description": "The person is about to copy, print or save their card for this vendor or recruiter.",
+        "properties": {
+          "fields": {
+            "items": {
+              "enum": [
+                "name",
+                "title",
+                "location",
+                "rate",
+                "work_status",
+                "available",
+                "notice",
+                "skills",
+                "highlights",
+                "links"
+              ],
+              "type": "string"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Fields",
+            "type": "array"
+          },
+          "grantee": {
+            "description": "Who the card is for, in the person's words",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Grantee",
+            "type": "string"
+          },
+          "how": {
+            "enum": [
+              "copy",
+              "print",
+              "download"
+            ],
+            "title": "How",
+            "type": "string"
+          }
+        },
+        "required": [
+          "grantee",
+          "how",
+          "fields"
+        ],
+        "title": "ShareIn",
+        "type": "object"
+      },
+      "ShareListOut": {
+        "properties": {
+          "items": {
+            "description": "Newest first; withdrawn ones stay, marked",
+            "items": {
+              "$ref": "#/components/schemas/ShareOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "still_looking_needed": {
+            "description": "14 days with no share and no check-in: answer before sharing again",
+            "title": "Still Looking Needed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "still_looking_needed"
+        ],
+        "title": "ShareListOut",
+        "type": "object"
+      },
+      "ShareOut": {
+        "properties": {
+          "fields": {
+            "items": {
+              "enum": [
+                "name",
+                "title",
+                "location",
+                "rate",
+                "work_status",
+                "available",
+                "notice",
+                "skills",
+                "highlights",
+                "links"
+              ],
+              "type": "string"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "grantee": {
+            "title": "Grantee",
+            "type": "string"
+          },
+          "how": {
+            "enum": [
+              "copy",
+              "print",
+              "download"
+            ],
+            "title": "How",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "shared_at": {
+            "format": "date-time",
+            "title": "Shared At",
+            "type": "string"
+          },
+          "withdrawn_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Withdrawn At"
+          }
+        },
+        "required": [
+          "id",
+          "grantee",
+          "how",
+          "fields",
+          "shared_at",
+          "withdrawn_at"
+        ],
+        "title": "ShareOut",
         "type": "object"
       },
       "SignalGroup": {
@@ -21407,6 +21953,85 @@
             }
           },
           {
+            "description": "The job says it sponsors visas",
+            "in": "query",
+            "name": "sponsors_visa",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "The job says it sponsors visas",
+              "title": "Sponsors Visa",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Leave out jobs that say US citizens only (citizen-or-green-card and US-person jobs stay)",
+            "in": "query",
+            "name": "no_citizenship_required",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Leave out jobs that say US citizens only (citizen-or-green-card and US-person jobs stay)",
+              "title": "No Citizenship Required",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Hide jobs posted by staffing agencies and vendors",
+            "in": "query",
+            "name": "hide_staffing",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Hide jobs posted by staffing agencies and vendors",
+              "title": "Hide Staffing",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Hide likely ghost jobs (talent pools, general applications)",
+            "in": "query",
+            "name": "hide_ghost",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Hide likely ghost jobs (talent pools, general applications)",
+              "title": "Hide Ghost",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Hide jobs you already applied to",
+            "in": "query",
+            "name": "hide_applied",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Hide jobs you already applied to",
+              "title": "Hide Applied",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "last_visit: only jobs first seen after you last looked at the jobs list before this visit (the `since` of visitJobs); none on a first visit.",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "last_visit",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "last_visit: only jobs first seen after you last looked at the jobs list before this visit (the `since` of visitJobs); none on a first visit.",
+              "title": "Since"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,
@@ -21497,6 +22122,76 @@
           }
         },
         "summary": "Search Jobs",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/v1/jobs/visit": {
+      "post": {
+        "description": "Call when the person opens the jobs list. Opening it again within 30 minutes is the same\nvisit, so `since` stays the same and the \"New\" marks stay. A job is new when its\nfirst_seen_at is later than `since`; searchJobs with since=last_visit lists only those.",
+        "operationId": "visitJobs",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobsVisitOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Visit Jobs",
         "tags": [
           "jobs"
         ]
@@ -22789,6 +23484,98 @@
         "tags": [
           "mail"
         ]
+      },
+      "patch": {
+        "description": "Link the mail to one of your own applications, change the link, or remove it with null\n(cookie + CSRF). A linked interview mail's round can then be added. 404 not_found when the\nmail or the application is not yours. Returns the mail as it is now.",
+        "operationId": "updateMailMessage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mail_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mail Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailLinkIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailMessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Update Mail Message",
+        "tags": [
+          "mail"
+        ]
       }
     },
     "/api/v1/mail/messages/{mail_id}/draft": {
@@ -23420,6 +24207,36 @@
             },
             "description": "Forbidden"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
           "429": {
             "content": {
               "application/json": {
@@ -23442,6 +24259,456 @@
         "summary": "Get Bench Card",
         "tags": [
           "profile"
+        ]
+      }
+    },
+    "/api/v1/me/bench-card/shares": {
+      "get": {
+        "description": "Who you gave your card to, newest first, and whether a \"still looking?\" answer is due.",
+        "operationId": "listCardShares",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List Shares",
+        "tags": [
+          "profile"
+        ]
+      },
+      "post": {
+        "description": "Record that you are copying, printing or saving your card for this vendor (a consent row).\nNothing is sent. 409 still_looking after 14 quiet days.",
+        "operationId": "shareCard",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Share Card",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/api/v1/me/bench-card/shares/still-looking": {
+      "post": {
+        "description": "You are still looking: sharing your card is open again for 14 days.",
+        "operationId": "stillLooking",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Still Looking",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/api/v1/me/bench-card/shares/{share_id}/withdraw": {
+      "post": {
+        "description": "Withdraw your OK for this vendor to use your card. The record stays, marked withdrawn.",
+        "operationId": "withdrawCardShare",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "share_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Share Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Withdraw Share",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/api/v1/me/data-counts": {
+      "get": {
+        "description": "How many of each kind of record you have, so a delete can say what goes with it.",
+        "operationId": "getDataCounts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataCountsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Data Counts",
+        "tags": [
+          "account"
         ]
       }
     },
@@ -25751,6 +27018,131 @@
           }
         },
         "summary": "Undo Accept Offer",
+        "tags": [
+          "offers"
+        ]
+      }
+    },
+    "/api/v1/offers/{offer_id}/counter-draft": {
+      "get": {
+        "description": "A draft reply asking for a higher number, from your floors and confirmed stories. Rules\nonly; it never mentions another offer; nothing is sent.",
+        "operationId": "getCounterDraft",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "offer_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Offer Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Your own number; else the rules pick one",
+            "in": "query",
+            "name": "ask",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMinimum": 0.0,
+                  "maximum": 10000000.0,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Your own number; else the rules pick one",
+              "title": "Ask"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CounterDraftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Counter Draft",
         "tags": [
           "offers"
         ]
@@ -29826,6 +31218,258 @@
         "summary": "Update Saved Search",
         "tags": [
           "saved-searches"
+        ]
+      }
+    },
+    "/api/v1/search-excludes": {
+      "get": {
+        "description": "Companies and words you never want to see in search.",
+        "operationId": "listSearchExcludes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExcludeListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List Excludes",
+        "tags": [
+          "jobs"
+        ]
+      },
+      "post": {
+        "description": "201 new, 200 when the same company or word (any capitals) is already on your list.",
+        "operationId": "addSearchExclude",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExcludeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExcludeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Add Exclude",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/v1/search-excludes/{exclude_id}": {
+      "delete": {
+        "operationId": "deleteSearchExclude",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exclude_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Exclude Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Delete Exclude",
+        "tags": [
+          "jobs"
         ]
       }
     },

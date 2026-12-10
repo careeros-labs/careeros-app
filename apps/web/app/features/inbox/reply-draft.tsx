@@ -45,7 +45,7 @@ export function ReplyDraft({ mail }: { mail: MailMessageOut }) {
     <section aria-label="Reply draft" className="flex flex-col gap-2 rounded-card bg-soft p-3">
       <Checkbox label="I am not interested" checked={notInterested} onChange={setNotInterested} />
       <PrimaryButton
-        disabled={draft.isPending}
+        busy={draft.isPending}
         onClick={() => {
           setCopied(null);
           draft.mutate({ mailId: mail.id, data: { interested: !notInterested } });
