@@ -1,6 +1,5 @@
 """Board alert digests become one alert-only job per listed job, with clean board links."""
 
-import time
 from urllib.parse import urlsplit
 
 import pytest
@@ -8,6 +7,7 @@ import pytest
 from careeros_api.mailjobs import Message, jobs_from_mail
 from careeros_api.mailjobs.alerts import canonical
 from tests.mailjobs.mails import ALERTS, T0, linkedin, mail, rows
+from tests.support.timing import best_cpu_seconds
 
 TRACKING = ("utm_", "trk", "refId", "trackingId", "tk=", "midToken", "from=", "pos=", "ao=", "tsid")
 HOSTS = {
@@ -127,8 +127,7 @@ def test_e5_canonical_never_follows_and_strips_tracking() -> None:
     ids=["nested", "many-links", "one-mb", "angles", "big-digest", "long-query"],
 )
 def test_e5_hostile_alerts_are_fast(html: str) -> None:
-    # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
-    start = time.process_time()
-    jobs = jobs_from_mail(mail("jobalerts-noreply@linkedin.com", "Jobs", html=html))
-    assert time.process_time() - start < 0.5
+    message = mail("jobalerts-noreply@linkedin.com", "Jobs", html=html)
+    assert best_cpu_seconds(lambda: jobs_from_mail(message)) < 0.5
+    jobs = jobs_from_mail(message)
     assert len(jobs) <= 200

@@ -1,4 +1,10 @@
-import type { JobCard, JobDetail, JobRubricOut, JobSearchOut } from "@careeros/api-client";
+import type {
+  JobCard,
+  JobDetail,
+  JobRubricOut,
+  JobSearchOut,
+  OpeningOriginOut,
+} from "@careeros/api-client";
 
 // Fictional jobs for the mock API and the tests. Never real companies or people.
 const unknownFact = { value: null, quote: null, source: null, confidence: null };
@@ -201,6 +207,26 @@ export function toCard({
 export function searchPage(items: JobDetail[], nextCursor: string | null = null): JobSearchOut {
   return { items: items.map(toCard), next_cursor: nextCursor, approx_total: items.length };
 }
+
+// Three fictional vendors sent one opening; Arjun's mail came first, with the most text and rate.
+export const LIKELY_FIRST_COPY: OpeningOriginOut = {
+  copies: 3,
+  likely_first: {
+    job_id: "0193b0a0-0000-7000-8000-00000000b002",
+    vendor: "Arjun Rao",
+    arrived_at: "2026-12-10T08:00:00Z",
+  },
+  reasons: [
+    "arrived first",
+    "most complete text: 7 lines other copies repeat",
+    "highest rate seen: $65/hr C2C",
+  ],
+  highest_rates: [
+    { tax_term: "c2c", amount: "65", currency: "USD", vendor: "Arjun Rao" },
+    { tax_term: "w2", amount: "50", currency: "USD", vendor: "Sam Lee" },
+  ],
+  note: "A guess, never a fact.",
+};
 
 // A fictional rubric for a data job: Ravi has two stories about Kafka and lists Airflow.
 export const JOB_RUBRIC: JobRubricOut = {

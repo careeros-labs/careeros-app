@@ -39,6 +39,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
                 "boards",
                 "requisitions",
                 "award_signals",
+                "employer_lca_years",
+                "lca_loads",
             )
         },
         # Private jobs only: row-level security limits inserts to the request's own workspace,
@@ -108,6 +110,9 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "contract_extensions": frozenset({"SELECT", "INSERT"}),
         "invoices": frozenset({"SELECT", "INSERT", "DELETE"}),
         "timesheets": frozenset({"SELECT", "INSERT", "DELETE"}),
+        # A tick is added or removed, never changed; a row in start_check_off means "off".
+        "contract_start_steps": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "start_check_off": frozenset({"SELECT", "INSERT", "DELETE"}),
         "status_dates": frozenset({"SELECT", "INSERT", "DELETE"}),
         "status_unemployment": frozenset({"SELECT", "INSERT", "DELETE"}),
         "application_receipts": frozenset({"SELECT", "INSERT", "DELETE"}),
@@ -145,6 +150,9 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         },
         # Read and moved on only; its one row comes with the migration.
         "signal_sources": frozenset({"SELECT", "UPDATE"}),
+        # Loading a fiscal year again deletes it and inserts it whole, so no UPDATE.
+        "employer_lca_years": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "lca_loads": frozenset({"SELECT", "INSERT", "DELETE"}),
     },
     # Only through the admin_* functions it owns; no one logs in as it.
     "careeros_admin": {

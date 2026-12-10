@@ -306,4 +306,27 @@ describe("Timeline of an application", () => {
     fireEvent.click(within(form).getByRole("button", { name: "Add" }));
     expect(await within(form).findByText("Could not add it. Try again.")).toBeTruthy();
   });
+
+  it("shows the posting changes card only once the person has applied", async () => {
+    api();
+    const saved = await openTimeline();
+    expect(
+      within(saved).queryByRole("region", { name: "The posting since you applied" }),
+    ).toBeNull();
+  });
+
+  it("loads the posting changes card with the timeline of an applied application", async () => {
+    const applied = { ...application, applied_at: "2026-12-03T15:00:00Z" };
+    server.use(
+      http.get("/api/v1/applications", () => HttpResponse.json(applicationPage([applied]))),
+    );
+    server.use(...timelineApi().handlers);
+    const panel = await openTimeline();
+    const card = await within(panel).findByRole("region", {
+      name: "The posting since you applied",
+    });
+    expect(
+      await within(card).findByText("No copy from when you applied, so nothing to compare."),
+    ).toBeTruthy();
+  });
 });

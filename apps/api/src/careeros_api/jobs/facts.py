@@ -13,11 +13,11 @@ from careeros_api.jobs.pay_text import pay_in_text
 from careeros_api.jobs.poster import poster_kind
 from careeros_api.jobs.quality import quality_flags
 from careeros_api.jobs.schemas import Pay, RawJob
-from careeros_api.jobs.text import SENTENCES, clip
+from careeros_api.jobs.text import SENTENCES, clip, sentence_with
 from careeros_api.jobs.work_authorization import work_authorization
 
 SCHEMA_VERSION = 1
-RULES_VERSION = "friction-1"  # a new value re-reads stored jobs with the new rules
+RULES_VERSION = "traps-4"  # a new value re-reads stored jobs with the new rules
 UNKNOWN: dict[str, Any] = {"value": "unknown"}
 
 _WORKPLACE = {"remote": "remote", "hybrid": "hybrid", "onsite": "onsite", "on-site": "onsite"}
@@ -68,12 +68,32 @@ _TERM_ONLY_WORDS = {"c2c", "corp", "to", "w", "2", "w2", "1099", "only", "or", "
 _REMOTE = re.compile(r"\bremote\b", re.IGNORECASE)
 # "No remote", "Remote not available", "Non-remote": any of these words anywhere means no proof.
 _NEGATED = re.compile(r"\b(no|not|non)\b", re.IGNORECASE)
+# W2 refused in so many words ("No W2", "no W2 available"), not "not considered for this W2 role".
+_NO_W2 = re.compile(r"\b(?:no|not|without)\s+w-?2\b", re.IGNORECASE)
+# Said only in the text, when the board gives no field: a clear phrase about where you work ("hybrid
+# role", "3 days a week in the office"), one kind only, in a sentence with no "not", and no word of
+# remote anywhere. "Our hybrid team" or "hybrid thinking" says nothing about it.
+_HYBRID = re.compile(
+    r"\bhybrid\s+(?:role|position|job|schedule|arrangement|work\s+(?:schedule|arrangement))\b"
+    r"|\b(?:two|three|four|2|3|4)\s+days\s+(?:a|per|each)\s+week\s+(?:in|at)\s+(?:the|our)\b"
+    r"|\b(?:in|at)\s+(?:the|our)\s+(?:\w+\s+)?office\s+(?:two|three|four|2|3|4)\s+days\s+"
+    r"(?:a|per|each)\s+week\b"
+    r"|\bhybrid\s*[-\u2013\u2014:]\s*(?:two|three|four|[2-4])(?:\s*[-\u2013]\s*[2-5])?\s+days\b"
+    r"|\b(?:two|three|four|2|3|4)\s+days\s+(?:a|per|each)\s+week\s+in\s+(?:the\s+)?office\b",
+    re.IGNORECASE,
+)
+_IN_OFFICE = re.compile(
+    r"\b(?:in[- ]office|on[- ]?site)\s+(?:role|position|job)\b"
+    r"|\b(?:on[- ]?site|in[- ]office|in\s+the\s+office)\s+(?:five|5)\s+days"
+    r"(?:\s+(?:a|per|each)\s+|\s*/\s*)week\b",
+    re.IGNORECASE,
+)
 
 
 def to_facts(job: RawJob, company: str | None = None) -> dict[str, Any]:
     """company: the employer's name: the job's own (a feed of many companies) or else the company
     whose own job board listed it."""
-    tax_terms = _tax_terms("\n".join([*_title_terms(job.title), job.text]))
+    tax_terms = tax_terms_in(job.title, job.text)
     given = _employment(job.employment)
     return {
         "location": _given(list(job.locations)) if job.locations else UNKNOWN,
@@ -159,7 +179,18 @@ def _workplace(job: RawJob) -> dict[str, Any]:
     )
     if remote_place:
         return {"value": "remote", "quote": remote_place, "source": "rules", "confidence": 0.9}
-    return UNKNOWN
+    if _REMOTE.search(job.text):
+        return UNKNOWN
+    hybrid, onsite = sentence_with(_HYBRID, job.text), sentence_with(_IN_OFFICE, job.text)
+    if bool(hybrid) == bool(onsite) or _NEGATED.search(hybrid or onsite or ""):
+        return UNKNOWN
+    said = hybrid or onsite
+    return {
+        "value": "hybrid" if hybrid else "onsite",
+        "quote": said,
+        "source": "rules",
+        "confidence": 0.8,
+    }
 
 
 def _employment(text: str | None) -> dict[str, Any]:
@@ -167,6 +198,11 @@ def _employment(text: str | None) -> dict[str, Any]:
         if text and pattern.search(text):
             return _given(value, text)
     return UNKNOWN
+
+
+def tax_terms_in(title: str, text: str) -> dict[str, Any]:
+    """The tax-terms fact of a posting: its text and the title parts that only name terms."""
+    return _tax_terms("\n".join([*_title_terms(title), text]))
 
 
 def _tax_terms(text: str) -> dict[str, Any]:
@@ -194,11 +230,20 @@ def _tax_terms(text: str) -> dict[str, Any]:
     terms = {t for t in allowed if t.removesuffix("_only") not in refused}
     if "w2_only" in terms:
         terms.discard("w2")
-    if "c2c" in refused and "c2c" not in allowed:
-        terms.add("no_c2c")
+    terms |= _refusals(allowed, refused, text)
     if not terms:
         return UNKNOWN
     return {"value": sorted(terms), "quote": quote, "source": "rules", "confidence": 0.9}
+
+
+def _refusals(allowed: set[str], refused: set[str], text: str) -> set[str]:
+    """no_c2c and no_w2, each only when that term is refused and never allowed."""
+    found = set()
+    if "c2c" in refused and "c2c" not in allowed:
+        found.add("no_c2c")
+    if "w2" in refused and not {"w2", "w2_only"} & allowed and _NO_W2.search(text):
+        found.add("no_w2")
+    return found
 
 
 def _title_terms(title: str) -> list[str]:
@@ -258,6 +303,10 @@ def _read_term(
     near += [w for w in after[:1] if w[0].lower() in ("no", "none") and _ends_phrase(clause, w)]
     if any(_points_at(clause, w, m) for w in near):
         return ("refused", term)
+    # "1099 only, no W2": a term with "only" right after it is plainly allowed, whatever else the
+    # clause refuses.
+    if after[:1] and after[0][0].lower() == "only":
+        return ("allowed", "w2_only" if term == "w2" and alone else term)
     if words.any_refusing:
         return None
     # "C2C or W2 only" lists two terms; only a lone W2 with "only" next to it is W2 only.

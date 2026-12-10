@@ -1,7 +1,6 @@
 """Job level from the title only; no level word means unknown, never a guess."""
 
 import json
-import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -13,6 +12,7 @@ from careeros_api.jobs.facts import to_facts
 from careeros_api.jobs.levels import level
 from careeros_api.jobs.schemas import RawJob
 from careeros_api.jobs.service import job_card
+from tests.support.timing import best_cpu_seconds
 
 TITLES = [
     ("Software Engineering Intern", "internship"),
@@ -182,7 +182,4 @@ HOSTILE = [
 
 @pytest.mark.parametrize("title", HOSTILE, ids=lambda t: repr(t[:16]))
 def test_co_ing_11_hostile_title_is_read_quickly(title: str) -> None:
-    # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
-    started = time.process_time()
-    level(title)
-    assert time.process_time() - started < 0.5
+    assert best_cpu_seconds(lambda: level(title)) < 0.5

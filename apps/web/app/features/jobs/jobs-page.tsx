@@ -69,6 +69,11 @@ export function JobsPage() {
   return (
     <>
       <PageHeader title={jobs.label} purpose={jobs.purpose} />
+      <p className="-mt-3 mb-4">
+        <Link to="/saved-searches" className="font-medium text-primary underline">
+          Saved searches
+        </Link>
+      </p>
       <div className="flex flex-col gap-3">
         <SearchBar
           label="Search jobs"
@@ -112,10 +117,18 @@ export function JobsPage() {
           </Link>
           <fieldset className="ml-auto flex gap-1.5">
             <legend className="sr-only">View</legend>
-            <Chip selected={view === "list"} onClick={() => setUrl(withParam("view", null))}>
+            <Chip
+              kind="choice"
+              selected={view === "list"}
+              onClick={() => setUrl(withParam("view", null))}
+            >
               List
             </Chip>
-            <Chip selected={view === "cards"} onClick={() => setUrl(withParam("view", "cards"))}>
+            <Chip
+              kind="choice"
+              selected={view === "cards"}
+              onClick={() => setUrl(withParam("view", "cards"))}
+            >
               Cards
             </Chip>
           </fieldset>

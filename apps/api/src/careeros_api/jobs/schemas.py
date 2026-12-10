@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from enum import IntEnum
 from typing import Any, Literal
@@ -217,6 +217,16 @@ class FitOut(BaseModel):
     reasons: list[FitReason]
 
 
+class OpenToYouOut(BaseModel):
+    """Can YOU take this job, from your saved work status and the posting's own words (the same
+    rules as the fit's eligibility part; general information, never legal advice). Absent when you
+    have not saved a work status."""
+
+    state: Literal["open", "check", "not_open"]
+    reason: str  # plain words
+    quote: str | None  # the posting's sentence behind the reason, when it has one
+
+
 class RequisitionOut(BaseModel):
     """The real opening this posting is a copy of. Copies join only on proof: the same
     requisition id for the same employer, the same link, or the same ATS posting."""
@@ -299,7 +309,8 @@ class JobCard(BaseModel):
     end_client: TextFact
     posted_at: datetime | None
     first_seen_at: datetime
-    fit: FitOut | None
+    fit: FitOut | None  # null when open_to_you is not_open: no score for a job you cannot take
+    open_to_you: OpenToYouOut | None = None  # null when you have not saved a work status
     closed: bool
     my_application: MyApplication | None
     apply_url: str | None
@@ -323,6 +334,28 @@ class ActivityOut(BaseModel):
     days_open: int
 
 
+class SponsorYearOut(BaseModel):
+    fiscal_year: int
+    filings: int = Field(description="H-1B LCAs decided that fiscal year")
+    certified: int
+    new_positions: int = Field(
+        description="Positions requested for workers new to this employer, on certified filings"
+        " (requested, not people hired)"
+    )
+
+
+class SponsorHistoryOut(BaseModel):
+    """The employer's H-1B wage filings, newest fiscal year first. Information with its source
+    and date; never a grade and never a promise."""
+
+    legal_name: str = Field(description="The employer's name as filed, matched to the job by name")
+    years: list[SponsorYearOut]
+    source: str
+    files: str = Field(description="The newest year's quarter files")
+    as_of: date = Field(description="The newest decision in those files")
+    note: str
+
+
 class SkillAsked(BaseModel):
     name: str
     quote: str  # the posting's sentence that asks for it (at most 120 characters)
@@ -343,6 +376,12 @@ class JobDetail(JobCard):
     source: SourceOut
     activity: ActivityOut
     work_authorization: WorkAuthorizationOut
+    sponsor_history: SponsorHistoryOut | None = Field(
+        default=None,
+        description="The employer's H-1B filings (DOL LCA data) in the 3 newest loaded fiscal"
+        " years, 0 for a loaded year without filings; null when none were found. Sent to everyone;"
+        " the web shows it only to people whose work status needs sponsorship.",
+    )
     apply_at_source: ApplyAtSourceOut | None = Field(
         default=None,
         description="For a job from an agency or a captured page: the same opening on the"
@@ -382,6 +421,11 @@ class JobSearchOut(BaseModel):
     approx_total: int = Field(
         description=f"Jobs that match, counted up to {COUNT_CAP:,}: {COUNT_CAP:,} means that many"
         " or more."
+    )
+    hidden_not_open: int = Field(
+        default=0,
+        description="With hide_not_open: jobs left out because they are not open to your work"
+        f" status, found among the newest {COUNT_CAP:,} matches only (a lower bound). 0 otherwise.",
     )
     hidden_below_floor: int = Field(
         default=0,

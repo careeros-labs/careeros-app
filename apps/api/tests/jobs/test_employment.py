@@ -2,7 +2,6 @@
 statements, several types when the posting offers several, unknown when unclear."""
 
 import json
-import time
 from pathlib import Path
 from typing import Any
 
@@ -11,12 +10,16 @@ import pytest
 from careeros_api.jobs.employment import employment_type
 from careeros_api.jobs.facts import to_facts
 from careeros_api.jobs.schemas import RawJob
+from tests.support.timing import best_cpu_seconds
 
 
 def job(title: str, text: str, employment: str | None = None) -> RawJob:
     return RawJob(
         source_job_id="1", title=title, url="https://e.x", text=text, employment=employment
     )
+
+
+STAFF_BENEFITS = "Benefits for full-time employee, including 401k, are not offered."
 
 
 def read(title: str, text: str) -> list[str] | None:
@@ -71,6 +74,40 @@ def read(title: str, text: str) -> list[str] | None:
         ("Python Developer", "US citizens and Permanent Residents only.", None),
         ("Python Developer", "Duration: 12 months", None),
         ("Python Developer", "No full-time roles at this time.", None),
+        # About the team's benefits or a "no" answer, not this job (trap pass 3, 10 Dec 2026).
+        ("Python Developer", STAFF_BENEFITS, None),
+        ("Python Developer", "Full-time employee: no.", None),
+        # A full-time employee job said mid-sentence (trap pass 4, 10 Dec 2026).
+        (
+            "Python Developer",
+            "We are hiring a full-time employee for our Dallas office.",
+            ["full_time"],
+        ),
+        ("Python Developer", "Position: Full-time employee.", ["full_time"]),
+        (
+            "Python Developer",
+            "This role is a full-time employee position with benefits.",
+            ["full_time"],
+        ),
+        ("Python Developer", "Join as a full-time employee.", ["full_time"]),
+        # In a W2 contract job these are about the staff, a question or a "no" (review of pass 4).
+        *(
+            ("Python Developer", f"Contract, W2 $60/hr. {line}", ["contract"])
+            for line in (
+                "Full-time employee referral bonus available.",
+                "Full-time employee? No, this is a contract.",
+                "As a full-time employee benefit, you get free lunch.",
+                "Is a full-time employee required? No.",
+                "Type: Full-time employee referral program",
+                "You will not be hired as a full-time employee.",
+            )
+        ),
+        (
+            "Python Developer",
+            f"Contract, C2C $85/hr. {STAFF_BENEFITS}",
+            ["contract"],
+        ),
+        ("Python Developer", "Contract, C2C $85/hr. Full-time employee: no.", ["contract"]),
         # A full-time job paid only as C2C or 1099 is a contradiction: unknown, never a guess.
         ("Python Developer", "Full-time, C2C only.", None),
         ("Python Developer", "Permanent role; only corp-to-corp.", None),
@@ -149,7 +186,4 @@ HOSTILE = [
 
 @pytest.mark.parametrize("text", HOSTILE, ids=lambda t: repr(t[:16]))
 def test_co_ing_11_hostile_text_is_read_quickly(text: str) -> None:
-    # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
-    started = time.process_time()
-    employment_type(text[:300], text, None)
-    assert time.process_time() - started < 0.5
+    assert best_cpu_seconds(lambda: employment_type(text[:300], text, None)) < 0.5
