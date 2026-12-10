@@ -177,6 +177,40 @@ NEAR_MISSES = [
         "interview",
     ),
     (
+        "vendor ad says they're offering",
+        "Java Developer - Dallas, TX",
+        "Hi, my client is hiring a Java developer in Dallas. They're offering $70/hr C2C for"
+        " 12 months. Interested? Send your resume.",
+        "vendor_requirement",
+    ),
+    (
+        "vendor ad asks if interested",
+        "Re: Data Engineer",
+        "Good news, they're offering $72/hr on W2 for 6 months for this Data Engineer role."
+        " Interested?",
+        "recruiter_outreach",
+    ),
+    (
+        "client selected you for a test",
+        "Next step",
+        "Hi Ravi, the client selected you for the next step: a 60-minute coding test on"
+        " HackerRank.",
+        "assessment",
+    ),
+    (
+        "reply I accept to a time",
+        "Technical interview",
+        "We have a slot on Tuesday at 2 pm for your technical interview. Reply 'I accept' to"
+        " confirm the time.",
+        "interview",
+    ),
+    (
+        "we want you to know",
+        "Thanks for applying",
+        "We want you to know we received your application for the Data Engineer role.",
+        "confirmation",
+    ),
+    (
         "requirement with a rate",
         "Java Developer - Austin, TX",
         "We have a contract role. Rate: $65/hr C2C, 12 months. Are you open to it?",
