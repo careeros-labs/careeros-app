@@ -133,6 +133,10 @@ once with the check before the fix and once after:
 
 ## What is next
 
+- **Next rule slice: regulated facts.** Some set-2 holes are the most harmful false claims for a
+  nurse, a pharmacist or an accountant: an added drug or vaccine, a licence or certificate moved
+  from another job, an award (1 to 2 of each per check). Rule: a licence, certificate, drug,
+  vaccine or award must be stated in the cited line. Judge it on a fresh, sealed blind set 3.
 - **The AI check is the main remaining layer.** With a key, measure it on a new sealed blind set 3
   (never read by code until it judges). The code checks alone stop about 7 in 8 invented facts.
 - **Cheap code wins found by set 2** (each needs a new blind set to judge it): a larger tool list
