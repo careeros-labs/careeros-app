@@ -206,6 +206,7 @@ APP_FUNCTIONS: dict[str, str] = {
     "mcp_token_create": AUTH_ROLE,
     "mcp_tokens_list": AUTH_ROLE,
     "mcp_token_revoke": AUTH_ROLE,
+    "oauth_token_resolve_client": AUTH_ROLE,
     # Account deletion: ends the extension sign-ins on request, then the erase itself.
     "account_revoke_grants": AUTH_ROLE,
     "account_erase": AUTH_ROLE,

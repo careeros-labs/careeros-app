@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Any, cast
 from uuid import UUID
 
+import anyio
 import psycopg
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
@@ -171,7 +172,8 @@ def listed() -> list[dict[str, Any]]:
 
 
 def _refused(text: str) -> dict[str, Any]:
-    return {"content": [{"type": "text", "text": text[:500]}], "isError": True}
+    error = {"note": UNTRUSTED_NOTE, "error": text[:500]}
+    return {"content": [{"type": "text", "text": json.dumps(error)}], "isError": True}
 
 
 async def call(
@@ -186,9 +188,12 @@ async def call(
     try:
         args = tool.args.model_validate(arguments)
     except ValidationError as exc:
-        # Never echo the input back: it may be huge or hostile.
+        # Never echo the input back, not even an unknown argument's name: it may be hostile.
+        # Our own argument names and pydantic's messages are fixed text, so they may be shown.
         wrong = exc.errors(include_input=False, include_url=False)
-        return _refused("Bad arguments: " + "; ".join(f"{e['loc']}: {e['msg']}" for e in wrong))
+        known = [e for e in wrong if e["loc"] and e["loc"][0] in tool.args.model_fields]
+        hints = "; ".join(f"{e['loc'][0]}: {e['msg']}" for e in known)
+        return _refused("Unknown or invalid arguments." + (f" {hints}" if hints else ""))
     try:
         found = await tool.answer(caller, args)
     except AppError as exc:
@@ -211,15 +216,17 @@ class _ReadOnlyPool:
     @asynccontextmanager
     async def connection(self) -> AsyncIterator[AsyncConnection]:
         async with self._pool.connection() as conn:
-            await conn.set_read_only(True)
             try:
+                await conn.set_read_only(True)
                 yield conn
             finally:
-                try:
-                    await conn.set_read_only(False)
-                except psycopg.Error:
-                    # Could not undo it (a broken connection): the pool must not reuse it.
-                    await conn.close()
+                # Shielded: a cancelled request must still give the connection back writable.
+                with anyio.CancelScope(shield=True):
+                    try:
+                        await conn.set_read_only(False)
+                    except psycopg.Error:
+                        # Could not undo it (a broken connection): the pool must not reuse it.
+                        await conn.close()
 
 
 def read_only(pool: AsyncConnectionPool) -> AsyncConnectionPool:

@@ -32,6 +32,7 @@ SCOPES = {
     "runs:needs_you": "See applications that need you, so you can finish them in this browser.",
 }
 # Read scopes a person can give an AI assistant's MCP token in Settings.
+MCP_CLIENT_ID = "careeros-mcp"
 McpScope = Literal["jobs:read", "applications:read", "interviews:read", "today:read"]
 MCP_SCOPES = frozenset(get_args(McpScope))
 CODE_TTL = timedelta(seconds=60)
@@ -223,7 +224,7 @@ async def revoke(pool: AsyncConnectionPool, token: str) -> None:
 
 async def principal_from_token(
     pool: AsyncConnectionPool, token: str, proof: dpop.Proof | None
-) -> tuple[Principal, tuple[str, ...]] | None:
+) -> tuple[Principal, tuple[str, ...], str] | None:
     """None = no live token of this kind: a bound token needs a proof (the DPoP scheme), a Bearer
     token must come without one. Raises dpop.ProofError when the proof's key is not the token's,
     or the proof was used before."""
@@ -240,5 +241,5 @@ async def principal_from_token(
             # Recorded only for a real token and the right key, so strangers cannot fill the store.
             if not await repo.use_dpop_jti(conn, proof.jti_hash, dpop.REPLAY_TTL):
                 raise dpop.ProofError("This DPoP proof was used before.")
-    user_id, workspace_id, scopes, _ = found
-    return Principal(user_id, workspace_id, token_hash), tuple(scopes)
+    user_id, workspace_id, scopes, _, client = found
+    return Principal(user_id, workspace_id, token_hash), tuple(scopes), client

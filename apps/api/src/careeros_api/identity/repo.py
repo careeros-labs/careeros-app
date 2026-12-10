@@ -170,14 +170,14 @@ async def refresh_oauth(
 
 async def resolve_oauth_token(
     conn: AsyncConnection, token_hash: bytes
-) -> tuple[UUID, UUID, list[str], str | None] | None:
-    """(user, workspace, scopes, jkt); jkt None = a Bearer token."""
+) -> tuple[UUID, UUID, list[str], str | None, str] | None:
+    """(user, workspace, scopes, jkt, client); jkt None = a Bearer token."""
     cur = await conn.execute(
-        "SELECT user_id, workspace_id, scopes, jkt FROM oauth_token_resolve_jkt(%s)",
+        "SELECT user_id, workspace_id, scopes, jkt, client_id FROM oauth_token_resolve_client(%s)",
         (token_hash,),
     )
     row = await cur.fetchone()
-    return (row[0], row[1], list(row[2]), row[3]) if row else None
+    return (row[0], row[1], list(row[2]), row[3], row[4]) if row else None
 
 
 async def use_dpop_jti(conn: AsyncConnection, jti_hash: bytes, ttl: timedelta) -> bool:

@@ -70,6 +70,11 @@ def _rpc_error(message_id: Any, code: int, text: str, status: int = 200) -> JSON
     return JSONResponse(body, status_code=status)
 
 
+def _no_constant(name: str) -> Any:
+    """NaN and Infinity are not JSON (RFC 8259); they could not be sent back either."""
+    raise ValueError(name)
+
+
 async def _message(request: Request) -> dict[str, Any] | JSONResponse:
     """The one JSON-RPC message in the body, or the answer that refuses it."""
     origin = request.headers.get("origin")
@@ -85,7 +90,7 @@ async def _message(request: Request) -> dict[str, Any] | JSONResponse:
         if len(raw) > MAX_BODY:
             return _rpc_error(None, -32600, "The request is too large.", 413)
     try:
-        message = json.loads(raw)
+        message = json.loads(raw, parse_constant=_no_constant)
     except ValueError:
         return _rpc_error(None, -32700, "Parse error")
     if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":

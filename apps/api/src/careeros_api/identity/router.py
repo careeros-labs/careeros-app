@@ -123,8 +123,9 @@ async def signed_in_write(request: Request) -> Principal:
     return await _accepted(request, await _session_write(request, await _session(request)))
 
 
-async def _token(request: Request) -> tuple[Principal, tuple[str, ...], str]:
-    """The live token on the request: who it acts for, its scopes and its scheme name.
+async def _token(request: Request) -> tuple[Principal, tuple[str, ...], str, str]:
+    """The live token on the request: who it acts for, its scopes, its scheme name and the client
+    it was given to.
 
     A key-bound token comes as `Authorization: DPoP <token>` with a `DPoP` proof by its key for
     this method and address (RFC 9449); a plain one as `Authorization: Bearer <token>`, unless the
@@ -137,6 +138,8 @@ async def _token(request: Request) -> tuple[Principal, tuple[str, ...], str]:
         raise UnauthenticatedError(headers={"WWW-Authenticate": "Bearer"})
     name = "DPoP" if scheme == "dpop" else "Bearer"
     algs = f'algs="{" ".join(dpop.ALGS)}"'
+    # Known limit: MCP tokens are plain Bearer tokens, so CAREEROS_OAUTH_REQUIRE_DPOP=true also
+    # refuses every MCP token (401) until MCP is exempted from it.
     if scheme == "bearer" and request.app.state.settings.oauth_require_dpop:
         raise UnauthenticatedError(headers={"WWW-Authenticate": f"DPoP {algs}"})
     bad_proof = {"WWW-Authenticate": f'DPoP error="invalid_dpop_proof", {algs}'}
@@ -148,14 +151,14 @@ async def _token(request: Request) -> tuple[Principal, tuple[str, ...], str]:
     if found is None:
         challenge = f'{name} error="invalid_token"' + (f", {algs}" if name == "DPoP" else "")
         raise UnauthenticatedError(headers={"WWW-Authenticate": challenge})
-    return found[0], found[1], name
+    return found[0], found[1], name, found[2]
 
 
 def with_token(scope: str) -> Callable[[Request], Awaitable[Principal]]:
     """Token sign-in (the browser extension): a live access token that carries `scope`."""
 
     async def token_principal(request: Request) -> Principal:
-        principal, scopes, name = await _token(request)
+        principal, scopes, name, _ = await _token(request)
         if scope not in scopes:
             challenge = f'{name} error="insufficient_scope", scope="{scope}"'
             raise InsufficientScopeError(headers={"WWW-Authenticate": challenge})
@@ -165,10 +168,11 @@ def with_token(scope: str) -> Callable[[Request], Awaitable[Principal]]:
 
 
 async def mcp_token(request: Request) -> tuple[Principal, tuple[str, ...]]:
-    """A token made for MCP (it carries MCP read scopes only; an extension token is refused).
-    Each tool checks its own scope. MCP calls are POSTs that only read, so they count as reads."""
-    principal, scopes, name = await _token(request)
-    if not set(scopes) <= oauth.MCP_SCOPES:
+    """A token made in Settings for MCP (client careeros-mcp, MCP read scopes only); any other
+    client's token is refused. Each tool checks its own scope. MCP calls are POSTs that only read,
+    so they count as reads."""
+    principal, scopes, name, client = await _token(request)
+    if client != oauth.MCP_CLIENT_ID or not set(scopes) <= oauth.MCP_SCOPES:
         raise UnauthenticatedError(headers={"WWW-Authenticate": f'{name} error="invalid_token"'})
     settings = request.app.state.settings
     principal = await service.require_acceptance(_pool(request), settings, principal)
