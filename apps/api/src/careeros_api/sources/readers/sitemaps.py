@@ -64,13 +64,14 @@ def parse_robots(body: bytes, site: str) -> Robots:
 
 def unpack(body: bytes) -> tuple[bytes, bool]:
     """A sitemap as XML, and whether all of it is there. A gzipped one (sitemap.xml.gz) is unpacked
-    up to MAX_UNPACKED and no further; a broken one is junk. Anything else is returned as it is."""
+    up to MAX_UNPACKED and no further; a broken one is junk and not whole, so a read that met it
+    never expires jobs. Anything else is returned as it is."""
     if not body.startswith(_GZIP):
         return body, True
     try:
         xml = zlib.decompressobj(16 + zlib.MAX_WBITS).decompress(body, MAX_UNPACKED + 1)
     except zlib.error:
-        return b"", True
+        return b"", False
     return xml[:MAX_UNPACKED], len(xml) <= MAX_UNPACKED
 
 
