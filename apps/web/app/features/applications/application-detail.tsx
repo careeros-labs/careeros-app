@@ -15,7 +15,7 @@ import { letterKeysOn } from "../../lib/letter-keys";
 import { SafeLink, safeHref } from "../../lib/safe-link";
 import { STAGE_LABELS } from "../../lib/stages";
 import { isTyping } from "../../shell/shortcuts";
-import { kindLabel, payLine, shownFit } from "../jobs/format";
+import { isProfileGap, kindLabel, payLine, shownFit } from "../jobs/format";
 import { placeLine } from "../jobs/job-facts";
 import { AddEventForm } from "./add-event-form";
 import { nextStep } from "./application-list";
@@ -221,12 +221,15 @@ function Verdict({
   const job = useGetJob(application.job.id);
   const followUp = followUps.data?.items.find((f) => f.application_id === application.id);
   const next = nextStep(application, followUp, now);
-  const fit = job.data ? shownFit(job.data) : null;
-  const strength = fit?.reasons.find((r) => r.status === "match")?.text;
-  const doubt =
-    fit?.reasons.find((r) => r.status === "miss")?.text ??
-    fit?.reasons.find((r) => r.status === "check")?.text;
-  const risk = followUp ? next.reason : doubt;
+  // A "fill in your profile" prompt is not a fact about this job.
+  const reasons = (job.data ? shownFit(job.data)?.reasons : undefined)?.filter(
+    (r) => !isProfileGap(r),
+  );
+  const strength = reasons?.find((r) => r.status === "match")?.text;
+  const miss = reasons?.find((r) => r.status === "miss")?.text;
+  const check = reasons?.find((r) => r.status === "check")?.text;
+  // Bad news never drops out: a due follow-up and a real miss both get a line.
+  const risks = followUp ? [next.reason, miss] : [miss ?? check];
   const apply = application.stage === "saved" && job.data && safeHref(job.data.apply_url);
   return (
     <ul aria-label="Verdict" className="flex flex-col gap-1 rounded-xl bg-soft p-3">
@@ -237,13 +240,13 @@ function Verdict({
           <span>{strength}</span>
         </li>
       )}
-      {risk && (
-        <li className="flex gap-2">
+      {risks.filter(Boolean).map((risk) => (
+        <li key={risk} className="flex gap-2">
           <span aria-hidden="true">!</span>
           <span className="sr-only">Watch: </span>
           <span>{risk}</span>
         </li>
-      )}
+      ))}
       <li className="flex flex-wrap items-center gap-2">
         <span aria-hidden="true">→</span>
         <span className="sr-only">Next: </span>

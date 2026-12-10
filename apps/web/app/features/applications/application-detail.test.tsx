@@ -111,6 +111,32 @@ describe("Application detail (one pattern: the list slides narrow, the item fill
     expect(within(verdict).getByRole("button", { name: "Draft follow-up" })).toBeTruthy();
   });
 
+  it("the verdict keeps a real miss beside a due follow-up, and never a profile prompt", async () => {
+    serve();
+    server.use(
+      http.get("/api/v1/follow-ups", () => HttpResponse.json({ items: [makeFollowUp()] })),
+      http.get("/api/v1/jobs/:id", () =>
+        HttpResponse.json(
+          makeJob({
+            fit: {
+              score: 60,
+              label: "fair",
+              reasons: [
+                { fact: "title", status: "check", text: "Add target titles to see a match." },
+                { fact: "pay", status: "miss", text: "Pay is below your floor." },
+              ],
+            },
+          }),
+        ),
+      ),
+    );
+    open(`/applications?open=${first.id}`);
+    const verdict = within(await detail()).getByRole("list", { name: "Verdict" });
+    expect(await within(verdict).findByText("Pay is below your floor.")).toBeTruthy();
+    expect(within(verdict).getByText("No reply since Dec 1")).toBeTruthy();
+    expect(within(verdict).queryByText(/Add target titles/)).toBeNull();
+  });
+
   it("Draft follow-up shows a draft to copy; nothing is sent", async () => {
     serve();
     open(`/applications?open=${first.id}`);
