@@ -5,15 +5,25 @@ import type {
   ApplicationCreateIn,
   ApplicationOut,
   ApplicationUpdateIn,
+  ApplicationViewIn,
+  ApplicationViewOut,
+  BulkResult,
+  BulkUpdateIn,
   ContactDetails,
+  DismissIn,
   DeletionOut,
   ExportOut,
   FollowUpOut,
   FollowUpWaits,
+  FindableIn,
   Health,
+  JobCaptureIn,
+  JournalEntryIn,
+  JournalEntryOut,
   FitOut,
   JobDetail,
   MeOut,
+  WeeklyPlanIn,
   PassIn,
   PassedJobsOut,
   PassedOut,
@@ -23,6 +33,11 @@ import type {
   SavedSearchIn,
   SavedSearchOut,
   SavedSearchPatch,
+  SourceHealth,
+  SourceIn,
+  SourceUpdateIn,
+  WatchIn,
+  SkillIn,
   StoryCheckOut,
   UsageOut,
 } from "@careeros/api-client";
@@ -32,22 +47,58 @@ import { setupWorker } from "msw/browser";
 import { ANSWER_KEYS } from "../features/profile/answers";
 import { applicationPage, importHandlers, makeApplication } from "./applications";
 import { autopilotApi } from "./autopilot";
+import { callsApi } from "./calls";
+import { peopleApi } from "./contacts";
+import { referralsApi } from "./referrals";
 import { INSIGHTS } from "./insights";
 import { makeContract, moneyApi } from "./money";
 import { networkApi } from "./network";
+import { planApi } from "./plan";
 import { PROFILE, makeResume } from "./profile";
 import { roundsApi } from "./rounds";
-import { SOURCES } from "./sources";
+import { SOURCES, SUGGESTIONS, SYSTEM_HEALTH } from "./sources";
 import { makeDocument, tailorApi } from "./tailor";
 import { makeSavedSearch } from "./saved-searches";
 import { makeEvent, timelineApi } from "./timeline";
 import { makeToday } from "./today";
-import { CONTRACT_JOB, JOB_RUBRIC, JOBS as TEST_JOBS, searchPage, toCard } from "./jobs";
+import { watchesApi } from "./watches";
+import { CONTRACT_JOB, JOB_RUBRIC, JOBS as TEST_JOBS, makeJob, searchPage, toCard } from "./jobs";
 
 const JOBS = [...TEST_JOBS, CONTRACT_JOB];
 
 // Saved jobs live only in this page's memory, so a reload starts empty.
 const saved = new Map<string, ApplicationOut>();
+const views = new Map<string, ApplicationViewOut>();
+
+// shortcut: the mock does not check the stage rules; the real API does.
+function bulkChange(body: BulkUpdateIn, item: BulkUpdateIn["items"][number]): BulkResult {
+  const current = [...saved.values()].find((a) => a.id === item.id);
+  if (!current) return { id: item.id, outcome: "not_found", application: null };
+  if (current.version !== item.version)
+    return { id: item.id, outcome: "conflict", application: null };
+  const tag = (body.tag ?? "").toLowerCase();
+  const next: ApplicationOut = {
+    ...current,
+    stage: body.stage ?? current.stage,
+    tags:
+      body.action === "add_tag" && !current.tags.includes(tag)
+        ? [...current.tags, tag]
+        : body.action === "remove_tag"
+          ? current.tags.filter((t) => t !== tag)
+          : current.tags,
+    archived_at:
+      body.action === "archive"
+        ? (current.archived_at ?? new Date().toISOString())
+        : body.action === "unarchive"
+          ? null
+          : current.archived_at,
+  };
+  if (JSON.stringify(next) === JSON.stringify(current))
+    return { id: item.id, outcome: "unchanged", application: current };
+  const changed = { ...next, version: current.version + 1 };
+  saved.set(current.job.id, changed);
+  return { id: item.id, outcome: "changed", application: changed };
+}
 
 // Passes too: only in this page's memory.
 const passes = new Map<string, PassedOut>();
@@ -55,6 +106,12 @@ const passes = new Map<string, PassedOut>();
 // An e2e test sets this key to start as a new person who still has to accept the terms.
 const NEW_PERSON = "careeros.mock.new-person";
 let accepted = localStorage.getItem(NEW_PERSON) !== "1";
+// An e2e test sets this key to be Lina from the team (role admin): board tools and system health.
+const ADMIN = localStorage.getItem("careeros.mock.admin") === "1";
+// Boards live only in this page's memory; a check reads the board at once.
+let boards: SourceHealth[] = [...SOURCES];
+// A suggestion leaves the list once its board is added or it is dismissed.
+let suggestions = [...SUGGESTIONS];
 // An e2e test sets this key to see the Google button; the demo has no Google, so it is off.
 const GOOGLE_ON = localStorage.getItem("careeros.mock.google") === "1";
 // Signed in until Sign out; a reload signs in again.
@@ -169,9 +226,21 @@ const usage: UsageOut = {
     { feature: "tailor", period: "month", used: 12, limit: 100, resets_at: "2027-01-01T00:00:00Z" },
   ],
 };
-const rounds = roundsApi((id) => [...saved.values()].find((a) => a.id === id)?.job);
+const jobOfApplication = (id: string) => [...saved.values()].find((a) => a.id === id)?.job;
+const rounds = roundsApi(jobOfApplication);
+const people = peopleApi(jobOfApplication);
+const referrals = referralsApi(
+  (id) => people.people.find((p) => p.id === id)?.name,
+  jobOfApplication,
+);
+const calls = callsApi(
+  (id) => [...saved.values()].find((a) => a.id === id),
+  (contactId) =>
+    people.people.find((p) => p.id === contactId)?.applications.map((a) => a.application_id) ?? [],
+);
 // Like saved jobs: only in this page's memory.
 let searches: SavedSearchOut[] = [];
+const watches = watchesApi();
 const timeline = timelineApi();
 // Each export is "preparing" the first time it is checked and ready after that.
 const exportsChecked = new Map<string, number>();
@@ -202,7 +271,12 @@ function followUps(): FollowUpOut[] {
 }
 let preferences: PreferencesOutput | null = null;
 let contact: ContactDetails = { phone_consent: false };
+// Skills added with "I have this"; only in this page's memory.
+let mySkills: string[] = [];
 const answers = new Map<string, AnswerOut>();
+const plan = planApi();
+// Journal entries, newest first; only in this page's memory.
+let journal: JournalEntryOut[] = [];
 
 // shortcut: a tiny stand-in for the backend's fit, only the C2C pay floor; enough to show the screens.
 function fitFor(job: JobDetail): FitOut | null {
@@ -237,7 +311,24 @@ function withApplication(job: JobDetail): JobDetail {
     ...job,
     fit: fitFor(job),
     my_application: application ? { id: application.id, stage: application.stage } : null,
+    watching: watches.watching(job),
+    skills: withMySkills(job.skills),
     passed: passes.get(job.id) ?? null,
+  };
+}
+
+// shortcut: the mock only marks skills added with "I have this"; the API also reads your profile.
+function withMySkills(skills: JobDetail["skills"]): JobDetail["skills"] {
+  const mine = new Set(mySkills.map((s) => s.toLowerCase()));
+  const required = skills.required.map((s) => ({
+    ...s,
+    have: s.have || mine.has(s.name.toLowerCase()),
+  }));
+  const have = required.filter((s) => s.have).length;
+  return {
+    ...skills,
+    required,
+    summary: `You match ${have} of ${required.length} required skills.`,
   };
 }
 
@@ -271,7 +362,7 @@ export const worker = setupWorker(
           id: "0193b0a0-0000-7000-8000-000000000001",
           email: "ravi@example.com",
           name: "Ravi",
-          role: "member",
+          role: ADMIN ? "admin" : "member",
           workspace_id: "0193b0a0-0000-7000-8000-000000000002",
           flags: { jobs: true, tracker: true, profile: true },
           needs_acceptance: !accepted,
@@ -286,15 +377,53 @@ export const worker = setupWorker(
     const params = new URL(request.url).searchParams;
     const q = params.get("q")?.toLowerCase() ?? "";
     const terms = params.getAll("tax_terms");
+    const onlyWatched = params.get("watched") === "true";
     const withPassed = params.get("include_passed") === "true";
-    const found = JOBS.filter(
+    const found = JOBS.map(withApplication).filter(
       (job) =>
         (withPassed || !passes.has(job.id)) &&
         job.title.toLowerCase().includes(q) &&
-        (terms.length === 0 || terms.some((t) => job.tax_terms.value?.some((v) => v === t))),
+        (terms.length === 0 || terms.some((t) => job.tax_terms.value?.some((v) => v === t))) &&
+        (!onlyWatched || (job.watching ?? []).length > 0),
     );
-    return HttpResponse.json(searchPage(found.map(withApplication)));
+    return HttpResponse.json(searchPage(found));
   }),
+  // shortcut: like the API, a link alone answers not_built; pasted text makes a private job titled by its first line.
+  http.post("/api/v1/jobs/capture", async ({ request }) => {
+    const { url, text } = (await request.json()) as JobCaptureIn;
+    const title = text
+      ?.split("\n")
+      .find((line) => line.trim())
+      ?.trim();
+    if (!title) {
+      const error = { code: "not_built", message: "Reading pages is not built yet." };
+      return HttpResponse.json({ error }, { status: 501 });
+    }
+    const unknown = { value: null, quote: null, source: null, confidence: null };
+    const job = makeJob({
+      id: crypto.randomUUID(),
+      title,
+      company: null,
+      tax_terms: unknown,
+      employment_type: unknown,
+      pay: null,
+      description: text ?? "",
+      apply_url: url,
+      source: { name: "Added by you", url },
+    });
+    JOBS.push(job);
+    return HttpResponse.json(toCard(withApplication(job)), { status: 201 });
+  }),
+  http.get("/api/v1/watches", () => HttpResponse.json(watches.list())),
+  http.post("/api/v1/watches", async ({ request }) => {
+    const [watch, created] = watches.add((await request.json()) as WatchIn);
+    return HttpResponse.json(watch, { status: created ? 201 : 200 });
+  }),
+  http.delete("/api/v1/watches/:watchId", ({ params }) =>
+    watches.remove(String(params.watchId))
+      ? new HttpResponse(null, { status: 204 })
+      : HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 }),
+  ),
   // Last looked on 8 Dec: the jobs first seen later count as new.
   http.post("/api/v1/jobs/visit", () =>
     HttpResponse.json({ since: "2026-12-08T09:05:00Z", count: 1 }),
@@ -342,12 +471,43 @@ export const worker = setupWorker(
     return HttpResponse.json(saved.get(job.id), { status: 201 });
   }),
   http.get("/api/v1/applications", ({ request }) => {
-    const stages = new URL(request.url).searchParams.getAll("stage");
+    const params = new URL(request.url).searchParams;
+    const stages = params.getAll("stage");
+    const tag = params.get("tag");
+    const archived = params.get("archived") === "true";
     const items = [...saved.values()].filter(
-      (a) => stages.length === 0 || stages.includes(a.stage),
+      (a) =>
+        (stages.length === 0 || stages.includes(a.stage)) &&
+        (!tag || a.tags.includes(tag)) &&
+        (a.archived_at !== null) === archived,
     );
+    if (params.get("sort") === "changed_asc") items.reverse();
     return HttpResponse.json(applicationPage(items));
   }),
+  http.post("/api/v1/applications/bulk", async ({ request }) => {
+    const body = (await request.json()) as BulkUpdateIn;
+    return HttpResponse.json({ results: body.items.map((item) => bulkChange(body, item)) });
+  }),
+  http.get("/api/v1/applications/views", () =>
+    HttpResponse.json([...views.values()].sort((a, b) => a.name.localeCompare(b.name))),
+  ),
+  http.post("/api/v1/applications/views", async ({ request }) => {
+    const body = (await request.json()) as ApplicationViewIn;
+    const before = [...views.values()].find((v) => v.name === body.name);
+    const view = {
+      id: before?.id ?? crypto.randomUUID(),
+      name: body.name,
+      settings: body.settings,
+      updated_at: new Date().toISOString(),
+    };
+    views.set(view.id, view);
+    return HttpResponse.json(view, { status: before ? 200 : 201 });
+  }),
+  http.delete("/api/v1/applications/views/:id", ({ params }) =>
+    views.delete(String(params.id))
+      ? new HttpResponse(null, { status: 204 })
+      : HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 }),
+  ),
   ...importHandlers,
   http.get("/api/v1/applications/:id", ({ params }) => {
     const current = [...saved.values()].find((a) => a.id === params.id);
@@ -450,6 +610,13 @@ export const worker = setupWorker(
       }),
     );
   }),
+  http.get("/api/v1/plan", () => HttpResponse.json(plan.get())),
+  http.put("/api/v1/plan", async ({ request }) =>
+    HttpResponse.json(plan.put((await request.json()) as WeeklyPlanIn)),
+  ),
+  http.post("/api/v1/plan/findable", async ({ request }) =>
+    HttpResponse.json(plan.findable((await request.json()) as FindableIn)),
+  ),
   // Work permit dates: kept in this page only; days left counted like the API, in UTC.
   http.get("/api/v1/me/status", () =>
     HttpResponse.json({
@@ -1100,6 +1267,15 @@ export const worker = setupWorker(
     );
   }),
   http.get("/api/v1/profiles", () => HttpResponse.json(profiles)),
+  http.post("/api/v1/profiles/default/skills", async ({ request }) => {
+    if (profiles.length === 0) {
+      return HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 });
+    }
+    const { skill } = (await request.json()) as SkillIn;
+    if (!mySkills.some((s) => s.toLowerCase() === skill.toLowerCase()))
+      mySkills = [...mySkills, skill];
+    return HttpResponse.json({ skills: mySkills });
+  }),
   http.post("/api/v1/profiles", () => {
     profiles = [PROFILE];
     return HttpResponse.json(PROFILE, { status: 201 });
@@ -1183,7 +1359,6 @@ export const worker = setupWorker(
     return new HttpResponse(null, { status: 204 });
   }),
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
-  http.get("/api/v1/sources/health", () => HttpResponse.json(SOURCES)),
   http.get("/api/v1/usage", () => HttpResponse.json(usage)),
   http.patch("/api/v1/usage", async ({ request }) => {
     usage.ai_paused = ((await request.json()) as { ai_paused: boolean }).ai_paused;
@@ -1207,10 +1382,91 @@ export const worker = setupWorker(
       unknown_share: null,
     }),
   ),
+  http.get("/api/v1/sources/health", () => HttpResponse.json(boards)),
+  http.post("/api/v1/admin/sources", async ({ request }) => {
+    const { url, company, tier = "normal" } = (await request.json()) as SourceIn;
+    const reader = url.includes("jobs.lever.co/") ? "lever" : null;
+    if (!reader) {
+      const error = { code: "validation_failed", message: "CareerOS cannot read that link yet." };
+      return HttpResponse.json({ error }, { status: 422 });
+    }
+    const board: SourceHealth = {
+      ...SOURCES[0]!,
+      id: crypto.randomUUID(),
+      company,
+      reader,
+      url,
+      tier,
+      jobs: 0,
+      jobs_today: 0,
+      last_read_at: null,
+      last_checked_at: null,
+    };
+    boards = [...boards, board];
+    suggestions = suggestions.filter((s) => s.url !== url);
+    return HttpResponse.json(board, { status: 201 });
+  }),
+  http.patch("/api/v1/admin/sources/:id", async ({ params, request }) => {
+    const { status, tier } = (await request.json()) as SourceUpdateIn;
+    boards = boards.map((b) =>
+      b.id !== params.id
+        ? b
+        : {
+            ...b,
+            tier: tier ?? b.tier,
+            status: status === "paused" ? "paused" : status === "active" ? "ok" : b.status,
+            fail_count: status === "active" ? 0 : b.fail_count,
+          },
+    );
+    return HttpResponse.json(boards.find((b) => b.id === params.id));
+  }),
+  http.post("/api/v1/admin/sources/:id/check", ({ params }) => {
+    const before = boards.find((b) => b.id === params.id);
+    const now = new Date().toISOString();
+    boards = boards.map((b) =>
+      b.id === params.id
+        ? { ...b, status: "ok", jobs: 12, last_error: null, last_checked_at: now }
+        : b,
+    );
+    return HttpResponse.json(before, { status: 202 });
+  }),
+  http.get("/api/v1/admin/health", () => HttpResponse.json(SYSTEM_HEALTH)),
+  http.get("/api/v1/admin/sources/suggestions", () => HttpResponse.json(suggestions)),
+  http.post("/api/v1/admin/sources/suggestions/dismiss", async ({ request }) => {
+    const { url } = (await request.json()) as DismissIn;
+    suggestions = suggestions.filter((s) => s.url !== url);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.get("/api/v1/journal", () => HttpResponse.json({ items: journal, next_cursor: null })),
+  http.post("/api/v1/journal", async ({ request }) => {
+    const { text } = (await request.json()) as JournalEntryIn;
+    const now = new Date().toISOString();
+    const entry = { id: crypto.randomUUID(), text: text.trim(), created_at: now, updated_at: now };
+    journal = [entry, ...journal];
+    return HttpResponse.json(entry, { status: 201 });
+  }),
+  http.patch("/api/v1/journal/:id", async ({ request, params }) => {
+    const { text } = (await request.json()) as JournalEntryIn;
+    const now = new Date().toISOString();
+    journal = journal.map((e) =>
+      e.id === params.id ? { ...e, text: text.trim(), updated_at: now } : e,
+    );
+    const changed = journal.find((e) => e.id === params.id);
+    return changed
+      ? HttpResponse.json(changed)
+      : HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 });
+  }),
+  http.delete("/api/v1/journal/:id", ({ params }) => {
+    journal = journal.filter((e) => e.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
   ...rounds.handlers,
   ...networkApi().handlers,
   // One contract to open, so its page can be checked without accepting an offer first.
   ...moneyApi([], [makeContract()]).handlers,
+  ...people.handlers,
+  ...calls.handlers,
+  ...referrals.handlers,
   ...autopilotApi().handlers,
   http.get("/api/v1/saved-searches", () => HttpResponse.json(searches)),
   http.post("/api/v1/saved-searches", async ({ request }) => {

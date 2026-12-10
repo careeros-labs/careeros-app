@@ -1,10 +1,12 @@
+import { letterKeysOn } from "../lib/letter-keys";
+
 type Actions = { openPalette: () => void; foldSidebar: () => void; go: (path: string) => void };
 
 const GO_TO: Record<string, string> = { t: "/", j: "/jobs", a: "/applications", m: "/me" };
 const SEQUENCE_MS = 1000;
 
 /** Letter shortcuts and Cmd+B never fire while the user types in a field; Cmd+K does. */
-function isTyping(target: EventTarget | null): boolean {
+export function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
@@ -24,8 +26,7 @@ export function createShortcuts(actions: Actions, now: () => number = Date.now) 
       event.preventDefault();
       return;
     }
-    if (typing) return;
-    if (event.altKey) return;
+    if (typing || event.altKey || !letterKeysOn()) return;
     if (key === "g") {
       gPressedAt = now();
       return;
@@ -48,5 +49,10 @@ export const SHORTCUT_LIST: [keys: string, does: string][] = [
   ["G then J", "Go to Jobs"],
   ["G then A", "Go to Applications"],
   ["G then M", "Go to Me"],
+  ["J / K", "Next / previous job or application"],
+  ["Enter or O", "Open the chosen one"],
+  ["S", "Save the chosen job (Jobs)"],
+  ["A", "Mark the chosen saved job Applied (Applications)"],
+  ["E", "Change the chosen application's stage (Applications)"],
   ["Esc", "Close this list"],
 ];

@@ -19,8 +19,10 @@ from careeros_api.applications.router import router as applications_router
 from careeros_api.autopilot.router import router as autopilot_router
 from careeros_api.bench.router import router as bench_router
 from careeros_api.bridge_work.router import router as bridge_work_router
+from careeros_api.calls.router import router as calls_router
 from careeros_api.career_paths.router import router as career_paths_router
 from careeros_api.channels.router import router as channels_router
+from careeros_api.contacts.router import router as contacts_router
 from careeros_api.events.router import router as events_router
 from careeros_api.evidence.case_studies_router import router as case_studies_router
 from careeros_api.evidence.router import router as evidence_router
@@ -34,6 +36,7 @@ from careeros_api.interviews.router import router as interviews_router
 from careeros_api.jobs.excludes_router import router as excludes_router
 from careeros_api.jobs.router import router as jobs_router
 from careeros_api.jobs.saved.router import router as saved_searches_router
+from careeros_api.journal.router import router as journal_router
 from careeros_api.linkedin.router import router as linkedin_router
 from careeros_api.live.router import router as live_router
 from careeros_api.live.service import Hub
@@ -44,24 +47,28 @@ from careeros_api.offers.router import contracts_router, offers_router, reminder
 from careeros_api.offers.router import router as rates_router
 from careeros_api.offers.timesheet_router import router as timesheets_router
 from careeros_api.paste.router import router as paste_router
+from careeros_api.plan.router import router as plan_router
 from careeros_api.platform import crypto, errors, legal_log
 from careeros_api.platform.db import make_pool
 from careeros_api.platform.logs import drop_query_strings
 from careeros_api.platform.mail import Mailer, mailer_for
 from careeros_api.profile.router import router as profile_router
 from careeros_api.receipts.router import router as receipts_router
+from careeros_api.referrals.router import router as referrals_router
 from careeros_api.roles.router import router as briefs_router
 from careeros_api.roles.router import rubric_router
 from careeros_api.rtr.router import router as rtr_router
 from careeros_api.security_headers import SecurityHeaders
 from careeros_api.settings import Settings, get_settings
 from careeros_api.signals.router import router as signals_router
+from careeros_api.sources.router import admin_router
 from careeros_api.sources.router import router as sources_router
 from careeros_api.status.router import router as status_router
 from careeros_api.storycheck.router import router as story_check_router
 from careeros_api.support_tickets.router import router as support_router
 from careeros_api.tailor.router import router as tailor_router
 from careeros_api.today.router import router as today_router
+from careeros_api.watches.router import router as watches_router
 
 log = logging.getLogger(__name__)
 API_PREFIX = "/api/v1"
@@ -170,13 +177,19 @@ def create_app(
     app.include_router(applications_router, responses=errors.COUNTED)
     app.include_router(interviews_router, responses=errors.COUNTED)
     app.include_router(followups_router, responses=errors.COUNTED)
+    app.include_router(journal_router, responses=errors.COUNTED)
     app.include_router(profile_router, responses=errors.COUNTED)
     app.include_router(tailor_router, responses=errors.COUNTED)
     app.include_router(sources_router, responses=errors.COUNTED)
+    app.include_router(admin_router, responses=errors.COUNTED)
     app.include_router(insights_router, responses=errors.COUNTED)
     app.include_router(today_router, responses=errors.COUNTED)
     app.include_router(autopilot_router, responses=errors.COUNTED)
     app.include_router(export_router, responses=errors.COUNTED)
+    app.include_router(plan_router, responses=errors.COUNTED)
+    app.include_router(contacts_router, responses=errors.COUNTED)
+    app.include_router(calls_router, responses=errors.COUNTED)
+    app.include_router(referrals_router, responses=errors.COUNTED)
     app.include_router(account_router, responses=errors.COUNTED)
     app.include_router(mail_router, responses=errors.COUNTED)
     app.include_router(rtr_router, responses=errors.COUNTED)
@@ -187,6 +200,7 @@ def create_app(
     app.include_router(reminders_router, responses=errors.COUNTED)
     app.include_router(invoices_router, responses=errors.COUNTED)
     app.include_router(timesheets_router, responses=errors.COUNTED)
+    app.include_router(watches_router, responses=errors.COUNTED)
     app.include_router(paste_router, responses=errors.COUNTED)
     app.include_router(evidence_router, responses=errors.COUNTED)
     app.include_router(case_studies_router, responses=errors.COUNTED)
