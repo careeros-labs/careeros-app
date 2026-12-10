@@ -10,6 +10,7 @@ import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
 import { AddJob } from "./add-job";
 import { CompareBar } from "./compare-picker";
+import { PrepareBar } from "./prepare-batch";
 import { Excludes } from "./excludes";
 import { FilterBar } from "./filter-bar";
 import { type JobFilters, hasFilters, readFilters, writeFilters } from "./filters";
@@ -141,6 +142,7 @@ export function JobsPage() {
           </p>
         )}
         <CompareBar />
+        <PrepareBar />
       </div>
       <div className={`mt-4 grid gap-6 ${split ? "grid-cols-[420px_minmax(0,1fr)]" : ""}`}>
         <JobResults

@@ -10,6 +10,7 @@ import {
 } from "@careeros/api-client";
 import { HttpResponse, http } from "msw";
 
+import { JOBS } from "./jobs";
 import { demoLegal } from "./today";
 
 // Fictional autopilot settings and runs for the mock API and the tests.
@@ -131,6 +132,8 @@ export function autopilotApi(start: { settings?: AutopilotSettingsOut; runs?: Ru
   let settings = start.settings ?? SETTINGS;
   let runs = start.runs ?? [];
   const keys = new Set<string>();
+  // CO-APP-06 batches: the run ids each Idempotency-Key made, for its Undo.
+  const batches = new Map<string, string[]>();
   // Where each run was before the person skipped it, so Undo can put it back.
   const before = new Map<string, Pick<RunOut, "state" | "reason">>();
   // What the screens sent, for the tests: the path, body and headers of every change.
@@ -150,6 +153,81 @@ export function autopilotApi(start: { settings?: AutopilotSettingsOut; runs?: Ru
       note(request, { until });
       settings = { ...settings, pause_until: until, paused: (until ?? "") >= today() };
       return HttpResponse.json(settings);
+    }),
+    // shortcut: CO-APP-06 batch for the demo: every known job is prepared, others are skipped;
+    // the API also checks safety, "already done", not open to you and the daily cap.
+    http.post("/api/v1/autopilot/runs/prepare-selected/preview", async ({ request }) => {
+      const { job_ids } = (await request.json()) as { job_ids: string[] };
+      const items = job_ids.map((id) => {
+        const job = JOBS.find((j) => j.id === id);
+        const out = {
+          id,
+          title: job?.title ?? "A job you cannot open",
+          company_name: job?.company?.name ?? null,
+          apply_url: job?.apply_url ?? null,
+        };
+        return job
+          ? {
+              job: out,
+              will: "prepare" as const,
+              reason: "Use Open to apply myself, check the form and submit it yourself.",
+            }
+          : { job: out, will: "skip" as const, reason: "This job is not available to you." };
+      });
+      const n = items.filter((i) => i.will === "prepare").length;
+      return HttpResponse.json({
+        items,
+        to_type: n,
+        stopped: null,
+        message: `Type ${n} to prepare ${n}. Nothing is sent: each one waits in your review list.`,
+      });
+    }),
+    http.post("/api/v1/autopilot/runs/prepare-selected", async ({ request }) => {
+      const { job_ids } = (await request.json()) as { job_ids: string[] };
+      const made = job_ids.flatMap((id) => {
+        const job = JOBS.find((j) => j.id === id);
+        return job
+          ? [
+              makeRun({
+                id: crypto.randomUUID(),
+                job: {
+                  id,
+                  title: job.title,
+                  company_name: job.company?.name ?? null,
+                  apply_url: job.apply_url,
+                },
+              }),
+            ]
+          : [];
+      });
+      batches.set(
+        request.headers.get("Idempotency-Key") ?? "",
+        made.map((r) => r.id),
+      );
+      runs = [...runs, ...made];
+      return HttpResponse.json({
+        items: made,
+        stopped: null,
+        message: `Prepared ${made.length} for you.`,
+      });
+    }),
+    http.post("/api/v1/autopilot/batches/:key/undo", ({ params }) => {
+      const ids = new Set(batches.get(String(params.key)) ?? []);
+      runs = runs.map((r) =>
+        ids.has(r.id) && r.state !== "submitted"
+          ? {
+              ...r,
+              state: "skipped" as const,
+              reason: "Skipped by you: the batch was taken back.",
+              undoable: true,
+            }
+          : r,
+      );
+      return HttpResponse.json({
+        items: runs.filter((r) => ids.has(r.id)),
+        stopped: null,
+        message: `Took back ${ids.size}. Nothing was sent.`,
+      });
     }),
     http.post("/api/v1/autopilot/runs/prepare", ({ request }) => {
       const key = request.headers.get("Idempotency-Key") ?? "";

@@ -3,10 +3,11 @@
 export const MIN_COMPARE = 2;
 export const MAX_COMPARE = 4;
 
-/** The picked job ids from `?compare=a,b` (or `?ids=` on the compare page): unique, at most 4. */
-export function readPicked(url: URLSearchParams, key: string): string[] {
+/** The picked job ids from `?compare=a,b` (or `?ids=` on the compare page): unique, at most
+ * `max` (4 to compare). */
+export function readPicked(url: URLSearchParams, key: string, max = MAX_COMPARE): string[] {
   const ids = (url.get(key) ?? "").split(",").map((id) => id.trim());
-  return [...new Set(ids.filter(Boolean))].slice(0, MAX_COMPARE);
+  return [...new Set(ids.filter(Boolean))].slice(0, max);
 }
 
 /** The address with this list; an empty list leaves the address. */

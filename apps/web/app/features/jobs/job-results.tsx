@@ -4,6 +4,7 @@ import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { SecondaryButton } from "../../components/button";
 import { NoAccess, isForbidden } from "../../lib/no-access";
 import { CompareToggle } from "./compare-picker";
+import { PrepareToggle } from "./prepare-batch";
 import { type JobFilters, hasFilters, rateText } from "./filters";
 import { JobCard } from "./job-card";
 import { JobRow } from "./job-row";
@@ -115,6 +116,7 @@ export function JobResults({
             <div key={job.id} data-list-item={job.id} className="flex flex-col gap-1">
               <JobCard job={job} detailsHref={jobHref(job.id)} isNew={isNew(job)} />
               <CompareToggle id={job.id} title={job.title} />
+              <PrepareToggle id={job.id} title={job.title} />
             </div>
           ))}
         </div>
@@ -135,6 +137,7 @@ export function JobResults({
                 <PassButton job={job} />
               </div>
               <CompareToggle id={job.id} title={job.title} />
+              <PrepareToggle id={job.id} title={job.title} />
             </li>
           ))}
         </ul>
