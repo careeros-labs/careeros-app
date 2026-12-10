@@ -14,6 +14,8 @@ import psycopg
 import pytest
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.jobs.facts import to_facts
+from careeros_api.jobs.service import job_card
 from careeros_api.sources import service
 from careeros_api.sources.readers import CHOSEN_READERS, board_url, dice, reader_for_board
 from careeros_api.sources.readers.common import BadExtractionError, ReadBudgetSpentError
@@ -107,6 +109,18 @@ async def test_co_src_07_reads_newest_first_page_by_page_and_asks_exactly_the_se
     assert fake.asked[1]["params"]["arguments"]["page_number"] == 2
 
 
+async def test_co_src_07_a_job_that_moves_to_the_next_page_mid_read_is_kept_once() -> None:
+    """Newest first: a job posted during the read pushes the last one onto the next page."""
+    got = await dice.read(
+        FakeDice([[row(1), row(2)], [row(2), row(3)]]), "q=python", frozenset(), NOW
+    )
+    assert [job.title for job in got.postings] == [
+        "Python Developer 1",
+        "Python Developer 2",
+        "Python Developer 3",
+    ]
+
+
 async def test_co_src_07_a_job_has_its_dice_page_summary_and_facts() -> None:
     got = await dice.read(FakeDice([[row(1)]]), "q=python", frozenset(), NOW)
     (job,) = got.postings
@@ -164,3 +178,21 @@ async def test_co_src_07_the_sync_sends_the_accept_header_dice_needs(
         titles = conn.execute("SELECT title FROM jobs WHERE board_id = %s", (board_id,)).fetchall()
     assert titles == [("Python Developer 1",)]
     assert dice.READER.missing_grace == timedelta(days=30)
+
+
+async def test_co_src_07_a_dice_job_names_dice_on_its_card() -> None:
+    """Credited like Remote OK: the card says where the job came from ("· via Dice")."""
+    (raw,) = (await dice.read(FakeDice([[row(1)]]), "q=python", frozenset(), NOW)).postings
+    stored = {
+        "id": uuid7(),
+        "title": raw.title,
+        "company_id": None,
+        "facts": to_facts(raw),
+        "posted_at": raw.posted_at,
+        "first_seen_at": NOW,
+        "status": "active",
+        "apply_url": raw.apply_url,
+        "requisition_id": None,
+        "source": "dice",
+    }
+    assert job_card(stored, None, None).via == "Dice"

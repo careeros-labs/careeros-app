@@ -74,6 +74,7 @@ def board_url(search: str) -> str:
 async def read(fetch: Fetch, search: str, known: frozenset[str], now: datetime) -> BoardRead:
     asked = _arguments(search)
     found: list[RawJob] = []
+    ids: set[str] = set()
     complete = False
     try:
         for page in range(1, MAX_PAGES + 1):
@@ -84,7 +85,11 @@ async def read(fetch: Fetch, search: str, known: frozenset[str], now: datetime) 
                 "params": {"name": "search_jobs", "arguments": asked | {"page_number": page}},
             }
             rows, pages = _rows(await fetch("POST", MCP, body))
-            found += [_job(row) for row in rows]
+            for job in map(_job, rows):
+                # Newest first: a job posted mid-read pushes one onto the next page; keep it once.
+                if job.source_job_id not in ids or not job.source_job_id:
+                    ids.add(job.source_job_id)
+                    found.append(job)
             if page >= pages or not rows:
                 break
         # The newest 500 of a bigger search count as the whole list: MISSING_GRACE covers the rest.
