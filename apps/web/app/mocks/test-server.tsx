@@ -84,6 +84,9 @@ export const server = setupServer(
   // No warnings about the resumes, unless a test says otherwise.
   http.get("/api/v1/resumes/warnings", () => HttpResponse.json([])),
   http.get("/api/v1/resumes/date-checks", () => HttpResponse.json({ items: [], more: 0 })),
+  http.get("/api/v1/resumes/background-check-sheet", () =>
+    HttpResponse.json({ resume_id: null, periods: [], warnings: [], more_lines: false }),
+  ),
   // No contract details read from a resume, unless a test says otherwise.
   http.get("/api/v1/resumes/:id/engagements", () => HttpResponse.json({ items: [] })),
   // No proof kept, unless a test says otherwise.
@@ -240,6 +243,13 @@ export const server = setupServer(
   http.get("/api/v1/mail/status", () => HttpResponse.json(NO_MAILBOX)),
   // No pinned resume versions, unless a test says otherwise.
   http.get("/api/v1/jobs/:jobId/resume-pins", () => HttpResponse.json([])),
+  http.get("/api/v1/fill/question-map/sharing", () =>
+    HttpResponse.json({
+      share: true,
+      disclosure:
+        "Help others fill forms: share which saved-answer KEY fits a form question (never your answers; counted only when 10+ people agree)",
+    }),
+  ),
   http.get("/api/v1/usage", () => HttpResponse.json(NO_AI_USE)),
   // No resumes, so a job shows "Add a resume" instead of "Tailor my resume".
   http.get("/api/v1/resumes", () => HttpResponse.json([])),

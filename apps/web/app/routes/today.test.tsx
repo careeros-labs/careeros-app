@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { makeApplication } from "../mocks/applications";
 import { makeJob } from "../mocks/jobs";
+import { CONNECTED, makeMail } from "../mocks/mail";
 import { PREFERENCES, PROFILE } from "../mocks/profile";
 import { NO_MAILBOX, renderScreens, server } from "../mocks/test-server";
 import { makeInterview, makeToday, makeTodayApplication } from "../mocks/today";
@@ -64,6 +65,38 @@ function open() {
 const BLOCKS = ["Your applications", "Best new jobs for you", "Coming up"];
 
 describe("Today", () => {
+  it("with no applications and recruiter mail: shows the empty pipeline and a card that links to the Inbox", async () => {
+    api({ kept: [{ key: "mail_messages", label: "mail", count: 2 }] });
+    server.use(
+      http.get("/api/v1/mail/status", () => HttpResponse.json(CONNECTED)),
+      http.get("/api/v1/mail/messages", () =>
+        HttpResponse.json({
+          items: [1, 2].map((n) =>
+            makeMail({
+              id: `0193b0a0-0000-7000-8000-00000000e00${n}`,
+              category: "recruiter_outreach",
+              application: null,
+            }),
+          ),
+          next_cursor: null,
+        }),
+      ),
+    );
+    open();
+
+    const card = await screen.findByRole("region", {
+      name: "Recruiter messages without an application",
+    });
+    expect(card.textContent).toContain("2 recruiter messages");
+    expect(within(card).getByRole("link", { name: "Open Inbox" }).getAttribute("href")).toBe(
+      "/inbox",
+    );
+    for (const column of ["Saved", "Applied", "Screening", "Interview", "Offer"]) {
+      expect(screen.getByRole("region", { name: column })).toBeTruthy();
+    }
+    expect(screen.getByText("Jobs you save wait here.")).toBeTruthy();
+  });
+
   it("shows each follow-up once: the plan does not offer it again, and the plan is folded", async () => {
     api({ today: makeToday({ follow_ups_due: [makeTodayApplication({ company_name: "Apex" })] }) });
     open();

@@ -71,7 +71,7 @@ type ListProps = {
 export function ApplicationsList({ items, followUps, onMoved, now }: ListProps) {
   const due = new Map(followUps.map((f) => [f.application_id, f]));
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       {STAGES.filter((stage) => items.some((a) => a.stage === stage)).map((stage) => (
         <section key={stage} aria-labelledby={`stage-${stage}`}>
           <h2 id={`stage-${stage}`} className="mb-2 font-semibold">

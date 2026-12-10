@@ -156,6 +156,27 @@ test("Inbox: the first job mail starts within 250 px on a phone", async ({ page 
   await checkPage(page);
 });
 
+test("Inbox: on a phone the mail opens over the list, and Back returns to it", async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) >= 768, "phone only");
+  await page.addInitScript(() => localStorage.setItem("careeros.mock.mail", "1"));
+  await skipWelcome(page);
+  await page.goto("/inbox");
+  await page.getByRole("link", { name: "C2C Sr Data Engineer, Charlotte NC" }).click();
+  await expect(page.getByRole("region", { name: "Open mail" })).toBeVisible();
+  await expect(page.locator("[data-list-item]").first()).toBeHidden();
+  const back = page.getByRole("link", { name: "Back to the list" });
+  expect((await back.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  for (const name of ["Done", "Track"]) {
+    const control = page.getByRole(name === "Done" ? "button" : "link", { name, exact: true });
+    expect((await control.boundingBox())?.height ?? 0, name).toBeGreaterThanOrEqual(44);
+  }
+  await checkPage(page);
+  await page.screenshot({ path: "test-results/inbox-reading-390.png" });
+  await back.click();
+  await expect(page.locator("[data-list-item]").first()).toBeVisible();
+  await page.screenshot({ path: "test-results/inbox-390.png" });
+});
+
 // F3.1: the first useful thing within 250 px of the top on a 390 px phone (same shape as Jobs):
 // at most 194 px below the 56 px bar, and no sideways scroll.
 test("Money: the rate lens starts within 250 px of the top on a phone", async ({ page }) => {

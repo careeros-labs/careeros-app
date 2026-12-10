@@ -227,7 +227,7 @@ export function MailSection() {
                   const value = event.target.value;
                   if (isKeepChoice(value)) pause.mutate({ data: { keep_mail: value } });
                 }}
-                className="min-h-9 w-64 rounded-full border border-line-strong bg-surface px-3"
+                className="min-h-11 w-64 rounded-full border border-line-strong bg-surface px-3"
               >
                 {Object.entries(KEEP_CHOICES).map(([value, label]) => (
                   <option key={value} value={value}>

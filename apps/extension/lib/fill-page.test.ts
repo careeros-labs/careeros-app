@@ -158,3 +158,17 @@ describe("showPanel", () => {
     expect(document.querySelectorAll("careeros-fill-panel")).toHaveLength(1);
   });
 });
+
+describe("planPage reads the page's ATS (CO-APP-14)", () => {
+  it("co_app_14_a_lever_page_uses_lever_s_own_field_names", () => {
+    document.body.innerHTML = `<form><label for="org">Company</label><input id="org" name="org"></form>`;
+    const lever = planPage(document, SAMPLE_PROFILE, {}, "https://jobs.lever.co/acme/x/apply");
+    expect(lever[0]?.step).toMatchObject({
+      key: "currentCompany",
+      value: "Example Bank",
+      confidence: "Sure",
+    });
+    const elsewhere = planPage(document, SAMPLE_PROFILE, {}, "https://example.com/apply");
+    expect(elsewhere[0]?.step.key).toBeNull();
+  });
+});

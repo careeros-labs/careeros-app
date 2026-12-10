@@ -42,3 +42,22 @@ for (const [name, width, height] of [
     await expectNoSeriousAccessibilityProblems(page);
   });
 }
+
+test("Today with no applications still shows the five empty columns and the recruiter-mail card", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.removeItem("careeros.mock.pipeline");
+    localStorage.setItem("careeros.mock.mail", "1");
+  });
+  await page.goto("/");
+  for (const column of ["Saved", "Applied", "Screening", "Interview", "Offer"]) {
+    await expect(page.getByRole("region", { name: column, exact: true })).toBeVisible();
+  }
+  await expect(page.getByText("2 recruiter messages", { exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Recruiter messages without an application" })
+      .getByRole("link", { name: "Open Inbox" }),
+  ).toHaveAttribute("href", "/inbox");
+});

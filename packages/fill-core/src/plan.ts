@@ -1,4 +1,10 @@
-import { detectField, normalise, type Confidence, type FormField } from "./detect";
+import {
+  detectField,
+  normalise,
+  type Confidence,
+  type DetectContext,
+  type FormField,
+} from "./detect";
 import { profileValue, type ProfileKey, type ProfileSnapshot } from "./profile";
 
 /** One line of the fill plan. A null value means: nothing is typed into this field. */
@@ -26,12 +32,16 @@ export function pickOption(
 }
 
 /** Turns a form's fields into fill steps, in the same order. It never touches the page. */
-export function planFill(fields: FormField[], profile: ProfileSnapshot): FillStep[] {
-  return fields.map((field) => planField(field, profile));
+export function planFill(
+  fields: FormField[],
+  profile: ProfileSnapshot,
+  context: DetectContext = {},
+): FillStep[] {
+  return fields.map((field) => planField(field, profile, context));
 }
 
-function planField(field: FormField, profile: ProfileSnapshot): FillStep {
-  const found = detectField(field);
+function planField(field: FormField, profile: ProfileSnapshot, context: DetectContext): FillStep {
+  const found = detectField(field, context);
   if (found.kind === "blocked") return skip(field, null, found.reason);
   if (found.kind === "unknown") return skip(field, null, "Unknown question: you answer it");
   const { key } = found;
