@@ -115,3 +115,13 @@
     outline-offset: 2px;
   }
 }
+
+/* A word's meaning opens just under the word; browsers without anchor positioning show it centred. */
+@supports (position-area: bottom) {
+  .term-pop {
+    inset: auto;
+    margin: 4px 0;
+    position-area: bottom span-right;
+    position-try-fallbacks: flip-block, flip-inline;
+  }
+}

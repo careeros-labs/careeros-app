@@ -1,6 +1,6 @@
 """A second labelled set (unseen_mail.json), written without reading the mail rules, so the
-first set's scores can be checked. Low scores do not fail here: its results file is the gate
-(mail/signals.ACCURACY_FILE), so a category with too little proof simply never moves on its own."""
+first set's scores can be checked. A report only: its misses were later fixed in the rules, so it
+no longer proves anything; the gate reads a third set (tests/mailrules/test_accuracy.py)."""
 
 import json
 from collections import Counter

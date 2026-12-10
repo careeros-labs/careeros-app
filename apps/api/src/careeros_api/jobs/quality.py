@@ -13,6 +13,7 @@ import re
 from functools import cache
 from typing import NamedTuple
 
+from careeros_api.jobs.friction import friction
 from careeros_api.jobs.poster import RULES_FILE
 from careeros_api.jobs.text import MAX_TEXT, any_phrase
 
@@ -106,6 +107,9 @@ _PAY = re.compile(
 )
 
 
+_CRYPTO_WORD = r"\b(?:bitcoin|btc|crypto\w*|usdt|tether|gift ?cards?)\b"
+
+
 class _Signal(NamedTuple):
     code: str
     level: str
@@ -113,6 +117,9 @@ class _Signal(NamedTuple):
     pattern: re.Pattern[str] | None  # None: the pay rule, which reads the whole text
     skip: re.Pattern[str] | None = None  # an exception in the match's ';' clause
     needs_contact: bool = False  # the sentence must also ask you to get in touch
+    # A word every match contains: a text without it is skipped in one quick pass, so a text full
+    # of near misses ("paid paid paid …") never tries the slower pattern at each one.
+    needs_word: re.Pattern[str] | None = None
 
 
 _FEE = _Signal(
@@ -198,10 +205,11 @@ _SIGNALS = (
         " payroll.",
         re.compile(
             r"\b(?:paid|pay|payment|salary|salaries|wages?|compensation|reimburs\w*)\b[^.]{0,60}"
-            r"\b(?:bitcoin|btc|crypto\w*|usdt|tether|gift ?cards?)\b"
-            r"|\b(?:buy|purchase)\b[^.]{0,40}\bgift ?cards?\b",
+            + _CRYPTO_WORD
+            + r"|\b(?:buy|purchase)\b[^.]{0,40}\bgift ?cards?\b",
             re.I,
         ),
+        needs_word=re.compile(_CRYPTO_WORD, re.I),
     ),
     _Signal(
         "early_id_request",
@@ -242,6 +250,10 @@ def quality_flags(
     ]
     if found := _sender(folded, sentences, sender_email or "", company or "", free_mail):
         flags.append(found)
+    flags += [
+        {"code": code, "level": "check", "reason": reason, "quote": _quote(sentence, start, end)}
+        for code, reason, sentence, start, end in friction(sentences)
+    ]
     for f in flags:  # show the exact words the poster wrote, look-alike letters included
         if (at := folded.find(f["quote"])) >= 0:
             f["quote"] = original[at : at + len(f["quote"])]
@@ -251,6 +263,8 @@ def quality_flags(
 def _find(signal: _Signal, text: str, sentences: list[str], url: str) -> str | None:
     if signal.pattern is None:
         return _high_pay(text, sentences)
+    if signal.needs_word is not None and not signal.needs_word.search(text):
+        return None
     for s in sentences:
         m = next((m for m in signal.pattern.finditer(s) if _counts(s, m, signal.skip)), None)
         if m and (not signal.needs_contact or _CONTACT.search(s)):
