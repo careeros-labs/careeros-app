@@ -1,6 +1,8 @@
 """Applications from a spreadsheet: a preview that saves nothing, then only what you confirm."""
 
 import io
+import time
+import zipfile
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import uuid7
@@ -10,6 +12,8 @@ from fastapi.testclient import TestClient
 from openpyxl import Workbook
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.applications.importer import read_rows
+from careeros_api.platform.errors import AppError
 from tests.applications.test_tracker import job_ids
 from tests.conftest import World
 from tests.support.client import signed_in_client
@@ -205,6 +209,81 @@ async def test_co_trk_01_other_files_too_big_files_and_too_many_rows_are_refused
     assert pdf.json()["error"]["code"] == "unsupported_media_type"
     assert [r.status_code for r in (big, rows)] == [413, 413]
     assert rows.json()["error"]["code"] == "payload_too_large"
+
+
+def xlsx_with(**members: bytes) -> bytes:
+    """A real two-row workbook with some of its zip members replaced."""
+    book = Workbook()
+    sheet = book.active
+    assert sheet is not None
+    sheet.append(["Company", "Title"])
+    sheet.append(["Example Bank", "Data Engineer"])
+    out = io.BytesIO()
+    book.save(out)
+    with zipfile.ZipFile(io.BytesIO(out.getvalue())) as archive:
+        parts = {name: archive.read(name) for name in archive.namelist()}
+    # The replaced members go first, so their zip headers are the first ones in the file.
+    replaced = {
+        name.replace("__", "/").replace("_xml", ".xml"): data for name, data in members.items()
+    }
+    parts = replaced | {name: data for name, data in parts.items() if name not in replaced}
+    hostile = io.BytesIO()
+    with zipfile.ZipFile(hostile, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, data in parts.items():
+            archive.writestr(name, data)
+    return hostile.getvalue()
+
+
+def sheet_with_empty_rows(count: int) -> bytes:
+    plain = xlsx_with()
+    with zipfile.ZipFile(io.BytesIO(plain)) as archive:
+        xml = archive.read("xl/worksheets/sheet1.xml")
+    return xml.replace(b"</sheetData>", b"<row/>" * count + b"</sheetData>")
+
+
+def refused_quickly(data: bytes) -> AppError:
+    started = time.perf_counter()
+    with pytest.raises(AppError) as refused:
+        read_rows("tracker.xlsx", data)
+    assert time.perf_counter() - started < 3, "a hostile file must be refused before parsing"
+    return refused.value
+
+
+def test_co_trk_01_a_small_xlsx_that_unpacks_huge_is_refused_unread() -> None:
+    data = xlsx_with(xl__worksheets__sheet1_xml=sheet_with_empty_rows(4_000_000))
+    assert len(data) < 2_000_000  # passes the upload cap
+    assert refused_quickly(data).code == "payload_too_large"
+
+
+def test_co_trk_01_one_giant_shared_string_is_refused_unread() -> None:
+    shared = (
+        b'<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="1"'
+        b' uniqueCount="1"><si><t>' + b"a" * 12_000_000 + b"</t></si></sst>"
+    )
+    data = xlsx_with(xl__sharedStrings_xml=shared)
+    assert len(data) < 2_000_000
+    assert refused_quickly(data).code == "payload_too_large"
+
+
+def test_co_trk_01_empty_rows_count_toward_the_row_limit() -> None:
+    data = xlsx_with(xl__worksheets__sheet1_xml=sheet_with_empty_rows(100_000))
+    assert refused_quickly(data).code == "payload_too_large"
+
+
+def test_co_trk_01_an_xlsx_whose_zip_sizes_lie_is_refused() -> None:
+    body = bytearray(xlsx_with(xl__worksheets__sheet1_xml=sheet_with_empty_rows(300_000)))
+    for signature, size_at in ((b"PK\x03\x04", 22), (b"PK\x01\x02", 24)):
+        start = body.find(signature)
+        body[start + size_at : start + size_at + 4] = (10).to_bytes(4, "little")
+    assert refused_quickly(bytes(body)).code == "unsupported_media_type"
+
+
+async def test_co_trk_01_a_zip_bomb_upload_gets_413(world: World) -> None:
+    data = xlsx_with(xl__worksheets__sheet1_xml=sheet_with_empty_rows(4_000_000))
+    xlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    with signed_in_client("ravi@example.com") as client:
+        response = client.post(PREVIEW, files={"file": ("bomb.xlsx", data, xlsx)})
+    assert response.status_code == 413
 
 
 async def test_co_trk_01_import_creates_the_confirmed_rows_once(

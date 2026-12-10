@@ -11,6 +11,7 @@ from hashlib import sha256
 from typing import Any, get_args
 from uuid import uuid7
 
+import anyio.to_thread
 from openpyxl import load_workbook
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
@@ -36,12 +37,17 @@ from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import (
+    AppError,
     PayloadTooLargeError,
     UnsupportedMediaTypeError,
     UrlNotAllowedError,
 )
+from careeros_api.platform.zipguard import checked_members
 
 MAX_FILE = 2_000_000
+# A 2,000-row tracker unpacks to a few MB; more is a "zip bomb" and is refused unread.
+MAX_XLSX_UNPACKED, MAX_XLSX_MEMBER = 20_000_000, 10_000_000
+_XLSX_MAX_LINES, _XLSX_MAX_COLUMNS = IMPORT_MAX_ROWS + 50, 100
 # Jobs made for imported rows without a link.
 IMPORT_SOURCE = "import"
 SHORT, NOTES = 300, 2000
@@ -99,7 +105,7 @@ async def preview_import(
     chosen: dict[ImportField, str | None],
 ) -> ApplicationImportPreviewOut:
     """What importing this spreadsheet would do, row by row. Saves nothing."""
-    found = read_rows(name, data)
+    found = await anyio.to_thread.run_sync(read_rows, name, data)  # parsing is slow work
     headers = [text(cell) for cell in found[0][1]] if found else []
     where = columns(headers, chosen)
     rows = []
@@ -218,16 +224,27 @@ def read_rows(name: str, data: bytes) -> list[tuple[int, list[Any]]]:
 
 
 def _xlsx(data: bytes) -> Iterator[Sequence[Any]]:
+    if checked_members(data, MAX_XLSX_UNPACKED, MAX_XLSX_MEMBER) is None:
+        raise UnsupportedMediaTypeError
     try:
         # data_only: the values Excel saved, never the formulas
         book = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
+        try:
+            # shortcut: only the first sheet is read; look through every sheet if people ask.
+            rows = book.worksheets[0].iter_rows(
+                max_row=_XLSX_MAX_LINES + 1, max_col=_XLSX_MAX_COLUMNS, values_only=True
+            )
+            # Empty rows count here, so millions of blank rows stop at once.
+            for line, row in enumerate(rows, start=1):
+                if line > _XLSX_MAX_LINES:
+                    raise PayloadTooLargeError(limit=IMPORT_MAX_ROWS)
+                yield row
+        finally:
+            book.close()
+    except AppError:
+        raise
     except Exception as err:  # openpyxl raises many kinds for a broken or non-Excel file
         raise UnsupportedMediaTypeError from err
-    try:
-        # shortcut: only the first sheet is read; look through every sheet if people ask for it.
-        yield from book.worksheets[0].iter_rows(values_only=True)
-    finally:
-        book.close()
 
 
 def _csv(data: bytes) -> Iterator[list[str]]:
