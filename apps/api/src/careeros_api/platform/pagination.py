@@ -10,6 +10,7 @@ from careeros_api.platform.errors import InvalidCursorError
 
 DEFAULT_LIMIT = 25
 MAX_LIMIT = 100
+MAX_SHOWN = 10_000  # a page link claiming more rows before it is not believed
 
 
 def write_cursor(
@@ -45,7 +46,8 @@ def shown_before(cursor: str) -> int | None:
         shown = json.loads(base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4))).get("n")
     except binascii.Error, ValueError, AttributeError:
         return None
-    return shown if isinstance(shown, int) and not isinstance(shown, bool) and shown >= 0 else None
+    believable = isinstance(shown, int) and not isinstance(shown, bool) and 0 <= shown <= MAX_SHOWN
+    return shown if believable else None
 
 
 def _read(cursor: str) -> tuple[int | None, datetime, UUID]:

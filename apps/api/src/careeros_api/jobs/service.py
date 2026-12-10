@@ -17,6 +17,7 @@ from careeros_api.jobs.open_to_you import open_to_you
 from careeros_api.jobs.quality_score import opened_at, quality_score
 from careeros_api.jobs.repo import JobFilters
 from careeros_api.jobs.schemas import (
+    COUNT_CAP,
     SAME_OPENING_CAP,
     ActivityOut,
     Citizenship,
@@ -111,6 +112,8 @@ async def search(
         hidden = await repo.count_below_floor(conn, filters) if after is None else 0
         page = rows[:limit]
         before = 0 if cursor is None else shown_before(cursor)
+        if before is not None and before > total and total < COUNT_CAP:
+            before = None  # more rows before this page than the search has: made up
         if before is not None and page:
             await activity.jobs_shown(conn, "search", [row["id"] for row in page], before)
         mine = await my_applications(conn, who.workspace_id, [row["id"] for row in page])
