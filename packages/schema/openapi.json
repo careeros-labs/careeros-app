@@ -7973,6 +7973,12 @@
           "end_client": {
             "$ref": "#/components/schemas/TextFact"
           },
+          "end_client_unknown": {
+            "default": false,
+            "description": "A staffing or vendor posting that names no end client: ask before any RTR (CO-RTR-03). False for an employer's own posting",
+            "title": "End Client Unknown",
+            "type": "boolean"
+          },
           "first_seen_at": {
             "format": "date-time",
             "title": "First Seen At",
@@ -8247,6 +8253,12 @@
           },
           "end_client": {
             "$ref": "#/components/schemas/TextFact"
+          },
+          "end_client_unknown": {
+            "default": false,
+            "description": "A staffing or vendor posting that names no end client: ask before any RTR (CO-RTR-03). False for an employer's own posting",
+            "title": "End Client Unknown",
+            "type": "boolean"
           },
           "first_seen_at": {
             "format": "date-time",
@@ -9268,6 +9280,12 @@
             ],
             "description": "An ID, tax or bank paper the mail names (e.g. passport). CareerOS never drafts a reply to such mail: the person answers it",
             "title": "Document Mention"
+          },
+          "end_client_unknown": {
+            "default": false,
+            "description": "A vendor requirement that names no end client: ask before any RTR (CO-RTR-03)",
+            "title": "End Client Unknown",
+            "type": "boolean"
           },
           "from_address": {
             "description": "Who sent it; for sent mail, who it went to",
