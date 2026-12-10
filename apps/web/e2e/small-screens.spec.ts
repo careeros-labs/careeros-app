@@ -149,3 +149,14 @@ test("Money: the rate lens starts within 250 px of the top on a phone", async ({
   expect(top - ((bar?.y ?? 0) + (bar?.height ?? 0))).toBeLessThanOrEqual(194);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
+
+test("Today puts its one-line answer within 250 px of the top on a phone", async ({ page }) => {
+  await skipWelcome(page);
+  await page.goto("/");
+  const line = page.getByRole("region", { name: "Today in one line" });
+  await expect(line).toBeVisible();
+  const box = await line.boundingBox();
+  const phone = (page.viewportSize()?.width ?? 0) < 768;
+  if (phone) expect(box?.y ?? 999).toBeLessThan(250);
+  await checkPage(page);
+});

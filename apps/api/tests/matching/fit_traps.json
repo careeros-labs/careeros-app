@@ -1,5 +1,5 @@
 {
- "note": "Blind trap set, written 10 Dec 2026 BEFORE the trap fix and before reading the matching rules. People are the ones in fit_gold.json. Each posting is otherwise a strong fit. conflict=true: a hard conflict (work status the person has refused, a tax term the person does not take, a workplace the person does not take, a job type the person does not take); fit must be Low and a reason must quote the posting. conflict=false: a near miss in similar words that is NOT a conflict; fit must not be Low. Never change these labels to match the code. Added 10 Dec 2026 after review, before the second fix: near-05..14 (wordings from the reviewer plus new ones) and trap-13..14. Added after the second review, before the third fix: near-15..20 and trap-15..19. Added after the third review, before the fourth fix: near-21..25. After the fourth review: near-22 reworded to drop 'Remote'; near-26 added, before the fix.",
+ "note": "Blind trap set, written 10 Dec 2026 BEFORE the trap fix and before reading the matching rules. People are the ones in fit_gold.json. Each posting is otherwise a strong fit. conflict=true: a hard conflict (work status the person has refused, a tax term the person does not take, a workplace the person does not take, a job type the person does not take); fit must be Low and a reason must quote the posting. conflict=false: a near miss in similar words that is NOT a conflict; fit must not be Low. Never change these labels to match the code. Added 10 Dec 2026 after review, before the second fix: near-05..14 (wordings from the reviewer plus new ones) and trap-13..14. Added after the second review, before the third fix: near-15..20 and trap-15..19. Added after the third review, before the fourth fix: near-21..25. After the fourth review: near-22 reworded to drop 'Remote'; near-26 added, before the fix. Trap pass 2 (10 Dec 2026), before its fix: trap-20..23, near-27. Trap pass 3 (10 Dec 2026), before its fix: near-28..30.",
  "pairs": [
   {
    "id": "trap-01",
@@ -392,6 +392,75 @@
    "text": "Full-time, salary $150,000. Java, Spring Boot microservices, Kubernetes, PostgreSQL. We cannot sponsor visas. Transfers of H1B are welcome. Remote.",
    "conflict": false,
    "why": "welcomes H-1B transfers in another word order"
+  },
+  {
+   "id": "trap-20",
+   "profile": "lina_contractor_gc",
+   "title": "Senior Data Engineer",
+   "workplace": "remote",
+   "text": "Full-time employee, salary $150,000 with benefits. Python, Spark, Kafka, AWS, Airflow. Remote.",
+   "conflict": true,
+   "why": "a full-time employee job; she takes contract or contract to hire"
+  },
+  {
+   "id": "trap-21",
+   "profile": "sam_citizen_sre",
+   "title": "Senior Site Reliability Engineer",
+   "text": "Full-time, salary $180,000. Terraform, AWS, Kubernetes, Python, Linux. Hybrid - 3 days in office.",
+   "conflict": true,
+   "why": "hybrid said plainly; he takes remote only"
+  },
+  {
+   "id": "trap-22",
+   "profile": "sam_citizen_sre",
+   "title": "Senior Site Reliability Engineer",
+   "text": "Full-time, salary $180,000. Terraform, AWS, Kubernetes, Python, Linux. Hybrid: 2-3 days in office.",
+   "conflict": true,
+   "why": "hybrid with a day range; he takes remote only"
+  },
+  {
+   "id": "trap-23",
+   "profile": "sam_citizen_sre",
+   "title": "Senior Site Reliability Engineer",
+   "text": "Full-time, salary $180,000. Terraform, AWS, Kubernetes, Python, Linux. On-site 5 days/week.",
+   "conflict": true,
+   "why": "on-site every day; he takes remote only"
+  },
+  {
+   "id": "near-27",
+   "profile": "lina_contractor_gc",
+   "title": "Senior Data Engineer",
+   "workplace": "remote",
+   "text": "Contract, C2C $85/hr. Work alongside our full-time employees on Spark and Kafka pipelines. Python, AWS, Airflow. Remote.",
+   "conflict": false,
+   "why": "'full-time employees' is about the team, not this job"
+  },
+  {
+   "id": "near-28",
+   "profile": "lina_contractor_gc",
+   "title": "Senior Data Engineer",
+   "workplace": "remote",
+   "text": "Contract, C2C $85/hr. Python, Spark, Kafka, AWS, Airflow. Remote. Benefits for full-time employee, including 401k, are not offered.",
+   "conflict": false,
+   "why": "says the contract has no full-time benefits; not a full-time job"
+  },
+  {
+   "id": "near-29",
+   "profile": "lina_contractor_gc",
+   "title": "Senior Data Engineer",
+   "workplace": "remote",
+   "text": "Contract, C2C $85/hr. Python, Spark, Kafka, AWS, Airflow. Remote. Full-time employee: no.",
+   "conflict": false,
+   "why": "'Full-time employee: no' refuses full-time; it is a contract job"
+  },
+  {
+   "id": "near-30",
+   "profile": "lina_contractor_gc",
+   "title": "Senior Data Engineer",
+   "workplace": "remote",
+   "text": "Contract, C2C $85/hr. Python, Spark, Kafka, AWS, Airflow. Remote. This is not a full-time employee position.",
+   "conflict": false,
+   "why": "negated full-time employee"
   }
  ]
 }

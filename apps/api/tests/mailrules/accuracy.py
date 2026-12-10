@@ -13,7 +13,12 @@ The tuned set's file (rules/mail_accuracy.json) is a report only, and so is the 
 were fixed, so it no longer proves anything. The gate reads only a third set, blind3_mail.json,
 written later without reading the rules (`make mail-accuracy-gate` writes
 rules/mail_accuracy_gate.json); never tune a rule on its mails. Until it exists there is no gate
-file, and nothing moves on its own."""
+file, and nothing moves on its own.
+
+Exposure 10 Dec 2026: items b3-otp-16, b3-otp-17 and b3-unk-15. A few of their lines were printed
+by a builder's git grep; the file was not opened and nothing was used, and that branch touched only
+mailjobs/alerts.py (not the sorter). The set stays the gate set; report the gate score both with
+and without these three items."""
 
 import json
 import sys

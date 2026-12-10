@@ -128,7 +128,7 @@ def first_step(card: JobCard, facts: dict[str, Any]) -> tuple[RunState, str]:
             f"The form may ask about {' and '.join(asked)}. CareerOS never answers legal "
             "questions for you: answer them yourself, then submit."
         )
-    return "ready_for_you", "Open the apply link, check the form and submit it yourself."
+    return "ready_for_you", "Use Open to apply myself, check the form and submit it yourself."
 
 
 def _known(stored: Any) -> bool:

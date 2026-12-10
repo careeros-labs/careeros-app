@@ -51,8 +51,17 @@ export function WaitingApplications() {
     body = (
       <>
         <p className="text-muted">
-          {plural(counts?.follow_ups_due ?? 0, "follow-up due", "follow-ups due")} ·{" "}
-          {plural(counts?.saved_not_applied ?? 0, "saved job", "saved jobs")} not applied to
+          {/* A zero is left out: it would send people looking for something that is not there. */}
+          {[
+            counts?.follow_ups_due
+              ? plural(counts.follow_ups_due, "follow-up due", "follow-ups due")
+              : null,
+            counts?.saved_not_applied
+              ? `${plural(counts.saved_not_applied, "saved job", "saved jobs")} not applied to`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </p>
         {total > waiting.length && (
           <p className="text-small text-muted">

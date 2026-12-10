@@ -5,7 +5,7 @@ import { makeRound } from "./rounds";
 
 // Fictional Today answers for the mock API and the tests.
 export function makeTodayApplication(overrides: Partial<TodayApplication> = {}): TodayApplication {
-  return {
+  const app: TodayApplication = {
     id: "0193b0a0-0000-7000-8000-0000000000f1",
     job_id: "0193b0a0-0000-7000-8000-00000000a001",
     job_title: "Senior Data Engineer",
@@ -13,9 +13,14 @@ export function makeTodayApplication(overrides: Partial<TodayApplication> = {}):
     stage: "applied",
     waiting_since: "2026-11-27T09:00:00Z",
     days_waiting: 12,
-    next_step:
-      "Send Acme Analytics a short note: you applied 12 days ago and are still interested.",
+    next_step: "",
     ...overrides,
+  };
+  return {
+    ...app,
+    next_step:
+      overrides.next_step ??
+      `Send ${app.company_name} a short note: you applied ${app.days_waiting} days ago and are still interested.`,
   };
 }
 
@@ -47,3 +52,9 @@ export function makeToday(overrides: Partial<Omit<TodayOut, "counts">> = {}): To
     },
   };
 }
+
+// Demo only: the work-status answer waits for "still true" until the person confirms it on Today.
+export const demoLegal = {
+  stale: true,
+  question: "Are you legally authorized to work in the United States?",
+};

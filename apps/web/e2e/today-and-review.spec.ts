@@ -11,6 +11,10 @@ test("Today shows its three blocks, each saying plainly when it is empty", async
   for (const name of ["Waiting on you", "Best new jobs for you", "Coming up"]) {
     await expect(page.getByRole("region", { name })).toBeVisible();
   }
+  const line = page.getByRole("region", { name: "Today in one line" });
+  await expect(line).toContainText("1 follow-up due");
+  // The demo's work status answer waits for "still true", and Today puts that first.
+  await expect(line).toContainText("Start by confirming your answers are still true.");
   const comingUp = page.getByRole("region", { name: "Coming up" });
   await expect(comingUp.getByText("No interviews in the next 7 days.")).toBeVisible();
   await expect(page.getByText("You're done for today.")).toHaveCount(0);
