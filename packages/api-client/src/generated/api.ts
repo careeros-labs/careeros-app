@@ -2472,6 +2472,107 @@ export interface JobDetail {
   workplace_quote: string | null;
 }
 
+export type JobPriorityKind = typeof JobPriorityKind[keyof typeof JobPriorityKind];
+
+
+export const JobPriorityKind = {
+  skill: 'skill',
+  years: 'years',
+  domain: 'domain',
+  work_authorization: 'work_authorization',
+  hidden: 'hidden',
+} as const;
+
+/**
+ * must or nice from the posting sentence's own words; listed when the sentence does not say
+ */
+export type JobPriorityNeed = typeof JobPriorityNeed[keyof typeof JobPriorityNeed];
+
+
+export const JobPriorityNeed = {
+  must: 'must',
+  nice: 'nice',
+  listed: 'listed',
+} as const;
+
+/**
+ * Your proof; null when stories cannot prove it (work status, years)
+ */
+export type JobPriorityProof = typeof JobPriorityProof[keyof typeof JobPriorityProof] | null;
+
+
+export const JobPriorityProof = {
+  proven: 'proven',
+  mentioned: 'mentioned',
+  none: 'none',
+} as const;
+
+export interface JobPriority {
+  kind: JobPriorityKind;
+  name: string;
+  /** must or nice from the posting sentence's own words; listed when the sentence does not say */
+  need: JobPriorityNeed;
+  /** Your proof; null when stories cannot prove it (work status, years) */
+  proof: JobPriorityProof;
+  /** The posting's own words it came from */
+  quote: string;
+  /** Your confirmed stories that show it */
+  stories: number;
+  /** For a hidden priority: what the phrase points to */
+  why: string | null;
+}
+
+/**
+ * Your proof: proven, mentioned or none
+ */
+export type RolePriorityProof = typeof RolePriorityProof[keyof typeof RolePriorityProof];
+
+
+export const RolePriorityProof = {
+  proven: 'proven',
+  mentioned: 'mentioned',
+  none: 'none',
+} as const;
+
+export type RolePriorityWeight = typeof RolePriorityWeight[keyof typeof RolePriorityWeight];
+
+
+export const RolePriorityWeight = {
+  high: 'high',
+  medium: 'medium',
+  low: 'low',
+} as const;
+
+export interface RolePriority {
+  /** What convincing proof looks like */
+  good_proof: string;
+  name: string;
+  /** Your proof: proven, mentioned or none */
+  proof: RolePriorityProof;
+  /** Your confirmed stories that show it */
+  stories: number;
+  weight: RolePriorityWeight;
+  /** Why recruiters check it */
+  why: string;
+}
+
+export interface RoleRubricOut {
+  /** 8 to 15, from a fixed list per role */
+  priorities: RolePriority[];
+  /** The role family, for example Data Engineer */
+  role: string;
+  /** Your target title it came from; null when this job's title named the role */
+  target_title: string | null;
+}
+
+export interface JobRubricOut {
+  note: string;
+  /** Work authorization first, then must, listed and nice */
+  priorities: JobPriority[];
+  /** Null when no role family fits */
+  role: RoleRubricOut | null;
+}
+
 export interface JobSearchOut {
   approx_total: number;
   items: JobCard[];
@@ -13238,6 +13339,125 @@ export function useListJobResumePins<TData = Awaited<ReturnType<typeof listJobRe
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListJobResumePinsQueryOptions(jobId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetJobRubricUrl = (jobId: string,) => {
+
+
+
+
+  return `/api/v1/jobs/${jobId}/rubric`
+}
+
+/**
+ * What this job asks for, with the posting's words, and what recruiters check for your
+ * target role; each with your proof from the evidence bank. Rules only, no AI.
+ * @summary Get Job Rubric
+ */
+export const getJobRubric = async (jobId: string, options?: Parameters<typeof apiFetch>[1]): Promise<JobRubricOut> => {
+
+  return apiFetch<JobRubricOut>(getGetJobRubricUrl(jobId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetJobRubricQueryKey = (jobId: string,) => {
+    return [
+    `/api/v1/jobs/${jobId}/rubric`
+    ] as const;
+    }
+
+
+export const getGetJobRubricQueryOptions = <TData = Awaited<ReturnType<typeof getJobRubric>>, TError = ErrorOut | HTTPValidationError>(jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobRubric>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetJobRubricQueryKey(jobId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getJobRubric>>> = ({ signal }) => getJobRubric(jobId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: jobId !== null && jobId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getJobRubric>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetJobRubricQueryResult = NonNullable<Awaited<ReturnType<typeof getJobRubric>>>
+export type GetJobRubricQueryError = ErrorOut | HTTPValidationError
+
+
+/**
+ * What this job asks for, with the posting's words, and what recruiters check for your
+ * target role; each with your proof from the evidence bank. Rules only, no AI.
+ * @summary Get Job Rubric
+ */
+export function useGetJobRubric<TData = Awaited<ReturnType<typeof getJobRubric>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobRubric>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getJobRubric>>,
+          TError,
+          Awaited<ReturnType<typeof getJobRubric>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What this job asks for, with the posting's words, and what recruiters check for your
+ * target role; each with your proof from the evidence bank. Rules only, no AI.
+ * @summary Get Job Rubric
+ */
+export function useGetJobRubric<TData = Awaited<ReturnType<typeof getJobRubric>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobRubric>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getJobRubric>>,
+          TError,
+          Awaited<ReturnType<typeof getJobRubric>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What this job asks for, with the posting's words, and what recruiters check for your
+ * target role; each with your proof from the evidence bank. Rules only, no AI.
+ * @summary Get Job Rubric
+ */
+export function useGetJobRubric<TData = Awaited<ReturnType<typeof getJobRubric>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobRubric>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What this job asks for, with the posting's words, and what recruiters check for your
+ * target role; each with your proof from the evidence bank. Rules only, no AI.
+ * @summary Get Job Rubric
+ */
+export function useGetJobRubric<TData = Awaited<ReturnType<typeof getJobRubric>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobRubric>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetJobRubricQueryOptions(jobId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

@@ -16,6 +16,7 @@ import {
   WhyThisJob,
   placeLine,
 } from "./job-facts";
+import { JobRubric } from "./job-rubric";
 import { WarningList } from "./job-warnings";
 import { HowWeEstimate, RateEstimate } from "./rate-estimate";
 import { PassButton } from "./pass-button";
@@ -156,6 +157,7 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
       <WarningList flags={job.quality_flags} />
       <JobFacts job={job} />
       {job.fit ? <WhyThisJob fit={job.fit} /> : <PreferencesHint />}
+      <JobRubric key={job.id} jobId={job.id} />
       <ContractFacts job={job} />
       <SameOpening job={job} now={now} />
       <WorkAuthorization facts={job.work_authorization} />

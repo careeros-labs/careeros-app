@@ -102,6 +102,10 @@ export const server = setupServer(
   http.get("/api/v1/search-excludes", () => HttpResponse.json({ items: [] })),
   // No events yet, unless a test says otherwise.
   http.get("/api/v1/events", () => HttpResponse.json({ items: [] })),
+  // A posting that names nothing we know, unless a test says otherwise.
+  http.get("/api/v1/jobs/:jobId/rubric", () =>
+    HttpResponse.json({ role: null, priorities: [], note: "Rules only." }),
+  ),
   // No project briefs yet, unless a test says otherwise.
   http.get("/api/v1/projects/briefs", () => HttpResponse.json({ items: [] })),
   // No stories and no tracked jobs yet, unless a test says otherwise.
