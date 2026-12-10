@@ -45,7 +45,8 @@ export function JobsPage() {
   const prefs = useDefaultProfile().preferences.data;
   const student =
     prefs?.work_status === "opt" || (prefs?.employment_types ?? []).includes("internship");
-  const view = url.get("view") === "cards" ? "cards" : "list";
+  const asked = url.get("view");
+  const view = asked === "cards" || asked === "table" ? asked : "list";
   const selected = url.get("job");
   const split = view === "list" && wide;
 
@@ -127,6 +128,13 @@ export function JobsPage() {
             onClick={() => setUrl(withParam("view", "cards"))}
           >
             Cards
+          </Chip>
+          <Chip
+            kind="choice"
+            selected={view === "table"}
+            onClick={() => setUrl(withParam("view", "table"))}
+          >
+            Table
           </Chip>
         </fieldset>
       </div>

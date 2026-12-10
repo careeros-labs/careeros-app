@@ -1,6 +1,6 @@
 import { ApiError, getSearchJobsQueryKey, searchJobs } from "@careeros/api-client";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 import { SecondaryButton } from "../../components/button";
 import { NoAccess, isForbidden } from "../../lib/no-access";
@@ -8,6 +8,7 @@ import { CompareToggle } from "./compare-picker";
 import { type JobFilters, hasFilters, rateText } from "./filters";
 import { JobCard } from "./job-card";
 import { JobRow } from "./job-row";
+import { JobsTable } from "./jobs-table";
 import { PassButton } from "./pass-button";
 import { Skeleton } from "./skeleton";
 
@@ -41,7 +42,7 @@ type JobResultsProps = {
   onlyNew: boolean;
   /** Jobs first seen after this time get a "New" mark; null = none; undefined = visit not answered yet. */
   newSince: string | null | undefined;
-  view: "list" | "cards";
+  view: "list" | "cards" | "table";
   selected: string | null;
   jobHref: (id: string) => string;
   onPick: () => void;
@@ -65,6 +66,9 @@ export function JobResults({
   more,
 }: JobResultsProps) {
   const pages = useJobPages(filters, onlyNew, newSince !== undefined);
+  // Rows picked in the table, for the bulk bar; they stay while the person pages on.
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const [now] = useState(() => new Date());
   const since = newSince ? Date.parse(newSince) : null;
   const isNew = (job: { first_seen_at: string }) =>
     since !== null && Date.parse(job.first_seen_at) > since;
@@ -137,7 +141,21 @@ export function JobResults({
         {more}
       </div>
       {hiddenLine}
-      {view === "cards" ? (
+      {view === "table" ? (
+        <JobsTable
+          jobs={jobs}
+          selected={picked}
+          onSelect={(id, on) =>
+            setPicked((before) => {
+              const next = new Set(before);
+              if (on) next.add(id);
+              else next.delete(id);
+              return next;
+            })
+          }
+          now={now}
+        />
+      ) : view === "cards" ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {jobs.map((job) => (
             <div key={job.id} data-list-item={job.id} className="flex flex-col gap-1">

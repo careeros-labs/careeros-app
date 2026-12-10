@@ -403,4 +403,15 @@ describe("New since your last visit", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
     expect(screen.getByRole("button", { name: "Newest first" }).textContent).toBe("Newest first");
   });
+
+  it("v3_table_view_shows_the_deal_table_and_keeps_it_in_the_address", async () => {
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    expect(address()).toBe("/jobs?view=table");
+    const table = await screen.findByRole("table");
+    expect(within(table).getAllByRole("row")).toHaveLength(4); // header + 3 jobs
+    expect(within(table).getByRole("checkbox", { name: `Select ${acme.title}` })).toBeTruthy();
+  });
 });
