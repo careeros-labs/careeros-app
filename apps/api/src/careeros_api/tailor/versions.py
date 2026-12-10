@@ -27,10 +27,13 @@ from careeros_api.platform.pagination import read_cursor, write_cursor
 from careeros_api.profile.resume_text import without_controls
 from careeros_api.profile.schemas import Preferences
 from careeros_api.profile.service import confirmed_clients, default_preferences, fill_snapshot
+from careeros_api.roles.rubric import job_rubric
 from careeros_api.tailor import consultant, repo, service
+from careeros_api.tailor.keyword_check import check
 from careeros_api.tailor.parser_view import read_back
 from careeros_api.tailor.schemas import (
     DocumentOut,
+    KeywordCheckOut,
     ParserViewOut,
     PinnedFor,
     PinOut,
@@ -96,6 +99,15 @@ async def export_file(
     paragraphs = consultant.layout(list(map(without_controls, lines)), skills, label, clients)
     texts = [text for text, _ in paragraphs]
     return texts, as_docx(texts, [n for n, (_, bold) in enumerate(paragraphs) if bold])
+
+
+async def keyword_check(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, document_id: UUID
+) -> KeywordCheckOut:
+    """CO-ATS-01/02: the person's own document against its job's skills (the job rubric)."""
+    document = await service.get_document(pool, kek, who, document_id)
+    rubric = await job_rubric(pool, kek, who, document.job_id)
+    return check([line.text for line in document.lines], rubric.priorities)
 
 
 async def parser_view(

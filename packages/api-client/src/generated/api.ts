@@ -2729,6 +2729,69 @@ export interface JobsVisitOut {
   since: string | null;
 }
 
+export type KeywordItemNeed = typeof KeywordItemNeed[keyof typeof KeywordItemNeed];
+
+
+export const KeywordItemNeed = {
+  must: 'must',
+  nice: 'nice',
+  listed: 'listed',
+} as const;
+
+export type KeywordItemProof = typeof KeywordItemProof[keyof typeof KeywordItemProof] | null;
+
+
+export const KeywordItemProof = {
+  proven: 'proven',
+  mentioned: 'mentioned',
+  none: 'none',
+} as const;
+
+/**
+ * shown: the document names it (synonyms count); missing_with_evidence: you have proof, tailor again; missing: no proof, add it only if true (I have this)
+ */
+export type KeywordItemStatus = typeof KeywordItemStatus[keyof typeof KeywordItemStatus];
+
+
+export const KeywordItemStatus = {
+  shown: 'shown',
+  missing_with_evidence: 'missing_with_evidence',
+  missing: 'missing',
+} as const;
+
+export interface KeywordItem {
+  name: string;
+  need: KeywordItemNeed;
+  proof: KeywordItemProof;
+  /** The posting's own words it came from */
+  quote: string;
+  /** shown: the document names it (synonyms count); missing_with_evidence: you have proof, tailor again; missing: no proof, add it only if true (I have this) */
+  status: KeywordItemStatus;
+  stories: number;
+}
+
+export interface KeywordCount {
+  shown: number;
+  total: number;
+}
+
+/**
+ * CO-ATS-01/02: the job's skills against the document. Parts, label first; never a pass.
+ */
+export interface KeywordCheckOut {
+  /** 0-100: must and listed skills shown; null when the posting names none */
+  coverage_score: number | null;
+  /** What to do, one plain sentence per missing skill */
+  fixes: string[];
+  items: KeywordItem[];
+  /** e.g. "Good · 7 of 9 must-haves shown" */
+  label: string;
+  listed: KeywordCount;
+  must: KeywordCount;
+  nice: KeywordCount;
+  note: string;
+}
+
 /**
  * The legal facts waiting for "still true", as plain questions; empty when all are fresh.
  */
@@ -10224,6 +10287,86 @@ export function useDownloadDocumentDocx<TData = Awaited<ReturnType<typeof downlo
 
 
 
+
+export const getCheckDocumentKeywordsUrl = (documentId: string,) => {
+
+
+
+
+  return `/api/v1/documents/${documentId}/keyword-check`
+}
+
+/**
+ * CO-ATS-01/02 parse and keyword check: the job's skills against the document, as parts,
+ * label first ("Good · 7 of 9 must-haves shown"); missing skills split into "you have proof,
+ * tailor again" and "add only if true". Rules only; never "passes the ATS".
+ * @summary Document Keyword Check
+ */
+export const checkDocumentKeywords = async (documentId: string, options?: Parameters<typeof apiFetch>[1]): Promise<KeywordCheckOut> => {
+
+  return apiFetch<KeywordCheckOut>(getCheckDocumentKeywordsUrl(documentId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCheckDocumentKeywordsMutationKey = () => ['checkDocumentKeywords'] as const;
+
+export const getCheckDocumentKeywordsMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkDocumentKeywords>>, TError,CheckDocumentKeywordsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkDocumentKeywords>>, TError,CheckDocumentKeywordsMutationVariables, TContext> => {
+
+const mutationKey = getCheckDocumentKeywordsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkDocumentKeywords>>, CheckDocumentKeywordsMutationVariables> = (props) => {
+          const {documentId} = props ?? {};
+
+          return  checkDocumentKeywords(documentId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckDocumentKeywordsMutationResult = NonNullable<Awaited<ReturnType<typeof checkDocumentKeywords>>>
+
+    export type CheckDocumentKeywordsMutationError = ErrorOut
+    export type CheckDocumentKeywordsMutationVariables = {documentId: string}
+
+    /**
+ * CO-ATS-01/02 parse and keyword check: the job's skills against the document, as parts,
+ * label first ("Good · 7 of 9 must-haves shown"); missing skills split into "you have proof,
+ * tailor again" and "add only if true". Rules only; never "passes the ATS".
+ * @summary Document Keyword Check
+ */
+export const useCheckDocumentKeywords = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkDocumentKeywords>>, TError,CheckDocumentKeywordsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkDocumentKeywords>>,
+        TError,
+        CheckDocumentKeywordsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCheckDocumentKeywordsMutationOptions(options), queryClient);
+    }
 
 export const getGetDocumentParserViewUrl = (documentId: string,
     params?: GetDocumentParserViewParams,) => {

@@ -1,0 +1,99 @@
+"""CO-ATS-01/02 keyword check: the job's skills (the job rubric's must / listed / nice) against the
+tailored document's own text, with synonyms. A missing skill the person has evidence for is "tailor
+again", one with no evidence is "add only if true". Parts, label first; never "passes the ATS"."""
+
+from typing import Any
+
+import pytest
+
+from careeros_api.roles.schemas import JobPriority
+from careeros_api.tailor.keyword_check import check
+from tests.conftest import World
+from tests.support.client import signed_in_client
+from tests.tailor.test_tailoring import KEY
+from tests.tailor.test_versions import Pools, draft, job
+
+pytestmark = pytest.mark.anyio
+
+LINES = [
+    "Ravi Kumar",
+    "Data Engineer, Example Bank, 2021 - 2024",
+    "- Built nightly Airflow pipelines that load Postgres",
+    "Skills: Python, SQL",
+]
+
+
+def skill(name: str, need: str, proof: str = "none", stories: int = 0) -> JobPriority:
+    return JobPriority(
+        kind="skill",
+        name=name,
+        need=need,  # type: ignore[arg-type]
+        quote=f"{name} is required.",
+        why=None,
+        proof=proof,  # type: ignore[arg-type]
+        stories=stories,
+    )
+
+
+def statuses(result: Any) -> dict[str, str]:
+    return {item.name: item.status for item in result.items}
+
+
+def test_co_ats_01_02_each_skill_is_shown_missing_with_evidence_or_missing() -> None:
+    result = check(
+        LINES,
+        [
+            skill("Airflow", "must"),
+            skill("PostgreSQL", "must"),  # written "Postgres": a synonym counts
+            skill("Kafka", "must", "proven", 2),
+            skill("Spark", "listed"),
+            skill("Snowflake", "nice", "mentioned", 1),
+            JobPriority(
+                kind="years",
+                name="5+ years",
+                need="must",
+                quote="5+ years",
+                why=None,
+                proof=None,
+                stories=0,
+            ),
+        ],
+    )
+    assert statuses(result) == {
+        "Airflow": "shown",
+        "PostgreSQL": "shown",
+        "Kafka": "missing_with_evidence",
+        "Spark": "missing",
+        "Snowflake": "missing_with_evidence",
+    }
+    assert (result.must.shown, result.must.total) == (2, 3)
+    assert (result.listed.shown, result.listed.total) == (0, 1)
+    assert (result.nice.shown, result.nice.total) == (0, 1)
+    assert result.coverage_score == 50  # 2 of the 4 must + listed skills
+    assert result.label == "Fair · 2 of 3 must-haves shown"
+    assert result.fixes == [
+        "Kafka: you have proof (2 stories). Tailor again to show it.",
+        "Spark: not in your resume or your stories. Add it only if it is true: tap I have this.",
+        "Snowflake: you have proof (1 story). Tailor again to show it.",
+    ]
+    assert "passes" not in result.note.lower()
+
+
+def test_co_ats_01_a_posting_with_no_skills_has_no_score() -> None:
+    result = check(LINES, [])
+    assert (result.coverage_score, result.items) == (None, [])
+    assert result.label == "No skills found in the posting to check"
+
+
+async def test_co_ats_01_keyword_check_of_my_tailored_draft(pools: Pools, world: World) -> None:
+    with signed_in_client("ravi@example.com", **KEY) as client:
+        document = await draft(client, pools, await job(client, pools, "Example Health"))
+        url = f"/api/v1/documents/{document['id']}/keyword-check"
+        mine = client.post(url)
+    with signed_in_client("meera@example.com", **KEY) as other:
+        theirs = other.post(url)
+    assert mine.status_code == 200, mine.text
+    body = mine.json()
+    assert {"label", "coverage_score", "must", "listed", "nice", "items", "fixes"} <= set(body)
+    assert {i["name"]: i["status"] for i in body["items"]}.get("Airflow") == "shown"
+    assert theirs.status_code == 404

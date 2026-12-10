@@ -174,3 +174,35 @@ class ParserViewOut(BaseModel):
     unreadable_lines: int = Field(description="Lines of the document not found in the read-back")
     size_bytes: int
     over_size_limit: bool = Field(description="Over 2.5 MB: Greenhouse cannot parse it")
+
+
+class KeywordItem(BaseModel):
+    name: str
+    need: Literal["must", "nice", "listed"]
+    quote: str = Field(description="The posting's own words it came from")
+    status: Literal["shown", "missing_with_evidence", "missing"] = Field(
+        description="shown: the document names it (synonyms count); missing_with_evidence: you"
+        " have proof, tailor again; missing: no proof, add it only if true (I have this)"
+    )
+    proof: Literal["proven", "mentioned", "none"] | None
+    stories: int
+
+
+class KeywordCount(BaseModel):
+    shown: int
+    total: int
+
+
+class KeywordCheckOut(BaseModel):
+    """CO-ATS-01/02: the job's skills against the document. Parts, label first; never a pass."""
+
+    label: str = Field(description='e.g. "Good · 7 of 9 must-haves shown"')
+    coverage_score: int | None = Field(
+        description="0-100: must and listed skills shown; null when the posting names none"
+    )
+    must: KeywordCount
+    listed: KeywordCount
+    nice: KeywordCount
+    items: list[KeywordItem]
+    fixes: list[str] = Field(description="What to do, one plain sentence per missing skill")
+    note: str

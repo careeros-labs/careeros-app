@@ -21,6 +21,7 @@ from careeros_api.tailor.schemas import (
     ChangeUpdateIn,
     CoverLetterIn,
     DocumentOut,
+    KeywordCheckOut,
     ParserViewOut,
     PinIn,
     PinnedFor,
@@ -182,6 +183,17 @@ async def download_document_docx(
             "Cache-Control": "no-store",
         },
     )
+
+
+@router.post("/documents/{document_id}/keyword-check", operation_id="checkDocumentKeywords")
+async def document_keyword_check(
+    document_id: UUID, who: Writer, request: Request
+) -> KeywordCheckOut:
+    """CO-ATS-01/02 parse and keyword check: the job's skills against the document, as parts,
+    label first ("Good · 7 of 9 must-haves shown"); missing skills split into "you have proof,
+    tailor again" and "add only if true". Rules only; never "passes the ATS"."""
+    state = request.app.state
+    return await versions.keyword_check(state.pool, state.kek, who, document_id)
 
 
 @router.get("/documents/{document_id}/parser-view", operation_id="getDocumentParserView")
