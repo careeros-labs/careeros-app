@@ -21,6 +21,7 @@ const KEYS = [
     "hide_ghost",
     "hide_applied",
   ] as const),
+  "sort",
 ] as const satisfies readonly (keyof JobFilters)[];
 
 /** CO-SRCH-02 chips: each one is on or off; on is "true" in the URL. */
@@ -54,6 +55,7 @@ export function readFilters(url: URLSearchParams): JobFilters {
     tax_terms: known(url, "tax_terms", TAX_TERM_LABELS),
     posted_within: Object.values(PostedWithin).find((d) => String(d) === days),
     ...Object.fromEntries(CHIP_KEYS.map((key) => [key, url.get(key) === "true" || undefined])),
+    sort: url.get("sort") === "quality" ? "quality" : undefined,
   };
 }
 
@@ -74,7 +76,8 @@ export function toggleValue<T>(list: T[] | null | undefined, value: T): T[] {
   return list?.includes(value) ? list.filter((v) => v !== value) : [...(list ?? []), value];
 }
 
-export function hasFilters(filters: JobFilters): boolean {
+/** The sort is not a filter: it hides nothing. */
+export function hasFilters({ sort: _sort, ...filters }: JobFilters): boolean {
   return Object.values(filters).some((v) => (Array.isArray(v) ? v.length > 0 : v != null));
 }
 

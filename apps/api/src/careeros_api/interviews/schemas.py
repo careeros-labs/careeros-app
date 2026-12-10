@@ -11,6 +11,7 @@ from pydantic import (
     Field,
     StringConstraints,
     field_validator,
+    model_validator,
 )
 
 from careeros_api.applications import ApplicationJobOut
@@ -69,6 +70,22 @@ class DebriefPromise(_Form):
     done: bool = False
 
 
+# A weak question comes back for review this many days after the round (the old app's rule).
+REVIEW_DAYS = (1, 3, 7, 14)
+Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+
+
+class QuestionMark(_Form):
+    """One line of `questions`: whether the answer felt weak, and the skill it tested."""
+
+    question: Question
+    skill: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] | None = None
+    weak: bool = False
+    reviews: Annotated[int, Field(ge=0, le=len(REVIEW_DAYS))] = Field(
+        default=0, description="Reviews done so far; changed by markQuestionReviewed"
+    )
+
+
 class Debrief(_Form):
     """Written after the round: what went well, the questions asked (one per line), one topic
     for the thank-you note, and the promises made."""
@@ -77,6 +94,23 @@ class Debrief(_Form):
     questions: Notes | None = None
     topic: Name | None = None
     promises: Annotated[list[DebriefPromise], Field(max_length=20)] = []
+    interviewer: Name | None = Field(
+        default=None, description="Who interviewed you and how to reach them, in your words"
+    )
+    marks: Annotated[list[QuestionMark], Field(max_length=100)] = Field(
+        default=[],
+        description="Per question line: felt weak and skill; a mark without its line is dropped",
+    )
+
+    @model_validator(mode="after")
+    def marks_follow_the_lines(self) -> Debrief:
+        lines = {line.strip() for line in (self.questions or "").splitlines()}
+        kept: dict[str, QuestionMark] = {}
+        for mark in self.marks:
+            if mark.question in lines:
+                kept.setdefault(mark.question, mark)
+        self.marks = list(kept.values())
+        return self
 
 
 class RoundIn(_Form):
@@ -199,6 +233,28 @@ class AskedBefore(BaseModel):
     )
     round_type: RoundType
     job_title: str
+    skill: str | None = None
+    felt_weak: bool = False
+
+
+class QuestionReviewIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    question: Question
+    step: Annotated[int, Field(ge=0, lt=len(REVIEW_DAYS))] = Field(
+        description="The review being marked done: the `step` Today showed"
+    )
+
+
+class QuestionReview(BaseModel):
+    """A question that felt weak, due for review again."""
+
+    round_id: UUID
+    question: str
+    skill: str | None
+    step: int = Field(description="Reviews done so far, 0 to 3")
+    due_on: date
+    job: ApplicationJobOut
 
 
 class PrepOut(BaseModel):

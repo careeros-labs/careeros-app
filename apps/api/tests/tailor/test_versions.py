@@ -3,6 +3,7 @@ client. The model is always a fake here."""
 
 import io
 import re
+import zipfile
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -25,6 +26,7 @@ pytestmark = pytest.mark.anyio
 
 Pools = tuple[AsyncConnectionPool, AsyncConnectionPool, AsyncConnectionPool]
 VERSIONS = "/api/v1/resume-versions"
+WARNINGS = "/api/v1/resumes/warnings"
 
 
 @pytest.fixture
@@ -36,6 +38,12 @@ def pools(
 
 def client_name() -> str:
     return f"Example Bank {uuid7().hex[-6:]}"
+
+
+def parts(content: bytes) -> dict[str, bytes]:
+    """A Word file's entries and their bytes, without the zip's save times."""
+    with zipfile.ZipFile(io.BytesIO(content)) as z:
+        return {name: z.read(name) for name in z.namelist()}
 
 
 async def job(client: TestClient, pools: Pools, end_client: str) -> Setup:
@@ -271,8 +279,9 @@ async def test_co_tlr_09_consultant_word_file_from_my_own_lines(pools: Pools, wo
     assert [p.text for p in file.paragraphs][2] == "Work authorization: Green card"
     assert (len(file.tables), len(file.inline_shapes), len(file.sections)) == (0, 0, 1)
     assert not any(p.text for s in file.sections for p in s.header.paragraphs)
-    assert (same_plain.content, same_plain.headers["content-disposition"]) == (
-        plain.content,
+    # The same file inside: each zip entry also stores its save time, so raw bytes may differ.
+    assert (parts(same_plain.content), same_plain.headers["content-disposition"]) == (
+        parts(plain.content),
         plain.headers["content-disposition"],
     )
     assert wild.status_code == 422
@@ -320,6 +329,26 @@ async def test_co_tlr_14_a_later_status_keeps_the_approval_date(
     assert before is not None
     assert before[1] is not None
     assert after == ("sent", before[1])
+
+
+async def test_co_res_h11_the_newest_upload_is_compared_with_approved_versions(
+    pools: Pools, world: World
+) -> None:
+    newer = pdf_with_lines(*RESUME[:3], "Data Engineer, Example Bank, 2020 - 2024", *RESUME[4:])
+    with signed_in_client(f"ravi.{uuid7().hex[-8:]}@example.com", **KEY) as client:
+        await approved(client, pools, await job(client, pools, client_name()))
+        same = client.get(WARNINGS).json()
+        client.post("/api/v1/resumes", files={"file": ("ravi-new.pdf", newer, "application/pdf")})
+        differ = client.get(WARNINGS).json()
+    with signed_in_client(f"meera.{uuid7().hex[-8:]}@example.com", **KEY) as meera:
+        meera.post("/api/v1/resumes", files={"file": ("m.pdf", newer, "application/pdf")})
+        theirs = meera.get(WARNINGS).json()
+    assert same == theirs == []  # nobody else's versions are ever compared
+    assert [w["kind"] for w in differ] == ["dates_differ"]
+    assert differ[0]["message"].startswith(
+        "Data Engineer, Example Bank: 2020 - 2024 in 'ravi-new.pdf',"
+        " 2021 - 2024 in the version for Java Developer"
+    )
 
 
 def test_co_tlr_09_consultant_word_file_drops_control_characters_too() -> None:

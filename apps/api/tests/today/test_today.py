@@ -288,11 +288,15 @@ def test_g40_an_empty_account_gets_empty_lists(world: World) -> None:
         "new_matches": [],
         "saved_not_applied": [],
         "interviews_soon": [],
+        "debriefs_due": [],
+        "reviews_due": [],
         "counts": {
             "follow_ups_due": 0,
             "new_matches": 0,
             "saved_not_applied": 0,
             "interviews_soon": 0,
+            "debriefs_due": 0,
+            "reviews_due": 0,
         },
     }
 
