@@ -5534,7 +5534,11 @@ export const SelectedPreviewOutStopped = {
 
 export interface SelectedPreviewOut {
   items: SelectedItemOut[];
+  /** Stopped until the legal answers are confirmed, as in Prepare */
+  legal_reconfirm_due?: boolean;
   message: string;
+  /** Stopped until 'still looking?' is answered, as in Prepare */
+  still_looking_due?: boolean;
   /** Why nothing will be prepared, if so */
   stopped: SelectedPreviewOutStopped;
   /** How many will be prepared: the number the person types */

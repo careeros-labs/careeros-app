@@ -76,11 +76,13 @@ async def run_history(
     conn: AsyncConnection, workspace_id: UUID, user_id: UUID, since: datetime
 ) -> list[dict[str, Any]]:
     """Every job the person ever had a run for, and whether that run counts toward today's caps
-    (made since `since`, not skipped or failed), with its company for the per-company cap."""
+    (made since `since`, not skipped or failed), with its company for the per-company cap, its
+    state, and whether a skip was the person's own (Undo can bring it back)."""
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
             "SELECT r.job_id, (r.created_at > %s AND r.state NOT IN ('skipped', 'failed'))"
-            " AS counts, coalesce(j.company_id::text,"
+            " AS counts, r.state, r.skipped_from IS NOT NULL AS undoable,"
+            " coalesce(j.company_id::text,"
             " lower(trim(f.facts->'company_as_given'->>'value'))) AS company"
             " FROM autopilot_runs r JOIN jobs j ON j.id = r.job_id"
             " LEFT JOIN job_facts f ON f.job_id = j.id"
