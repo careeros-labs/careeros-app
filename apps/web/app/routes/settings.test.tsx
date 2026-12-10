@@ -425,6 +425,30 @@ describe("Mail", () => {
     moves_on_its_own: moves,
   });
 
+  it("says nothing moves on its own before the blind test mail exists", async () => {
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({
+          ...CONNECTED,
+          accuracy: {
+            mails: 0,
+            categories: ["confirmation", "interview", "offer", "rejection"].map((c) =>
+              tested(c, 0, 0),
+            ),
+          },
+        }),
+      ),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect(
+      await within(section).findByText(
+        "Not enough proof yet, so every stage change asks you first.",
+      ),
+    ).toBeTruthy();
+    expect(within(section).queryByText(/Tested on/)).toBeNull();
+  });
+
   it("says honestly when no category has enough proof to move on its own", async () => {
     server.use(
       http.get("/api/v1/mail/status", () =>
