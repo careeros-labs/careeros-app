@@ -91,7 +91,7 @@ async def list_assistant_changes(request: Request, who: Reader) -> AssistantChan
 @changes_router.post(
     "/{action_id}/undo",
     operation_id="undoAssistantChange",
-    responses={400: {"model": ErrorOut}},
+    responses={400: {"model": ErrorOut}, 422: {"model": ErrorOut}},
 )
 async def undo_assistant_change(
     action_id: UUID,
@@ -102,9 +102,11 @@ async def undo_assistant_change(
 ) -> AssistantChangeOut:
     """Put things back as they were before you approved it (cookie + CSRF + Idempotency-Key): a
     job the approval saved is unsaved, a stage goes back, a reminder no longer counts. The same key
-    again gives the same answer with Idempotent-Replayed: true. 409 undo_window_passed after 24
-    hours; conflict when the application changed since; application_has_history when the saved job
-    has history now; cannot_undo; pending_action_decided when undone already. Nothing changes then.
+    again gives the same answer with Idempotent-Replayed: true; a key already used to approve or
+    undo another change, or to approve this one, is 422 idempotency_key_reused. 409
+    undo_window_passed after 24 hours; conflict when the application changed since;
+    application_has_history when the saved job has history now; cannot_undo;
+    pending_action_decided when undone already. Nothing changes then.
     404 for anything not approved."""
     if idempotency_key is None:
         raise IdempotencyKeyRequiredError

@@ -126,9 +126,12 @@ async def undo(
         row = await repo.lock(conn, who, action_id)
         if row is None or row["status"] not in ("confirmed", "undone"):
             raise NotFoundError
+        if row["status"] == "undone" and row["undone_key"] == key:
+            return _change(row), False
+        # A key is one request: never reuse it for a second change, nor this change's approval.
+        if key == row["decided_key"] or await repo.key_used_elsewhere(conn, who, action_id, key):
+            raise IdempotencyKeyReusedError
         if row["status"] == "undone":
-            if row["undone_key"] == key:
-                return _change(row), False
             raise PendingActionDecidedError
         if not row["in_undo_window"]:
             raise UndoWindowPassedError
@@ -183,6 +186,10 @@ async def _carry_out(
         before = (await applications_by_id(conn, who.workspace_id, [target])).get(target)
         if before is None:
             raise NotFoundError
+        # Versions only grow, so a match here and under move_in's lock means the stage read is
+        # still the one being replaced.
+        if before.version != payload.version:
+            raise ConflictError
         await move_in(conn, who, target, payload.version, payload.stage)
         after = (await applications_by_id(conn, who.workspace_id, [target]))[target]
         return {"from_stage": before.stage, "version": after.version}

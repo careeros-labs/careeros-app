@@ -27,10 +27,13 @@ export function eventWords(event: TimelineEventOut): string {
       return "You sent a follow-up";
     case "reply_received":
       return "They replied";
-    case "follow_up_snoozed":
-      return event.remind_on
+    case "follow_up_snoozed": {
+      const words = event.remind_on
         ? `Follow-up snoozed until ${dayText(event.remind_on)}`
         : "Follow-up snoozed";
+      // Set by an assistant, then undone: kept in the history, no longer counted.
+      return event.undone ? `${words} (undone)` : words;
+    }
   }
 }
 

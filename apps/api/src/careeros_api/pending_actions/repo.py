@@ -75,8 +75,8 @@ async def key_used_elsewhere(
 ) -> bool:
     cur = await conn.execute(
         "SELECT 1 FROM pending_actions WHERE workspace_id = %s AND user_id = %s"
-        " AND decided_key = %s AND id <> %s",
-        (who.workspace_id, who.user_id, key, action_id),
+        " AND (decided_key = %s OR undone_key = %s) AND id <> %s",
+        (who.workspace_id, who.user_id, key, key, action_id),
     )
     return await cur.fetchone() is not None
 

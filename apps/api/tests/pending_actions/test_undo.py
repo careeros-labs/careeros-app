@@ -196,6 +196,9 @@ async def test_co_ux_07_undoing_a_reminder_brings_back_the_day_before(
         during = await snoozed_until(app_pool, who, app["id"])
         undone = client.post(f"{CHANGES}/{made.id}/undo", headers=key())
         after = await snoozed_until(app_pool, who, app["id"])
+        timeline = client.get(f"/api/v1/applications/{app['id']}/timeline").json()["items"]
+    reminders = {e["remind_on"]: e["undone"] for e in timeline if e["type"] == "follow_up_snoozed"}
+    assert reminders == {first.isoformat(): False, later.isoformat(): True}
     assert during == later
     assert undone.status_code == 200, undone.text
     assert after == first
@@ -324,3 +327,57 @@ async def test_co_ai_07_an_undo_never_moves_an_application_back_into_accepted(
     assert undone.status_code == 409
     assert undone.json()["error"]["code"] == "cannot_undo"
     assert stage == "withdrawn"
+
+
+async def test_co_ux_07_one_key_never_undoes_a_second_change(
+    app_pool: AsyncConnectionPool, ingest_pool: AsyncConnectionPool
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client(fresh_email()) as client:
+        who = principal(client)
+        jobs = client.get("/api/v1/jobs/search", params={"q": marker}).json()["items"]
+        first, second, third = [
+            await propose(app_pool, who, ask("save_job", j["id"])) for j in jobs[:3]
+        ]
+        approve_key = key()
+        approved = client.post(f"{PENDING}/{first.id}/confirm", headers=approve_key)
+        assert approved.status_code == 200, approved.text
+        approve(client, second.id)
+        approve(client, third.id)
+        same = key()
+        undone = client.post(f"{CHANGES}/{first.id}/undo", headers=same)
+        replay = client.post(f"{CHANGES}/{first.id}/undo", headers=same)
+        reused = client.post(f"{CHANGES}/{second.id}/undo", headers=same)
+        confirm_key_again = client.post(f"{CHANGES}/{third.id}/undo", headers=approve_key)
+        own_confirm_key = client.post(f"{CHANGES}/{first.id}/undo", headers=approve_key)
+        statuses = {i["id"]: i["status"] for i in client.get(CHANGES).json()["items"]}
+        still_saved = {a["job"]["id"] for a in saved(client)}
+    assert (undone.status_code, replay.status_code) == (200, 200), undone.text
+    assert replay.headers["Idempotent-Replayed"] == "true"
+    for refused in (reused, confirm_key_again, own_confirm_key):
+        assert refused.status_code == 422, refused.text
+        assert refused.json()["error"]["code"] == "idempotency_key_reused"
+    assert statuses == {
+        str(first.id): "undone",
+        str(second.id): "confirmed",
+        str(third.id): "confirmed",
+    }
+    assert still_saved == {jobs[1]["id"], jobs[2]["id"]}
+
+
+async def test_co_ux_07_an_approve_key_used_for_an_undo_is_refused_for_approving(
+    app_pool: AsyncConnectionPool, ingest_pool: AsyncConnectionPool
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client(fresh_email()) as client:
+        who = principal(client)
+        jobs = client.get("/api/v1/jobs/search", params={"q": marker}).json()["items"]
+        done, waiting = [await propose(app_pool, who, ask("save_job", j["id"])) for j in jobs[:2]]
+        approve(client, done.id)
+        undo_key = key()
+        assert client.post(f"{CHANGES}/{done.id}/undo", headers=undo_key).status_code == 200
+        approved = client.post(f"{PENDING}/{waiting.id}/confirm", headers=undo_key)
+        left = [i["id"] for i in client.get(PENDING).json()["items"]]
+    assert approved.status_code == 422
+    assert approved.json()["error"]["code"] == "idempotency_key_reused"
+    assert left == [str(waiting.id)]

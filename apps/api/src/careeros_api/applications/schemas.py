@@ -200,6 +200,10 @@ class TimelineEventOut(BaseModel):
         ' no-reply@hire.lever.co on 4 Dec 2026: rejection"',
     )
     imported: bool = False  # written by an import of past applications; its time is the import's
+    undone: bool = Field(
+        default=False,
+        description="A reminder an assistant set and you undid; it no longer counts",
+    )
 
 
 class TimelineOut(BaseModel):

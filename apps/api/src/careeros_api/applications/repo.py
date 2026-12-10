@@ -366,7 +366,13 @@ async def timeline(
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
             "SELECT e.id, e.type, e.at, e.actor, e.from_stage, e.to_stage, e.note_enc, e.data,"
-            " m.from_address AS mail_from, m.received_at AS mail_at FROM application_events e"
+            " m.from_address AS mail_from, m.received_at AS mail_at,"
+            # A reminder an assistant set and the person undid: kept (append-only), marked.
+            " e.type = 'follow_up_snoozed' AND EXISTS (SELECT 1 FROM pending_actions u"
+            "   WHERE u.workspace_id = e.workspace_id AND u.status = 'undone'"
+            "   AND u.kind = 'snooze_follow_up' AND u.undo_state->>'event_id' = e.id::text)"
+            " AS undone"
+            " FROM application_events e"
             " LEFT JOIN mail_messages m ON e.actor = 'system' AND m.workspace_id = e.workspace_id"
             " AND m.id = (e.data->>'mail_id')::uuid"
             " WHERE e.workspace_id = %s AND e.application_id = %s ORDER BY e.at DESC, e.id DESC",

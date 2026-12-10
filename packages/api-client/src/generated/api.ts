@@ -6173,6 +6173,8 @@ export interface TimelineEventOut {
   round_id: string | null;
   to_stage: TimelineEventOutToStage;
   type: TimelineEventOutType;
+  /** A reminder an assistant set and you undid; it no longer counts */
+  undone?: boolean;
 }
 
 export interface TimelineOut {
@@ -10469,9 +10471,11 @@ export const getUndoAssistantChangeUrl = (actionId: string,) => {
 /**
  * Put things back as they were before you approved it (cookie + CSRF + Idempotency-Key): a
  * job the approval saved is unsaved, a stage goes back, a reminder no longer counts. The same key
- * again gives the same answer with Idempotent-Replayed: true. 409 undo_window_passed after 24
- * hours; conflict when the application changed since; application_has_history when the saved job
- * has history now; cannot_undo; pending_action_decided when undone already. Nothing changes then.
+ * again gives the same answer with Idempotent-Replayed: true; a key already used to approve or
+ * undo another change, or to approve this one, is 422 idempotency_key_reused. 409
+ * undo_window_passed after 24 hours; conflict when the application changed since;
+ * application_has_history when the saved job has history now; cannot_undo;
+ * pending_action_decided when undone already. Nothing changes then.
  * 404 for anything not approved.
  * @summary Undo Assistant Change
  */
@@ -10492,7 +10496,7 @@ export const undoAssistantChange = async (actionId: string, options?: Parameters
 
 export const getUndoAssistantChangeMutationKey = () => ['undoAssistantChange'] as const;
 
-export const getUndoAssistantChangeMutationOptions = <TError = ErrorOut | HTTPValidationError,
+export const getUndoAssistantChangeMutationOptions = <TError = ErrorOut,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoAssistantChange>>, TError,UndoAssistantChangeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof undoAssistantChange>>, TError,UndoAssistantChangeMutationVariables, TContext> => {
 
@@ -10521,19 +10525,21 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type UndoAssistantChangeMutationResult = NonNullable<Awaited<ReturnType<typeof undoAssistantChange>>>
 
-    export type UndoAssistantChangeMutationError = ErrorOut | HTTPValidationError
+    export type UndoAssistantChangeMutationError = ErrorOut
     export type UndoAssistantChangeMutationVariables = {actionId: string}
 
     /**
  * Put things back as they were before you approved it (cookie + CSRF + Idempotency-Key): a
  * job the approval saved is unsaved, a stage goes back, a reminder no longer counts. The same key
- * again gives the same answer with Idempotent-Replayed: true. 409 undo_window_passed after 24
- * hours; conflict when the application changed since; application_has_history when the saved job
- * has history now; cannot_undo; pending_action_decided when undone already. Nothing changes then.
+ * again gives the same answer with Idempotent-Replayed: true; a key already used to approve or
+ * undo another change, or to approve this one, is 422 idempotency_key_reused. 409
+ * undo_window_passed after 24 hours; conflict when the application changed since;
+ * application_has_history when the saved job has history now; cannot_undo;
+ * pending_action_decided when undone already. Nothing changes then.
  * 404 for anything not approved.
  * @summary Undo Assistant Change
  */
-export const useUndoAssistantChange = <TError = ErrorOut | HTTPValidationError,
+export const useUndoAssistantChange = <TError = ErrorOut,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoAssistantChange>>, TError,UndoAssistantChangeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof undoAssistantChange>>,

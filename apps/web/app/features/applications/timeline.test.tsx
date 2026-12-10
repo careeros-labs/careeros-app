@@ -52,6 +52,24 @@ describe("Timeline of an application", () => {
     expect(within(newest).queryByText("Imported")).toBeNull();
   });
 
+  it("says (undone) on a reminder an assistant set that the person undid", async () => {
+    const fake = api();
+    for (const [id, remind_on, undone] of [
+      ["s1", "2026-12-15", true],
+      ["s2", "2026-12-20", false],
+    ] as const) {
+      fake.add(
+        application.id,
+        makeEvent({ id, type: "follow_up_snoozed", at: "2026-12-02T09:00:00Z", remind_on, undone }),
+      );
+    }
+    const panel = await openTimeline();
+    expect(
+      await within(panel).findByText("Follow-up snoozed until Dec 15, 2026 (undone)"),
+    ).toBeTruthy();
+    expect(within(panel).getByText("Follow-up snoozed until Dec 20, 2026")).toBeTruthy();
+  });
+
   it("lists what happened newest first, in plain words, with the notes", async () => {
     const fake = api();
     fake.add(

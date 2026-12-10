@@ -17790,6 +17790,12 @@
             ],
             "title": "Type",
             "type": "string"
+          },
+          "undone": {
+            "default": false,
+            "description": "A reminder an assistant set and you undid; it no longer counts",
+            "title": "Undone",
+            "type": "boolean"
           }
         },
         "required": [
@@ -22992,7 +22998,7 @@
     },
     "/api/v1/assistant/changes/{action_id}/undo": {
       "post": {
-        "description": "Put things back as they were before you approved it (cookie + CSRF + Idempotency-Key): a\njob the approval saved is unsaved, a stage goes back, a reminder no longer counts. The same key\nagain gives the same answer with Idempotent-Replayed: true. 409 undo_window_passed after 24\nhours; conflict when the application changed since; application_has_history when the saved job\nhas history now; cannot_undo; pending_action_decided when undone already. Nothing changes then.\n404 for anything not approved.",
+        "description": "Put things back as they were before you approved it (cookie + CSRF + Idempotency-Key): a\njob the approval saved is unsaved, a stage goes back, a reminder no longer counts. The same key\nagain gives the same answer with Idempotent-Replayed: true; a key already used to approve or\nundo another change, or to approve this one, is 422 idempotency_key_reused. 409\nundo_window_passed after 24 hours; conflict when the application changed since;\napplication_has_history when the saved job has history now; cannot_undo;\npending_action_decided when undone already. Nothing changes then.\n404 for anything not approved.",
         "operationId": "undoAssistantChange",
         "parameters": [
           {
@@ -23088,11 +23094,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorOut"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Unprocessable Content"
           },
           "429": {
             "content": {
