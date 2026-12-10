@@ -14,6 +14,7 @@ const KEYS = [
   "employment_type",
   "tax_terms",
   "posted_within",
+  "watched",
   ...([
     "sponsors_visa",
     "no_citizenship_required",
@@ -54,6 +55,7 @@ export function readFilters(url: URLSearchParams): JobFilters {
     employment_type: known(url, "employment_type", EMPLOYMENT_LABELS),
     tax_terms: known(url, "tax_terms", TAX_TERM_LABELS),
     posted_within: Object.values(PostedWithin).find((d) => String(d) === days),
+    watched: url.get("watched") === "true" || undefined,
     ...Object.fromEntries(CHIP_KEYS.map((key) => [key, url.get(key) === "true" || undefined])),
     sort: url.get("sort") === "quality" ? "quality" : undefined,
   };
@@ -83,7 +85,7 @@ export function hasFilters({ sort: _sort, ...filters }: JobFilters): boolean {
 
 /** The filters in a few words, such as "python · C2C · Remote · Last 7 days". */
 export function describeFilters(filters: JobFilters): string {
-  const { q, tax_terms, employment_type, workplace, location, posted_within } = filters;
+  const { q, tax_terms, employment_type, workplace, location, posted_within, watched } = filters;
   const days = posted_within === 1 ? "Last 1 day" : `Last ${posted_within} days`;
   const words = [
     q,
@@ -92,6 +94,7 @@ export function describeFilters(filters: JobFilters): string {
     ...(workplace ?? []).map((w) => WORKPLACE_LABELS[w]),
     location,
     posted_within ? days : null,
+    watched ? "Only watched" : null,
     ...CHIP_KEYS.filter((key) => filters[key]).map((key) => CHIPS[key]),
   ];
   return words.filter(Boolean).join(" · ") || "All jobs";

@@ -7,7 +7,7 @@ these. A person's own rows only, also in a shared workspace (person_only, as in 
 from alembic import op
 
 revision = "0128"
-down_revision = "0129"
+down_revision = "0141"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
