@@ -8,7 +8,7 @@ from uuid import UUID
 
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from careeros_api import activity
 from careeros_api.applications import EventIn, add_event_in, move_in, save_job_in
@@ -16,16 +16,21 @@ from careeros_api.identity import Principal
 from careeros_api.live import publish
 from careeros_api.pending_actions import repo
 from careeros_api.pending_actions.schemas import (
+    PAYLOADS,
     PendingActionIn,
     PendingActionListOut,
+    PendingActionMoveStage,
     PendingActionOut,
+    PendingActionSnooze,
 )
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import (
+    IdempotencyKeyReusedError,
     NotFoundError,
     PendingActionDecidedError,
     PendingActionExpiredError,
+    PendingActionInvalidError,
     PendingActionTargetGoneError,
 )
 
@@ -59,7 +64,9 @@ async def confirm(
     pool: AsyncConnectionPool, kek: Kek, who: Principal, action_id: UUID, key: UUID
 ) -> tuple[PendingActionOut, bool]:
     """Returns the action and whether this call approved it; the same key again gives the same
-    answer. A target gone or changed meanwhile refuses, and nothing runs."""
+    answer. A target gone or changed meanwhile refuses, and nothing runs. A stored request that no
+    longer passes its kind's rules (a reminder day that came while it waited) is marked expired
+    before the refusal, so it leaves the list."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         row = await repo.lock(conn, who, action_id)
         if row is None:
@@ -67,11 +74,22 @@ async def confirm(
         if row["status"] == "confirmed" and row["decided_key"] == key:
             return _out(row), False
         _still_open(row)
+        if await repo.key_used_elsewhere(conn, who, action_id, key):
+            raise IdempotencyKeyReusedError
         try:
-            await _carry_out(conn, kek, who, row)
-        except NotFoundError:
-            raise PendingActionTargetGoneError from None
-        return await _decide(conn, who, row, "confirmed", key), True
+            payload = PAYLOADS[row["kind"]].model_validate(row["payload"])
+        except ValidationError:
+            # Committed with this transaction; the refusal is raised after it.
+            await repo.decide(conn, who, action_id, "expired", None)
+        else:
+            try:
+                await _carry_out(conn, kek, who, row, payload)
+            except NotFoundError:
+                raise PendingActionTargetGoneError from None
+            return await _decide(conn, who, row, "confirmed", key), True
+    if row["kind"] == "snooze_follow_up":
+        raise PendingActionExpiredError
+    raise PendingActionInvalidError
 
 
 async def reject(pool: AsyncConnectionPool, who: Principal, action_id: UUID) -> PendingActionOut:
@@ -96,19 +114,18 @@ def _still_open(row: dict[str, Any]) -> None:
         raise PendingActionDecidedError
 
 
-async def _carry_out(conn: AsyncConnection, kek: Kek, who: Principal, row: dict[str, Any]) -> None:
+async def _carry_out(
+    conn: AsyncConnection, kek: Kek, who: Principal, row: dict[str, Any], payload: BaseModel
+) -> None:
     """The same calls as the person's own Save, stage move and "remind me on"."""
-    target, payload = row["target_id"], row["payload"]
-    if row["kind"] == "save_job":
-        await save_job_in(conn, who, target)
-    elif row["kind"] == "move_stage":
-        await move_in(conn, who, target, payload["version"], payload["stage"])
-    else:
-        try:
-            body = EventIn(type="follow_up_snoozed", remind_on=payload["remind_on"])
-        except ValidationError:  # the day came while it waited
-            raise PendingActionExpiredError from None
+    target = row["target_id"]
+    if isinstance(payload, PendingActionMoveStage):
+        await move_in(conn, who, target, payload.version, payload.stage)
+    elif isinstance(payload, PendingActionSnooze):
+        body = EventIn(type="follow_up_snoozed", remind_on=payload.remind_on)
         await add_event_in(conn, kek, who, target, body, None)
+    else:
+        await save_job_in(conn, who, target)
 
 
 async def _decide(

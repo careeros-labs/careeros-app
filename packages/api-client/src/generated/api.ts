@@ -23557,9 +23557,11 @@ export const getConfirmPendingActionUrl = (actionId: string,) => {
 
 /**
  * Do it, as if you had done it yourself (cookie + CSRF + Idempotency-Key). The same key again
- * gives the same answer with Idempotent-Replayed: true. 409 pending_action_decided (answered
- * already), pending_action_expired, pending_action_target_gone (the job or application is gone),
- * or conflict (the application changed since it was proposed); then nothing ran.
+ * gives the same answer with Idempotent-Replayed: true; a key used for another action is 422
+ * idempotency_key_reused. 409 pending_action_decided (answered already), pending_action_expired
+ * (also a reminder day that has come), pending_action_invalid, pending_action_target_gone (the
+ * job or application is gone), or conflict (the application changed since it was proposed);
+ * then nothing ran.
  * @summary Confirm Pending Action
  */
 export const confirmPendingAction = async (actionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<PendingActionOut> => {
@@ -23579,7 +23581,7 @@ export const confirmPendingAction = async (actionId: string, options?: Parameter
 
 export const getConfirmPendingActionMutationKey = () => ['confirmPendingAction'] as const;
 
-export const getConfirmPendingActionMutationOptions = <TError = ErrorOut | HTTPValidationError,
+export const getConfirmPendingActionMutationOptions = <TError = ErrorOut,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmPendingAction>>, TError,ConfirmPendingActionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof confirmPendingAction>>, TError,ConfirmPendingActionMutationVariables, TContext> => {
 
@@ -23608,17 +23610,19 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type ConfirmPendingActionMutationResult = NonNullable<Awaited<ReturnType<typeof confirmPendingAction>>>
 
-    export type ConfirmPendingActionMutationError = ErrorOut | HTTPValidationError
+    export type ConfirmPendingActionMutationError = ErrorOut
     export type ConfirmPendingActionMutationVariables = {actionId: string}
 
     /**
  * Do it, as if you had done it yourself (cookie + CSRF + Idempotency-Key). The same key again
- * gives the same answer with Idempotent-Replayed: true. 409 pending_action_decided (answered
- * already), pending_action_expired, pending_action_target_gone (the job or application is gone),
- * or conflict (the application changed since it was proposed); then nothing ran.
+ * gives the same answer with Idempotent-Replayed: true; a key used for another action is 422
+ * idempotency_key_reused. 409 pending_action_decided (answered already), pending_action_expired
+ * (also a reminder day that has come), pending_action_invalid, pending_action_target_gone (the
+ * job or application is gone), or conflict (the application changed since it was proposed);
+ * then nothing ran.
  * @summary Confirm Pending Action
  */
-export const useConfirmPendingAction = <TError = ErrorOut | HTTPValidationError,
+export const useConfirmPendingAction = <TError = ErrorOut,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmPendingAction>>, TError,ConfirmPendingActionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof confirmPendingAction>>,

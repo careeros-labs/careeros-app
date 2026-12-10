@@ -416,3 +416,11 @@ class PendingActionTargetGoneError(AppError):
     status = 409
     code = "pending_action_target_gone"
     message = "The job or application this was about is no longer there, so nothing was done."
+
+
+class PendingActionInvalidError(AppError):
+    """What was stored no longer passes the kind's rules; it is dropped and nothing ran."""
+
+    status = 409
+    code = "pending_action_invalid"
+    message = "This request is not one CareerOS can carry out, so nothing was done."

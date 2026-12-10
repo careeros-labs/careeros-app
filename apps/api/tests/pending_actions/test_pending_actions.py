@@ -4,6 +4,8 @@ person approves it inside CareerOS, and approving runs the same tracker code as 
 People are made fresh for each test; jobs and names are fictional."""
 
 import json
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid7
@@ -282,25 +284,35 @@ async def test_h7_another_person_or_a_teammate_cannot_see_approve_or_reject(
         sams = await propose(
             app_pool, principal(client), ask("save_job", first_job(client, marker)["id"])
         )
+    others = []
     for email in (asha, fresh_email()):
         with signed_in_client(email) as client:
             listed = client.get(PENDING).json()
             approved = client.post(f"{PENDING}/{sams.id}/confirm", headers=key())
             rejected = client.post(f"{PENDING}/{sams.id}/reject")
-            asha_id = principal(client)
+            others.append(principal(client).user_id)
         assert listed["items"] == []
         assert (approved.status_code, rejected.status_code) == (404, 404)
-    # Straight to the database as the app role, scoped to Asha in the shared workspace.
-    with psycopg.connect(as_role("careeros_app")) as conn:
+    # Straight to the database as the app role, scoped to the teammate and then the stranger, both
+    # in Sam's workspace.
+    for user_id in others:
+        with app_scope(user_id, sams_workspace(admin_db, sams.id)) as conn:
+            seen = conn.execute("SELECT count(*) FROM pending_actions").fetchone()
+        assert seen == (0,)
+    with signed_in_client(sam) as client:
+        assert client.get(PENDING).json()["items"][0]["status"] == "pending"
+
+
+@contextmanager
+def app_scope(user_id: UUID, workspace_id: UUID) -> Iterator[psycopg.Connection]:
+    """A connection as careeros_app, scoped like a request of this person (no membership check)."""
+    with psycopg.connect(as_role("careeros_app"), autocommit=True) as conn:
         conn.execute(
             "SELECT set_config('app.user_id', %s, false),"
             " set_config('app.workspace_id', %s, false)",
-            (str(asha_id.user_id), str(sams_workspace(admin_db, sams.id))),
+            (str(user_id), str(workspace_id)),
         )
-        seen = conn.execute("SELECT count(*) FROM pending_actions").fetchone()
-    assert seen == (0,)
-    with signed_in_client(sam) as client:
-        assert client.get(PENDING).json()["items"][0]["status"] == "pending"
+        yield conn
 
 
 def sams_workspace(admin_db: str, action_id: UUID) -> UUID:
@@ -353,3 +365,98 @@ async def test_co_adm_01_the_export_holds_pending_actions(
     assert [(p["id"], p["kind"], p["status"]) for p in exported] == [
         (str(made.id), "save_job", "pending")
     ]
+
+
+def raw_move(who: Principal, application_id: str, payload: str) -> UUID:
+    """A row put in by hand as the app role, skipping propose and its checks."""
+    with app_scope(who.user_id, who.workspace_id) as conn:
+        row = conn.execute(
+            "INSERT INTO pending_actions (workspace_id, user_id, kind, target_id, payload,"
+            " proposed_by) VALUES (%s, %s, 'move_stage', %s, %s::jsonb, 'assistant')"
+            " RETURNING id",
+            (who.workspace_id, who.user_id, application_id, payload),
+        ).fetchone()
+    assert row is not None
+    return UUID(str(row[0]))
+
+
+async def test_co_ai_06_approving_checks_the_stored_request_again(
+    admin_db: str, ingest_pool: AsyncConnectionPool
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client(fresh_email()) as client:
+        who = principal(client)
+        app_id = client.post(
+            "/api/v1/applications", json={"job_id": first_job(client, marker)["id"]}
+        )
+        app_id = app_id.json()["id"]
+        with pytest.raises(psycopg.errors.CheckViolation):
+            raw_move(who, app_id, '{"stage": "accepted", "version": 1}')
+        no_version = raw_move(who, app_id, '{"stage": "applied"}')
+        bogus = raw_move(who, app_id, '{"stage": "hired", "version": 1}')
+        answers = [
+            client.post(f"{PENDING}/{action}/confirm", headers=key())
+            for action in (no_version, bogus)
+        ]
+        listed = client.get(PENDING).json()["items"]
+        stage = client.get(f"/api/v1/applications/{app_id}").json()["stage"]
+    assert [(a.status_code, a.json()["error"]["code"]) for a in answers] == [
+        (409, "pending_action_invalid"),
+        (409, "pending_action_invalid"),
+    ]
+    assert listed == []
+    assert stage == "saved"
+    assert log_types(admin_db, who.user_id) == ["job.save"]
+
+
+async def test_co_ai_06_a_reminder_day_that_came_meanwhile_is_dropped(
+    admin_db: str, app_pool: AsyncConnectionPool, ingest_pool: AsyncConnectionPool
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client(fresh_email()) as client:
+        who = principal(client)
+        app_id = client.post(
+            "/api/v1/applications", json={"job_id": first_job(client, marker)["id"]}
+        )
+        app_id = app_id.json()["id"]
+        tomorrow = (datetime.now(UTC).date() + timedelta(days=1)).isoformat()
+        made = await propose(
+            app_pool, who, ask("snooze_follow_up", app_id, {"remind_on": tomorrow})
+        )
+        # The day comes while it waits.
+        with psycopg.connect(admin_db) as conn:
+            conn.execute(
+                "UPDATE pending_actions SET payload = jsonb_build_object('remind_on',"
+                " current_date::text) WHERE id = %s",
+                (made.id,),
+            )
+        approved = client.post(f"{PENDING}/{made.id}/confirm", headers=key())
+        listed = client.get(PENDING).json()["items"]
+        timeline = client.get(f"/api/v1/applications/{app_id}/timeline").json()["items"]
+    assert approved.status_code == 409
+    assert approved.json()["error"]["code"] == "pending_action_expired"
+    assert listed == []
+    assert "follow_up_snoozed" not in [e["type"] for e in timeline]
+    with psycopg.connect(admin_db) as conn:
+        row = conn.execute("SELECT status FROM pending_actions WHERE id = %s", (made.id,))
+        assert row.fetchone() == ("expired",)
+
+
+async def test_co_ai_06_one_idempotency_key_approves_one_action(
+    app_pool: AsyncConnectionPool, ingest_pool: AsyncConnectionPool
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client(fresh_email()) as client:
+        who = principal(client)
+        jobs = client.get("/api/v1/jobs/search", params={"q": marker}).json()["items"]
+        first, second = [await propose(app_pool, who, ask("save_job", j["id"])) for j in jobs[:2]]
+        same = key()
+        approved = client.post(f"{PENDING}/{first.id}/confirm", headers=same)
+        reused = client.post(f"{PENDING}/{second.id}/confirm", headers=same)
+        after = saved(client)
+        waiting = [i["id"] for i in client.get(PENDING).json()["items"]]
+    assert approved.status_code == 200, approved.text
+    assert reused.status_code == 422
+    assert reused.json()["error"]["code"] == "idempotency_key_reused"
+    assert [a["job"]["id"] for a in after] == [jobs[0]["id"]]
+    assert waiting == [str(second.id)]

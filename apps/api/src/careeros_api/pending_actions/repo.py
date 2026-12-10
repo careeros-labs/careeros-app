@@ -68,6 +68,17 @@ async def lock(conn: AsyncConnection, who: Principal, action_id: UUID) -> dict[s
         return await cur.fetchone()
 
 
+async def key_used_elsewhere(
+    conn: AsyncConnection, who: Principal, action_id: UUID, key: UUID
+) -> bool:
+    cur = await conn.execute(
+        "SELECT 1 FROM pending_actions WHERE workspace_id = %s AND user_id = %s"
+        " AND decided_key = %s AND id <> %s",
+        (who.workspace_id, who.user_id, key, action_id),
+    )
+    return await cur.fetchone() is not None
+
+
 async def decide(
     conn: AsyncConnection, who: Principal, action_id: UUID, status: str, key: UUID | None
 ) -> None:
