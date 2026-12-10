@@ -414,4 +414,17 @@ describe("New since your last visit", () => {
     expect(within(table).getAllByRole("row")).toHaveLength(4); // header + 3 jobs
     expect(within(table).getByRole("checkbox", { name: `Select ${acme.title}` })).toBeTruthy();
   });
+
+  it("v3_a_table_row_opens_its_deal_sheet_and_esc_closes_it", async () => {
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs?view=table");
+    const table = await screen.findByRole("table");
+    fireEvent.click(within(table).getByRole("button", { name: `Open ${acme.title}` }));
+    const sheet = await screen.findByRole("complementary", { name: "Deal sheet" });
+    expect(within(sheet).getByRole("heading", { name: acme.title })).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    await waitFor(() =>
+      expect(screen.queryByRole("complementary", { name: "Deal sheet" })).toBeNull(),
+    );
+  });
 });

@@ -79,9 +79,12 @@ type Props = {
   selected: ReadonlySet<string>;
   onSelect: (id: string, on: boolean) => void;
   now: Date;
+  /** The job whose deal sheet is open, and how to open one. */
+  current?: string | null;
+  onOpen?: (id: string) => void;
 };
 
-export function JobsTable({ jobs, selected, onSelect, now }: Props) {
+export function JobsTable({ jobs, selected, onSelect, now, current = null, onOpen }: Props) {
   const [sort, setSort] = useState<Sort>(null);
   const [open, setOpen] = useState<string | null>(null);
   const shown = sortBy(jobs, sort, now);
@@ -134,6 +137,8 @@ export function JobsTable({ jobs, selected, onSelect, now }: Props) {
               now={now}
               picked={selected.has(job.id)}
               onSelect={onSelect}
+              isCurrent={current === job.id}
+              onOpen={onOpen}
               expanded={open === job.id}
               onExpand={() => setOpen(open === job.id ? null : job.id)}
             />
@@ -151,6 +156,8 @@ function Row({
   onSelect,
   expanded,
   onExpand,
+  isCurrent,
+  onOpen,
 }: {
   job: JobCard;
   now: Date;
@@ -158,6 +165,8 @@ function Row({
   onSelect: Props["onSelect"];
   expanded: boolean;
   onExpand: () => void;
+  isCurrent: boolean;
+  onOpen: Props["onOpen"];
 }) {
   const fit = shownFit(job);
   const vendor = vendorOf(job);
@@ -166,7 +175,9 @@ function Row({
   return (
     <Fragment>
       <tr
-        className={`border-t border-line ${picked ? "bg-primary-soft" : ""} ${job.closed ? "text-muted" : ""}`}
+        aria-current={isCurrent ? "true" : undefined}
+        // The open row carries a left bar, as in the design; picked rows are tinted.
+        className={`border-t border-line ${isCurrent ? "shadow-[inset_3px_0_0_var(--color-primary)]" : ""} ${picked ? "bg-primary-soft" : ""} ${job.closed ? "text-muted" : ""}`}
       >
         <td className="px-2 py-1">
           <label className="inline-flex min-h-11 min-w-11 items-center justify-center">
@@ -180,7 +191,18 @@ function Row({
           </label>
         </td>
         <td className="px-2 py-1">
-          <bdi className="font-semibold">{job.title}</bdi>
+          {onOpen ? (
+            <button
+              type="button"
+              aria-label={`Open ${job.title}`}
+              onClick={() => onOpen(job.id)}
+              className="min-h-11 text-left font-semibold text-primary underline"
+            >
+              <bdi>{job.title}</bdi>
+            </button>
+          ) : (
+            <bdi className="font-semibold">{job.title}</bdi>
+          )}
           {client && (
             <span className="block text-muted">
               <bdi>{client}</bdi>

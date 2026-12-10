@@ -182,6 +182,7 @@ export function JobsPage() {
           jobHref={jobHref}
           onPick={() => (focusRef.current = true)}
           onShowBelow={() => change({ min_rate: undefined, min_rate_unit: undefined })}
+          floor={myFloor(prefs?.rate_floors ?? [], filters.tax_terms)}
           onClear={() => setUrl(writeFilters({ sort: filters.sort }, url))}
           more={
             !wide && (

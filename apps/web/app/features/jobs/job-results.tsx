@@ -1,6 +1,6 @@
 import { ApiError, getSearchJobsQueryKey, searchJobs } from "@careeros/api-client";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 
 import { SecondaryButton } from "../../components/button";
 import { NoAccess, isForbidden } from "../../lib/no-access";
@@ -9,6 +9,8 @@ import { type JobFilters, hasFilters, rateText } from "./filters";
 import { JobCard } from "./job-card";
 import { JobRow } from "./job-row";
 import { BulkBar } from "./bulk-bar";
+import { DealSheet } from "./deal-sheet";
+import type { Floor } from "./filters";
 import { JobsTable } from "./jobs-table";
 import { PassButton } from "./pass-button";
 import { Skeleton } from "./skeleton";
@@ -50,6 +52,8 @@ type JobResultsProps = {
   onClear: () => void;
   /** Stop hiding jobs below the minimum pay. */
   onShowBelow: () => void;
+  /** The person's floor for the tax term chosen, for the deal sheet. */
+  floor?: Floor;
   /** On a phone, the folded extras; they share the count's line. */
   more?: ReactNode;
 };
@@ -64,12 +68,23 @@ export function JobResults({
   onPick,
   onClear,
   onShowBelow,
+  floor,
   more,
 }: JobResultsProps) {
   const pages = useJobPages(filters, onlyNew, newSince !== undefined);
   // Rows picked in the table, for the bulk bar; they stay while the person pages on.
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [now] = useState(() => new Date());
+  // The job whose deal sheet is open in the table view; Esc closes it.
+  const [current, setCurrent] = useState<string | null>(null);
+  useEffect(() => {
+    if (!current) return;
+    const close = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setCurrent(null);
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [current]);
   const since = newSince ? Date.parse(newSince) : null;
   const isNew = (job: { first_seen_at: string }) =>
     since !== null && Date.parse(job.first_seen_at) > since;
@@ -102,6 +117,7 @@ export function JobResults({
   }
 
   const jobs = pages.data.pages.flatMap((page) => page.items);
+  const currentJob = jobs.find((job) => job.id === current);
   const total = pages.data.pages[0]?.approx_total ?? 0;
   const hidden = pages.data.pages[0]?.hidden_below_floor ?? 0;
   // Only stated pay below the floor hides a job; "pay not stated" jobs are never counted here.
@@ -145,19 +161,31 @@ export function JobResults({
       {view === "table" ? (
         <>
           <BulkBar picked={[...picked]} onClear={() => setPicked(new Set())} />
-          <JobsTable
-            jobs={jobs}
-            selected={picked}
-            onSelect={(id, on) =>
-              setPicked((before) => {
-                const next = new Set(before);
-                if (on) next.add(id);
-                else next.delete(id);
-                return next;
-              })
-            }
-            now={now}
-          />
+          <div className={current ? "grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]" : ""}>
+            <JobsTable
+              jobs={jobs}
+              selected={picked}
+              onSelect={(id, on) =>
+                setPicked((before) => {
+                  const next = new Set(before);
+                  if (on) next.add(id);
+                  else next.delete(id);
+                  return next;
+                })
+              }
+              now={now}
+              current={current}
+              onOpen={setCurrent}
+            />
+            {currentJob && (
+              <DealSheet
+                job={currentJob}
+                floor={floor}
+                now={now}
+                onClose={() => setCurrent(null)}
+              />
+            )}
+          </div>
         </>
       ) : view === "cards" ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
