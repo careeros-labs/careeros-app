@@ -68,6 +68,9 @@ _SPONSOR = re.compile(
     r"|we (?:also )?sponsor (?:h-?1b|visas?)|sponsorship (?:is )?available)\b",
     re.IGNORECASE,
 )
+# A bare "No H1B" refuses the transfer; beside "only GC and USC" it is that citizenship limit.
+_NO_H1B = re.compile(r"\bno\s+h-?1bs?\b", re.IGNORECASE)
+_CITIZENS = re.compile(rf"\b{_ANY}\b", re.IGNORECASE)
 # "No sponsorship is needed for green card holders" is about them, not a refusal.
 _FOR_SOMEONE = re.compile(
     r"\s+(?:is\s+|are\s+)?(?:needed|required)\s+(?:for|by|if)\b", re.IGNORECASE
@@ -141,6 +144,8 @@ def _sponsorship(text: str) -> dict[str, Any]:
     no = next(
         (m for m in rules["no_sponsor"].finditer(text) if not _FOR_SOMEONE.match(text, m.end())),
         None,
+    ) or next(
+        (m for m in _NO_H1B.finditer(text) if not _CITIZENS.search(_sentence(text, m)[0])), None
     )
     rest = rules["no_sponsor"].sub(" ", text)
     yes_said = _SPONSOR.search(rest) or rules["sponsor_offered"].search(rest)

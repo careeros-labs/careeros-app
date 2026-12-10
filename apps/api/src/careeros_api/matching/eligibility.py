@@ -70,6 +70,15 @@ def eligibility(status: str | None, facts: dict[str, Any]) -> Eligibility:
         return Eligibility(
             "miss", f"{names} does not fit your work status ({label}): {cells[0][1]['reason']}"
         )
+    sponsorship, said = _fact(auth, "sponsorship")
+    # An H-1B moves to a new employer only if that employer files for them; a refusal in the
+    # posting's own words closes the job. Other statuses can start now, so it stays a check.
+    if status == "h1b" and sponsorship == "not_offered" and said:
+        return Eligibility(
+            "miss",
+            f"The posting says “{said}”. Moving an H-1B to a new employer needs them to file a"
+            " transfer petition, so this job is closed to you unless they will.",
+        )
     unsure = [f"{name}: {cell['reason']}" for name, cell in cells if cell["verdict"] != "allowed"]
     unsure += _other_limits(status, label, auth, need)
     if unsure:
@@ -87,7 +96,8 @@ def eligibility(status: str | None, facts: dict[str, Any]) -> Eligibility:
 
 def _other_limits(status: str, label: str, auth: dict[str, Any], need: str | None) -> list[str]:
     """Clearance, export control and sponsorship: each is a reason to check, never a refusal
-    (the posting may be wrong, and the person decides)."""
+    (the posting may be wrong, and the person decides). An H-1B transfer refused in words is a
+    miss, decided before this."""
     table = rules()
     found = []
     clearance, said = _fact(auth, "clearance")

@@ -13,11 +13,11 @@ from careeros_api.jobs.pay_text import pay_in_text
 from careeros_api.jobs.poster import poster_kind
 from careeros_api.jobs.quality import quality_flags
 from careeros_api.jobs.schemas import Pay, RawJob
-from careeros_api.jobs.text import SENTENCES, clip
+from careeros_api.jobs.text import SENTENCES, clip, sentence_with
 from careeros_api.jobs.work_authorization import work_authorization
 
 SCHEMA_VERSION = 1
-RULES_VERSION = "source-2"
+RULES_VERSION = "source-3"
 UNKNOWN: dict[str, Any] = {"value": "unknown"}
 
 _WORKPLACE = {"remote": "remote", "hybrid": "hybrid", "onsite": "onsite", "on-site": "onsite"}
@@ -68,6 +68,13 @@ _TERM_ONLY_WORDS = {"c2c", "corp", "to", "w", "2", "w2", "1099", "only", "or", "
 _REMOTE = re.compile(r"\bremote\b", re.IGNORECASE)
 # "No remote", "Remote not available", "Non-remote": any of these words anywhere means no proof.
 _NEGATED = re.compile(r"\b(no|not|non)\b", re.IGNORECASE)
+# Said only in the text, when the board gives no field: one kind named, and no word of remote.
+_HYBRID = re.compile(
+    r"\bhybrid\b(?!\s+(?:cloud|apps?|mobile|infrastructure|environments?|model)\b)"
+    r"|\b(?:two|three|2|3) days (?:a|per) week in (?:the|our)\b",
+    re.IGNORECASE,
+)
+_IN_OFFICE = re.compile(r"\b(?:in[- ]office|on[- ]?site)\s+(?:role|position|job)\b", re.IGNORECASE)
 
 
 def to_facts(job: RawJob, company: str | None = None) -> dict[str, Any]:
@@ -159,7 +166,18 @@ def _workplace(job: RawJob) -> dict[str, Any]:
     )
     if remote_place:
         return {"value": "remote", "quote": remote_place, "source": "rules", "confidence": 0.9}
-    return UNKNOWN
+    if _REMOTE.search(job.text):
+        return UNKNOWN
+    hybrid, onsite = sentence_with(_HYBRID, job.text), sentence_with(_IN_OFFICE, job.text)
+    if bool(hybrid) == bool(onsite):
+        return UNKNOWN
+    said = hybrid or onsite
+    return {
+        "value": "hybrid" if hybrid else "onsite",
+        "quote": said,
+        "source": "rules",
+        "confidence": 0.8,
+    }
 
 
 def _employment(text: str | None) -> dict[str, Any]:

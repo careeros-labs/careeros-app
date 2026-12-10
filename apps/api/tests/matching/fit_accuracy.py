@@ -19,7 +19,7 @@ from typing import Any, get_args
 from uuid import uuid7
 
 from careeros_api.jobs.facts import to_facts
-from careeros_api.jobs.schemas import RawJob
+from careeros_api.jobs.schemas import FitOut, RawJob
 from careeros_api.jobs.service import job_card
 from careeros_api.matching.fit import WEIGHTS_FILE, Label
 from careeros_api.profile.schemas import Preferences
@@ -30,6 +30,12 @@ LABELS: tuple[str, ...] = get_args(Label)
 
 
 def fit_of(pair: dict[str, Any]) -> tuple[str, int]:
+    fit = fit_for(pair)
+    return fit.label, fit.score
+
+
+def fit_for(pair: dict[str, Any]) -> FitOut:
+    """The fit a real posting with this text gets: our fact rules, the job card, then fit."""
     prefs = Preferences.model_validate(GOLD["profiles"][pair["profile"]]).model_dump(mode="json")
     job = RawJob(
         source_job_id=pair["id"],
@@ -53,7 +59,7 @@ def fit_of(pair: dict[str, Any]) -> tuple[str, int]:
     fit = job_card(row, None, prefs).fit
     if fit is None:
         raise RuntimeError(f"{pair['id']}: no fit with preferences set")
-    return fit.label, fit.score
+    return fit
 
 
 def measure(pairs: list[dict[str, Any]] = GOLD["pairs"]) -> dict[str, Any]:
