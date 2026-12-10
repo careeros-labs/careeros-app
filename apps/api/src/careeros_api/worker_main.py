@@ -241,6 +241,13 @@ def main() -> None:
         const="jobicy",
         help="Jobicy's remote jobs (https://jobicy.com/api/jobs?geo=usa), company Jobicy",
     )
+    own.add_argument(
+        "--himalayas",
+        dest="reader",
+        action="store_const",
+        const="himalayas",
+        help="one Himalayas remote-jobs search (.../jobs/api/search?country=US&q=python)",
+    )
     many = commands.add_parser(
         "add-boards",
         help="add a JSON list of {company, url, reader?, tier?, status?} (a board pack)",
