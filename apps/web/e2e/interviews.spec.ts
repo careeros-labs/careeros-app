@@ -43,6 +43,16 @@ test("Ravi adds an interview round, sees it under Interviews and on Today, and s
   );
   await expectNoSeriousAccessibilityProblems(page);
 
+  await panel.getByText("Prepare for this round").click();
+  await panel.getByRole("button", { name: "30 minutes" }).click();
+  await expect(panel.getByRole("list", { name: "Your plan" })).toContainText(
+    "25 min · Go through the likely questions.",
+  );
+  await expect(panel.getByRole("list", { name: "Skills the job names" })).toContainText(
+    "Airflow: no confirmed story yet: answer honestly",
+  );
+  await expectNoSeriousAccessibilityProblems(page);
+
   const saving = page.waitForEvent("download");
   await panel.getByRole("link", { name: "Download .ics" }).click();
   const file = await saving;
