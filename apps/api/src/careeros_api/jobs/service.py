@@ -7,8 +7,9 @@ from uuid import UUID
 
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api import activity
 from careeros_api.applications import MyApplication, my_applications
-from careeros_api.identity import Principal
+from careeros_api.identity import Principal, jobs_visit_since, visit_jobs
 from careeros_api.jobs import capture, excludes, repo
 from careeros_api.jobs.repo import JobFilters
 from careeros_api.jobs.schemas import (
@@ -30,6 +31,7 @@ from careeros_api.jobs.schemas import (
     JobCard,
     JobDetail,
     JobSearchOut,
+    JobsVisitOut,
     Level,
     LevelFact,
     Money,
@@ -66,13 +68,23 @@ async def search(
     filters: JobFilters,
     cursor: str | None,
     limit: int,
+    since_last_visit: bool = False,
 ) -> JobSearchOut:
+    """The first page is logged as shown (impressions with their positions); later pages are
+    not, as a cursor does not tell the position."""
     after = read_cursor(cursor) if cursor else None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         companies, words = await excludes.lists(conn, who)
         filters = replace(filters, exclude_companies=companies, exclude_words=words)
+        if since_last_visit:
+            seen = await jobs_visit_since(conn, who.user_id)
+            if seen is None:  # a first visit: nothing is new yet
+                return JobSearchOut(items=[], next_cursor=None, approx_total=0)
+            filters = replace(filters, seen_after=seen)
         rows, total = await repo.search_jobs(conn, filters, after, limit + 1)
         page = rows[:limit]
+        if after is None and page:
+            await activity.jobs_shown(conn, "search", [row["id"] for row in page])
         mine = await my_applications(conn, who.workspace_id, [row["id"] for row in page])
         prefs = await default_preferences(conn, kek, who.workspace_id)
     more = len(rows) > limit
@@ -83,9 +95,22 @@ async def search(
     )
 
 
+async def visit(pool: AsyncConnectionPool, who: Principal) -> JobsVisitOut:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        since = await visit_jobs(conn, who.user_id)
+        count = 0
+        if since is not None:
+            companies, words = await excludes.lists(conn, who)
+            new = JobFilters(seen_after=since, exclude_companies=companies, exclude_words=words)
+            _, count = await repo.search_jobs(conn, new, None, 0)
+    return JobsVisitOut(since=since, count=count)
+
+
 async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID) -> JobDetail:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         row = await repo.get_job(conn, job_id)
+        if row:
+            await activity.job_opened(conn, job_id)
         mine = await my_applications(conn, who.workspace_id, [job_id]) if row else {}
         prefs = await default_preferences(conn, kek, who.workspace_id)
         copies = await repo.same_opening(conn, who.workspace_id, job_id, SAME_OPENING_CAP)
@@ -121,6 +146,8 @@ async def pass_job(pool: AsyncConnectionPool, who: Principal, job_id: UUID, body
         found = await repo.pass_job(
             conn, (who.workspace_id, who.user_id), job_id, body.reason, body.note
         )
+        if found:  # the reason only; the note stays in the person's own pass
+            await activity.record(conn, "job.pass", job_id=job_id, data={"reason": body.reason})
     if not found:
         raise NotFoundError
 

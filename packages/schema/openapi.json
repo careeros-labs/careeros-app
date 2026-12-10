@@ -6303,6 +6303,34 @@
         "title": "JobSearchOut",
         "type": "object"
       },
+      "JobsVisitOut": {
+        "properties": {
+          "count": {
+            "description": "Open jobs first seen after `since` (passed jobs left out).",
+            "title": "Count",
+            "type": "integer"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When you last looked at the jobs list before this visit; jobs first seen later are new. Null on a first visit.",
+            "title": "Since"
+          }
+        },
+        "required": [
+          "since",
+          "count"
+        ],
+        "title": "JobsVisitOut",
+        "type": "object"
+      },
       "LevelFact": {
         "properties": {
           "confidence": {
@@ -21062,6 +21090,25 @@
             }
           },
           {
+            "description": "last_visit: only jobs first seen after you last looked at the jobs list before this visit (the `since` of visitJobs); none on a first visit.",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "last_visit",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "last_visit: only jobs first seen after you last looked at the jobs list before this visit (the `since` of visitJobs); none on a first visit.",
+              "title": "Since"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,
@@ -21152,6 +21199,76 @@
           }
         },
         "summary": "Search Jobs",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/v1/jobs/visit": {
+      "post": {
+        "description": "Call when the person opens the jobs list. Opening it again within 30 minutes is the same\nvisit, so `since` stays the same and the \"New\" marks stay. A job is new when its\nfirst_seen_at is later than `since`; searchJobs with since=last_visit lists only those.",
+        "operationId": "visitJobs",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobsVisitOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Visit Jobs",
         "tags": [
           "jobs"
         ]

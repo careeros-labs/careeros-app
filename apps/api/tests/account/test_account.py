@@ -53,6 +53,7 @@ PERSONAL = {
     "account_exports": "user_id",
     "autopilot_settings": "user_id",
     "autopilot_runs": "user_id",
+    "action_events": "user_id",
 }
 PER_WORKSPACE = {
     "workspaces": "id",
@@ -396,6 +397,7 @@ async def test_co_adm_01_after_the_grace_every_row_goes_and_the_key_is_shredded(
         "jobs",
         "autopilot_settings",
         "passed_jobs",
+        "action_events",
     )
     assert all(before[table] > 0 for table in kinds)
     assert counts(admin_db, user_id, workspace_id) == {

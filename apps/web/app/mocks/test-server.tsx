@@ -164,6 +164,8 @@ export const server = setupServer(
   http.get("/api/v1/usage", () => HttpResponse.json(NO_AI_USE)),
   // No resumes, so a job shows "Add a resume" instead of "Tailor my resume".
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
+  // A first visit to the jobs list: nothing new, unless a test says otherwise.
+  http.post("/api/v1/jobs/visit", () => HttpResponse.json({ since: null, count: 0 })),
 );
 beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
 afterEach(() => {
