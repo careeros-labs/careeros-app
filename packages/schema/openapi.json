@@ -7344,6 +7344,20 @@
             },
             "title": "Scopes",
             "type": "array"
+          },
+          "unknown_share": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Share of kept job mail (0 to 1) the rules could not sort (category unknown; a job site's alert is sorted by its kind and does not count); null when none is kept",
+            "title": "Unknown Share"
           }
         },
         "required": [
@@ -7357,7 +7371,8 @@
           "needs_reconnect",
           "paused",
           "last_run",
-          "counts"
+          "counts",
+          "unknown_share"
         ],
         "title": "MailStatusOut",
         "type": "object"
