@@ -126,6 +126,7 @@ let channelPlan: Record<string, number> | null = null;
 type DemoEvidence = { id: string; verified: boolean; version: number } & Record<string, unknown>;
 let evidence: DemoEvidence[] = [];
 let caseStudies: { id: string }[] = [];
+let events: ({ id: string; on: unknown } & Record<string, unknown>)[] = [];
 type DemoBrief = { id: string; skill: string; status: string; version: number } & Record<
   string,
   unknown
@@ -723,6 +724,46 @@ export const worker = setupWorker(
       say_for: minutes <= 10 ? "short" : minutes <= 30 ? "medium" : "long",
       notes: [],
     });
+  }),
+  // Events radar: the events added in this page, plus one found in a demo job post.
+  http.get("/api/v1/events", () =>
+    HttpResponse.json({
+      items: [
+        ...events,
+        {
+          id: null,
+          title: "Hiring event: Senior Data Engineer",
+          on: "2027-03-02",
+          place: null,
+          online: true,
+          url: null,
+          source: "job",
+          source_text: "Job post: Senior Data Engineer",
+          mail_id: null,
+          job_id: null,
+        },
+      ],
+    }),
+  ),
+  http.post("/api/v1/events", async ({ request }) => {
+    const body = (await request.json()) as { on: string } & Record<string, unknown>;
+    const made = {
+      id: crypto.randomUUID(),
+      place: null,
+      online: false,
+      url: null,
+      ...body,
+      source: "typed",
+      source_text: "You added it",
+      mail_id: null,
+      job_id: null,
+    };
+    events = [...events, made].sort((a, b) => String(a.on).localeCompare(String(b.on)));
+    return HttpResponse.json(made, { status: 201 });
+  }),
+  http.delete("/api/v1/events/:id", ({ params }) => {
+    events = events.filter((e) => e.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
   }),
   http.get("/api/v1/career-paths", () =>
     HttpResponse.json({

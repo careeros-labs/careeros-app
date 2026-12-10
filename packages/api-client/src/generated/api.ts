@@ -1850,6 +1850,49 @@ export interface Health {
   version: string;
 }
 
+export interface HiringEventIn {
+  on: string;
+  online?: boolean;
+  place?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  title: string;
+  /** A public http(s) page; shown, never opened */
+  url?: string | null;
+}
+
+export type HiringEventOutSource = typeof HiringEventOutSource[keyof typeof HiringEventOutSource];
+
+
+export const HiringEventOutSource = {
+  typed: 'typed',
+  mail: 'mail',
+  job: 'job',
+} as const;
+
+export interface HiringEventOut {
+  /** Only events you added have one (and can be removed) */
+  id: string | null;
+  job_id: string | null;
+  mail_id: string | null;
+  /** null when the mail or post names no day near the event */
+  on: string | null;
+  online: boolean;
+  place: string | null;
+  source: HiringEventOutSource;
+  /** Where it came from, in plain words */
+  source_text: string;
+  title: string;
+  url: string | null;
+}
+
+export interface HiringEventListOut {
+  /** Upcoming, soonest first; no-day ones last */
+  items: HiringEventOut[];
+}
+
 export interface ImportOut {
   /** New drafts; each needs the person's confirmation */
   made: number;
@@ -2381,6 +2424,8 @@ export interface MailMessageDetailOut {
   document_mention: string | null;
   from_address: string;
   id: string;
+  /** An interview mail whose time CareerOS could not read clearly: why, in plain words. CareerOS never guesses a time, so such a mail proposes no round. Null otherwise */
+  interview_unclear?: string | null;
   /** Set when the mail held jobs: a vendor's requirement or a job site's alert */
   kind: MailMessageDetailOutKind;
   /** Why the rules sorted it so, written by CareerOS */
@@ -8956,6 +9001,275 @@ export const useUnpinResumeVersion = <TError = ErrorOut,
       return useMutation(getUnpinResumeVersionMutationOptions(options), queryClient);
     }
 
+export const getListEventsUrl = () => {
+
+
+
+
+  return `/api/v1/events`
+}
+
+/**
+ * Upcoming events: the ones you added, and hiring events found in your kept job mail (the
+ * subject only) and in the jobs you track. Rules only; nothing is fetched.
+ * @summary List Events
+ */
+export const listEvents = async ( options?: Parameters<typeof apiFetch>[1]): Promise<HiringEventListOut> => {
+
+  return apiFetch<HiringEventListOut>(getListEventsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListEventsQueryKey = () => {
+    return [
+    `/api/v1/events`
+    ] as const;
+    }
+
+
+export const getListEventsQueryOptions = <TData = Awaited<ReturnType<typeof listEvents>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvents>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListEventsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listEvents>>> = ({ signal }) => listEvents({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listEvents>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListEventsQueryResult = NonNullable<Awaited<ReturnType<typeof listEvents>>>
+export type ListEventsQueryError = ErrorOut
+
+
+/**
+ * Upcoming events: the ones you added, and hiring events found in your kept job mail (the
+ * subject only) and in the jobs you track. Rules only; nothing is fetched.
+ * @summary List Events
+ */
+export function useListEvents<TData = Awaited<ReturnType<typeof listEvents>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvents>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listEvents>>,
+          TError,
+          Awaited<ReturnType<typeof listEvents>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Upcoming events: the ones you added, and hiring events found in your kept job mail (the
+ * subject only) and in the jobs you track. Rules only; nothing is fetched.
+ * @summary List Events
+ */
+export function useListEvents<TData = Awaited<ReturnType<typeof listEvents>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvents>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listEvents>>,
+          TError,
+          Awaited<ReturnType<typeof listEvents>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Upcoming events: the ones you added, and hiring events found in your kept job mail (the
+ * subject only) and in the jobs you track. Rules only; nothing is fetched.
+ * @summary List Events
+ */
+export function useListEvents<TData = Awaited<ReturnType<typeof listEvents>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvents>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Upcoming events: the ones you added, and hiring events found in your kept job mail (the
+ * subject only) and in the jobs you track. Rules only; nothing is fetched.
+ * @summary List Events
+ */
+export function useListEvents<TData = Awaited<ReturnType<typeof listEvents>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvents>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListEventsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAddEventUrl = () => {
+
+
+
+
+  return `/api/v1/events`
+}
+
+/**
+ * An event you want to go to. A link must be a public http(s) page; it is shown, never
+ * opened by CareerOS.
+ * @summary Add Event
+ */
+export const addEvent = async (hiringEventIn: HiringEventIn, options?: Parameters<typeof apiFetch>[1]): Promise<HiringEventOut> => {
+
+  return apiFetch<HiringEventOut>(getAddEventUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(hiringEventIn)
+  }
+);}
+
+
+
+
+
+export const getAddEventMutationKey = () => ['addEvent'] as const;
+
+export const getAddEventMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addEvent>>, TError,AddEventMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addEvent>>, TError,AddEventMutationVariables, TContext> => {
+
+const mutationKey = getAddEventMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addEvent>>, AddEventMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  addEvent(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddEventMutationResult = NonNullable<Awaited<ReturnType<typeof addEvent>>>
+    export type AddEventMutationBody = HiringEventIn
+    export type AddEventMutationError = ErrorOut
+    export type AddEventMutationVariables = {data: HiringEventIn}
+
+    /**
+ * An event you want to go to. A link must be a public http(s) page; it is shown, never
+ * opened by CareerOS.
+ * @summary Add Event
+ */
+export const useAddEvent = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addEvent>>, TError,AddEventMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addEvent>>,
+        TError,
+        AddEventMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddEventMutationOptions(options), queryClient);
+    }
+
+export const getDeleteEventUrl = (eventId: string,) => {
+
+
+
+
+  return `/api/v1/events/${eventId}`
+}
+
+/**
+ * @summary Delete Event
+ */
+export const deleteEvent = async (eventId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteEventUrl(eventId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteEventMutationKey = () => ['deleteEvent'] as const;
+
+export const getDeleteEventMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteEvent>>, TError,DeleteEventMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteEvent>>, TError,DeleteEventMutationVariables, TContext> => {
+
+const mutationKey = getDeleteEventMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteEvent>>, DeleteEventMutationVariables> = (props) => {
+          const {eventId} = props ?? {};
+
+          return  deleteEvent(eventId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteEventMutationResult = NonNullable<Awaited<ReturnType<typeof deleteEvent>>>
+
+    export type DeleteEventMutationError = ErrorOut
+    export type DeleteEventMutationVariables = {eventId: string}
+
+    /** @summary Delete Event */
+export const useDeleteEvent = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteEvent>>, TError,DeleteEventMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteEvent>>,
+        TError,
+        DeleteEventMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteEventMutationOptions(options), queryClient);
+    }
+
 export const getListEvidenceUrl = () => {
 
 
@@ -12995,7 +13309,8 @@ export const getGetMailMessageUrl = (mailId: string,) => {
 
 /**
  * One kept job mail with its text, as plain text. A vendor requirement opens from its
- * stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+ * stored text; any other mail is read again from Gmail now and not stored. An interview mail
+ * whose time is unclear carries the reason in interview_unclear. 404 not_found when
  * it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
  * (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
  * failed or is busy.
@@ -13047,7 +13362,8 @@ export type GetMailMessageQueryError = ErrorOut | HTTPValidationError
 
 /**
  * One kept job mail with its text, as plain text. A vendor requirement opens from its
- * stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+ * stored text; any other mail is read again from Gmail now and not stored. An interview mail
+ * whose time is unclear carries the reason in interview_unclear. 404 not_found when
  * it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
  * (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
  * failed or is busy.
@@ -13065,7 +13381,8 @@ export function useGetMailMessage<TData = Awaited<ReturnType<typeof getMailMessa
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * One kept job mail with its text, as plain text. A vendor requirement opens from its
- * stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+ * stored text; any other mail is read again from Gmail now and not stored. An interview mail
+ * whose time is unclear carries the reason in interview_unclear. 404 not_found when
  * it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
  * (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
  * failed or is busy.
@@ -13083,7 +13400,8 @@ export function useGetMailMessage<TData = Awaited<ReturnType<typeof getMailMessa
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * One kept job mail with its text, as plain text. A vendor requirement opens from its
- * stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+ * stored text; any other mail is read again from Gmail now and not stored. An interview mail
+ * whose time is unclear carries the reason in interview_unclear. 404 not_found when
  * it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
  * (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
  * failed or is busy.
@@ -13095,7 +13413,8 @@ export function useGetMailMessage<TData = Awaited<ReturnType<typeof getMailMessa
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * One kept job mail with its text, as plain text. A vendor requirement opens from its
- * stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+ * stored text; any other mail is read again from Gmail now and not stored. An interview mail
+ * whose time is unclear carries the reason in interview_unclear. 404 not_found when
  * it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
  * (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
  * failed or is busy.

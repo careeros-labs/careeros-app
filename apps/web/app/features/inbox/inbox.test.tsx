@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { makeApplication } from "../../mocks/applications";
 import { CONNECTED, makeMail } from "../../mocks/mail";
 import { renderScreens, server } from "../../mocks/test-server";
+import { whenText } from "../applications/round-words";
 import { InboxPage } from "./inbox-page";
 
 const app = makeApplication({ stage: "applied", version: 4 });
@@ -30,6 +31,23 @@ const addRound = {
     organizer: "Lee Park",
   },
 };
+
+// An opened mail: the list item plus its text and, for an interview, the unclear-time reason.
+function opened(mail: ReturnType<typeof makeMail>, interviewUnclear: string | null = null) {
+  connected([mail]);
+  const confirmed: { url: string; ifMatch: string | null }[] = [];
+  server.use(
+    http.get("/api/v1/mail/messages/:id", () =>
+      HttpResponse.json({ ...mail, body: "Hi Ravi", interview_unclear: interviewUnclear }),
+    ),
+    http.post("/api/v1/mail/suggestions/:id/confirm", ({ request }) => {
+      confirmed.push({ url: request.url, ifMatch: request.headers.get("If-Match") });
+      return HttpResponse.json({ ...mail, suggestions: [] });
+    }),
+  );
+  renderScreens({ "/inbox": InboxPage }, `/inbox?mail=${mail.id}`);
+  return confirmed;
+}
 
 function connected(mails = [makeMail({ suggestions: [moveToRejected] })]) {
   const asked: URL[] = [];
@@ -118,6 +136,65 @@ describe("Inbox", () => {
       "textContent",
       "Link this mail to an application first.",
     );
+  });
+
+  it("offers to add an interview from an opened invite and adds it on one click", async () => {
+    const hostile = { ...addRound.interview, organizer: "Lee Park <lee@harborline.example>" };
+    const confirmed = opened(
+      makeMail({ category: "interview", suggestions: [{ ...addRound, interview: hostile }] }),
+    );
+
+    const card = await screen.findByRole("region", { name: "Add this interview" });
+    // Testing Library turns the thin spaces of a time range into plain spaces.
+    const time = `${whenText(addRound.interview)} your time (written in America/Chicago)`;
+    expect(within(card).getByText(time.replace(/\s+/g, " "), { exact: false })).toBeTruthy();
+    expect(within(card).getByText(/Lee Park <lee@harborline\.example>/)).toBeTruthy();
+    expect(within(card).getByText(/https:\/\/meet\.example\.com\/abc-defg/)).toBeTruthy();
+    expect(within(card).queryByRole("link")).toBeNull();
+    expect(confirmed).toHaveLength(0);
+    fireEvent.click(within(card).getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(confirmed).toHaveLength(1));
+    expect(confirmed[0]?.url).toContain("/api/v1/mail/suggestions/s-round/confirm");
+    expect(confirmed[0]?.ifMatch).toBeNull();
+  });
+
+  it("shows why an unclear invite has no time, with no button to add it", async () => {
+    opened(
+      makeMail({ category: "interview", suggestions: [] }),
+      "There is no time zone next to the time, so it could mean any place.",
+    );
+
+    const card = await screen.findByRole("region", { name: "Add this interview" });
+    expect(within(card).getByText(/no time zone next to the time/)).toBeTruthy();
+    expect(within(card).queryByRole("button")).toBeNull();
+  });
+
+  it("asks to link an invite to an application before it can be added", async () => {
+    const maybe = {
+      id: "s-link",
+      kind: "link" as const,
+      application: app,
+      proposed_stage: null,
+      interview: null,
+    };
+    const confirmed = opened(
+      makeMail({ category: "interview", application: null, suggestions: [addRound, maybe] }),
+    );
+
+    const card = await screen.findByRole("region", { name: "Add this interview" });
+    expect(within(card).getByText(/Pick the application this mail is about first/)).toBeTruthy();
+    expect(within(card).queryByRole("button", { name: "Confirm" })).toBeNull();
+    fireEvent.click(within(card).getByRole("button", { name: "Yes, link it" }));
+    await waitFor(() => expect(confirmed).toHaveLength(1));
+    expect(confirmed[0]?.url).toContain("/api/v1/mail/suggestions/s-link/confirm");
+  });
+
+  it("says plainly when an invite matches no application", async () => {
+    opened(makeMail({ category: "interview", application: null, suggestions: [addRound] }));
+
+    const card = await screen.findByRole("region", { name: "Add this interview" });
+    expect(within(card).getByText(/not linked to any of your applications/)).toBeTruthy();
+    expect(within(card).queryByRole("button")).toBeNull();
   });
 
   it("warns about ID papers and the sender, and offers no reply draft", async () => {

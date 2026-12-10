@@ -3,6 +3,7 @@ import { useId } from "react";
 
 import { LoadError } from "../../lib/load-error";
 import { SafeLink } from "../../lib/safe-link";
+import { ScrollBox } from "../../components/scroll-box";
 
 /** L5: backend, data or applied AI, from counts in the person's own stories and tracked jobs. */
 export function CareerPaths() {
@@ -31,7 +32,7 @@ export function CareerPaths() {
             "No suggestion yet: confirm some stories and track some jobs first."
           )}
         </p>
-        <div className="overflow-x-auto">
+        <ScrollBox label="Your records by career path">
           <table className="w-full text-left text-small">
             <caption className="sr-only">Your records by career path</caption>
             <thead className="text-muted">
@@ -53,7 +54,7 @@ export function CareerPaths() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollBox>
         <p className="text-small text-muted">
           A suggestion from counts, not career advice. It knows only your own stories and the jobs
           you track. National pay and growth:{" "}

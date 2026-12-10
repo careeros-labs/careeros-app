@@ -19,6 +19,7 @@ from careeros_api.bench.router import router as bench_router
 from careeros_api.bridge_work.router import router as bridge_work_router
 from careeros_api.career_paths.router import router as career_paths_router
 from careeros_api.channels.router import router as channels_router
+from careeros_api.events.router import router as events_router
 from careeros_api.evidence.case_studies_router import router as case_studies_router
 from careeros_api.evidence.router import router as evidence_router
 from careeros_api.export.router import router as export_router
@@ -178,6 +179,7 @@ def create_app(
     app.include_router(receipts_router, responses=errors.COUNTED)
     app.include_router(channels_router, responses=errors.COUNTED)
     app.include_router(bench_router, responses=errors.COUNTED)
+    app.include_router(events_router, responses=errors.COUNTED)
     app.include_router(briefs_router, responses=errors.COUNTED)
     app.include_router(career_paths_router, responses=errors.COUNTED)
     app.include_router(bridge_work_router, responses=errors.COUNTED)
