@@ -33,6 +33,11 @@ _ACCOUNT = re.compile(
 )
 _A_NUMBER = re.compile(r"(?<![A-Za-z0-9])A[- ]?\d{3}[- ]?\d{3}[- ]?\d{2,3}(?!\d)")
 _RECEIPT = re.compile(r"\b(?:EAC|WAC|LIN|SRC|NBC|MSC|IOE|YSC)\d{10}\b", re.IGNORECASE)
+_SSN_LABELLED = re.compile(
+    r"\b(?:ssn|social security(?: number| no\.?)?|itin)\b[^\d\n]{0,20}"
+    r"(?<!\d)(?P<v>\d{3}[-. ]?\d{2}[-. ]?\d{4})(?!\d)",
+    re.IGNORECASE,
+)
 _CARD = re.compile(r"(?<![\d-])\d(?:[ -]?\d){12,18}(?![\d-])")
 _CODE = re.compile(
     r"\b(?:(?:verification|security|confirmation|one[- ]time|login|access|sign[- ]in)\s+code"
@@ -40,7 +45,12 @@ _CODE = re.compile(
     r"\s{0,3}(?:is\b|:|#|=)?\s{0,3}(?P<v>\d{4,8})(?!\d)",
     re.IGNORECASE,
 )
-_PASSWORD = re.compile(r"\b(?:passwords?|passwd|pwd)\b\s{0,3}(?:is\b|:|=)\s{0,3}(?P<v>\S+)", re.I)
+# A password may hold spaces, so the rest of the line goes; a digit passcode is already [CODE].
+_PASSWORD = re.compile(
+    r"\b(?:passwords?|passwd|pwd|passcode|passphrase)\b\s{0,3}(?:is\b|:|=)\s{0,3}"
+    r"(?P<v>(?!\[[A-Z-]+\])\S(?:[^\n]*\S)?)",
+    re.IGNORECASE,
+)
 _DOB = re.compile(
     r"\b(?:dob|date of birth|birth ?date|born(?: on)?)\b[\s:.,-]{0,5}"
     r"(?P<v>\d{1,4}[/.-]\d{1,2}[/.-]\d{1,4}"
@@ -88,6 +98,7 @@ def find(text: str) -> str | None:
 # Masking costs little, so the routing number needs only its bank word here, not the checksum.
 _MASKS = (
     (_SSN, "[SSN]"),
+    (_SSN_LABELLED, "[SSN]"),
     (_A_NUMBER, "[A-NUMBER]"),
     (_RECEIPT, "[RECEIPT]"),
     (_ROUTING, "[ROUTING]"),

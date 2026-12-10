@@ -143,6 +143,8 @@ def test_co_ctr_04_the_ssn_message_says_how_to_write_an_id() -> None:
     [
         ("My SSN is 078-05-1120.", "My SSN is [SSN]."),
         ("ITIN 912-70-1234", "ITIN [SSN]"),
+        ("SSN: 078051120", "SSN: [SSN]"),
+        ("Social Security number 078051120.", "Social Security number [SSN]."),
         ("Routing 011000015, account #: 000123456789", "Routing [ROUTING], account #: [ACCOUNT]"),
         ("EIN 12-3456789", "EIN [EIN]"),
         ("Green card # A123-456-789", "Green card # [A-NUMBER]"),
@@ -150,7 +152,11 @@ def test_co_ctr_04_the_ssn_message_says_how_to_write_an_id() -> None:
         ("Card 4111 1111 1111 1111 on file", "Card [CARD] on file"),
         ("Your verification code is 482913", "Your verification code is [CODE]"),
         ("OTP: 9921", "OTP: [CODE]"),
-        ("Password: hunter2! thanks", "Password: [PASSWORD] thanks"),
+        ("Password: my long phrase", "Password: [PASSWORD]"),  # the rest of the line
+        ("pwd=hunter2!\nNext line", "pwd=[PASSWORD]\nNext line"),
+        ("Passcode: correct horse battery", "Passcode: [PASSWORD]"),
+        ("SSN: 078.05.1120", "SSN: [SSN]"),
+        ("social security 07805 1120", "social security [SSN]"),
         ("DOB 04/12/1990", "DOB [DOB]"),
         ("Date of birth: April 12, 1990", "Date of birth: [DOB]"),
         ("Passport no. K1234567", "Passport no. [PASSPORT]"),
