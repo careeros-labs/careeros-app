@@ -56,6 +56,7 @@ from careeros_api.sources.readers.sitemaps import parse_robots
 from careeros_api.sources.schemas import (
     SourceHealth,
     SourceIn,
+    SourcesSummary,
     SourceSuggestion,
     SourceUpdateIn,
     SystemHealth,
@@ -471,6 +472,23 @@ async def _record_failure(pool: AsyncConnectionPool, board: repo.Board, exc: Exc
     async with scoped_tx(pool, user_id=None, workspace_id=None) as conn:
         await repo.record_failure(conn, board.id, code, wait, PAUSE_AFTER_FAILURES)
     logger.warning("board.read_failed", extra={"board_id": str(board.id), "error": code})
+
+
+async def sources_summary(pool: AsyncConnectionPool, who: Principal) -> SourcesSummary:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        counts = await repo.board_counts(conn)
+    return summary_out(counts)
+
+
+def summary_out(counts: repo.BoardCounts) -> SourcesSummary:
+    return SourcesSummary(
+        boards=counts.boards,
+        read=counts.read,
+        waiting=counts.waiting,
+        failing=counts.failing,
+        last_read_at=counts.last_read_at,
+        collecting=counts.waiting > 0,
+    )
 
 
 async def source_health(pool: AsyncConnectionPool, who: Principal) -> list[SourceHealth]:

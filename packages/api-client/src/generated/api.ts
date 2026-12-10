@@ -994,8 +994,12 @@ export const OpenToYouOutState = {
  * have not saved a work status.
  */
 export interface OpenToYouOut {
+  as_of: string;
+  note: string;
   quote: string | null;
   reason: string;
+  rule: string;
+  rule_link: string | null;
   state: OpenToYouOutState;
 }
 
@@ -2441,6 +2445,62 @@ export interface ExtensionIn {
   /** When the new rate starts */
   from_date?: string | null;
   rate_amount?: number | string | null;
+}
+
+export type FillMapConfirmInAts = typeof FillMapConfirmInAts[keyof typeof FillMapConfirmInAts];
+
+
+export const FillMapConfirmInAts = {
+  greenhouse: 'greenhouse',
+  lever: 'lever',
+  workday: 'workday',
+} as const;
+
+/**
+ * This form question takes this answer KEY (never the answer itself).
+ */
+export interface FillMapConfirmIn {
+  /** A fill profile key (firstName), an answer-bank key (notice_period, years_with_python) or a learned key (q_ and 16 hex); never an answer */
+  answer_key: string;
+  ats: FillMapConfirmInAts;
+  /** @maxLength 200 */
+  field_path: string;
+  /** @pattern ^[0-9a-f]{8}$ */
+  question_hash: string;
+}
+
+/**
+ * you: your own confirmation; people: 10 or more people confirmed it
+ */
+export type FillMapItemSource = typeof FillMapItemSource[keyof typeof FillMapItemSource];
+
+
+export const FillMapItemSource = {
+  you: 'you',
+  people: 'people',
+} as const;
+
+export interface FillMapItem {
+  answer_key: string;
+  field_path: string;
+  question_hash: string;
+  /** you: your own confirmation; people: 10 or more people confirmed it */
+  source: FillMapItemSource;
+}
+
+export interface FillMapOut {
+  items: FillMapItem[];
+}
+
+export interface FillMapSharingIn {
+  share: boolean;
+}
+
+export interface FillMapSharingOut {
+  /** Shown next to the switch, word for word */
+  disclosure: string;
+  /** On unless the person turned it off */
+  share: boolean;
 }
 
 export type RateFloorOutputPeriod = typeof RateFloorOutputPeriod[keyof typeof RateFloorOutputPeriod];
@@ -6905,6 +6965,19 @@ export type DownloadDocumentDocxLayout = typeof DownloadDocumentDocxLayout[keyof
 export const DownloadDocumentDocxLayout = {
   plain: 'plain',
   consultant: 'consultant',
+} as const;
+
+export type GetFillQuestionMapParams = {
+  ats: GetFillQuestionMapAts;
+};
+
+export type GetFillQuestionMapAts = typeof GetFillQuestionMapAts[keyof typeof GetFillQuestionMapAts];
+
+
+export const GetFillQuestionMapAts = {
+  greenhouse: 'greenhouse',
+  lever: 'lever',
+  workday: 'workday',
 } as const;
 
 export type GetInsightsParams = {
@@ -16278,6 +16351,398 @@ export function useExportWorkbook<TData = Awaited<ReturnType<typeof exportWorkbo
 
 
 
+
+export const getGetFillQuestionMapUrl = (params: GetFillQuestionMapParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/fill/question-map?${stringifiedParams}` : `/api/v1/fill/question-map`
+}
+
+/**
+ * CO-APP-14: your confirmed questions on this ATS, and those 10 or more people confirmed.
+ * Keys only, never answers. Session, or `Authorization: Bearer` with scope fill:read.
+ * @summary Get Question Map
+ */
+export const getFillQuestionMap = async (params: GetFillQuestionMapParams, options?: Parameters<typeof apiFetch>[1]): Promise<FillMapOut> => {
+
+  return apiFetch<FillMapOut>(getGetFillQuestionMapUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFillQuestionMapQueryKey = (params?: GetFillQuestionMapParams,) => {
+    return [
+    `/api/v1/fill/question-map`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetFillQuestionMapQueryOptions = <TData = Awaited<ReturnType<typeof getFillQuestionMap>>, TError = HTTPValidationError | ErrorOut>(params: GetFillQuestionMapParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillQuestionMap>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFillQuestionMapQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFillQuestionMap>>> = ({ signal }) => getFillQuestionMap(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFillQuestionMap>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFillQuestionMapQueryResult = NonNullable<Awaited<ReturnType<typeof getFillQuestionMap>>>
+export type GetFillQuestionMapQueryError = HTTPValidationError | ErrorOut
+
+
+/**
+ * CO-APP-14: your confirmed questions on this ATS, and those 10 or more people confirmed.
+ * Keys only, never answers. Session, or `Authorization: Bearer` with scope fill:read.
+ * @summary Get Question Map
+ */
+export function useGetFillQuestionMap<TData = Awaited<ReturnType<typeof getFillQuestionMap>>, TError = HTTPValidationError | ErrorOut>(
+ params: GetFillQuestionMapParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillQuestionMap>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFillQuestionMap>>,
+          TError,
+          Awaited<ReturnType<typeof getFillQuestionMap>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-APP-14: your confirmed questions on this ATS, and those 10 or more people confirmed.
+ * Keys only, never answers. Session, or `Authorization: Bearer` with scope fill:read.
+ * @summary Get Question Map
+ */
+export function useGetFillQuestionMap<TData = Awaited<ReturnType<typeof getFillQuestionMap>>, TError = HTTPValidationError | ErrorOut>(
+ params: GetFillQuestionMapParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillQuestionMap>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFillQuestionMap>>,
+          TError,
+          Awaited<ReturnType<typeof getFillQuestionMap>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-APP-14: your confirmed questions on this ATS, and those 10 or more people confirmed.
+ * Keys only, never answers. Session, or `Authorization: Bearer` with scope fill:read.
+ * @summary Get Question Map
+ */
+export function useGetFillQuestionMap<TData = Awaited<ReturnType<typeof getFillQuestionMap>>, TError = HTTPValidationError | ErrorOut>(
+ params: GetFillQuestionMapParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillQuestionMap>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-APP-14: your confirmed questions on this ATS, and those 10 or more people confirmed.
+ * Keys only, never answers. Session, or `Authorization: Bearer` with scope fill:read.
+ * @summary Get Question Map
+ */
+export function useGetFillQuestionMap<TData = Awaited<ReturnType<typeof getFillQuestionMap>>, TError = HTTPValidationError | ErrorOut>(
+ params: GetFillQuestionMapParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillQuestionMap>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFillQuestionMapQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getConfirmFillQuestionUrl = () => {
+
+
+
+
+  return `/api/v1/fill/question-map`
+}
+
+/**
+ * This form question takes this answer key; yours replaces any earlier one.
+ * @summary Confirm Question
+ */
+export const confirmFillQuestion = async (fillMapConfirmIn: FillMapConfirmIn, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getConfirmFillQuestionUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(fillMapConfirmIn)
+  }
+);}
+
+
+
+
+
+export const getConfirmFillQuestionMutationKey = () => ['confirmFillQuestion'] as const;
+
+export const getConfirmFillQuestionMutationOptions = <TError = HTTPValidationError | ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmFillQuestion>>, TError,ConfirmFillQuestionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmFillQuestion>>, TError,ConfirmFillQuestionMutationVariables, TContext> => {
+
+const mutationKey = getConfirmFillQuestionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmFillQuestion>>, ConfirmFillQuestionMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  confirmFillQuestion(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmFillQuestionMutationResult = NonNullable<Awaited<ReturnType<typeof confirmFillQuestion>>>
+    export type ConfirmFillQuestionMutationBody = FillMapConfirmIn
+    export type ConfirmFillQuestionMutationError = HTTPValidationError | ErrorOut
+    export type ConfirmFillQuestionMutationVariables = {data: FillMapConfirmIn}
+
+    /**
+ * This form question takes this answer key; yours replaces any earlier one.
+ * @summary Confirm Question
+ */
+export const useConfirmFillQuestion = <TError = HTTPValidationError | ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmFillQuestion>>, TError,ConfirmFillQuestionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmFillQuestion>>,
+        TError,
+        ConfirmFillQuestionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConfirmFillQuestionMutationOptions(options), queryClient);
+    }
+
+export const getGetFillSharingUrl = () => {
+
+
+
+
+  return `/api/v1/fill/question-map/sharing`
+}
+
+/**
+ * "Help others fill forms": on unless turned off; the disclosure to show next to it.
+ * @summary Get Sharing
+ */
+export const getFillSharing = async ( options?: Parameters<typeof apiFetch>[1]): Promise<FillMapSharingOut> => {
+
+  return apiFetch<FillMapSharingOut>(getGetFillSharingUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFillSharingQueryKey = () => {
+    return [
+    `/api/v1/fill/question-map/sharing`
+    ] as const;
+    }
+
+
+export const getGetFillSharingQueryOptions = <TData = Awaited<ReturnType<typeof getFillSharing>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillSharing>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFillSharingQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFillSharing>>> = ({ signal }) => getFillSharing({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFillSharing>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFillSharingQueryResult = NonNullable<Awaited<ReturnType<typeof getFillSharing>>>
+export type GetFillSharingQueryError = ErrorOut
+
+
+/**
+ * "Help others fill forms": on unless turned off; the disclosure to show next to it.
+ * @summary Get Sharing
+ */
+export function useGetFillSharing<TData = Awaited<ReturnType<typeof getFillSharing>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillSharing>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFillSharing>>,
+          TError,
+          Awaited<ReturnType<typeof getFillSharing>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * "Help others fill forms": on unless turned off; the disclosure to show next to it.
+ * @summary Get Sharing
+ */
+export function useGetFillSharing<TData = Awaited<ReturnType<typeof getFillSharing>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillSharing>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFillSharing>>,
+          TError,
+          Awaited<ReturnType<typeof getFillSharing>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * "Help others fill forms": on unless turned off; the disclosure to show next to it.
+ * @summary Get Sharing
+ */
+export function useGetFillSharing<TData = Awaited<ReturnType<typeof getFillSharing>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillSharing>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * "Help others fill forms": on unless turned off; the disclosure to show next to it.
+ * @summary Get Sharing
+ */
+export function useGetFillSharing<TData = Awaited<ReturnType<typeof getFillSharing>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillSharing>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFillSharingQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSetFillSharingUrl = () => {
+
+
+
+
+  return `/api/v1/fill/question-map/sharing`
+}
+
+/**
+ * Off: your confirmations are never counted for others (they still help you).
+ * @summary Set Sharing
+ */
+export const setFillSharing = async (fillMapSharingIn: FillMapSharingIn, options?: Parameters<typeof apiFetch>[1]): Promise<FillMapSharingOut> => {
+
+  return apiFetch<FillMapSharingOut>(getSetFillSharingUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(fillMapSharingIn)
+  }
+);}
+
+
+
+
+
+export const getSetFillSharingMutationKey = () => ['setFillSharing'] as const;
+
+export const getSetFillSharingMutationOptions = <TError = HTTPValidationError | ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setFillSharing>>, TError,SetFillSharingMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setFillSharing>>, TError,SetFillSharingMutationVariables, TContext> => {
+
+const mutationKey = getSetFillSharingMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setFillSharing>>, SetFillSharingMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  setFillSharing(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetFillSharingMutationResult = NonNullable<Awaited<ReturnType<typeof setFillSharing>>>
+    export type SetFillSharingMutationBody = FillMapSharingIn
+    export type SetFillSharingMutationError = HTTPValidationError | ErrorOut
+    export type SetFillSharingMutationVariables = {data: FillMapSharingIn}
+
+    /**
+ * Off: your confirmations are never counted for others (they still help you).
+ * @summary Set Sharing
+ */
+export const useSetFillSharing = <TError = HTTPValidationError | ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setFillSharing>>, TError,SetFillSharingMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setFillSharing>>,
+        TError,
+        SetFillSharingMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetFillSharingMutationOptions(options), queryClient);
+    }
 
 export const getListFollowUpsUrl = () => {
 
