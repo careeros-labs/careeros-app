@@ -98,6 +98,7 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
             paused=False,
             auto_move=auto_move,
             rejections_to_confirm=to_confirm,
+            rejections_warmup_total=WARMUP_REJECTIONS,
             last_run=None,
             counts=counts,
         )
@@ -114,6 +115,7 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
         paused=paused,
         auto_move=auto_move,
         rejections_to_confirm=to_confirm,
+        rejections_warmup_total=WARMUP_REJECTIONS,
         last_run=MailRunOut.model_validate(run) if run else None,
         counts=counts,
     )

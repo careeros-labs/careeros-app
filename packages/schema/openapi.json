@@ -7443,8 +7443,13 @@
             "title": "Provider"
           },
           "rejections_to_confirm": {
-            "description": "How many more rejection suggestions the person must confirm before a rejection moves on its own (0 when done); undoing an automatic rejection starts again",
+            "description": "How many more rejection suggestions the person must confirm before a rejection moves on its own (0 when done); undoing an automatic rejection or dismissing a rejection suggestion starts again",
             "title": "Rejections To Confirm",
+            "type": "integer"
+          },
+          "rejections_warmup_total": {
+            "description": "How many rejection suggestions the person confirms in all before a rejection moves on its own",
+            "title": "Rejections Warmup Total",
             "type": "integer"
           },
           "scopes": {
@@ -7468,6 +7473,7 @@
           "paused",
           "auto_move",
           "rejections_to_confirm",
+          "rejections_warmup_total",
           "last_run",
           "counts"
         ],

@@ -118,6 +118,7 @@ export function MailSection() {
       paused,
       auto_move,
       rejections_to_confirm,
+      rejections_warmup_total,
       last_run,
     } = status.data;
     body = (
@@ -164,7 +165,7 @@ export function MailSection() {
             </p>
             {rejections_to_confirm > 0 && (
               <p className="text-small text-muted">
-                {`Rejections still ask you until you have confirmed 10 (${rejections_to_confirm} to go).`}
+                {`Rejections still ask you until you have confirmed ${rejections_warmup_total} (${rejections_to_confirm} to go).`}
               </p>
             )}
             {pause.isError && (
