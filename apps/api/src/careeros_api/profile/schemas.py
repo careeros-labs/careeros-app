@@ -232,6 +232,8 @@ class BackgroundCheckSheetOut(BaseModel):
     resume_id: UUID | None  # null: no resume yet, so the sheet is empty
     periods: list[BackgroundCheckPeriod]
     warnings: list[BackgroundCheckWarning]
+    # True when the resume is longer than the lines read; older jobs below them are not listed.
+    more_lines: bool = False
 
 
 Phone = Annotated[

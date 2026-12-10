@@ -12,6 +12,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from careeros_api.profile import honesty
 from careeros_api.profile.background_check import build
 from careeros_api.profile.schemas import EngagementConfirmedOut
 from tests.account.test_account import fresh_email
@@ -91,6 +92,49 @@ def test_bg_04_no_note_when_the_client_paid_you_or_the_payer_is_on_the_line() ->
     assert build(None, LINES, vendor_only, TODAY).warnings == []
 
 
+def retail_line(text: str) -> list[str]:
+    return [*LINES[:5], f"{text} | Data Engineer | Jan 2021 - Dec 2023"]
+
+
+@pytest.mark.parametrize(
+    ("line", "payer", "note"),
+    [
+        ("Example Retail (via Apex)", "Apex LLC", None),
+        ("Example Retail, paid by Apex, Inc.", "Apex LLC", None),
+        ("Example Retail at Apexion", "Apex", "This line names only the client, Example Retail."),
+        ("Contract role", "Apex LLC", "This line does not name who paid you."),
+    ],
+    ids=["via-short-name", "paid-by-with-suffix", "longer-word-is-not-the-payer", "no-client"],
+)
+def test_bg_10_the_payer_is_matched_as_whole_words_of_its_name(
+    line: str, payer: str, note: str | None
+) -> None:
+    mine = {6: confirmed(client="Example Retail", employer_of_record=payer)}
+    warnings = build(None, retail_line(line), mine, TODAY).warnings
+    assert [w.message.split(" Background")[0] for w in warnings] == ([note] if note else [])
+
+
+def test_bg_11_a_dates_only_line_takes_the_title_from_the_next_line() -> None:
+    lines = ["Experience", "Jan 2022 - Present", "Senior Data Engineer", "- Built pipelines"]
+    sheet = build(None, lines, {}, TODAY)
+    assert value(sheet.periods[0].role) == ("Senior Data Engineer", 3, "resume")
+    bare = build(None, ["Experience", "Jan 2022 - Present", "- Built pipelines"], {}, TODAY)
+    assert bare.periods[0].role.value == ""  # the copy shows "[please fill: role]"
+
+
+def test_bg_12_a_confirmed_line_inside_a_job_belongs_to_that_job() -> None:
+    mine = {7: confirmed(client="Example Retail", employer_of_record="Apex LLC")}
+    sheet = build(None, LINES, mine, TODAY)
+    assert [p.line for p in sheet.periods] == [3, 6, 8]
+    assert value(sheet.periods[1].employer_of_record) == ("Apex LLC", 7, "confirmed")
+
+
+def test_bg_13_a_resume_longer_than_the_lines_read_says_so() -> None:
+    assert build(None, LINES, {}, TODAY).more_lines is False
+    long = [*LINES, *["- More work"] * honesty.MAX_DATE_LINES]
+    assert build(None, long, {}, TODAY).more_lines is True
+
+
 def test_bg_05_date_notes_are_linked_by_kind_not_written_again() -> None:
     sheet = build(None, LINES, {}, TODAY)
     assert [(p.line, p.date_checks) for p in sheet.periods] == [
@@ -147,7 +191,7 @@ def test_bg_08_no_resume_gives_an_empty_sheet_and_signed_out_is_401(world: World
         client.cookies.clear()
         signed_out = client.get("/api/v1/resumes/background-check-sheet")
     assert empty.status_code == 200, empty.text
-    assert empty.json() == {"resume_id": None, "periods": [], "warnings": []}
+    assert empty.json() == {"resume_id": None, "periods": [], "warnings": [], "more_lines": False}
     assert signed_out.status_code == 401
 
 
@@ -179,5 +223,5 @@ def test_bg_09_a_teammate_never_sees_your_sheet(team: tuple[str, str]) -> None:
     with signed_in_client(asha) as client:
         hers = client.get("/api/v1/resumes/background-check-sheet")
     assert hers.status_code == 200, hers.text
-    assert hers.json() == {"resume_id": None, "periods": [], "warnings": []}
+    assert hers.json() == {"resume_id": None, "periods": [], "warnings": [], "more_lines": False}
     assert "Example Bank" not in hers.text

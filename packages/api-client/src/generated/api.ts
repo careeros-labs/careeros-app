@@ -651,6 +651,7 @@ export interface BackgroundCheckWarning {
 }
 
 export interface BackgroundCheckSheetOut {
+  more_lines?: boolean;
   periods: BackgroundCheckPeriod[];
   resume_id: string | null;
   warnings: BackgroundCheckWarning[];

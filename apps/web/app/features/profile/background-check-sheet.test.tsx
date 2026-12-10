@@ -31,6 +31,7 @@ const SHEET: BackgroundCheckSheetOut = {
       date_checks: ["overlap"],
     },
   ],
+  more_lines: false,
   warnings: [
     {
       kind: "names_only_client",
@@ -100,8 +101,28 @@ describe("Background check sheet", () => {
   });
 
   it("says plainly when there is no resume yet", async () => {
-    sheetIs({ resume_id: null, periods: [], warnings: [] });
+    sheetIs({ resume_id: null, periods: [], warnings: [], more_lines: false });
     expect(await screen.findByText(/No resume yet/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Copy the sheet as text" })).toBeNull();
+  });
+
+  it("asks for the role when the line had only dates, and says when older jobs were not read", async () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const bare = { ...SHEET.periods[0]!, role: { value: "", line: 3, source: "resume" as const } };
+    sheetIs({ ...SHEET, periods: [bare], warnings: [], more_lines: true });
+    expect(
+      await screen.findByText(/Only the first 400 lines of your resume were read/),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Copy the sheet as text" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    expect(writeText.mock.calls[0]![0]).toMatch(/^Jan 2024 - Present: \[please fill: role\]\n/);
+  });
+
+  it("says copy did not work when the browser has no clipboard", async () => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+    sheetIs(SHEET);
+    fireEvent.click(await screen.findByRole("button", { name: "Copy the sheet as text" }));
+    expect(await screen.findByText(/Copy did not work/)).toBeTruthy();
   });
 });

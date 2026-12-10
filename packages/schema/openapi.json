@@ -1378,6 +1378,11 @@
       },
       "BackgroundCheckSheetOut": {
         "properties": {
+          "more_lines": {
+            "default": false,
+            "title": "More Lines",
+            "type": "boolean"
+          },
           "periods": {
             "items": {
               "$ref": "#/components/schemas/BackgroundCheckPeriod"

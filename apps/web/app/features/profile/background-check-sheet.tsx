@@ -28,7 +28,7 @@ export function sheetText(periods: BackgroundCheckPeriod[]): string {
   const blocks = periods.map((p) => {
     const paidBy = payer(p);
     return [
-      `${p.dates?.value ?? gap("dates")}: ${p.role.value}`,
+      `${p.dates?.value ?? gap("dates")}: ${p.role.value || gap("role")}`,
       `Employer of record (who paid me): ${paidBy ?? gap("employer of record")}`,
       `Client: ${p.client?.value ?? gap("client")}`,
       `Vendor: ${p.vendor?.value ?? gap("vendor, or none")}`,
@@ -45,7 +45,7 @@ function Cell({
   value: BackgroundCheckValue | null;
   empty?: string;
 }) {
-  if (!value) return <span className="text-muted">{empty}</span>;
+  if (!value?.value) return <span className="text-muted">{empty}</span>;
   return (
     <>
       <bdi>{value.value}</bdi>
@@ -76,12 +76,15 @@ export function BackgroundCheckSheet() {
       </p>
     );
   } else {
-    const { periods, warnings } = sheet.data;
+    const { periods, warnings, more_lines } = sheet.data;
     const copy = () =>
-      navigator.clipboard.writeText(sheetText(periods)).then(
-        () => setCopied("yes"),
-        () => setCopied("failed"),
-      );
+      // With no clipboard the call throws inside then(), so the person sees "Copy did not work".
+      Promise.resolve(sheetText(periods))
+        .then((text) => navigator.clipboard.writeText(text))
+        .then(
+          () => setCopied("yes"),
+          () => setCopied("failed"),
+        );
     body = (
       <>
         <ScrollBox label="Your jobs for a background check">
@@ -135,6 +138,12 @@ export function BackgroundCheckSheet() {
             </tbody>
           </table>
         </ScrollBox>
+        {more_lines && (
+          <p className="text-small">
+            Only the first 400 lines of your resume were read; older jobs below that are not in this
+            sheet.
+          </p>
+        )}
         {warnings.length > 0 && (
           <ul className="flex list-disc flex-col gap-1 rounded-card bg-soft py-3 pr-4 pl-8 text-small">
             {warnings.map((w) => (
