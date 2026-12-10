@@ -584,4 +584,16 @@ describe("AI use", () => {
     await waitFor(() => expect(within(section).queryByText(/AI is paused/)).toBeNull());
     expect(sent).toEqual([{ ai_paused: true }, { ai_paused: false }]);
   });
+
+  it("says truthfully what leaves, one line per group", async () => {
+    open();
+    await screen.findByRole("heading", { name: "Privacy and data" });
+    for (const line of [
+      "Nothing here leaves your account unless you export it or put it in a reply you send.",
+      "Export gives you a file on this device. Deleting your account removes your data 30 days after you confirm; until then you can cancel.",
+      "Autopilot asks before anything is sent. Job sources are fetched; your data is not sent to them. When CareerOS AI writes a draft, the text it needs is sent to our AI provider.",
+    ]) {
+      expect(screen.getByText(line)).toBeTruthy();
+    }
+  });
 });
