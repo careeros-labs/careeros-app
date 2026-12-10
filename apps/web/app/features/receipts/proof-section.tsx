@@ -12,6 +12,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
 
 import { SecondaryButton } from "../../components/button";
+import { focusOnOpen, useAskFirst } from "../../lib/focus-later";
 import { dateText } from "../money/words";
 
 const MAX_FILE = 10_000_000;
@@ -28,7 +29,7 @@ function kindText(receipt: ReceiptOut) {
 
 function ReceiptItem({ applicationId, receipt }: { applicationId: string; receipt: ReceiptOut }) {
   const queryClient = useQueryClient();
-  const [asking, setAsking] = useState(false);
+  const ask = useAskFirst();
   const remove = useDeleteReceipt({
     mutation: {
       onSettled: () =>
@@ -46,22 +47,29 @@ function ReceiptItem({ applicationId, receipt }: { applicationId: string; receip
       >
         Download
       </a>
-      {asking ? (
+      {ask.asking ? (
         <>
           <button
             type="button"
             disabled={remove.isPending}
             onClick={() => remove.mutate({ applicationId, receiptId: receipt.id })}
+            onKeyDown={ask.keepOnEscape}
             className="font-medium text-danger underline"
           >
             Yes, delete
           </button>
-          <button type="button" onClick={() => setAsking(false)} className="underline">
+          <button
+            type="button"
+            ref={focusOnOpen}
+            onClick={ask.keep}
+            onKeyDown={ask.keepOnEscape}
+            className="underline"
+          >
             Keep it
           </button>
         </>
       ) : (
-        <button type="button" onClick={() => setAsking(true)} className="underline">
+        <button type="button" ref={ask.askRef} onClick={ask.ask} className="underline">
           Delete
         </button>
       )}

@@ -11,6 +11,7 @@ import { useSearchParams } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { Checkbox } from "../../components/checkbox";
+import { focusOnOpen, useAskFirst } from "../../lib/focus-later";
 import { errorCode } from "../auth/query-client";
 import { arrivedAgo, useNow } from "../jobs/from-mail";
 
@@ -62,7 +63,7 @@ function connectProblem(error: unknown): string {
 export function MailSection() {
   const status = useGetMailStatus();
   const [params] = useSearchParams();
-  const [confirming, setConfirming] = useState(false);
+  const ask = useAskFirst();
   const [deleteData, setDeleteData] = useState(false);
   // A full-page visit: Google's page cannot be shown inside the app.
   const connect = useConnectGmail({
@@ -74,7 +75,7 @@ export function MailSection() {
   const disconnect = useDisconnectMail({
     mutation: {
       onSuccess: () => {
-        setConfirming(false);
+        ask.keep();
         void status.refetch();
       },
     },
@@ -146,7 +147,7 @@ export function MailSection() {
             )}
           </>
         )}
-        {confirming ? (
+        {ask.asking ? (
           <div className="flex flex-col items-start gap-2 rounded-lg border border-line p-3">
             <p>
               Disconnect Gmail? CareerOS stops reading this mailbox and asks Google to remove its
@@ -161,14 +162,19 @@ export function MailSection() {
               <PrimaryButton
                 disabled={disconnect.isPending}
                 onClick={() => disconnect.mutate({ params: { delete_data: deleteData } })}
+                onKeyDown={ask.keepOnEscape}
               >
                 {disconnect.isPending ? "Disconnecting…" : "Yes, disconnect"}
               </PrimaryButton>
-              <SecondaryButton onClick={() => setConfirming(false)}>Cancel</SecondaryButton>
+              <SecondaryButton ref={focusOnOpen} onClick={ask.keep} onKeyDown={ask.keepOnEscape}>
+                Cancel
+              </SecondaryButton>
             </div>
           </div>
         ) : (
-          <SecondaryButton onClick={() => setConfirming(true)}>Disconnect Gmail</SecondaryButton>
+          <SecondaryButton ref={ask.askRef} onClick={ask.ask}>
+            Disconnect Gmail
+          </SecondaryButton>
         )}
         {disconnect.isError && (
           <p role="alert" className="text-danger">

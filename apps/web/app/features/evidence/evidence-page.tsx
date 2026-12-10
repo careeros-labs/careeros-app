@@ -11,6 +11,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
+import { focusOnOpen, useAskFirst } from "../../lib/focus-later";
 import { LoadError } from "../../lib/load-error";
 import { PageHeader } from "../../shell/page-header";
 import { serverReason } from "../../lib/server-reason";
@@ -27,7 +28,7 @@ function useReload() {
 
 function Story({ item }: { item: EvidenceOut }) {
   const reload = useReload();
-  const [asking, setAsking] = useState(false);
+  const ask = useAskFirst();
   const confirm = useUpdateEvidence({
     request: { headers: { "If-Match": `"${item.version}"` } },
     mutation: { onSettled: reload },
@@ -60,18 +61,23 @@ function Story({ item }: { item: EvidenceOut }) {
             Confirm
           </SecondaryButton>
         )}
-        {asking ? (
+        {ask.asking ? (
           <>
             <SecondaryButton
               disabled={remove.isPending}
               onClick={() => remove.mutate({ evidenceId: item.id })}
+              onKeyDown={ask.keepOnEscape}
             >
               Yes, delete
             </SecondaryButton>
-            <SecondaryButton onClick={() => setAsking(false)}>Keep it</SecondaryButton>
+            <SecondaryButton ref={focusOnOpen} onClick={ask.keep} onKeyDown={ask.keepOnEscape}>
+              Keep it
+            </SecondaryButton>
           </>
         ) : (
-          <SecondaryButton onClick={() => setAsking(true)}>Delete</SecondaryButton>
+          <SecondaryButton ref={ask.askRef} onClick={ask.ask}>
+            Delete
+          </SecondaryButton>
         )}
       </div>
       {(confirm.isError || remove.isError) && (

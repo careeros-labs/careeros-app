@@ -9,6 +9,7 @@ import {
 import { type ChangeEvent, type FormEvent, type ReactNode, useId, useRef, useState } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
+import { focusOnOpen } from "../../lib/focus-later";
 import { TAX_LABELS, dateText, useReloadNetwork } from "./words";
 
 type Fields = {
@@ -218,6 +219,7 @@ export function RtrForm({ onDone }: { onDone: () => void }) {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [noReason, setNoReason] = useState(false);
   const sending = useRef(false);
+  const saveButton = useRef<HTMLButtonElement>(null);
   const reload = useReloadNetwork();
   const fields = draft.fields;
 
@@ -324,7 +326,12 @@ export function RtrForm({ onDone }: { onDone: () => void }) {
       onSubmit={(event) => void submit(event)}
       className="grid gap-3 rounded-2xl border border-line bg-surface p-4 sm:grid-cols-2"
     >
-      {field("vendor", "Vendor", <input {...control("vendor")} maxLength={200} className={box} />)}
+      {/* The form replaces the button that opened it, so the focus starts in its first field. */}
+      {field(
+        "vendor",
+        "Vendor",
+        <input {...control("vendor")} ref={focusOnOpen} maxLength={200} className={box} />,
+      )}
       {field("title", "Job title", <input {...control("title")} maxLength={200} className={box} />)}
       {field(
         "end_client",
@@ -396,7 +403,11 @@ export function RtrForm({ onDone }: { onDone: () => void }) {
         </p>
       )}
       <div className="flex gap-2 sm:col-span-2">
-        <PrimaryButton type="submit" disabled={checkRtr.isPending || create.isPending}>
+        <PrimaryButton
+          ref={saveButton}
+          type="submit"
+          disabled={checkRtr.isPending || create.isPending}
+        >
           Save RTR
         </PrimaryButton>
         <SecondaryButton onClick={onDone}>Cancel</SecondaryButton>
@@ -409,7 +420,11 @@ export function RtrForm({ onDone }: { onDone: () => void }) {
           saving={create.isPending}
           onKeep={onDone}
           onLogAnyway={logAnyway}
-          onClose={() => setNotice(null)}
+          onClose={() => {
+            setNotice(null);
+            // Save RTR was disabled while the check ran, so the dialog has no focus of its own to give back.
+            saveButton.current?.focus();
+          }}
         />
       )}
     </form>
