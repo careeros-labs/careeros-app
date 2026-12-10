@@ -2,6 +2,7 @@ import { type SourceHealth, useListSources } from "@careeros/api-client";
 import { CircleCheck, CirclePause, TriangleAlert } from "lucide-react";
 
 import { NoAccess, isForbidden } from "../../lib/no-access";
+import { ScrollBox } from "../../components/scroll-box";
 
 const STATUS = {
   ok: { word: "OK", Icon: CircleCheck, tone: "text-ok" },
@@ -14,7 +15,7 @@ const readAt = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeSty
 function SourcesTable({ sources }: { sources: SourceHealth[] }) {
   return (
     // On a narrow screen the table scrolls inside its own box, never the whole page.
-    <div className="overflow-x-auto">
+    <ScrollBox label="Every board">
       <table className="w-full text-left text-small">
         <thead className="text-muted">
           <tr>
@@ -51,7 +52,7 @@ function SourcesTable({ sources }: { sources: SourceHealth[] }) {
           })}
         </tbody>
       </table>
-    </div>
+    </ScrollBox>
   );
 }
 

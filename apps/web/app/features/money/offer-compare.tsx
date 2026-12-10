@@ -4,6 +4,7 @@ import { useId } from "react";
 import { monthsUntil } from "../../lib/runway";
 import { type OfferText, WaitOrTake } from "../../lib/wait-or-take";
 import { FLAG_LABELS, dollarText, todayUtc } from "./words";
+import { ScrollBox } from "../../components/scroll-box";
 
 /** The offer as the calculator's input; null when its pay period does not fit its pay type. */
 function asChoice(offer: OfferOut): OfferText | null {
@@ -31,7 +32,7 @@ export function OfferCompare({ ids }: { ids: string[] }) {
       ? ([first, second] satisfies [OfferText, OfferText])
       : null;
   return (
-    <div className="flex flex-col gap-2 overflow-x-auto">
+    <ScrollBox label="Offers side by side" className="flex flex-col gap-2">
       <table aria-labelledby={captionId} className="w-full text-left">
         <caption id={captionId} className="text-left font-semibold">
           Offers side by side
@@ -72,6 +73,6 @@ export function OfferCompare({ ids }: { ids: string[] }) {
           <WaitOrTake buttonText="Take these 2 now or wait?" initial={pair} />
         </div>
       )}
-    </div>
+    </ScrollBox>
   );
 }
