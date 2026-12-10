@@ -96,3 +96,15 @@ async def test_r_070_read_stops_at_the_page_limit() -> None:
 
     await read(fetch, TODAY)
     assert calls == usaspending.MAX_PAGES
+
+
+@pytest.mark.parametrize("amount", [-250000.0, 0, 0.0])
+def test_r_070_a_negative_or_zero_amount_is_left_empty(amount: float) -> None:
+    row = {
+        "Recipient Name": "RAVI SYSTEMS",
+        "Award Amount": amount,
+        "Base Obligation Date": "2026-12-08",
+        "generated_internal_id": "CONT_AWD_NEG",
+    }
+    [found], _ = parse(page(False, row))
+    assert found.amount_usd is None  # a de-obligation is not a hiring signal's value

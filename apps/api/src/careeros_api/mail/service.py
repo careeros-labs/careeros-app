@@ -21,6 +21,7 @@ from careeros_api.mail.schemas import (
     MailRunOut,
     MailStatusOut,
 )
+from careeros_api.mail.signals import WARMUP_REJECTIONS
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
@@ -75,6 +76,7 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
         messages, jobs, unsorted = await repo.counts(conn, _scope(who))
         by_category = await repo.category_counts(conn, _scope(who))
         auto_move = await repo.auto_move(conn, who.user_id)
+        to_confirm = max(0, WARMUP_REJECTIONS - await repo.confirmed_rejections(conn, _scope(who)))
     counts = MailCountsOut(
         messages=messages,
         jobs=jobs,
@@ -96,6 +98,8 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
             needs_reconnect=False,
             paused=False,
             auto_move=auto_move,
+            rejections_to_confirm=to_confirm,
+            rejections_warmup_total=WARMUP_REJECTIONS,
             last_run=None,
             counts=counts,
             unknown_share=unknown_share,
@@ -112,6 +116,8 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
         needs_reconnect=needs_reconnect,
         paused=paused,
         auto_move=auto_move,
+        rejections_to_confirm=to_confirm,
+        rejections_warmup_total=WARMUP_REJECTIONS,
         last_run=MailRunOut.model_validate(run) if run else None,
         counts=counts,
         unknown_share=unknown_share,
