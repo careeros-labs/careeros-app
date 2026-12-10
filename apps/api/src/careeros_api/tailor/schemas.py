@@ -176,7 +176,10 @@ class VendorResumeDiff(BaseModel):
         description='A polite reply asking for the fixes, gaps as "[please fill: ...]"; never'
         " sent by CareerOS. None when there is nothing to fix"
     )
-    partial: bool = Field(description="The vendor's copy was too long, so only its start was read")
+    partial: bool = Field(
+        description="A copy was too long to check fully: only its start was compared, and jobs"
+        " left out or added are not said for the side that was cut"
+    )
 
 
 class VendorResumeCheckOut(VendorResumeDiff):

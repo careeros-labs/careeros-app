@@ -71,6 +71,11 @@ describe("Vendor's copy of the resume", () => {
     expect(await screen.findByText(/No added skills, changed dates or changed jobs/)).toBeTruthy();
   });
 
+  it("says when a file was too long to check fully", async () => {
+    upload(HttpResponse.json({ ...found, partial: true }));
+    expect(await screen.findByText(/too long to check fully/)).toBeTruthy();
+  });
+
   it("asks for the version when none is linked", async () => {
     upload(
       HttpResponse.json(

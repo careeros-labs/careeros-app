@@ -76,7 +76,10 @@ function Result({ found }: { found: VendorResumeCheckOut }) {
         </p>
       ))}
       {found.partial && (
-        <p className="text-muted">The file was long, so only its first pages were read.</p>
+        <p className="text-muted">
+          A file was too long to check fully. Only its first part was compared, so a job left out or
+          added may not be shown.
+        </p>
       )}
       {found.draft && <CopyText text={found.draft} label="Copy draft" />}
     </section>

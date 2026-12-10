@@ -18306,7 +18306,7 @@
             "title": "Draft"
           },
           "partial": {
-            "description": "The vendor's copy was too long, so only its start was read",
+            "description": "A copy was too long to check fully: only its start was compared, and jobs left out or added are not said for the side that was cut",
             "title": "Partial",
             "type": "boolean"
           },

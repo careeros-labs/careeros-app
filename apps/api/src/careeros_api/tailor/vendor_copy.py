@@ -29,7 +29,7 @@ from careeros_api.linkedin.check import (
     norm,
 )
 from careeros_api.mail.replies import GAP
-from careeros_api.matching.skills import has_skill, known_skills
+from careeros_api.matching.skills import has_skill, known_skills, written
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import AppError, NotFoundError
@@ -149,16 +149,57 @@ def _jobs(lines: list[str]) -> list[_Job]:
     return jobs
 
 
-def _keys(jobs: list[_Job]) -> list[set[str]]:
-    """Each job's name keys, without one that several jobs share (a city names no single job)."""
+def _keys(jobs: list[_Job]) -> tuple[list[set[str]], Counter[str]]:
+    """Each job's name keys, and how many jobs on this side have each key."""
     keys = [{norm_company(n) for n in job.names} - {""} for job in jobs]
-    counts = Counter(k for ks in keys for k in ks)
-    return [{k for k in ks if counts[k] == 1} for ks in keys]
+    return keys, Counter(k for ks in keys for k in ks)
 
 
-def _own(job: _Job, keys: set[str]) -> list[str]:
-    """The names only this job has (not a city several jobs share), else all its names."""
-    return [n for n in job.names if norm_company(n) in keys] or job.names
+def _year(when: str) -> int:
+    return int(when[:4]) if when[:4].isdigit() else 9999 if when == "present" else 0
+
+
+def _gap(a: _Job, b: _Job) -> int:
+    return abs(_year(a.start) - _year(b.start)) + abs(_year(a.end) - _year(b.end))
+
+
+def _match(mine: list[_Job], theirs: list[_Job]) -> dict[int, int]:
+    """Sent job -> vendor job. First by a name only one job on each side has (an employer, not
+    a city several jobs share). Then the jobs whose every name is shared by several jobs on a
+    side (one employer, a promotion) pair up by those names, nearest dates first."""
+    (my_keys, my_count), (their_keys, their_count) = _keys(mine), _keys(theirs)
+
+    def unique(i: int, j: int) -> int:
+        return sum(my_count[k] == 1 == their_count[k] for k in my_keys[i] & their_keys[j])
+
+    pairs: dict[int, int] = {}
+    for i in range(len(mine)):
+        score, j = max(
+            ((unique(i, j), j) for j in range(len(theirs)) if j not in pairs.values()),
+            default=(0, -1),
+        )
+        if score:
+            pairs[i] = j
+    many = {k for k in my_count | their_count if my_count[k] > 1 or their_count[k] > 1}
+    shared_mine = [i for i, ks in enumerate(my_keys) if ks <= many]
+    shared_theirs = [j for j, ks in enumerate(their_keys) if ks <= many]
+    near = sorted(
+        (_gap(mine[i], theirs[j]), i, j)
+        for i in shared_mine
+        for j in shared_theirs
+        if i not in pairs and j not in pairs.values() and my_keys[i] & their_keys[j]
+    )
+    for _, i, j in near:
+        if i not in pairs and j not in pairs.values():
+            pairs[i] = j
+    return pairs
+
+
+def _label(job: _Job, keys: set[str], count: Counter[str]) -> str:
+    """A job's name in a sentence: its own employer, or "Example Bank (2016 to 2020)" when
+    several jobs share the name."""
+    own = [n for n in job.names if norm_company(n) in keys and count[norm_company(n)] == 1]
+    return own[0] if own else f"{job.names[0]} ({_span(job)})" if job.names else ""
 
 
 def _span(job: _Job) -> str:
@@ -186,6 +227,18 @@ def _claims(lines: list[str], vocabulary: list[str]) -> tuple[list[set[tuple[int
     return out, budget <= 0
 
 
+def _quote(line: str, skills: list[str], years: set[int]) -> str:
+    """The line, or MAX_LINE characters of it around the claim, with "…" where it is cut."""
+    if len(line) <= MAX_LINE:
+        return line
+    claim = next((m.start() for m in _YEARS.finditer(line) if int(m[1]) in years), None)
+    names = [line.find(w) for s in skills if (w := written(s, line))]
+    spot = claim if claim is not None else min(names, default=0)
+    start = max(0, spot - 100)
+    text = line[start : start + MAX_LINE - 2]
+    return ("…" if start else "") + text + ("…" if start + len(text) < len(line) else "")
+
+
 def _added(
     sent: list[str], vendor: list[str], proof: Callable[[str], ProofLevel], vocabulary: list[str]
 ) -> tuple[list[VendorResumeAddedLine], bool]:
@@ -210,58 +263,52 @@ def _added(
         if skills or claimed:
             levels: list[ProofLevel] = [proof(s) for s in skills] or ["none"]
             weakest = min(levels, key=_RANK.__getitem__)
-            text = line[:MAX_LINE]
+            text = _quote(line, skills, {n for n, _ in claimed})
             added.append(VendorResumeAddedLine(text=text, skills=skills, evidence=weakest))
     return added, cut or vendor_cut
 
 
 def _jobs_diff(
-    sent: list[str], vendor: list[str]
+    sent: list[str], vendor: list[str], sent_cut: bool, vendor_cut: bool
 ) -> tuple[list[VendorResumeDateChange], list[str], list[str]]:
     """(dates changed, titles changed and jobs left out or added, the asks for the draft).
-    A job matches the vendor job that shares the most of its names; one that matches none is
-    "left out" only when none of its names is anywhere in the vendor's copy."""
+    A job with a name of its own is "left out" only when that name is nowhere in the vendor's
+    copy. Nothing is "left out" when the vendor's copy was cut, and nothing "added" when the
+    sent version was cut: the job may be in the part that was not read."""
     # shortcut: only the first MAX_JOBS jobs of each side are matched; resumes list far fewer.
     mine, theirs = _jobs(sent)[:MAX_JOBS], _jobs(vendor)[:MAX_JOBS]
-    my_keys, their_keys = _keys(mine), _keys(theirs)
+    (my_keys, my_count), (their_keys, their_count) = _keys(mine), _keys(theirs)
+    pairs = _match(mine, theirs)
     vendor_norm, sent_norm = f" {norm(' '.join(vendor))} ", f" {norm(' '.join(sent))} "
-    dates, roles, asks, used = [], [], [], set()
-    for job, keys in zip(mine, my_keys, strict=True):
-        score, best = max(
-            ((len(keys & ks), i) for i, ks in enumerate(their_keys) if i not in used),
-            default=(0, -1),
-        )
-        # Named by a name the two copies share, else by one only this job has (not its city).
-        named = keys & their_keys[best] if score else keys
-        name = next((n for n in job.names if norm_company(n) in named), "")
-        if not name:
-            continue
-        if not score:
-            if not any(f" {norm(n)} " in vendor_norm for n in _own(job, keys)):
+    dates, roles, asks = [], [], []
+    for i, job in enumerate(mine):
+        name = _label(job, my_keys[i], my_count)
+        own = [n for n in job.names if my_count[norm_company(n)] == 1]
+        if not name or i not in pairs:
+            gone = not any(f" {norm(n)} " in vendor_norm for n in own)
+            if name and not vendor_cut and gone:
                 roles.append(f"{name} is in your resume but not in the vendor's copy.")
                 asks.append(f"{name}: please keep this job, as in my resume.")
             continue
-        used.add(best)
-        found = theirs[best]
+        found = theirs[pairs[i]]
         if not (_agree("start", job.start, found.start) and _agree("end", job.end, found.end)):
+            employer = name if own else job.names[0]
             dates.append(
-                VendorResumeDateChange(employer=name, yours=_span(job), theirs=_span(found))
+                VendorResumeDateChange(employer=employer, yours=_span(job), theirs=_span(found))
             )
-            asks.append(f"{name}: please keep my dates, {_span(job)}.")
+            asks.append(f"{employer}: please keep my dates, {_span(job)}.")
         if job.title and found.title and norm(job.title) != norm(found.title):
             roles.append(f"{name}: the vendor's copy says {found.title}; yours says {job.title}.")
             asks.append(f"{name}: please keep my title, {job.title}.")
-    for i, (job, keys) in enumerate(zip(theirs, their_keys, strict=True)):
-        # Only a real job line (a title and dates) whose own names the sent version never has.
-        own = _own(job, keys)
-        if (
-            i not in used
-            and job.title
-            and own
-            and not any(f" {norm(n)} " in sent_norm for n in own)
-        ):
-            roles.append(f"The vendor's copy lists {own[0]}; your resume does not.")
-            asks.append(f"{own[0]}: please remove this job.")
+    for j, job in enumerate(theirs):
+        # Only a real job line (a title and dates) whose own names the sent version never has,
+        # or one more job at an employer the sent version lists fewer times.
+        own = [n for n in job.names if their_count[norm_company(n)] == 1]
+        new = not any(f" {norm(n)} " in sent_norm for n in own) if own else bool(job.names)
+        if j not in pairs.values() and job.title and new and not sent_cut:
+            name = _label(job, their_keys[j], their_count)
+            roles.append(f"The vendor's copy lists {name}; your resume does not.")
+            asks.append(f"{name}: please remove this job.")
     return dates[:MAX_ADDED], roles[:MAX_ADDED], asks
 
 
@@ -276,7 +323,7 @@ def compare(
     added, claims_cut = _added(sent, vendor, proof, vocabulary)
     if sent_cut or claims_cut:
         added = []  # a skill may be in the part of the sent version that was not read
-    dates, roles, asks = _jobs_diff(sent, vendor)
+    dates, roles, asks = _jobs_diff(sent, vendor, sent_cut, vendor_cut)
     asks = ([f'"{a.text}": please remove it.' for a in added] + asks)[:MAX_ADDED]
     draft = None
     if asks:

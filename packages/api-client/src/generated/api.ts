@@ -6182,7 +6182,7 @@ export interface VendorResumeCheckOut {
   dates_changed: VendorResumeDateChange[];
   /** A polite reply asking for the fixes, gaps as "[please fill: ...]"; never sent by CareerOS. None when there is nothing to fix */
   draft: string | null;
-  /** The vendor's copy was too long, so only its start was read */
+  /** A copy was too long to check fully: only its start was compared, and jobs left out or added are not said for the side that was cut */
   partial: boolean;
   /** Titles changed, jobs left out or added */
   roles_changed: string[];

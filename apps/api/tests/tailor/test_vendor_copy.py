@@ -210,8 +210,93 @@ def test_n2_long_lines_are_read_whole() -> None:
     vendor = [*SENT, long + "on Kubernetes", long + "with Docker, 6 years"]
     found = vendor_copy.compare(sent, vendor, proof, SKILLS)
     assert [(a.skills, a.evidence) for a in found.added] == [(["Docker"], "mentioned")]
-    assert len(found.added[0].text) == vendor_copy.MAX_LINE
+    assert found.added[0].text.startswith("…")
+    assert "with Docker, 6 years" in found.added[0].text
+    assert len(found.added[0].text) <= vendor_copy.MAX_LINE
     assert found.partial is False
+
+
+def test_n2_a_claim_late_in_a_long_line_is_quoted_around_the_claim() -> None:
+    sent = [*SENT, "Ran Kubernetes clusters"]
+    line = "Worked on many platform projects " * 12 + "with 12 years of Kubernetes and more"
+    found = vendor_copy.compare(sent, [*sent, line], proof, SKILLS)
+    [quote] = [a.text for a in found.added]
+    assert quote.startswith("…")
+    assert "12 years of Kubernetes" in quote
+    assert len(quote) <= vendor_copy.MAX_LINE
+
+
+PROMOTION = [
+    "Ravi Kumar",
+    "Experience",
+    "Senior Engineer",
+    "Example Bank",
+    "2021 - 2023",
+    "Software Engineer",
+    "Example Bank",
+    "2016 - 2020",
+    "Skills",
+    "Python",
+]
+
+
+def promoted(*jobs: tuple[str, str]) -> list[str]:
+    """The vendor's layout: the employer, then "title, dates"."""
+    return [
+        "Ravi Kumar",
+        "Experience",
+        *(x for t, d in jobs for x in ("Example Bank", f"{t}, {d}")),
+    ]
+
+
+def test_n2_two_jobs_at_one_employer_unchanged_show_nothing() -> None:
+    vendor = promoted(("Senior Engineer", "2021 - 2023"), ("Software Engineer", "2016 - 2020"))
+    found = vendor_copy.compare(PROMOTION, vendor, proof, SKILLS)
+    assert (found.dates_changed, found.roles_changed, found.draft) == ([], [], None)
+
+
+def test_n2_two_jobs_at_one_employer_title_and_start_changed() -> None:
+    vendor = promoted(("Lead Engineer", "2021 - 2023"), ("Software Engineer", "2015 - 2020"))
+    found = vendor_copy.compare(PROMOTION, vendor, proof, SKILLS)
+    assert found.roles_changed == [
+        "Example Bank (2021 to 2023): the vendor's copy says Lead Engineer; yours says Senior"
+        " Engineer."
+    ]
+    assert [(d.employer, d.yours, d.theirs) for d in found.dates_changed] == [
+        ("Example Bank", "2016 to 2020", "2015 to 2020")
+    ]
+
+
+def test_n2_two_jobs_at_one_employer_one_dropped_or_one_added() -> None:
+    dropped = vendor_copy.compare(
+        PROMOTION, promoted(("Senior Engineer", "2021 - 2023")), proof, SKILLS
+    )
+    assert dropped.roles_changed == [
+        "Example Bank (2016 to 2020) is in your resume but not in the vendor's copy."
+    ]
+    extra = promoted(
+        ("Senior Engineer", "2021 - 2023"),
+        ("Software Engineer", "2016 - 2020"),
+        ("Principal Architect", "2012 - 2016"),
+    )
+    added = vendor_copy.compare(PROMOTION, extra, proof, SKILLS)
+    assert added.roles_changed == [
+        "The vendor's copy lists Example Bank (2012 to 2016); your resume does not."
+    ]
+    assert "Example Bank (2012 to 2016): please remove this job." in (added.draft or "")
+
+
+FILLER = ["Summary", *(["Delivered reports for the team on time"] * 1100)]
+
+
+def test_n2_a_cut_vendor_copy_never_says_a_job_was_left_out() -> None:
+    found = vendor_copy.compare(SENT, [*FILLER, *SENT[2:]], proof, SKILLS)
+    assert (found.partial, found.roles_changed, found.draft) == (True, [], None)
+
+
+def test_n2_a_cut_sent_version_never_asks_to_remove_a_job() -> None:
+    found = vendor_copy.compare([*FILLER, *SENT[2:]], SENT, proof, SKILLS)
+    assert (found.partial, found.roles_changed, found.draft) == (True, [], None)
 
 
 def test_n2_nothing_is_flagged_as_added_when_the_sent_version_was_cut() -> None:
