@@ -1,4 +1,5 @@
-"""Hiring signals a person notes themselves. Only the person's own rows, ever (H7)."""
+"""Hiring signals a person notes themselves (only their own rows, ever: H7), and the public
+award list."""
 
 from typing import Any
 from uuid import UUID
@@ -10,6 +11,7 @@ from careeros_api.identity import Principal
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotFoundError
 from careeros_api.platform.pagination import read_cursor, write_cursor
+from careeros_api.signals import awards
 from careeros_api.signals.schemas import (
     HiringSignalIn,
     HiringSignalListOut,
@@ -25,9 +27,9 @@ async def list_signals(
     limit: int,
     cursor: str | None,
 ) -> HiringSignalListOut:
-    """Newest first. Award signals come with their reader; until then the list holds yours."""
+    """Newest first, one kind at a time (never mixed); without a kind, the ones you noted."""
     if kind == "award":
-        return HiringSignalListOut(items=[], next_cursor=None)
+        return await awards.list_awards(pool, who, limit, cursor)
     after = read_cursor(cursor) if cursor else None
     async with (
         scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn,
