@@ -68,20 +68,18 @@ async def add_new_board(
 
 
 async def pause_replaced(conn: AsyncConnection, company_id: UUID, reader: str, note: str) -> int:
-    """Pauses the company's active boards of this reader (never deletes them) and expires their
-    jobs, as any pause does; a paused board is left as it is, so a re-run changes nothing."""
+    """Pauses the company's active boards of this reader (never deletes them); a paused board is
+    left as it is, so a re-run changes nothing. Unlike other pauses, its jobs are NOT expired: this
+    role cannot see who saved or applied to one, and a moved job must never read "Closed".
+    shortcut: the old copies stay listed (as copies of the careers site's postings when
+    requisition grouping joins them); expire the unfollowed ones once a narrow cross-person
+    check exists."""
     cur = await conn.execute(
         "UPDATE boards SET status = 'paused', last_error = %s"
-        " WHERE company_id = %s AND reader = %s AND status = 'active' RETURNING id",
+        " WHERE company_id = %s AND reader = %s AND status = 'active'",
         (note[:100], company_id, reader),
     )
-    paused = [row[0] for row in await cur.fetchall()]
-    if paused:
-        await conn.execute(
-            "UPDATE jobs SET status = 'expired' WHERE board_id = ANY(%s) AND status = 'active'",
-            (paused,),
-        )
-    return len(paused)
+    return cur.rowcount
 
 
 async def board_pack(conn: AsyncConnection) -> list[dict[str, str]]:

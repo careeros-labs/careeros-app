@@ -153,6 +153,8 @@ async def add_boards(
                 raise ValueError("unknown tier")
             if status not in ("active", "paused"):
                 raise ValueError("unknown status")  # a paused board stays paused in a new install
+            if row.get("replaces") not in (None, "workday"):
+                raise ValueError("only a Workday board can be replaced")
             reader, slug = _pack_reader(row.get("reader"), url)
         except ValueError:
             skipped.append(url)
@@ -163,9 +165,10 @@ async def add_boards(
             added += await repo.add_new_board(
                 conn, company_id, name, canonical, host, row_tier, status
             )
-            if name == careers_site.NAME and status == "active":
+            if row.get("replaces") == "workday" and status == "active":
                 # #346: the starter list reads some companies from their careers site now; an
                 # install seeded before keeps their old Workday board, which would read them twice.
+                # Only a row that says so pauses anything: a company may have other Workday boards.
                 await repo.pause_replaced(conn, company_id, "workday", REPLACED_NOTE)
     return added, skipped
 

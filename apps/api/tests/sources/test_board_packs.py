@@ -131,8 +131,10 @@ async def test_c16_a_careers_site_in_the_pack_pauses_the_old_workday_board_once(
     ingest_pool: AsyncConnectionPool, admin_db: str
 ) -> None:
     """Installs seeded before 10 Dec keep the old Workday board of a company the starter list now
-    reads from its careers site (#346): loading the list again pauses it, never deletes it, and
-    expires its jobs, so the company is not read twice. Another company's Workday board stays."""
+    reads from its careers site (#346): loading the list again pauses it, never deletes it, so the
+    company is not read twice. Its jobs are never closed by this (someone may have saved one: it
+    must not say "Closed"). Only a row with "replaces": "workday" pauses anything; another
+    company's Workday board stays."""
     m = mark()
     workday = f"https://acme{m}.wd5.myworkdayjobs.com/External"
     other = f"https://lina{m}.wd1.myworkdayjobs.com/Careers"
@@ -149,13 +151,16 @@ async def test_c16_a_careers_site_in_the_pack_pauses_the_old_workday_board_once(
             " FROM boards WHERE url = %s",
             (f"{m}-1", f"{workday}/job/1", workday),
         )
-    new = [
-        {
-            "company": f"Acme {m}",
-            "url": f"https://careers.acme{m}.example.com",
-            "reader": "careers_site",
-        }
-    ]
+    site = {
+        "company": f"Acme {m}",
+        "url": f"https://careers.acme{m}.example.com",
+        "reader": "careers_site",
+    }
+    plain = await service.add_boards(ingest_pool, [site], "normal")  # no "replaces": pauses nothing
+    with psycopg.connect(admin_db) as conn:
+        untouched = conn.execute("SELECT status FROM boards WHERE url = %s", (workday,)).fetchone()
+    assert (plain, untouched) == ((1, []), ("active",))
+    new = [site | {"replaces": "workday"}]
     first = await service.add_boards(ingest_pool, new, "normal")
     again = await service.add_boards(ingest_pool, new, "normal")
     with psycopg.connect(admin_db) as conn:
@@ -170,9 +175,9 @@ async def test_c16_a_careers_site_in_the_pack_pauses_the_old_workday_board_once(
         jobs = conn.execute(
             "SELECT status FROM jobs WHERE source_job_id = %s", (f"{m}-1",)
         ).fetchall()
-    assert (first, again) == ((1, []), (0, []))
+    assert (first, again) == ((0, []), (0, []))  # the careers site was added above
     assert boards == {
         "workday": "paused Paused: replaced by the careers site (10 Dec)",
         "careers_site": "active ",
     }
-    assert (kept, jobs) == (("active",), [("expired",)])
+    assert (kept, jobs) == (("active",), [("active",)])

@@ -173,8 +173,10 @@ docker compose run --rm -v "$PWD/seed:/seed:ro" worker python -m careeros_api.wo
 already have are left as they are, but for each company the list now reads from its own careers
 site (Adobe, Amgen, BlackRock, Cisco, CVS Health, Fiserv, Fidelity Investments, Mastercard and Micron
 Technology) the old Workday board is paused (never deleted) with the note "Paused: replaced by the
-careers site (10 Dec)", and its jobs stop showing as open. Running it again changes nothing. A new
-install needs nothing.
+careers site (10 Dec)". Only list rows marked `"replaces": "workday"` do this. Running it again
+changes nothing. A new install needs nothing. Known limit: the paused board's jobs are not closed
+(someone may have saved one, and a job that moved must never say "Closed"), so its old Workday
+copies stay listed; requisition grouping should show them as copies of the careers-site postings.
 
 ## 10. Back up and restore
 

@@ -6,7 +6,8 @@
  {
   "company": "Cisco (incl. Splunk)",
   "url": "https://careers.cisco.com",
-  "reader": "careers_site"
+  "reader": "careers_site",
+  "replaces": "workday"
  },
  {
   "company": "Salesforce",
@@ -23,7 +24,8 @@
  {
   "company": "Amgen",
   "url": "https://careers.amgen.com",
-  "reader": "careers_site"
+  "reader": "careers_site",
+  "replaces": "workday"
  },
  {
   "company": "Applied Materials",
@@ -36,12 +38,14 @@
  {
   "company": "Adobe",
   "url": "https://careers.adobe.com",
-  "reader": "careers_site"
+  "reader": "careers_site",
+  "replaces": "workday"
  },
  {
   "company": "Micron Technology",
   "url": "https://careers.micron.com",
-  "reader": "careers_site"
+  "reader": "careers_site",
+  "replaces": "workday"
  },
  {
   "company": "KLA",
@@ -50,17 +54,20 @@
  {
   "company": "Fidelity Investments",
   "url": "https://jobs.fidelity.com",
-  "reader": "careers_site"
+  "reader": "careers_site",
+  "replaces": "workday"
  },
  {
   "company": "BlackRock",
   "url": "https://careers.blackrock.com",
-  "reader": "careers_site"
+  "reader": "careers_site",
+  "replaces": "workday"
  },
  {
   "company": "CVS Health",
   "url": "https://jobs.cvshealth.com",
-  "reader": "careers_site"
+  "reader": "careers_site",
+  "replaces": "workday"
  },
  {
   "company": "Hewlett Packard Enterprise",
@@ -73,7 +80,8 @@
  {
   "company": "Mastercard",
   "url": "https://careers.mastercard.com",
-  "reader": "careers_site"
+  "reader": "careers_site",
+  "replaces": "workday"
  },
  {
   "company": "Cadence Design Systems",
@@ -86,7 +94,8 @@
  {
   "company": "Fiserv",
   "url": "https://careers.fiserv.com",
-  "reader": "careers_site"
+  "reader": "careers_site",
+  "replaces": "workday"
  },
  {
   "company": "Medtronic",
