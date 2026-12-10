@@ -210,11 +210,10 @@ function Row({
           {fit ? (
             <span className="inline-flex items-center gap-2">
               <span className="font-semibold">{fit.score}</span>
-              <span
-                role="img"
-                aria-label={`Match facts: ${fit.reasons.map((r) => `${r.fact} ${r.status}`).join(", ")}`}
-                className="inline-flex gap-0.5"
-              >
+              <span className="sr-only">
+                {`Match facts: ${fit.reasons.map((r) => `${r.fact} ${r.status}`).join(", ")}`}
+              </span>
+              <span aria-hidden="true" className="inline-flex gap-0.5">
                 {fit.reasons.map((r) => (
                   <span
                     key={r.fact}

@@ -31,7 +31,10 @@ const scored = toCard(
   }),
 );
 
-function table(jobs: JobCard[] = [acme, lakeside, scored], onSelect = vi.fn()) {
+function table(
+  jobs: JobCard[] = [acme, lakeside, scored],
+  onSelect = vi.fn<(id: string, on: boolean) => void>(),
+) {
   render(
     <MemoryRouter>
       <JobsTable jobs={jobs} selected={new Set()} onSelect={onSelect} now={NOW} />
@@ -73,10 +76,10 @@ describe("Jobs table, v3", () => {
     table();
     const row = rows().find((r) => r.textContent?.includes("Platform Engineer"))!;
     expect(row.textContent).toContain("82");
-    const facts = within(row).getByRole("img", { name: /Match facts/ });
-    expect(facts.getAttribute("aria-label")).toBe(
-      "Match facts: title match, workplace miss, pay check",
-    );
+    // Read out as words; the coloured marks are decoration only.
+    expect(
+      within(row).getByText("Match facts: title match, workplace miss, pay check"),
+    ).toBeTruthy();
   });
 
   it("v3_a_job_not_open_to_you_has_no_match_number", () => {
