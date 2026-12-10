@@ -152,8 +152,14 @@ async def test_h7_a_teammates_round_in_the_same_workspace_never_clashes(
             (world.ravi.workspace_id, world.meera.user_id, app["id"]),
         ).fetchone()
     assert row is not None
-    with signed_in_client("ravi@example.com") as ravi:
-        mine_now = read(ravi, mine["id"])
+    try:
+        with signed_in_client("ravi@example.com") as ravi:
+            mine_now = read(ravi, mine["id"])
+    finally:
+        # The API never makes such a row (Meera's round on Ravi's application), so other tests
+        # that open Ravi's rounds must not meet it.
+        with psycopg.connect(admin_db) as conn:
+            conn.execute("DELETE FROM interview_rounds WHERE id = %s", (row[0],))
     assert clash_ids(mine_now) == [control["id"]]  # never Meera's
 
 
