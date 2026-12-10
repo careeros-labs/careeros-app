@@ -199,7 +199,7 @@ it("v3_marks_each_judged_fact_and_says_why_but_compact_drops_the_why_line", () =
   const job = toCard(makeJob({ fit }));
   let card = renderCard(job);
   expect(card.textContent).toContain("Match facts: title match, workplace miss");
-  expect(card.textContent).toContain("The title matches. · On-site; you asked for remote.");
+  expect(card.textContent).toContain("On-site; you asked for remote. · The title matches.");
   cleanup();
   card = renderCard(job, { compact: true });
   expect(card.textContent).toContain("Match facts: title match, workplace miss");
@@ -217,4 +217,14 @@ it("v3_a_long_why_line_shows_two_reasons_and_counts_the_rest", () => {
   const card = renderCard(toCard(makeJob({ fit })));
   expect(card.textContent).toContain("Reason 1. · Reason 2. · and 2 more");
   expect(card.textContent).not.toContain("Reason 3.");
+});
+
+it("v3_the_why_line_names_a_miss_first_even_when_the_api_lists_it_last", () => {
+  const reasons = [
+    { fact: "title" as const, status: "match" as const, text: "The title matches." },
+    { fact: "skills" as const, status: "match" as const, text: "Your skills match." },
+    { fact: "pay" as const, status: "miss" as const, text: "Pay is below your floor." },
+  ];
+  const card = renderCard(toCard(makeJob({ fit: { score: 70, label: "good" as const, reasons } })));
+  expect(card.textContent).toContain("Pay is below your floor. · The title matches. · and 1 more");
 });
