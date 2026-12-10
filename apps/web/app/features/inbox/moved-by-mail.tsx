@@ -11,32 +11,40 @@ const UNDO_PROBLEMS: Record<string, string> = {
 };
 
 /**
- * Undo of a stage move a mail made on its own; the server checks the version we loaded. After it
- * the mail loads again, and `onUndone` reloads whatever else shows the application.
+ * Undo of a stage move a mail made on its own; the server checks the version we loaded. Done or
+ * refused, the mail loads again and `reload` reloads whatever else shows the application, so a
+ * refused Undo goes away or gets the fresh version. The error stays while the row is shown.
  */
 export function UndoMailMove({
   eventId,
   version,
-  onUndone,
+  reload,
+  label,
+  canUndo = true,
 }: {
   eventId: string;
   version: number;
-  onUndone?: () => unknown;
+  reload?: () => unknown;
+  canUndo?: boolean;
+  /** The button's name when no words next to it say what it undoes. */
+  label?: string;
 }) {
   const queryClient = useQueryClient();
   const undo = useMutation({
     mutationFn: () => undoMailMove(eventId, { headers: { "If-Match": `"${version}"` } }),
-    onSuccess: () => {
+    onSettled: () => {
       refreshMail(queryClient);
-      return onUndone?.();
+      return reload?.();
     },
   });
   const code = undo.error instanceof ApiError ? undo.error.code : "";
   return (
     <>
-      <SecondaryButton busy={undo.isPending} onClick={() => undo.mutate()}>
-        Undo
-      </SecondaryButton>
+      {canUndo && (
+        <SecondaryButton aria-label={label} busy={undo.isPending} onClick={() => undo.mutate()}>
+          Undo
+        </SecondaryButton>
+      )}
       {undo.isError && (
         <span role="alert" className="basis-full text-small text-danger">
           {UNDO_PROBLEMS[code] ?? "That did not work. Try again."}

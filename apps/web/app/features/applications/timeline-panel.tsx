@@ -14,14 +14,17 @@ import { eventWords, whenText } from "./timeline-words";
 
 const UNDO_DAYS_MS = 30 * 86_400_000;
 
+// Only moves a mail made on its own carry a reason.
+const byMail = (event: TimelineEventOut) =>
+  event.type === "stage_changed" && event.actor === "system" && event.reason !== null;
+
 /**
- * The one row the server still lets the person undo: a move a mail made on its own (only those carry
- * a reason) that is the newest stage move and under 30 days old. The list comes newest first.
+ * The one row the server still lets the person undo: a move by mail that is the newest stage move
+ * and under 30 days old. The list comes newest first.
  */
 function undoableMailMove(items: TimelineEventOut[]): string | null {
   const last = items.find((event) => event.type === "stage_changed");
-  const byMail = last?.actor === "system" && last.reason;
-  return byMail && Date.now() - Date.parse(last.at) < UNDO_DAYS_MS ? last.id : null;
+  return last && byMail(last) && Date.now() - Date.parse(last.at) < UNDO_DAYS_MS ? last.id : null;
 }
 
 /** Everything that happened on one application, newest first, with a form to add to it. */
@@ -59,11 +62,13 @@ export function TimelinePanel({ application }: { application: ApplicationOut }) 
                 {whenText(event.at)}
               </time>
               {event.imported && <span className="text-small text-muted">Imported</span>}
-              {event.id === undoable && (
+              {byMail(event) && (
                 <UndoMailMove
                   eventId={event.id}
                   version={application.version}
-                  onUndone={() => reloadTracker(queryClient, application.id)}
+                  label="Undo the move made by mail"
+                  canUndo={event.id === undoable}
+                  reload={() => reloadTracker(queryClient, application.id)}
                 />
               )}
             </span>

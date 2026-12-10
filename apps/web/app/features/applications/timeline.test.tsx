@@ -135,8 +135,8 @@ describe("Timeline of an application", () => {
         reason: "Moved by mail from no-reply@hire.lever.co on 8 Dec 2026: rejection",
         ...overrides,
       });
-    const undoButtons = (row: HTMLElement) =>
-      within(row).queryAllByRole("button", { name: "Undo" });
+    const UNDO = "Undo the move made by mail";
+    const undoButtons = (row: HTMLElement) => within(row).queryAllByRole("button", { name: UNDO });
 
     it("shows Undo on the newest move made by mail", async () => {
       api().add(application.id, mailMove({ id: "m1", at: daysAgo(2) }));
@@ -160,14 +160,14 @@ describe("Timeline of an application", () => {
       );
       const panel = await openTimeline();
       await within(panel).findAllByRole("listitem");
-      expect(within(panel).queryByRole("button", { name: "Undo" })).toBeNull();
+      expect(within(panel).queryByRole("button", { name: UNDO })).toBeNull();
     });
 
     it("shows no Undo on a move made by mail over 30 days ago", async () => {
       api().add(application.id, mailMove({ id: "stale", at: daysAgo(31) }));
       const panel = await openTimeline();
       await within(panel).findAllByRole("listitem");
-      expect(within(panel).queryByRole("button", { name: "Undo" })).toBeNull();
+      expect(within(panel).queryByRole("button", { name: UNDO })).toBeNull();
     });
 
     it("sends the application's version and loads the timeline and the list again", async () => {
@@ -197,25 +197,40 @@ describe("Timeline of an application", () => {
       );
       const panel = await openTimeline();
       const loadsBefore = listLoads;
-      fireEvent.click(await within(panel).findByRole("button", { name: "Undo" }));
+      fireEvent.click(await within(panel).findByRole("button", { name: UNDO }));
 
       expect(await within(panel).findByText("Moved from Not selected to Applied")).toBeTruthy();
       expect(undone[0]!.url).toMatch(/\/api\/v1\/mail\/moves\/m1\/undo$/);
       expect(undone[0]!.ifMatch).toBe(`"${application.version}"`);
       expect(listLoads).toBeGreaterThan(loadsBefore);
-      expect(within(panel).queryByRole("button", { name: "Undo" })).toBeNull();
+      expect(within(panel).queryByRole("button", { name: UNDO })).toBeNull();
     });
 
-    it("says in plain words when the move can no longer be undone", async () => {
-      api().add(application.id, mailMove({ id: "m1", at: daysAgo(2) }));
+    it("says in plain words when the move can no longer be undone, and loads again", async () => {
+      const fake = api();
+      fake.add(application.id, mailMove({ id: "m1", at: daysAgo(2) }));
       server.use(
-        http.post("/api/v1/mail/moves/:id/undo", () =>
-          HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 }),
-        ),
+        http.post("/api/v1/mail/moves/:id/undo", () => {
+          // Meanwhile the person moved it on another device.
+          fake.add(
+            application.id,
+            makeEvent({
+              id: "elsewhere",
+              type: "stage_changed",
+              at: daysAgo(0),
+              from_stage: "rejected",
+              to_stage: "interview",
+            }),
+          );
+          return HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 });
+        }),
       );
       const panel = await openTimeline();
-      fireEvent.click(await within(panel).findByRole("button", { name: "Undo" }));
-      expect(await within(panel).findByText("This move can no longer be undone.")).toBeTruthy();
+      fireEvent.click(await within(panel).findByRole("button", { name: UNDO }));
+
+      expect(await within(panel).findByText("Moved from Not selected to Interview")).toBeTruthy();
+      expect(within(panel).queryByRole("button", { name: UNDO })).toBeNull();
+      expect(within(panel).getByText("This move can no longer be undone.")).toBeTruthy();
     });
   });
 
