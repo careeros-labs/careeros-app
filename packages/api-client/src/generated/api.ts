@@ -566,6 +566,44 @@ export interface AutopilotSettingsOut {
   tax_terms: AutopilotSettingsOutTaxTermsItem[];
 }
 
+/**
+ * Only on this date.
+ */
+export interface DatedWindow {
+  ends: string;
+  on: string;
+  starts: string;
+}
+
+/**
+ * Every week on this day; 0 is Monday, 6 is Sunday.
+ */
+export interface WeeklyWindow {
+  ends: string;
+  starts: string;
+  /**
+     * @minimum 0
+     * @maximum 6
+     */
+  weekday: number;
+}
+
+/**
+ * When the person can take calls, in their own time zone. Saving replaces the whole set;
+ * nothing saved means no times are offered.
+ */
+export interface Availability {
+  /** @maxItems 60 */
+  dates?: DatedWindow[];
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  time_zone?: string;
+  /** @maxItems 28 */
+  weekly?: WeeklyWindow[];
+}
+
 export interface CardLink {
   label: string;
   url: string;
@@ -5133,6 +5171,57 @@ export interface RunUpdateIn {
   state: RunUpdateInState;
 }
 
+export type RunwayOutState = typeof RunwayOutState[keyof typeof RunwayOutState];
+
+
+export const RunwayOutState = {
+  no_end_date: 'no_end_date',
+  running: 'running',
+  ended: 'ended',
+} as const;
+
+/**
+ * now: for this week; later: not yet; earlier: its weeks have passed
+ */
+export type RunwayStepOutWhen = typeof RunwayStepOutWhen[keyof typeof RunwayStepOutWhen];
+
+
+export const RunwayStepOutWhen = {
+  later: 'later',
+  now: 'now',
+  earlier: 'earlier',
+} as const;
+
+export interface RunwayStepOut {
+  /** The first weeks_left value this step is for */
+  from_weeks: number;
+  key: string;
+  /** The screen that does it, an in-app path */
+  path: string;
+  title: string;
+  /** The last weeks_left value this step is for */
+  to_weeks: number;
+  /** now: for this week; later: not yet; earlier: its weeks have passed */
+  when: RunwayStepOutWhen;
+  /** One plain line: why this step now */
+  why: string;
+}
+
+export interface RunwayOut {
+  contract_id: string;
+  days_left: number | null;
+  end_date: string | null;
+  /** Keys of steps whose number is an estimate; none now, kept for the contract */
+  estimates: string[];
+  /** Shown when there is no plan, in plain words */
+  note: string | null;
+  state: RunwayOutState;
+  steps: RunwayStepOut[];
+  this_week_steps: number;
+  /** Whole weeks to the end, rounded up */
+  weeks_left: number | null;
+}
+
 export type SavedSearchInFrequency = typeof SavedSearchInFrequency[keyof typeof SavedSearchInFrequency];
 
 
@@ -7433,8 +7522,8 @@ export const getListSourceSuggestionsUrl = () => {
 
 /**
  * Boards we do not read yet that public jobs' links point at; people's saves add to the
- * count only when 10 or more people saved there, give or take 2 of noise. Nothing is fetched;
- * add one with addSource.
+ * count only when 10 or more other people saved there, give or take 2 of noise (the same each
+ * time). Nothing is fetched; add one with addSource.
  * @summary List Source Suggestions
  */
 export const listSourceSuggestions = async ( options?: Parameters<typeof apiFetch>[1]): Promise<SourceSuggestion[]> => {
@@ -7483,8 +7572,8 @@ export type ListSourceSuggestionsQueryError = ErrorOut
 
 /**
  * Boards we do not read yet that public jobs' links point at; people's saves add to the
- * count only when 10 or more people saved there, give or take 2 of noise. Nothing is fetched;
- * add one with addSource.
+ * count only when 10 or more other people saved there, give or take 2 of noise (the same each
+ * time). Nothing is fetched; add one with addSource.
  * @summary List Source Suggestions
  */
 export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listSourceSuggestions>>, TError = ErrorOut>(
@@ -7499,8 +7588,8 @@ export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listS
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * Boards we do not read yet that public jobs' links point at; people's saves add to the
- * count only when 10 or more people saved there, give or take 2 of noise. Nothing is fetched;
- * add one with addSource.
+ * count only when 10 or more other people saved there, give or take 2 of noise (the same each
+ * time). Nothing is fetched; add one with addSource.
  * @summary List Source Suggestions
  */
 export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listSourceSuggestions>>, TError = ErrorOut>(
@@ -7515,8 +7604,8 @@ export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listS
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * Boards we do not read yet that public jobs' links point at; people's saves add to the
- * count only when 10 or more people saved there, give or take 2 of noise. Nothing is fetched;
- * add one with addSource.
+ * count only when 10 or more other people saved there, give or take 2 of noise (the same each
+ * time). Nothing is fetched; add one with addSource.
  * @summary List Source Suggestions
  */
 export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listSourceSuggestions>>, TError = ErrorOut>(
@@ -7525,8 +7614,8 @@ export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listS
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * Boards we do not read yet that public jobs' links point at; people's saves add to the
- * count only when 10 or more people saved there, give or take 2 of noise. Nothing is fetched;
- * add one with addSource.
+ * count only when 10 or more other people saved there, give or take 2 of noise (the same each
+ * time). Nothing is fetched; add one with addSource.
  * @summary List Source Suggestions
  */
 export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listSourceSuggestions>>, TError = ErrorOut>(
@@ -10470,6 +10559,196 @@ export const usePutAutopilotSettings = <TError = ErrorOut,
       return useMutation(getPutAutopilotSettingsMutationOptions(options), queryClient);
     }
 
+export const getGetAvailabilityUrl = () => {
+
+
+
+
+  return `/api/v1/availability`
+}
+
+/**
+ * The person's own times for calls; time zone UTC and no windows until saved.
+ * @summary Get Availability
+ */
+export const getAvailability = async ( options?: Parameters<typeof apiFetch>[1]): Promise<Availability> => {
+
+  return apiFetch<Availability>(getGetAvailabilityUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAvailabilityQueryKey = () => {
+    return [
+    `/api/v1/availability`
+    ] as const;
+    }
+
+
+export const getGetAvailabilityQueryOptions = <TData = Awaited<ReturnType<typeof getAvailability>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAvailability>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAvailabilityQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAvailability>>> = ({ signal }) => getAvailability({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAvailability>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAvailabilityQueryResult = NonNullable<Awaited<ReturnType<typeof getAvailability>>>
+export type GetAvailabilityQueryError = ErrorOut
+
+
+/**
+ * The person's own times for calls; time zone UTC and no windows until saved.
+ * @summary Get Availability
+ */
+export function useGetAvailability<TData = Awaited<ReturnType<typeof getAvailability>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAvailability>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAvailability>>,
+          TError,
+          Awaited<ReturnType<typeof getAvailability>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's own times for calls; time zone UTC and no windows until saved.
+ * @summary Get Availability
+ */
+export function useGetAvailability<TData = Awaited<ReturnType<typeof getAvailability>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAvailability>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAvailability>>,
+          TError,
+          Awaited<ReturnType<typeof getAvailability>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's own times for calls; time zone UTC and no windows until saved.
+ * @summary Get Availability
+ */
+export function useGetAvailability<TData = Awaited<ReturnType<typeof getAvailability>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAvailability>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's own times for calls; time zone UTC and no windows until saved.
+ * @summary Get Availability
+ */
+export function useGetAvailability<TData = Awaited<ReturnType<typeof getAvailability>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAvailability>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAvailabilityQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPutAvailabilityUrl = () => {
+
+
+
+
+  return `/api/v1/availability`
+}
+
+/**
+ * Replaces all the person's windows. Interview-scheduling replies offer only these times.
+ * @summary Put Availability
+ */
+export const putAvailability = async (availability: Availability, options?: Parameters<typeof apiFetch>[1]): Promise<Availability> => {
+
+  return apiFetch<Availability>(getPutAvailabilityUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(availability)
+  }
+);}
+
+
+
+
+
+export const getPutAvailabilityMutationKey = () => ['putAvailability'] as const;
+
+export const getPutAvailabilityMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putAvailability>>, TError,PutAvailabilityMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putAvailability>>, TError,PutAvailabilityMutationVariables, TContext> => {
+
+const mutationKey = getPutAvailabilityMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putAvailability>>, PutAvailabilityMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  putAvailability(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutAvailabilityMutationResult = NonNullable<Awaited<ReturnType<typeof putAvailability>>>
+    export type PutAvailabilityMutationBody = Availability
+    export type PutAvailabilityMutationError = ErrorOut
+    export type PutAvailabilityMutationVariables = {data: Availability}
+
+    /**
+ * Replaces all the person's windows. Interview-scheduling replies offer only these times.
+ * @summary Put Availability
+ */
+export const usePutAvailability = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putAvailability>>, TError,PutAvailabilityMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putAvailability>>,
+        TError,
+        PutAvailabilityMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPutAvailabilityMutationOptions(options), queryClient);
+    }
+
 export const getGetBridgeWorkUrl = () => {
 
 
@@ -12504,6 +12783,125 @@ export const useExtendContract = <TError = ErrorOut,
       > => {
       return useMutation(getExtendContractMutationOptions(options), queryClient);
     }
+
+export const getGetContractRunwayUrl = (contractId: string,) => {
+
+
+
+
+  return `/api/v1/contracts/${contractId}/runway`
+}
+
+/**
+ * Weeks left and a week-by-week plan to line up the next contract, from fixed rules. With no
+ * end date it asks for one; for an ended contract it has no steps. Read only.
+ * @summary Get Contract Runway
+ */
+export const getContractRunway = async (contractId: string, options?: Parameters<typeof apiFetch>[1]): Promise<RunwayOut> => {
+
+  return apiFetch<RunwayOut>(getGetContractRunwayUrl(contractId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetContractRunwayQueryKey = (contractId: string,) => {
+    return [
+    `/api/v1/contracts/${contractId}/runway`
+    ] as const;
+    }
+
+
+export const getGetContractRunwayQueryOptions = <TData = Awaited<ReturnType<typeof getContractRunway>>, TError = ErrorOut>(contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractRunway>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetContractRunwayQueryKey(contractId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getContractRunway>>> = ({ signal }) => getContractRunway(contractId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: contractId !== null && contractId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getContractRunway>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetContractRunwayQueryResult = NonNullable<Awaited<ReturnType<typeof getContractRunway>>>
+export type GetContractRunwayQueryError = ErrorOut
+
+
+/**
+ * Weeks left and a week-by-week plan to line up the next contract, from fixed rules. With no
+ * end date it asks for one; for an ended contract it has no steps. Read only.
+ * @summary Get Contract Runway
+ */
+export function useGetContractRunway<TData = Awaited<ReturnType<typeof getContractRunway>>, TError = ErrorOut>(
+ contractId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractRunway>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContractRunway>>,
+          TError,
+          Awaited<ReturnType<typeof getContractRunway>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Weeks left and a week-by-week plan to line up the next contract, from fixed rules. With no
+ * end date it asks for one; for an ended contract it has no steps. Read only.
+ * @summary Get Contract Runway
+ */
+export function useGetContractRunway<TData = Awaited<ReturnType<typeof getContractRunway>>, TError = ErrorOut>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractRunway>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContractRunway>>,
+          TError,
+          Awaited<ReturnType<typeof getContractRunway>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Weeks left and a week-by-week plan to line up the next contract, from fixed rules. With no
+ * end date it asks for one; for an ended contract it has no steps. Read only.
+ * @summary Get Contract Runway
+ */
+export function useGetContractRunway<TData = Awaited<ReturnType<typeof getContractRunway>>, TError = ErrorOut>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractRunway>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Weeks left and a week-by-week plan to line up the next contract, from fixed rules. With no
+ * end date it asks for one; for an ended contract it has no steps. Read only.
+ * @summary Get Contract Runway
+ */
+export function useGetContractRunway<TData = Awaited<ReturnType<typeof getContractRunway>>, TError = ErrorOut>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractRunway>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetContractRunwayQueryOptions(contractId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetContractTermsUrl = (contractId: string,) => {
 

@@ -15,7 +15,7 @@ Only careeros_auth may replace its own functions, so the function is replaced as
 from alembic import op
 
 revision = "0149"
-down_revision = "0142"
+down_revision = "0148"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';

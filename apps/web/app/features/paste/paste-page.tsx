@@ -41,7 +41,7 @@ export function PastePage() {
     <>
       <PageHeader
         title="Paste a job post"
-        purpose="A post copied from a Telegram or WhatsApp group becomes a private job that only your workspace sees. Links in it are never opened."
+        purpose="A post copied from a Telegram or WhatsApp group becomes a private job that only your workspace sees. Links in it are never opened. A job email works too: paste its text and choose Somewhere else."
       />
       <form onSubmit={submit} noValidate className="flex max-w-2xl flex-col gap-3">
         <label className="flex flex-col gap-1">
