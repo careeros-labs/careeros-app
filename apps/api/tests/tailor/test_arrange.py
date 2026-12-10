@@ -31,7 +31,8 @@ def test_co_tlr_01_the_summary_names_only_required_skills_the_resume_shows() -> 
     assert edit is not None
     assert edit.action == "add"
     assert edit.line_n == 2  # right after the name and contact lines
-    assert edit.text.endswith(": skills this job asks for, each shown below.")
+    # A resume line the employer reads: about the person, never about the tailoring.
+    assert edit.text.endswith(", used in the roles below.")
     for skill in ("Python", "Spark", "Airflow"):
         assert skill in edit.text
     assert "Snowflake" not in edit.text  # asked for, not shown: never claimed
@@ -56,7 +57,7 @@ async def test_co_tlr_01_a_draft_offers_the_summary_first_with_its_proof(
     first = document["changes"][0]
     assert (first["before"], first["after"]) == (
         None,
-        "SQL and Airflow: skills this job asks for, each shown below.",
+        "SQL and Airflow, used in the roles below.",
     )
     assert [p["line_n"] for p in first["proof"]] == [5, 6]
 
@@ -81,6 +82,21 @@ def test_co_tlr_01_a_bullet_moves_up_only_past_one_showing_fewer_of_the_jobs_ski
     # 7 shows both skills, 6 one, 5 none; in the second job 9 is already first.
     assert [(m.moved_from, m.line_n) for m in moves] == [(7, 5), (6, 5)]
     assert apply_moves(list(range(1, 11)), moves) == [1, 2, 3, 4, 7, 6, 5, 8, 9, 10]
+
+
+def test_co_tlr_01_plain_words_are_not_skills_for_a_move_or_the_summary() -> None:
+    # Review of 4865576f: "react to outages" and "spark interest" are not React and Spark.
+    lines = [
+        "Ravi Kumar",
+        "ravi@example.com",
+        "Experience",
+        "Data Engineer, Example Bank, 2021 - 2024",
+        "- Built Airflow DAGs for the risk team.",
+        "- Helped the team react to outages and spark interest in on-call.",
+    ]
+    job = "Requirements:\n- Spark\n- React\n- Airflow"
+    assert move_edits(job, None, lines) == []  # the on-call line shows none of them
+    assert summary_edit(job, None, lines) is None  # only Airflow is shown
 
 
 def test_co_tlr_01_any_mix_of_accepted_moves_never_repeats_or_loses_a_line() -> None:

@@ -17,8 +17,15 @@ from careeros_api.tailor.drafting import (
     supported_by,
 )
 
-# The skills come first: the check refuses a capital first word the resume does not have.
-TAIL = ": skills this job asks for, each shown below."
+# A line the employer reads: about the person, never about the tailoring. The skills come first,
+# because the check refuses a capital first word the resume does not have.
+TAIL = ", used in the roles below."
+
+
+def _shows(skill: str, line: str) -> bool:
+    """The line names the skill with the same case rule as the draft check (#296/#308), so
+    "react to outages" is not React and "spark interest" is not Spark."""
+    return written(skill, line) is not None and supported_by(skill, line)
 
 
 def _listed(names: list[str]) -> str:
@@ -36,7 +43,7 @@ def summary_edit(job_text: str, company: str | None, lines: list[str]) -> Edit |
     evidence: list[int] = []
     for skill in job_skills(job_text, [], company)["required"]:
         shown = next(
-            (n for n in range(top + 1, len(lines) + 1) if written(skill["name"], lines[n - 1])),
+            (n for n in range(top + 1, len(lines) + 1) if _shows(skill["name"], lines[n - 1])),
             None,
         )
         if shown is None:
@@ -76,7 +83,7 @@ def move_edits(job_text: str, company: str | None, lines: list[str]) -> list[Mov
     skills = [s["name"] for s in job_skills(job_text, [], company)["required"]]
     parts, locked = sections(lines), locked_lines(lines)
     shows = {
-        n: sum(written(skill, lines[n - 1]) is not None for skill in skills)
+        n: sum(_shows(skill, lines[n - 1]) for skill in skills)
         for n in range(1, len(lines) + 1)
         if n not in locked
     }
