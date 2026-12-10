@@ -873,7 +873,7 @@ def test_the_seed_list_has_no_unreadable_board() -> None:
             assert board_url(reader.name, slug) == row["url"]
         else:
             parse_board_url(row["url"])
-    assert len(rows) == 263
+    assert len(rows) == 264
     # One board per company: a second list of the same jobs would only make copies.
     companies = [row["company"] for row in rows]
     assert len(set(companies)) == len(companies)
