@@ -7,9 +7,10 @@ In SQL: pass the zone name as a parameter, `(now() AT TIME ZONE %s)::date` with 
 import logging
 from datetime import date, datetime
 from functools import cache
+from pathlib import Path
 from typing import Annotated
 from uuid import UUID
-from zoneinfo import ZoneInfo, available_timezones
+from zoneinfo import TZPATH, ZoneInfo, available_timezones
 
 from psycopg import AsyncConnection
 from pydantic import AfterValidator, StringConstraints
@@ -17,10 +18,27 @@ from pydantic import AfterValidator, StringConstraints
 logger = logging.getLogger(__name__)
 
 
+def _zone_tab() -> frozenset[str]:
+    """The zone names listed by country in zone.tab: one real name per place, none of the old
+    alias names (Africa/Asmera, America/Fort_Wayne) that some Postgres builds do not have."""
+    for folder in TZPATH:
+        path = Path(folder) / "zone.tab"
+        if path.is_file():
+            lines = path.read_text().splitlines()
+            return frozenset(
+                p[2] for row in lines if row[:1] not in ("", "#") and len(p := row.split("\t")) > 2
+            )
+    return frozenset()
+
+
 @cache
 def accepted_zones() -> frozenset[str]:
-    """The IANA names we accept, exact case."""
-    return frozenset(available_timezones())
+    """The IANA names we accept, exact case: the zone.tab places and UTC. Postgres must know every
+    one (it runs `AT TIME ZONE name`), and its list differs by build, so old aliases are left out.
+    shortcut: with no zone.tab here every name Python knows is accepted; install tzdata."""
+    known = frozenset(available_timezones())
+    places = _zone_tab()
+    return ((places | {"UTC"}) & known) if places else known
 
 
 def check_time_zone_data() -> None:
