@@ -1,7 +1,8 @@
 """Measured mail accuracy on labelled sets of made-up mail, and the gate: a category moves an
 application on its own only when, on the third set written without reading the rules (sets 1 and
 2 shaped the rules, so they are reports only), the Wilson 95% lower bound of "named right / named"
-reaches 0.90 for rejection and 0.80 for receipt, interview and offer."""
+reaches 0.97 for rejection and interview (the book's number) and 0.80 for receipt and offer, both
+with and without the three exposed items (the stricter counts)."""
 
 import json
 from collections import Counter
@@ -13,7 +14,14 @@ import pytest
 from careeros_api.mail import service, signals
 from careeros_api.mail.signals import moves_on_its_own
 from careeros_api.mailrules import Message
-from tests.mailrules.accuracy import BLIND3_FILE, LABELLED, TUNED_FILE, measure
+from tests.mailrules.accuracy import (
+    BLIND3_FILE,
+    EXPOSED,
+    LABELLED,
+    TUNED_FILE,
+    gate_result,
+    measure,
+)
 
 
 def _results(**precision: tuple[int, int]) -> dict[str, Any]:
@@ -75,7 +83,8 @@ def test_co_mail_15_the_gate_file_comes_only_from_the_third_blind_set() -> None:
         return
     blind3 = json.loads(BLIND3_FILE.read_text())
     written = json.loads(signals.ACCURACY_FILE.read_text())
-    assert written == measure(blind3), "out of date: run `make mail-accuracy-gate`"
+    assert written == gate_result(blind3), "out of date: run `make mail-accuracy-gate`"
+    assert written["without_exposed"]["mails"] == written["mails"] - len(EXPOSED)
 
 
 @pytest.mark.parametrize("content", [None, "", "\n", json.dumps(measure([]))])
@@ -96,14 +105,35 @@ def test_co_mail_15_no_gate_file_or_an_empty_set_moves_nothing(
     assert not any(row.moves_on_its_own for row in shown.categories)
 
 
+def test_co_mail_15_the_needed_bounds_are_the_books() -> None:
+    assert signals.SURE_BOUND == {
+        "confirmation": 0.80,
+        "interview": 0.97,
+        "offer": 0.80,
+        "rejection": 0.97,
+    }
+
+
 def test_co_mail_15_a_category_under_its_bound_never_moves_on_its_own(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(signals, "ACCURACY", _results(interview=(15, 15), offer=(19, 19)))
+    monkeypatch.setattr(
+        signals, "ACCURACY", _results(interview=(120, 120), offer=(19, 19), rejection=(130, 130))
+    )
 
-    assert moves_on_its_own("screening", "interview") is None  # 0.796 < 0.80
-    assert moves_on_its_own("applied", "offer") == "offer"  # 0.832
+    assert moves_on_its_own("screening", "interview") is None  # 0.969 < 0.97
+    assert moves_on_its_own("applied", "offer") == "offer"  # 0.832 is enough for 0.80
+    assert moves_on_its_own("applied", "rejection") == "rejected"  # 0.971
     assert not signals.tested_sure("confirmation")  # a category the file does not name
+
+
+def test_co_mail_15_at_97_percent_interview_moves_on_its_own(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(signals, "ACCURACY", _results(interview=(130, 130)))
+    assert moves_on_its_own("screening", "interview") == "interview"
+    monkeypatch.setattr(signals, "ACCURACY", _results(interview=(100, 100)))  # 0.963
+    assert moves_on_its_own("screening", "interview") is None
 
 
 def test_co_mail_15_too_few_named_mails_prove_nothing_even_when_all_right(
@@ -115,20 +145,35 @@ def test_co_mail_15_too_few_named_mails_prove_nothing_even_when_all_right(
     assert moves_on_its_own("applied", "offer") is None
 
 
-def test_co_mail_15_rejection_needs_a_bound_of_90_percent(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(signals, "ACCURACY", _results(rejection=(19, 19), interview=(19, 19)))
-    assert moves_on_its_own("applied", "rejection") is None  # 0.832: enough for an interview
-    assert moves_on_its_own("screening", "interview") == "interview"
+def test_co_mail_15_the_stricter_of_with_and_without_the_exposed_items_counts(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    passes, fails = _results(rejection=(130, 130)), _results(rejection=(100, 101))
+    monkeypatch.setattr(signals, "ACCURACY", passes | {"without_exposed": fails})
+    assert not signals.tested_sure("rejection")
+    assert moves_on_its_own("applied", "rejection") is None
+    monkeypatch.setattr(signals, "ACCURACY", fails | {"without_exposed": passes})
+    assert not signals.tested_sure("rejection")
+    monkeypatch.setattr(signals, "ACCURACY", passes | {"without_exposed": passes})
+    assert signals.tested_sure("rejection")
 
-    monkeypatch.setattr(signals, "ACCURACY", _results(rejection=(35, 35)))
-    assert moves_on_its_own("applied", "rejection") == "rejected"  # 0.901
+
+def test_co_mail_15_the_exposed_items_are_named_and_left_out_of_the_second_result() -> None:
+    assert {"b3-otp-16", "b3-otp-17", "b3-unk-15"} == EXPOSED
+    cases = [
+        {"name": "x-1", "want": "rejection", "subject": "", "text": "We will not move forward."},
+        {"name": "b3-otp-16", "want": "otp", "subject": "", "text": "Your code is 123456"},
+    ]
+    both = gate_result(cases)
+    assert both["mails"] == 2
+    assert both["without_exposed"]["mails"] == 1
 
 
 def test_co_mail_15_the_status_says_per_category_what_was_caught_and_what_may_move(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     results = _results(
-        confirmation=(30, 30), interview=(29, 29), offer=(29, 31), rejection=(30, 30)
+        confirmation=(30, 30), interview=(130, 130), offer=(29, 31), rejection=(30, 30)
     )
     monkeypatch.setattr(signals, "ACCURACY", results)
 
@@ -141,6 +186,14 @@ def test_co_mail_15_the_status_says_per_category_what_was_caught_and_what_may_mo
         "confirmation",
         "interview",
     ]
+    rejection = next(row for row in shown.categories if row.category == "rejection")
+    assert (rejection.needed, rejection.lower_bound) == (0.97, 0.886)  # 30 of 30 proves 88.6%
+    # the stricter result is the one shown
+    monkeypatch.setattr(
+        signals, "ACCURACY", results | {"without_exposed": _results(interview=(20, 20))}
+    )
+    interview = next(row for row in service.accuracy().categories if row.category == "interview")
+    assert (interview.caught, interview.wrong, interview.moves_on_its_own) == (20, 0, False)
 
 
 def test_co_mail_15_a_mailing_keeps_its_category_but_never_moves_on_its_own() -> None:

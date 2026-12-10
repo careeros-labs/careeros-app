@@ -36,6 +36,20 @@ UNSEEN: list[dict[str, Any]] = json.loads((Path(__file__).parent / "unseen_mail.
 TUNED_FILE = signals.ACCURACY_FILE.with_name("mail_accuracy.json")
 UNSEEN_FILE = signals.ACCURACY_FILE.with_name("mail_accuracy_unseen.json")
 BLIND3_FILE = Path(__file__).parent / "blind3_mail.json"
+# Items of the blind set whose lines a builder saw on 10 Dec (see the docstring). The gate file
+# holds the score with them and without them, and the stricter of the two decides.
+EXPOSED = {"b3-otp-16", "b3-otp-17", "b3-unk-15"}
+
+
+def _exposed(case: dict[str, Any]) -> bool:
+    ident = str(case.get("id", case["name"]))
+    return any(ident == e or ident.startswith(e + "-") for e in EXPOSED)
+
+
+def gate_result(cases: list[dict[str, Any]]) -> dict[str, Any]:
+    """What the gate file holds: the score on the whole blind set, and again without the
+    exposed items."""
+    return measure(cases) | {"without_exposed": measure([c for c in cases if not _exposed(c)])}
 
 
 def measure(cases: list[dict[str, Any]] = LABELLED) -> dict[str, Any]:
@@ -71,6 +85,6 @@ if __name__ == "__main__":
         if not BLIND3_FILE.exists():
             sys.exit(f"no third blind set yet ({BLIND3_FILE.name}): no gate file, nothing moves")
         blind3 = json.loads(BLIND3_FILE.read_text())
-        signals.ACCURACY_FILE.write_text(json.dumps(measure(blind3), indent=1) + "\n")
+        signals.ACCURACY_FILE.write_text(json.dumps(gate_result(blind3), indent=1) + "\n")
     else:
         TUNED_FILE.write_text(json.dumps(measure(), indent=1) + "\n")

@@ -3351,10 +3351,14 @@ export interface MailCategoryAccuracy {
   category: MailCategoryAccuracyCategory;
   /** Of those, how many the rules named rightly */
   caught: number;
+  /** What the test proves: the Wilson 95% lower bound of named right / named, the lower of the score with and without the blind items a builder saw */
+  lower_bound: number;
   /** Test mails of this category */
   mails: number;
-  /** Enough proof to move a stage on its own: the Wilson 95% lower bound of named right / named reaches 0.90 for rejection, 0.80 for the others */
+  /** Enough proof to move a stage on its own: lower_bound reaches needed */
   moves_on_its_own: boolean;
+  /** The bound this category must reach before it moves a stage on its own: 0.97 for rejection and interview, 0.80 for the others */
+  needed: number;
   /** Other test mails the rules wrongly named this category */
   wrong: number;
 }

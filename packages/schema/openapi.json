@@ -8608,15 +8608,25 @@
             "title": "Caught",
             "type": "integer"
           },
+          "lower_bound": {
+            "description": "What the test proves: the Wilson 95% lower bound of named right / named, the lower of the score with and without the blind items a builder saw",
+            "title": "Lower Bound",
+            "type": "number"
+          },
           "mails": {
             "description": "Test mails of this category",
             "title": "Mails",
             "type": "integer"
           },
           "moves_on_its_own": {
-            "description": "Enough proof to move a stage on its own: the Wilson 95% lower bound of named right / named reaches 0.90 for rejection, 0.80 for the others",
+            "description": "Enough proof to move a stage on its own: lower_bound reaches needed",
             "title": "Moves On Its Own",
             "type": "boolean"
+          },
+          "needed": {
+            "description": "The bound this category must reach before it moves a stage on its own: 0.97 for rejection and interview, 0.80 for the others",
+            "title": "Needed",
+            "type": "number"
           },
           "wrong": {
             "description": "Other test mails the rules wrongly named this category",
@@ -8629,6 +8639,8 @@
           "mails",
           "caught",
           "wrong",
+          "lower_bound",
+          "needed",
           "moves_on_its_own"
         ],
         "title": "MailCategoryAccuracy",

@@ -23,7 +23,7 @@
    "called": 29,
    "unsure": 4,
    "lower_bound": 0.883,
-   "needed": 0.8
+   "needed": 0.97
   },
   "assessment": {
    "mails": 30,
@@ -47,7 +47,7 @@
    "called": 32,
    "unsure": 1,
    "lower_bound": 0.893,
-   "needed": 0.9
+   "needed": 0.97
   },
   "offer": {
    "mails": 31,

@@ -131,7 +131,7 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
 def accuracy() -> MailAccuracyOut:
     none = {"mails": 0, "caught": 0, "called": 0}  # no blind set yet: nothing was tested
     categories: list[MailCategory] = ["confirmation", "interview", "offer", "rejection"]
-    rows = {c: signals.ACCURACY["categories"].get(c, none) for c in categories}
+    rows = {c: signals.proof(c) or none for c in categories}
     return MailAccuracyOut(
         mails=signals.ACCURACY["mails"],
         categories=[
@@ -140,6 +140,8 @@ def accuracy() -> MailAccuracyOut:
                 mails=rows[c]["mails"],
                 caught=rows[c]["caught"],
                 wrong=rows[c]["called"] - rows[c]["caught"],
+                lower_bound=round(signals.lower_bound(rows[c]["caught"], rows[c]["called"]), 3),
+                needed=signals.SURE_BOUND[c],
                 moves_on_its_own=signals.tested_sure(c),
             )
             for c in categories

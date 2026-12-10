@@ -41,7 +41,7 @@ LEVER = "no-reply@hire.lever.co"
 PROVEN: dict[str, Any] = {
     "mails": 400,
     "categories": {
-        c: {"mails": 100, "caught": 100, "called": 100, "unsure": 0} for c in SURE_MOVES
+        c: {"mails": 200, "caught": 200, "called": 200, "unsure": 0} for c in SURE_MOVES
     },
 }
 

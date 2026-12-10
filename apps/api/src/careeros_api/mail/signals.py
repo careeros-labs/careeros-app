@@ -66,8 +66,9 @@ SURE_MOVES: dict[str, ApplicationStage] = {
 }
 # ...and only a category with enough proof on made-up mail written without reading the rules,
 # and never used to fix them (tests/mailrules/blind3_mail.json, `make mail-accuracy-gate`): the
-# Wilson 95% lower bound of "named right / named" must reach this. A wrong rejection hides a live
-# job, so it needs more. The earlier sets shaped the rules, so they are reports only.
+# Wilson 95% lower bound of "named right / named" must reach this: 0.97 for rejection and
+# interview (the book's number: a wrong one hides a live job or books a false meeting), 0.80 for
+# the others. The earlier sets shaped the rules, so they are reports only.
 ACCURACY_FILE = Path(__file__).resolve().parents[3] / "rules" / "mail_accuracy_gate.json"
 
 
@@ -78,7 +79,7 @@ def load_accuracy(path: Path) -> dict[str, Any]:
 
 
 ACCURACY: dict[str, Any] = load_accuracy(ACCURACY_FILE)
-SURE_BOUND = {"confirmation": 0.80, "interview": 0.80, "offer": 0.80, "rejection": 0.90}
+SURE_BOUND = {"confirmation": 0.80, "interview": 0.97, "offer": 0.80, "rejection": 0.97}
 # Even with it on, a rejection asks until the person has confirmed this many rejection
 # suggestions since they last undid an automatic rejection or dismissed a rejection
 # suggestion: a wrong one hides a live job.
@@ -134,10 +135,17 @@ def lower_bound(right: int, named: int, z: float = 1.96) -> float:
     return (p + zz / 2 - z * math.sqrt(p * (1 - p) / named + zz / (4 * named))) / (1 + zz)
 
 
+def proof(category: str) -> dict[str, Any] | None:
+    """The gate's counts for this category, from the score with or without the exposed blind
+    items, whichever proves less (the stricter one decides); None when the file has none."""
+    blocks = [ACCURACY, ACCURACY.get("without_exposed", {})]
+    rows = [r for b in blocks if (r := b.get("categories", {}).get(category)) is not None]
+    return min(rows, key=lambda r: lower_bound(r["caught"], r["called"]), default=None)
+
+
 def tested_sure(category: str) -> bool:
     """On the blind test mail, the proof for this category reaches its bound."""
-    row = ACCURACY["categories"].get(category)
-    needed = SURE_BOUND.get(category)
+    row, needed = proof(category), SURE_BOUND.get(category)
     if row is None or needed is None:
         return False
     return lower_bound(row["caught"], row["called"]) >= needed

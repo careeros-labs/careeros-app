@@ -55,9 +55,16 @@ class MailCategoryAccuracy(BaseModel):
     mails: int = Field(description="Test mails of this category")
     caught: int = Field(description="Of those, how many the rules named rightly")
     wrong: int = Field(description="Other test mails the rules wrongly named this category")
+    lower_bound: float = Field(
+        description="What the test proves: the Wilson 95% lower bound of named right / named,"
+        " the lower of the score with and without the blind items a builder saw"
+    )
+    needed: float = Field(
+        description="The bound this category must reach before it moves a stage on its own:"
+        " 0.97 for rejection and interview, 0.80 for the others"
+    )
     moves_on_its_own: bool = Field(
-        description="Enough proof to move a stage on its own: the Wilson 95% lower bound of"
-        " named right / named reaches 0.90 for rejection, 0.80 for the others"
+        description="Enough proof to move a stage on its own: lower_bound reaches needed"
     )
 
 

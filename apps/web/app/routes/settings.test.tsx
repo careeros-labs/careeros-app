@@ -437,11 +437,21 @@ describe("Mail", () => {
     ).toBeTruthy();
   });
 
-  const tested = (category: string, mails: number, caught: number, wrong = 0, moves = false) => ({
+  const tested = (
+    category: string,
+    mails: number,
+    caught: number,
+    wrong = 0,
+    moves = false,
+    lower_bound = 0.5,
+    needed = 0.97,
+  ) => ({
     category,
     mails,
     caught,
     wrong,
+    lower_bound,
+    needed,
     moves_on_its_own: moves,
   });
 
@@ -480,7 +490,7 @@ describe("Mail", () => {
               tested("confirmation", 22, 13, 1),
               tested("interview", 22, 12),
               tested("offer", 22, 13, 1),
-              tested("rejection", 22, 13),
+              tested("rejection", 22, 13, 0, false, 0.753),
             ],
           },
         }),
@@ -494,6 +504,11 @@ describe("Mail", () => {
       ),
     ).toBeTruthy();
     expect(within(section).queryByText(/caught/)).toBeNull();
+    expect(
+      within(section).getByText(
+        "Rejections: tested 13 of 13 right; that proves at least 75% (we need 97% before acting on our own), so every rejection asks you first.",
+      ),
+    ).toBeTruthy();
   });
 
   it("shows the counts of the categories that have enough proof, and which still ask", async () => {
@@ -505,9 +520,9 @@ describe("Mail", () => {
             mails: 260,
             categories: [
               tested("confirmation", 40, 38, 1, true),
-              tested("interview", 22, 12),
+              tested("interview", 22, 12, 0, false, 0.908, 0.97),
               tested("offer", 22, 13, 1),
-              tested("rejection", 42, 40, 0, true),
+              tested("rejection", 42, 40, 0, true, 0.97),
             ],
           },
         }),
@@ -522,7 +537,7 @@ describe("Mail", () => {
     ).toBeTruthy();
     expect(
       within(section).getByText(
-        "Interviews and offers always ask you first: not enough proof yet.",
+        "Interviews: tested 12 of 12 right; that proves at least 90% (we need 97% before acting on our own), so every interview asks you first.",
       ),
     ).toBeTruthy();
   });

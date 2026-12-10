@@ -22,7 +22,7 @@ from careeros_api.mailrules import Message
 PROVEN: dict[str, Any] = {
     "mails": 400,
     "categories": {
-        c: {"mails": 100, "caught": 100, "called": 100, "unsure": 0} for c in SURE_MOVES
+        c: {"mails": 200, "caught": 200, "called": 200, "unsure": 0} for c in SURE_MOVES
     },
 }
 JAVA = Candidate(uuid7(), "Senior Java Developer", "Juniper Transit Inc.", None, ())

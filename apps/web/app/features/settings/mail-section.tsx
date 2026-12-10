@@ -53,6 +53,12 @@ const TESTED_NAMES: Partial<Record<string, string>> = {
   offer: "offers",
   rejection: "rejections",
 };
+const ONE: Partial<Record<string, string>> = {
+  confirmation: "receipt",
+  interview: "interview",
+  offer: "offer",
+  rejection: "rejection",
+};
 const and = new Intl.ListFormat("en", { type: "conjunction" });
 
 // How the mail rules did on made-up test mail written without seeing them (CO-MAIL-15), in plain
@@ -63,22 +69,26 @@ function accuracyText({ mails, categories }: MailAccuracyOut): string[] {
   const name = (c: MailCategoryAccuracy) => TESTED_NAMES[c.category] ?? c.category;
   const tested = `Tested on ${mails} made-up mails written without seeing the rules`;
   const proven = categories.filter((c) => c.moves_on_its_own);
-  if (!proven.length) {
-    return [`${tested}. ${none}`];
-  }
-  const caught = proven.map((c) => `${c.caught} of ${c.mails} ${name(c)}`);
-  const wrong = proven.filter((c) => c.wrong > 0).map((c) => `${c.wrong} for ${name(c)}`);
-  const lines = [
-    `${tested}: caught ${and.format(caught)}. ` +
-      (wrong.length
-        ? `Other test mails taken for one of these: ${wrong.join(", ")}.`
-        : "No other test mail was taken for one of these."),
-  ];
-  const held = categories.filter((c) => !c.moves_on_its_own).map(name);
-  if (held.length) {
-    const words = and.format(held);
+  const lines: string[] = [];
+  if (!proven.length) lines.push(`${tested}. ${none}`);
+  else {
+    const caught = proven.map((c) => `${c.caught} of ${c.mails} ${name(c)}`);
+    const wrong = proven.filter((c) => c.wrong > 0).map((c) => `${c.wrong} for ${name(c)}`);
     lines.push(
-      `${words[0]!.toUpperCase()}${words.slice(1)} always ask you first: not enough proof yet.`,
+      `${tested}: caught ${and.format(caught)}. ` +
+        (wrong.length
+          ? `Other test mails taken for one of these: ${wrong.join(", ")}.`
+          : "No other test mail was taken for one of these."),
+    );
+  }
+  // Why each held category asks first, from the test's own numbers: caught + wrong = named.
+  const percent = (x: number) => `${Math.floor(x * 100 + 1e-9)}%`;
+  for (const c of categories.filter((x) => !x.moves_on_its_own)) {
+    const word = name(c);
+    lines.push(
+      `${word[0]!.toUpperCase()}${word.slice(1)}: tested ${c.caught} of ${c.caught + c.wrong} right; ` +
+        `that proves at least ${percent(c.lower_bound)} (we need ${percent(c.needed)} before acting on our own), ` +
+        `so every ${ONE[c.category] ?? c.category} asks you first.`,
     );
   }
   return lines;
