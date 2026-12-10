@@ -35,7 +35,7 @@ function toneOf(job: Job): Tone {
 // A small pill ("40 · Low") instead of a ring: the same words, much less height.
 function MatchPill({ score, label }: { score: number; label: string }) {
   return (
-    <span className="shrink-0 rounded-full bg-surface px-2 py-0.5 text-caption font-semibold">
+    <span className="shrink-0 rounded-full bg-surface px-2 py-0.5 text-small font-semibold">
       <span className="sr-only">
         Match {score} · {label}
       </span>

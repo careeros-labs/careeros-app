@@ -53,6 +53,8 @@ function withFlags(flags: MeOut["flags"]) {
         flags,
         timezone: null,
         needs_acceptance: false,
+        locale: "en-US",
+        currency: "USD",
       }),
     ),
   );
@@ -65,7 +67,7 @@ function open() {
 const BLOCKS = ["Your applications", "Best new jobs for you", "Coming up"];
 
 describe("Today", () => {
-  it("with no applications and recruiter mail: shows the empty pipeline and a card that links to the Inbox", async () => {
+  it("with no applications and recruiter mail: one Needs you row with the newest mail, and one slim pipeline line", async () => {
     api({ kept: [{ key: "mail_messages", label: "mail", count: 2 }] });
     server.use(
       http.get("/api/v1/mail/status", () => HttpResponse.json(CONNECTED)),
@@ -87,14 +89,25 @@ describe("Today", () => {
     const card = await screen.findByRole("region", {
       name: "Recruiter messages without an application",
     });
-    expect(card.textContent).toContain("2 recruiter messages");
-    expect(within(card).getByRole("link", { name: "Open Inbox" }).getAttribute("href")).toBe(
+    // One row says it, once: the old separate card and list are gone.
+    expect(screen.getAllByText(/2 recruiter messages/)).toHaveLength(1);
+    expect(screen.getByText("2 recruiter messages").parentElement?.textContent).toContain(
+      "2 need you",
+    );
+    expect(card.querySelectorAll("time")).toHaveLength(2);
+    expect(screen.queryByRole("region", { name: "Recruiter messages to check" })).toBeNull();
+    const row = card.closest("li") as HTMLElement;
+    expect(within(row).getByRole("link", { name: "Open Inbox" }).getAttribute("href")).toBe(
       "/inbox",
     );
+    // No applications: one slim line, not five empty columns.
     for (const column of ["Saved", "Applied", "Screening", "Interview", "Offer"]) {
-      expect(screen.getByRole("region", { name: column })).toBeTruthy();
+      expect(screen.queryByRole("region", { name: column })).toBeNull();
     }
-    expect(screen.getByText("Jobs you save wait here.")).toBeTruthy();
+    expect(
+      screen.getByText("No applications yet. Save a job or track one from a recruiter mail."),
+    ).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Find jobs" }).getAttribute("href")).toBe("/jobs");
   });
 
   it("shows each follow-up once: the plan does not offer it again, and the plan is folded", async () => {
