@@ -1,14 +1,16 @@
 import { useGetMe, visitJobs } from "@careeros/api-client";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { Chip } from "../../components/chip";
 import { SearchBar } from "../../components/search-bar";
 import { useDefaultProfile } from "../../lib/default-profile";
+import { letterKeysOn } from "../../lib/letter-keys";
 import { useListKeys } from "../../shell/list-keys";
 import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
+import { isTyping } from "../../shell/shortcuts";
 import { AddJob } from "./add-job";
 import { CompareBar } from "./compare-picker";
 import { Excludes } from "./excludes";
@@ -62,6 +64,23 @@ export function JobsPage() {
     else next.set(key, value);
     return next;
   }
+
+  // V flips cards and table (design v3); a phone has no table, so only on a wide screen.
+  useEffect(() => {
+    if (!wide) return;
+    const flip = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "v" || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (!letterKeysOn() || isTyping(event.target) || document.querySelector("dialog[open]"))
+        return;
+      setUrl((current) => {
+        const next = new URLSearchParams(current);
+        next.set("view", current.get("view") === "table" ? "cards" : "table");
+        return next;
+      });
+    };
+    window.addEventListener("keydown", flip);
+    return () => window.removeEventListener("keydown", flip);
+  }, [wide, setUrl]);
 
   // Side by side the job opens next to the list; otherwise it is its own page with the same filters.
   function jobHref(id: string): string {
