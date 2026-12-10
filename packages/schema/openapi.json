@@ -9570,6 +9570,12 @@
       },
       "McpTokenIn": {
         "properties": {
+          "may_propose": {
+            "default": false,
+            "description": "The assistant may ask for changes that wait for your OK in CareerOS",
+            "title": "May Propose",
+            "type": "boolean"
+          },
           "scopes": {
             "items": {
               "enum": [
@@ -9631,6 +9637,11 @@
             "title": "Id",
             "type": "string"
           },
+          "may_propose": {
+            "description": "May ask for changes that wait for your OK",
+            "title": "May Propose",
+            "type": "boolean"
+          },
           "mcp_url": {
             "title": "Mcp Url",
             "type": "string"
@@ -9657,6 +9668,7 @@
         "required": [
           "id",
           "scopes",
+          "may_propose",
           "created_at",
           "expires_at",
           "token",
@@ -9682,6 +9694,11 @@
             "title": "Id",
             "type": "string"
           },
+          "may_propose": {
+            "description": "May ask for changes that wait for your OK",
+            "title": "May Propose",
+            "type": "boolean"
+          },
           "scopes": {
             "items": {
               "enum": [
@@ -9699,6 +9716,7 @@
         "required": [
           "id",
           "scopes",
+          "may_propose",
           "created_at",
           "expires_at"
         ],
@@ -33143,7 +33161,7 @@
         ]
       },
       "post": {
-        "description": "A token for an AI assistant (Claude, ChatGPT, Cursor) to read CareerOS over MCP, with only\nthe read scopes picked. The token is in this answer only; it ends after 30 days.",
+        "description": "A token for an AI assistant (Claude, ChatGPT, Cursor) to read CareerOS over MCP, with only\nthe read scopes picked; with may_propose it may also ask for changes that wait for the\nperson's OK. The token is in this answer only; it ends after 30 days.",
         "operationId": "createMcpToken",
         "requestBody": {
           "content": {

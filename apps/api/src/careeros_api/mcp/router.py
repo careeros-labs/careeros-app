@@ -2,7 +2,8 @@
 Settings endpoints that make, list and end the tokens it accepts.
 
 /mcp is left out of the OpenAPI contract on purpose: MCP clients follow the MCP spec, not our
-contract. It speaks the small part of JSON-RPC 2.0 a read-only server needs: initialize, ping,
+contract. Its tools read, or only ask for a change that waits for the person's OK. It speaks the
+small part of JSON-RPC 2.0 such a server needs: initialize, ping,
 tools/list and tools/call; notifications get 202 with no body.
 """
 
@@ -15,7 +16,7 @@ from fastapi.responses import JSONResponse
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.identity.router import mcp_token, web_origin
-from careeros_api.mcp import tokens, tools
+from careeros_api.mcp import proposals, tokens, tools
 from careeros_api.platform.errors import ErrorOut
 
 router = APIRouter()
@@ -26,6 +27,7 @@ settings_router = APIRouter(
 )
 # Real requests are well under 1 KB; anything this big is not a tool call.
 MAX_BODY = 64 * 1024
+TOOLS = tools.TOOLS | proposals.TOOLS
 
 
 def _mcp_url(request: Request) -> str:
@@ -38,9 +40,10 @@ async def create_token(
     body: tokens.McpTokenIn, request: Request, who: Annotated[Principal, Depends(signed_in_write)]
 ) -> tokens.McpTokenMade:
     """A token for an AI assistant (Claude, ChatGPT, Cursor) to read CareerOS over MCP, with only
-    the read scopes picked. The token is in this answer only; it ends after 30 days."""
+    the read scopes picked; with may_propose it may also ask for changes that wait for the
+    person's OK. The token is in this answer only; it ends after 30 days."""
     pool = request.app.state.pool
-    return await tokens.make(pool, who, list(body.scopes), _mcp_url(request))
+    return await tokens.make(pool, who, list(body.scopes), body.may_propose, _mcp_url(request))
 
 
 @settings_router.get("", operation_id="listMcpTokens")
@@ -122,13 +125,14 @@ async def mcp(
     elif method == "ping":
         result = {}
     elif method == "tools/list":
-        result = {"tools": tools.listed()}
+        result = {"tools": tools.listed(TOOLS)}
     elif method == "tools/call":
-        tool = tools.TOOLS.get(str(params.get("name")))
+        tool = TOOLS.get(str(params.get("name")))
         if tool is None:
             return _rpc_error(message_id, -32602, "Unknown tool. Call tools/list for the names.")
         state = request.app.state
-        caller = tools.Caller(tools.read_only(state.pool), state.kek, token[0])
+        pool = tools.read_only(state.pool) if tool.read_only else state.pool
+        caller = tools.Caller(pool, state.kek, token[0], state.secret)
         result = await tools.call(caller, token[1], tool, params.get("arguments") or {})
     else:
         return _rpc_error(message_id, -32601, "Method not found")

@@ -20,10 +20,12 @@ const SCOPES: [Scope, string][] = [
 const WORDS = new Map(SCOPES);
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
-/** Tokens that let an AI assistant (Claude, ChatGPT, Cursor) read CareerOS over MCP. Read only. */
+/** Tokens that let an AI assistant (Claude, ChatGPT, Cursor) read CareerOS over MCP and, if
+ * allowed, suggest changes that wait for the person's OK. */
 export function AiAssistantsSection() {
   const tokens = useListMcpTokens();
   const [picked, setPicked] = useState<Scope[]>(SCOPES.map(([scope]) => scope));
+  const [mayPropose, setMayPropose] = useState(false);
   const make = useCreateMcpToken({ mutation: { onSuccess: () => void tokens.refetch() } });
   const end = useRevokeMcpToken({ mutation: { onSuccess: () => void tokens.refetch() } });
 
@@ -38,7 +40,7 @@ export function AiAssistantsSection() {
       </h2>
       <p className="text-muted">
         Let Claude, ChatGPT or Cursor read your CareerOS. They cannot apply, send or change
-        anything.
+        anything. If you allow it, they can suggest a change; it waits on Today for your OK.
       </p>
       {tokens.data && (
         <p>
@@ -60,10 +62,15 @@ export function AiAssistantsSection() {
           />
         ))}
       </fieldset>
+      <Checkbox
+        label="Let the assistant suggest changes for you to approve"
+        checked={mayPropose}
+        onChange={setMayPropose}
+      />
       <PrimaryButton
         busy={make.isPending}
         disabled={picked.length === 0}
-        onClick={() => make.mutate({ data: { scopes: picked } })}
+        onClick={() => make.mutate({ data: { scopes: picked, may_propose: mayPropose } })}
       >
         Make a token
       </PrimaryButton>
@@ -83,7 +90,8 @@ export function AiAssistantsSection() {
           {tokens.data.items.map((token) => (
             <li key={token.id} className="flex flex-wrap items-center gap-2">
               <span>
-                {token.scopes.map((s) => WORDS.get(s)).join(", ")}. Ends{" "}
+                {token.scopes.map((s) => WORDS.get(s)).join(", ")}.
+                {token.may_propose && " It may suggest changes for you to approve."} Ends{" "}
                 {day.format(new Date(token.expires_at))}.
               </span>
               <SecondaryButton

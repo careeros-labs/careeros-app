@@ -3752,6 +3752,8 @@ export const McpTokenInScopesItem = {
 } as const;
 
 export interface McpTokenIn {
+  /** The assistant may ask for changes that wait for your OK in CareerOS */
+  may_propose?: boolean;
   /**
      * @minItems 1
      * @maxItems 4
@@ -3773,6 +3775,8 @@ export interface McpTokenOut {
   created_at: string;
   expires_at: string;
   id: string;
+  /** May ask for changes that wait for your OK */
+  may_propose: boolean;
   scopes: McpTokenOutScopesItem[];
 }
 
@@ -3796,6 +3800,8 @@ export interface McpTokenMade {
   created_at: string;
   expires_at: string;
   id: string;
+  /** May ask for changes that wait for your OK */
+  may_propose: boolean;
   mcp_url: string;
   scopes: McpTokenMadeScopesItem[];
   /** Shown only this once. Paste it into the assistant. */
@@ -20181,7 +20187,8 @@ export const getCreateMcpTokenUrl = () => {
 
 /**
  * A token for an AI assistant (Claude, ChatGPT, Cursor) to read CareerOS over MCP, with only
- * the read scopes picked. The token is in this answer only; it ends after 30 days.
+ * the read scopes picked; with may_propose it may also ask for changes that wait for the
+ * person's OK. The token is in this answer only; it ends after 30 days.
  * @summary Create Token
  */
 export const createMcpToken = async (mcpTokenIn: McpTokenIn, options?: Parameters<typeof apiFetch>[1]): Promise<McpTokenMade> => {
@@ -20235,7 +20242,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * A token for an AI assistant (Claude, ChatGPT, Cursor) to read CareerOS over MCP, with only
- * the read scopes picked. The token is in this answer only; it ends after 30 days.
+ * the read scopes picked; with may_propose it may also ask for changes that wait for the
+ * person's OK. The token is in this answer only; it ends after 30 days.
  * @summary Create Token
  */
 export const useCreateMcpToken = <TError = ErrorOut,

@@ -111,9 +111,14 @@ def test_co_ai_01_initialize_and_tools_list(world: World) -> None:
             "today",
             "follow_ups_due",
             "upcoming_interviews",
+            "propose_save_job",
+            "propose_move_stage",
+            "propose_snooze",
         ]
         for tool in listed:
-            assert tool["annotations"]["readOnlyHint"] is True
+            # Only the propose tools are not read only: they ask, and change nothing themselves.
+            asks = tool["name"].startswith("propose_")
+            assert tool["annotations"]["readOnlyHint"] is not asks
             assert tool["annotations"]["destructiveHint"] is False
             assert tool["inputSchema"]["type"] == "object"
         # A notification gets 202 and no body (Streamable HTTP).

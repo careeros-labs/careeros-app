@@ -35,6 +35,8 @@ SCOPES = {
 MCP_CLIENT_ID = "careeros-mcp"
 McpScope = Literal["jobs:read", "applications:read", "interviews:read", "today:read"]
 MCP_SCOPES = frozenset(get_args(McpScope))
+# Lets the assistant ask for a change that waits for the person's OK; never a change itself.
+MCP_PROPOSE = "actions:propose"
 CODE_TTL = timedelta(seconds=60)
 ACCESS_TTL = timedelta(minutes=15)
 REFRESH_TTL = timedelta(days=7)

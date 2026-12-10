@@ -168,11 +168,11 @@ def with_token(scope: str) -> Callable[[Request], Awaitable[Principal]]:
 
 
 async def mcp_token(request: Request) -> tuple[Principal, tuple[str, ...]]:
-    """A token made in Settings for MCP (client careeros-mcp, MCP read scopes only); any other
-    client's token is refused. Each tool checks its own scope. MCP calls are POSTs that only read,
-    so they count as reads."""
+    """A token made in Settings for MCP (client careeros-mcp, MCP read scopes and maybe the propose
+    scope); any other client's token is refused. Each tool checks its own scope. MCP calls are
+    POSTs that read or only ask, so they count as reads; proposals have their own limit."""
     principal, scopes, name, client = await _token(request)
-    if client != oauth.MCP_CLIENT_ID or not set(scopes) <= oauth.MCP_SCOPES:
+    if client != oauth.MCP_CLIENT_ID or not set(scopes) <= oauth.MCP_SCOPES | {oauth.MCP_PROPOSE}:
         raise UnauthenticatedError(headers={"WWW-Authenticate": f'{name} error="invalid_token"'})
     settings = request.app.state.settings
     principal = await service.require_acceptance(_pool(request), settings, principal)

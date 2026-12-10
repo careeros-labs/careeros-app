@@ -1449,13 +1449,17 @@ export const worker = setupWorker(
     HttpResponse.json({ items: [], mcp_url: "http://localhost:8000/mcp" }),
   ),
   http.post("/api/v1/mcp/tokens", async ({ request }) => {
-    const { scopes } = (await request.json()) as { scopes: string[] };
+    const { scopes, may_propose } = (await request.json()) as {
+      scopes: string[];
+      may_propose?: boolean;
+    };
     const now = new Date();
     const ends = new Date(now.getTime() + 30 * 86_400_000);
     return HttpResponse.json(
       {
         id: crypto.randomUUID(),
         scopes,
+        may_propose: may_propose ?? false,
         created_at: now.toISOString(),
         expires_at: ends.toISOString(),
         token: "mock-token-not-real",

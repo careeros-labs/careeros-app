@@ -9,7 +9,7 @@ from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 from pydantic import BaseModel, Field
 
-from careeros_api.identity.oauth import McpScope
+from careeros_api.identity.oauth import MCP_PROPOSE, MCP_SCOPES, McpScope
 from careeros_api.identity.service import Principal
 from careeros_api.identity.tokens import digest, new_secret
 from careeros_api.platform import legal_log
@@ -22,11 +22,15 @@ TOKEN_TTL = timedelta(days=30)
 
 class McpTokenIn(BaseModel):
     scopes: list[McpScope] = Field(min_length=1, max_length=4)
+    may_propose: bool = Field(
+        False, description="The assistant may ask for changes that wait for your OK in CareerOS"
+    )
 
 
 class McpTokenOut(BaseModel):
     id: UUID
     scopes: list[McpScope]
+    may_propose: bool = Field(description="May ask for changes that wait for your OK")
     created_at: datetime
     expires_at: datetime
 
@@ -42,9 +46,10 @@ class McpTokenListOut(BaseModel):
 
 
 async def make(
-    pool: AsyncConnectionPool, who: Principal, scopes: list[str], mcp_url: str
+    pool: AsyncConnectionPool, who: Principal, scopes: list[str], may_propose: bool, mcp_url: str
 ) -> McpTokenMade:
     token = new_secret()
+    scopes = [*scopes, MCP_PROPOSE] if may_propose else scopes
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         cur = await conn.execute(
             "SELECT mcp_token_create(%s, %s, %s)", (digest(token), sorted(set(scopes)), TOKEN_TTL)
@@ -65,7 +70,17 @@ async def make(
 async def _live(conn: AsyncConnection) -> list[McpTokenOut]:
     cur = await conn.execute("SELECT id, scopes, created_at, expires_at FROM mcp_tokens_list()")
     rows = await cur.fetchall()
-    return [McpTokenOut(id=r[0], scopes=r[1], created_at=r[2], expires_at=r[3]) for r in rows]
+    # The propose scope is shown as may_propose, so the read scope list keeps its values.
+    return [
+        McpTokenOut(
+            id=r[0],
+            scopes=[s for s in r[1] if s in MCP_SCOPES],
+            may_propose=MCP_PROPOSE in r[1],
+            created_at=r[2],
+            expires_at=r[3],
+        )
+        for r in rows
+    ]
 
 
 async def live(pool: AsyncConnectionPool, who: Principal) -> list[McpTokenOut]:

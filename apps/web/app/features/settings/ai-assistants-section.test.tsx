@@ -19,6 +19,7 @@ function fakeTokens() {
       const made = {
         id: `0193b0a0-0000-7000-8000-00000000010${live.length}`,
         scopes: body.scopes,
+        may_propose: body.may_propose ?? false,
         created_at: "2026-12-10T10:00:00Z",
         expires_at: "2027-01-09T10:00:00Z",
       };
@@ -51,13 +52,31 @@ describe("AI assistants", () => {
     fireEvent.click(within(section).getByRole("button", { name: "Make a token" }));
 
     expect(await within(section).findByText("fake-token-for-ravi")).toBeTruthy();
-    expect(sent).toEqual([{ scopes: ["jobs:read", "applications:read", "interviews:read"] }]);
+    expect(sent).toEqual([
+      { scopes: ["jobs:read", "applications:read", "interviews:read"], may_propose: false },
+    ]);
     const end = await within(section).findByRole("button", { name: "End this token" });
     fireEvent.click(end);
     await waitFor(() => expect(live).toHaveLength(0));
     await waitFor(() =>
       expect(within(section).queryByRole("button", { name: "End this token" })).toBeNull(),
     );
+  });
+
+  it("lets the assistant suggest changes only when ticked (off by default)", async () => {
+    const { sent } = fakeTokens();
+    renderScreens({ "/settings": AiAssistantsSection }, "/settings");
+    const section = await screen.findByRole("region", { name: "AI assistants" });
+    const suggest = within(section).getByRole<HTMLInputElement>("checkbox", {
+      name: "Let the assistant suggest changes for you to approve",
+    });
+    expect(suggest.checked).toBe(false);
+    fireEvent.click(suggest);
+    fireEvent.click(within(section).getByRole("button", { name: "Make a token" }));
+
+    expect(await within(section).findByText("fake-token-for-ravi")).toBeTruthy();
+    expect(sent[0]?.may_propose).toBe(true);
+    expect(await within(section).findByText(/may suggest changes/)).toBeTruthy();
   });
 
   it("cannot make a token with nothing ticked", async () => {
