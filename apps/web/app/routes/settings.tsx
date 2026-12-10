@@ -55,7 +55,7 @@ export default function Settings() {
         <Group
           id="account"
           title="You and this device"
-          leaves="Nothing here leaves your account unless you export it."
+          leaves="Nothing here leaves your account unless you export it or put it in a reply you send."
         >
           <AccountSection />
           <KeyboardSection />
@@ -64,6 +64,7 @@ export default function Settings() {
         <Group
           id="mail"
           title="Mail and alerts"
+          // Update when #117 (Gmail drafts) or #120 (auto-replies) lands.
           leaves="Mail is only read, never changed or deleted. Nothing is sent without your tap."
         >
           <MailSection />
@@ -72,10 +73,13 @@ export default function Settings() {
         <Group
           id="autopilot"
           title="Autopilot"
-          leaves="Autopilot asks before anything is sent. Job sources are fetched; your data is not sent to them."
+          leaves="Autopilot asks before anything is sent. Job sources are fetched; your data is not sent to them. When CareerOS AI writes a draft, the text it needs is sent to our AI provider."
         >
           <p>
-            <Link to="/autopilot" className="font-medium text-primary underline">
+            <Link
+              to="/autopilot"
+              className="inline-flex min-h-11 items-center font-medium text-primary underline"
+            >
               Autopilot rules and runs
             </Link>
           </p>
@@ -86,7 +90,7 @@ export default function Settings() {
         <Group
           id="privacy"
           title="Privacy and data"
-          leaves="Export gives you a file on this Mac. Deleting your account removes your data after you confirm."
+          leaves="Export gives you a file on this device. Deleting your account removes your data 30 days after you confirm; until then you can cancel."
         >
           <ExportSection />
           <YourDataSection />

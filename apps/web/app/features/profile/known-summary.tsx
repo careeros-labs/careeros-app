@@ -76,7 +76,10 @@ export function KnownSummary() {
         </div>
       )}
       <p className="text-muted">
-        <Link to="/me/status" className="font-medium text-primary underline">
+        <Link
+          to="/me/status"
+          className="inline-flex min-h-11 items-center font-medium text-primary underline"
+        >
           Work status and its clocks
         </Link>
       </p>
