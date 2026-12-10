@@ -10,6 +10,7 @@ from careeros_api.interviews.prep import Minutes
 from careeros_api.interviews.schemas import (
     InterviewListOut,
     PrepOut,
+    QuestionReviewIn,
     RoundIn,
     RoundListOut,
     RoundOut,
@@ -98,6 +99,19 @@ async def update_round(
         state.pool, state.kek, who, round_id, required_version(if_match), body
     )
     return _with_etag(response, changed)
+
+
+@router.post("/rounds/{round_id}/question-reviews", operation_id="markQuestionReviewed")
+async def mark_question_reviewed(
+    round_id: UUID, body: QuestionReviewIn, request: Request, response: Response, who: Writer
+) -> RoundOut:
+    """You went over a question that felt weak: it comes back on its next review day (1, 3, 7
+    and 14 days after the round), and stops after the fourth. A `step` already done changes
+    nothing. 422 when the debrief has no weak question with this text."""
+    state = request.app.state
+    return _with_etag(
+        response, await service.mark_reviewed(state.pool, state.kek, who, round_id, body)
+    )
 
 
 @router.delete("/rounds/{round_id}", operation_id="deleteInterviewRound", status_code=204)

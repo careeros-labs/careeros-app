@@ -9,10 +9,12 @@ show: there is nothing left to do for them.
 
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal
+from careeros_api.interviews.review import asks_for_questions, reviews_due
 from careeros_api.interviews.service import interviews
 from careeros_api.jobs.repo import fresh_jobs
 from careeros_api.jobs.schemas import JobCard
@@ -31,6 +33,7 @@ MAX_MATCHES = 5  # Today shows at most 5 job cards
 STRONG = ("excellent", "good")
 NEW_FOR = timedelta(hours=24)
 SOON = timedelta(days=7)  # interviews in the coming week
+PAST_ROUNDS = 100
 # shortcut: fit is scored in Python, so only 200 jobs of the day are scored (titles with a word of
 # a target title first, then the newest); store a fit per profile at ingest when a day brings more.
 CANDIDATES = 200
@@ -59,16 +62,28 @@ async def today(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> TodayOut
     horizon = datetime.now(UTC) + SOON
     rounds = await interviews(pool, kek, who, upcoming=True, limit=50)
     soon = [item for item in rounds.items if item.starts_at <= horizon]
+    # Debriefs are opened here, inside the person's own request, and never kept.
+    # shortcut: only the PAST_ROUNDS latest ended rounds are looked at; page through when needed.
+    past = (await interviews(pool, kek, who, upcoming=False, limit=PAST_ROUNDS)).items
+    now = datetime.now(UTC)
+    ask = [item for item in past if asks_for_questions(item, now)]
+    # shortcut: users.time_zone is not on main yet (branch feature/time-zone); pass
+    # clock.person_zone(conn, who.user_id) here when it lands.
+    reviews = reviews_due(past, now, ZoneInfo("UTC"))
     return TodayOut(
         follow_ups_due=[_item(row) for row in due],
         new_matches=matches[:MAX_MATCHES],
         saved_not_applied=[_item(row) for row in saved],
         interviews_soon=soon[:MAX_ITEMS],
+        debriefs_due=ask[:MAX_ITEMS],
+        reviews_due=reviews[:MAX_ITEMS],
         counts=TodayCounts(
             follow_ups_due=_total(due),
             new_matches=len(matches),
             saved_not_applied=_total(saved),
             interviews_soon=len(soon),
+            debriefs_due=len(ask),
+            reviews_due=len(reviews),
         ),
     )
 
