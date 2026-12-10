@@ -1,7 +1,7 @@
 import type { CaseStudyOut, PrepOut } from "@careeros/api-client";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeRound } from "../../mocks/rounds";
 import { renderScreens, server } from "../../mocks/test-server";
@@ -65,6 +65,13 @@ function open(startsAt = "2027-03-16T15:00:00Z") {
   const round = makeRound({ starts_at: startsAt });
   return renderScreens({ "/": () => <PrepPanel round={round} /> }, "/");
 }
+
+// The rounds here are on fixed days; the clock stands before them so they stay "ahead".
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+  vi.setSystemTime(new Date("2027-01-01T12:00:00Z"));
+});
+afterEach(() => vi.useRealTimers());
 
 describe("Prep by available time", () => {
   it("asks for the time first, then shows the plan from the person's records", async () => {

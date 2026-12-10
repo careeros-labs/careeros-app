@@ -5421,6 +5421,14 @@
             "title": "Starts At",
             "type": "string"
           },
+          "too_close": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RoundClashOut"
+            },
+            "title": "Too Close",
+            "type": "array"
+          },
           "updated_at": {
             "format": "date-time",
             "title": "Updated At",
@@ -10493,6 +10501,14 @@
             "format": "date-time",
             "title": "Starts At",
             "type": "string"
+          },
+          "too_close": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RoundClashOut"
+            },
+            "title": "Too Close",
+            "type": "array"
           },
           "updated_at": {
             "format": "date-time",

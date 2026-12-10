@@ -2146,6 +2146,7 @@ export interface InterviewOut {
   outcome: InterviewOutOutcome;
   round_type: InterviewOutRoundType;
   starts_at: string;
+  too_close?: RoundClashOut[];
   updated_at: string;
   version: number;
   with_whom: string | null;
@@ -3613,6 +3614,7 @@ export interface RoundOut {
   outcome: RoundOutOutcome;
   round_type: RoundOutRoundType;
   starts_at: string;
+  too_close?: RoundClashOut[];
   updated_at: string;
   version: number;
   with_whom: string | null;
