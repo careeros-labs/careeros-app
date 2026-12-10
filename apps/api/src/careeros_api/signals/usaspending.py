@@ -108,4 +108,5 @@ def _amount(value: object) -> Decimal | None:
         amount = Decimal(str(value)).quantize(Decimal("0.01"))
     except InvalidOperation:
         return None
-    return amount if amount.is_finite() and abs(amount) < _MAX_AMOUNT else None
+    # Zero or less is a correction (a de-obligation), not the value of a new award.
+    return amount if amount.is_finite() and 0 < amount < _MAX_AMOUNT else None
