@@ -24,7 +24,7 @@ export function MoneyPage() {
       <RateLens />
       {/* Slot for #98 when it lands: insurance (COI) and money due go here, above the tabs. */}
       <div className="mb-4 flex flex-wrap items-center gap-4">
-        <fieldset className="flex gap-1.5">
+        <fieldset className="flex flex-wrap gap-1.5">
           <legend className="sr-only">Show</legend>
           <Chip kind="choice" large selected={tab === "offers"} onClick={() => setUrl({})}>
             Offers

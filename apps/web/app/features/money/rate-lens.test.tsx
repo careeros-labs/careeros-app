@@ -50,7 +50,8 @@ describe("Money rate lens (F3.1)", () => {
     expect(await within(box).findByText("≈ $52–57/hr")).toBeTruthy();
     expect(within(box).getByText("estimate").getAttribute("data-truth")).toBe("estimate");
     fireEvent.click(within(box).getByRole("button", { name: "Per year" }));
-    expect(await within(box).findByText("≈ $135,200/yr")).toBeTruthy();
+    expect(await within(box).findByText("≈ $108k–118k/yr")).toBeTruthy();
+    expect(within(box).getByText(/as a yearly W2 salary/)).toBeTruthy();
     expect(within(box).getByText("How we estimate")).toBeTruthy();
   });
 

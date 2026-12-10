@@ -207,9 +207,9 @@ describe("throughLens (the Money rate lens)", () => {
     expect(throughLens(c2c, "contract", DEFAULT_GAP)).toEqual({ text: "$65/hr", estimate: false });
     // $65 ÷ 1.25 = $52.00 and $65 ÷ 1.15 = $56.52 → $52–57
     expect(throughLens(c2c, "w2", DEFAULT_GAP)).toEqual({ text: "≈ $52–57/hr", estimate: true });
-    // 2,080 hours a year: $65 × 2,080 = $135,200
+    // Per year means a W2 salary: $52–57 W2 × 2,080 hours ≈ $108k–118k, never $65 × 2,080 of billing.
     expect(throughLens(c2c, "year", DEFAULT_GAP)).toEqual({
-      text: "≈ $135,200/yr",
+      text: "≈ $108k–118k/yr",
       estimate: true,
     });
   });
@@ -229,6 +229,22 @@ describe("throughLens (the Money rate lens)", () => {
     expect(throughLens(salary, "w2", DEFAULT_GAP)).toEqual({ text: "≈ $63/hr", estimate: true });
     expect(throughLens(salary, "contract", DEFAULT_GAP)).toEqual({
       text: "≈ $72–78/hr",
+      estimate: true,
+    });
+  });
+
+  it("goes there and back: the yearly salary of a C2C floor turns back into that floor", () => {
+    // $65 C2C → $52.00–56.52 W2 → $108,160–117,561.60 a year; each end back through the C2C lens.
+    expect(throughLens(floor("full_time", "108160", "year"), "contract", DEFAULT_GAP)).toEqual({
+      text: "≈ $60–65/hr",
+      estimate: true,
+    });
+    expect(throughLens(floor("full_time", "117561.60", "year"), "contract", DEFAULT_GAP)).toEqual({
+      text: "≈ $65–71/hr",
+      estimate: true,
+    });
+    expect(throughLens(floor("w2", "50"), "year", DEFAULT_GAP)).toEqual({
+      text: "≈ $104k/yr",
       estimate: true,
     });
   });

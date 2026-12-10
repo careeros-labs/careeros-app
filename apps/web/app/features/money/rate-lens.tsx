@@ -86,6 +86,12 @@ export function RateLens() {
             );
           })}
         </ul>
+        {lens === "year" && (
+          <p className="text-small text-muted">
+            Per year means as a yearly W2 salary: a C2C or 1099 floor goes through the W2 range
+            first, then 2,080 hours.
+          </p>
+        )}
         <HowWeEstimate />
       </>
     );
