@@ -140,5 +140,16 @@ async def done(
         return _out((await _rows(conn, who, brief_id))[0])
 
 
+async def delete(pool: AsyncConnectionPool, who: Principal, brief_id: UUID) -> None:
+    """Only the plan goes; a story its result became stays on the evidence bank."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        gone = await conn.execute(
+            "DELETE FROM project_briefs WHERE workspace_id = %s AND user_id = %s AND id = %s",
+            (who.workspace_id, who.user_id, brief_id),
+        )
+        if gone.rowcount == 0:
+            raise NotFoundError
+
+
 async def export_briefs(pool: AsyncConnectionPool, who: Principal) -> list[dict[str, Any]]:
     return [brief.model_dump(mode="json") for brief in (await list_briefs(pool, who)).items]

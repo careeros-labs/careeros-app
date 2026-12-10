@@ -16179,6 +16179,82 @@ export const useCreateProjectBrief = <TError = ErrorOut,
       return useMutation(getCreateProjectBriefMutationOptions(options), queryClient);
     }
 
+export const getDeleteProjectBriefUrl = (briefId: string,) => {
+
+
+
+
+  return `/api/v1/projects/briefs/${briefId}`
+}
+
+/**
+ * Remove a plan you no longer want. A story its result became stays on your bank.
+ * @summary Delete Brief
+ */
+export const deleteProjectBrief = async (briefId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteProjectBriefUrl(briefId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteProjectBriefMutationKey = () => ['deleteProjectBrief'] as const;
+
+export const getDeleteProjectBriefMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteProjectBrief>>, TError,DeleteProjectBriefMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteProjectBrief>>, TError,DeleteProjectBriefMutationVariables, TContext> => {
+
+const mutationKey = getDeleteProjectBriefMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteProjectBrief>>, DeleteProjectBriefMutationVariables> = (props) => {
+          const {briefId} = props ?? {};
+
+          return  deleteProjectBrief(briefId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteProjectBriefMutationResult = NonNullable<Awaited<ReturnType<typeof deleteProjectBrief>>>
+
+    export type DeleteProjectBriefMutationError = ErrorOut
+    export type DeleteProjectBriefMutationVariables = {briefId: string}
+
+    /**
+ * Remove a plan you no longer want. A story its result became stays on your bank.
+ * @summary Delete Brief
+ */
+export const useDeleteProjectBrief = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteProjectBrief>>, TError,DeleteProjectBriefMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteProjectBrief>>,
+        TError,
+        DeleteProjectBriefMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteProjectBriefMutationOptions(options), queryClient);
+    }
+
 export const getUpdateProjectBriefUrl = (briefId: string,) => {
 
 

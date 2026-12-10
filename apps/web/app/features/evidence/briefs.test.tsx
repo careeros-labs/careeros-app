@@ -47,6 +47,10 @@ function fake(items: BriefOut[]) {
       });
       return HttpResponse.json(brief({ status: "in_progress", version: 2 }));
     }),
+    http.delete("/api/v1/projects/briefs/:id", ({ params }) => {
+      sent.push({ what: `delete ${params.id}`, body: null });
+      return new HttpResponse(null, { status: 204 });
+    }),
     http.post("/api/v1/projects/briefs/:id/done", async ({ request }) => {
       sent.push({ what: "done", body: await request.json() });
       return HttpResponse.json(brief({ status: "done", version: 2 }));
@@ -110,7 +114,23 @@ describe("Project briefs", () => {
     open();
     const card = await screen.findByRole("article", { name: "Kafka: Done" });
     expect(within(card).getByText(/Its story waits in your drafts above/)).toBeTruthy();
-    expect(within(card).queryByRole("button")).toBeNull();
+    expect(
+      within(card)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Remove plan"]);
+  });
+
+  it("removes a plan only after a second click", async () => {
+    const sent = fake([brief({})]);
+    open();
+    const card = await screen.findByRole("article", { name: "Kafka: Planned" });
+    fireEvent.click(within(card).getByRole("button", { name: "Remove plan" }));
+    expect(sent).toEqual([]);
+    fireEvent.click(within(card).getByRole("button", { name: "Yes, remove this plan" }));
+    await waitFor(() =>
+      expect(sent).toEqual([{ what: "delete 0193b0a0-0000-7000-8000-0000000000b1", body: null }]),
+    );
   });
 
   it("explains the empty list", async () => {

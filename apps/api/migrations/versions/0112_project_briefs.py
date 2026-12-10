@@ -34,7 +34,7 @@ CREATE POLICY project_briefs_self ON project_briefs
   USING (user_id = (SELECT app_user_id()) AND workspace_id = (SELECT app_workspace_id()))
   WITH CHECK (user_id = (SELECT app_user_id()) AND workspace_id = (SELECT app_workspace_id()));
 
-GRANT SELECT, INSERT ON project_briefs TO careeros_app;
+GRANT SELECT, INSERT, DELETE ON project_briefs TO careeros_app;
 GRANT UPDATE (status, evidence_id, version, updated_at) ON project_briefs TO careeros_app;
 """
 

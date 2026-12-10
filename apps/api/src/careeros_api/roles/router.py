@@ -66,3 +66,10 @@ async def finish_brief(
 ) -> BriefOut:
     """Your result becomes a DRAFT story about the skill; it counts once you confirm it."""
     return await briefs.done(request.app.state.pool, request.app.state.kek, who, brief_id, body)
+
+
+@router.delete("/{brief_id}", operation_id="deleteProjectBrief", status_code=204)
+async def delete_brief(brief_id: UUID, request: Request, who: Writer) -> Response:
+    """Remove a plan you no longer want. A story its result became stays on your bank."""
+    await briefs.delete(request.app.state.pool, who, brief_id)
+    return Response(status_code=204)

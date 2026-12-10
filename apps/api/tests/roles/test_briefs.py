@@ -97,6 +97,21 @@ def test_co_port_03_briefs_are_private_to_the_person(world: World) -> None:
     assert (moved.status_code, done.status_code) == (404, 404)
 
 
+def test_co_port_03_a_brief_can_be_removed_and_its_story_stays(world: World) -> None:
+    with signed_in_client(fresh_email()) as client:
+        brief = client.post(URL, json={"skill": "Kafka"}).json()
+        client.post(f"{URL}/{brief['id']}/done", json=ANSWERS)
+        with signed_in_client(fresh_email()) as other:
+            theirs = other.delete(f"{URL}/{brief['id']}")
+        removed = client.delete(f"{URL}/{brief['id']}")
+        again = client.delete(f"{URL}/{brief['id']}")
+        listed = client.get(URL).json()["items"]
+        stories = client.get("/api/v1/evidence").json()["items"]
+    assert (theirs.status_code, removed.status_code, again.status_code) == (404, 204, 404)
+    assert listed == []
+    assert [s["skills"] for s in stories] == [["Kafka"]]
+
+
 @pytest.mark.anyio
 async def test_co_port_03_export_holds_the_briefs(
     app_pool: AsyncConnectionPool, world: World

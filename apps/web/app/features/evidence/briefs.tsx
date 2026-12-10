@@ -4,6 +4,7 @@ import {
   getGetEvidenceInterviewQueryKey,
   getListEvidenceQueryKey,
   getListProjectBriefsQueryKey,
+  useDeleteProjectBrief,
   useFinishProjectBrief,
   useGetEvidenceInterview,
   useListProjectBriefs,
@@ -32,6 +33,8 @@ function Brief({ brief, questions }: { brief: BriefOut; questions: Question[] })
     void queryClient.invalidateQueries({ queryKey: getGetEvidenceInterviewQueryKey() });
   };
   const [finishing, setFinishing] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const remove = useDeleteProjectBrief({ mutation: { onSettled: reload } });
   const update = useUpdateProjectBrief({
     request: { headers: { "If-Match": `"${brief.version}"` } },
     mutation: { onSettled: reload },
@@ -75,6 +78,26 @@ function Brief({ brief, questions }: { brief: BriefOut; questions: Question[] })
             <SecondaryButton onClick={() => setFinishing(true)}>It is done</SecondaryButton>
           </div>
         )
+      )}
+      {asking ? (
+        <div className="flex flex-wrap gap-2">
+          <SecondaryButton
+            disabled={remove.isPending}
+            onClick={() => remove.mutate({ briefId: brief.id })}
+          >
+            Yes, remove this plan
+          </SecondaryButton>
+          <SecondaryButton onClick={() => setAsking(false)}>Keep it</SecondaryButton>
+        </div>
+      ) : (
+        <div>
+          <SecondaryButton onClick={() => setAsking(true)}>Remove plan</SecondaryButton>
+        </div>
+      )}
+      {remove.isError && (
+        <p role="alert" className="text-small text-danger">
+          {serverReason(remove.error, "That did not work. Try again.")}
+        </p>
       )}
       {update.isError && (
         <p role="alert" className="text-small text-danger">

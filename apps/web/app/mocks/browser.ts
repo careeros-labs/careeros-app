@@ -825,6 +825,10 @@ export const worker = setupWorker(
     );
     return HttpResponse.json(briefs.find((b) => b.id === params.id));
   }),
+  http.delete("/api/v1/projects/briefs/:id", ({ params }) => {
+    briefs = briefs.filter((b) => b.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
   http.post("/api/v1/projects/briefs/:id/done", async ({ request, params }) => {
     const body = (await request.json()) as Record<string, string>;
     const brief = briefs.find((b) => b.id === params.id);
