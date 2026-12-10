@@ -121,6 +121,23 @@ class ResumeWarning(BaseModel):
     message: str
 
 
+type DateCheckKind = Literal["end_before_start", "future", "no_month", "overlap", "gap"]
+
+
+class ResumeDateCheck(BaseModel):
+    """A job date on the newest resume worth a second look (CO-PARSE-04). Read by code from the
+    dates as written; nothing is changed. Overlaps and gaps are often right, so they are notes."""
+
+    kind: DateCheckKind
+    lines: list[int]  # the resume lines of the job or jobs it is about, 1 = the first line
+    message: str
+
+
+class ResumeDateChecksOut(BaseModel):
+    items: list[ResumeDateCheck] = Field(description="At most 20, in resume order then pairs")
+    more: int = Field(description="Notes left out after the first 20")
+
+
 class ResumeLine(BaseModel):
     n: int
     text: str
