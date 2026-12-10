@@ -17,7 +17,7 @@ block the same job, resume file, default profile, Fast lane search or vendor nam
 from alembic import op
 
 revision = "0118"
-down_revision = "0078"
+down_revision = "0117"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
