@@ -79,8 +79,8 @@ export function MailView({
           <SecondaryButton onClick={onDone}>Done</SecondaryButton>
         </div>
         <p className="text-small text-muted">
-          Nothing is sent. Done hides the mail here only; it stays in Gmail. A reply draft stays
-          here and you send it from Gmail.
+          Nothing is sent. Done hides the mail on this device only; it stays in Gmail. A reply draft
+          stays here and you send it from Gmail.
         </p>
         {!asksForLink(mail.data) && <MailLink mail={mail.data} />}
         <ReplyDraft key={mail.data.id} mail={mail.data} />

@@ -213,8 +213,8 @@ function Mailbox({
           />
         ) : (
           <p className="max-md:hidden rounded-card bg-surface p-6 text-muted">
-            Pick a mail to read it here. J and K move between mails, E marks one done. Done mail
-            stays in Gmail.
+            Pick a mail to read it here. J and K move between mails, E hides one on this device.
+            Done mail stays in Gmail.
           </p>
         )}
       </div>
