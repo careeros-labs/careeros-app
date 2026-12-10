@@ -327,7 +327,7 @@ async def _job(conn: AsyncConnection, who: Scope, job: MailJob) -> UUID:
     # The mail's own text stays sealed in mail_messages; the job keeps only the fields read from it.
     posting = replace(job.job, text=_summary(job), posted_at=job.arrived_at)
     return await jobs_repo.add_private_job(
-        conn, who.workspace_id, posting, facts, raw, source=MAIL_SOURCE
+        conn, who.workspace_id, who.user_id, posting, facts, raw, source=MAIL_SOURCE
     )
 
 

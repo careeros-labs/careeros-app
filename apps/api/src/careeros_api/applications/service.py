@@ -349,6 +349,7 @@ def _event_out(row: dict[str, Any], note: str | None) -> TimelineEventOut:
         remind_on=data.get("remind_on"),
         round_id=data.get("round_id"),
         reason=_by_mail(row, data["category"]) if "category" in data else None,
+        imported=bool(data.get("imported")),
     )
 
 

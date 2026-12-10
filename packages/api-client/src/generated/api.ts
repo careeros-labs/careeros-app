@@ -150,6 +150,14 @@ export interface ApplicationImportOut {
   skipped: number;
 }
 
+export type ApplicationImportPreviewOutFormat = typeof ApplicationImportPreviewOutFormat[keyof typeof ApplicationImportPreviewOutFormat];
+
+
+export const ApplicationImportPreviewOutFormat = {
+  spreadsheet: 'spreadsheet',
+  linkedin: 'linkedin',
+} as const;
+
 export type ApplicationImportRowOutAction = typeof ApplicationImportRowOutAction[keyof typeof ApplicationImportRowOutAction];
 
 
@@ -202,9 +210,16 @@ export interface ApplicationImportRowOut {
   title: string;
 }
 
+/**
+ * format: "linkedin" when the header row is LinkedIn's Job Applications file (from "Download
+ * your data"); its contact, resume and question columns are never read. month_first_dates: dates
+ * with slashes were read month first (11/3/2026 = 3 November).
+ */
 export interface ApplicationImportPreviewOut {
+  format: ApplicationImportPreviewOutFormat;
   headers: string[];
   mapping: ApplicationImportMapping;
+  month_first_dates: boolean;
   rows: ApplicationImportRowOut[];
 }
 
@@ -4605,6 +4620,7 @@ export interface TimelineEventOut {
   at: string;
   from_stage: TimelineEventOutFromStage;
   id: string;
+  imported?: boolean;
   note: string | null;
   /** Why CareerOS moved the stage on its own, e.g. "Moved by mail from no-reply@hire.lever.co on 4 Dec 2026: rejection" */
   reason: string | null;

@@ -126,19 +126,14 @@ async def test_c2_a_refused_or_failing_robots_file_stops_the_read(status: int) -
     assert fake.asked == [f"{ROOT}/robots.txt"]
 
 
-async def test_c2_robots_crawl_delay_is_kept_between_requests(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    waits: list[float] = []
-
-    async def wait(seconds: float) -> None:
-        waits.append(seconds)
-
-    monkeypatch.setattr(site, "_wait", wait)
+async def test_c2_a_crawl_delay_site_is_read_and_its_wait_is_left_to_the_shared_spacing() -> None:
+    # The worker's HostSpacing learns the delay from this robots.txt (test_host_spacing.py), so
+    # the reader itself never waits as well: one gap per host, never two.
     robots = b"User-agent: *\nCrawl-delay: 5\nSitemap: " + ROOT.encode() + b"/sitemap.xml"
-    got = await site.read(simple_site(1, 2, robots=robots), ROOT, frozenset(), NOW)
+    fake = simple_site(1, 2, robots=robots)
+    got = await site.read(fake, ROOT, frozenset(), NOW)
     assert len(got.postings) == 2
-    assert waits == [5.0, 5.0, 5.0]  # before the sitemap and each page, not before robots.txt
+    assert not hasattr(site, "_wait")
 
 
 async def test_c2_a_crawl_delay_longer_than_a_read_can_wait_skips_the_site() -> None:

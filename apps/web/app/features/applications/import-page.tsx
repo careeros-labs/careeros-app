@@ -80,7 +80,7 @@ export function ImportPage() {
     <>
       <PageHeader
         title="Import from a spreadsheet"
-        purpose="Bring in the applications you tracked in Excel or Google Sheets. First you see what will happen to each row; nothing is saved until you click Import. Links are never opened."
+        purpose="Bring in the applications you tracked in Excel or Google Sheets, or the Job Applications file from LinkedIn (Download your data). First you see what will happen to each row; nothing is saved until you click Import. Links are never opened."
       />
       <label className="flex max-w-2xl flex-col gap-2">
         <span className="font-medium">Spreadsheet (.csv or .xlsx, up to 2 MB)</span>
@@ -102,6 +102,14 @@ export function ImportPage() {
 
       {result && file && (
         <>
+          {(result.format === "linkedin" || result.month_first_dates) && (
+            <p className="mt-2 max-w-2xl">
+              {result.format === "linkedin" &&
+                "This is your LinkedIn Job Applications file. Its contact, resume and question columns are not read. "}
+              {result.month_first_dates &&
+                "Dates like 12/5/24 were read month first (5 December 2024)."}
+            </p>
+          )}
           <fieldset className="mt-4 flex flex-wrap gap-3">
             <legend className="mb-1 font-medium">Columns: which column holds what</legend>
             {FIELDS.map(([field, label]) => (

@@ -853,6 +853,7 @@ async def captured_job(
 async def add_private_job(
     conn: AsyncConnection,
     workspace_id: UUID,
+    captured_by: UUID,
     job: RawJob,
     facts: dict[str, Any],
     raw: dict[str, Any],
@@ -861,8 +862,8 @@ async def add_private_job(
     now = datetime.now(UTC)
     cur = await conn.execute(
         "INSERT INTO jobs (source, source_job_id, url, apply_url, title, raw_text, raw_json,"
-        " content_hash, posted_at, first_seen_at, last_seen_at, owner_workspace_id)"
-        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+        " content_hash, posted_at, first_seen_at, last_seen_at, owner_workspace_id, captured_by)"
+        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
         (
             source,
             job.source_job_id,
@@ -876,6 +877,7 @@ async def add_private_job(
             now,
             now,
             workspace_id,
+            captured_by,
         ),
     )
     row = await cur.fetchone()

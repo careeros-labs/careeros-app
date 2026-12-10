@@ -21,13 +21,16 @@ REPLY_STAGES = (
     "rejected",
 )
 REPLY_EVENT = "(e.to_stage = ANY(%(reply)s) OR e.type = 'reply_received')"
+# A row written by an import of past applications: its time is the moment of the import (or the
+# given applied date), never when something really happened, so no clock reads it.
+NOT_IMPORTED = "(e.data->>'imported') IS NULL"
 
 # Ported from careeros careeros/applications/events.py: a follow-up sent or a real reply answers
 # the reminder only when it came after the current stage began; a snooze counts the same way.
 _ACTIVITY = sql.SQL("""
 SELECT a.id, a.stage,
   greatest(a.stage_changed_at,
-           max(e.at) FILTER (WHERE e.type <> 'follow_up_snoozed'),
+           max(e.at) FILTER (WHERE e.type <> 'follow_up_snoozed' AND {not_imported}),
            (SELECT max(r.starts_at) FROM interview_rounds r
              WHERE r.workspace_id = a.workspace_id AND r.application_id = a.id)
   ) AS last_activity_at,
@@ -39,7 +42,7 @@ FROM applications a
 LEFT JOIN application_events e ON e.workspace_id = a.workspace_id AND e.application_id = a.id
 WHERE a.workspace_id = %(workspace_id)s AND a.user_id = %(user_id)s AND a.stage = ANY(%(stages)s)
 GROUP BY a.id
-""").format(reply=sql.SQL(REPLY_EVENT))
+""").format(reply=sql.SQL(REPLY_EVENT), not_imported=sql.SQL(NOT_IMPORTED))
 
 
 async def activity(

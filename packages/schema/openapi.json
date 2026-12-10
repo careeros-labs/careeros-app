@@ -359,7 +359,16 @@
         "type": "object"
       },
       "ApplicationImportPreviewOut": {
+        "description": "format: \"linkedin\" when the header row is LinkedIn's Job Applications file (from \"Download\nyour data\"); its contact, resume and question columns are never read. month_first_dates: dates\nwith slashes were read month first (11/3/2026 = 3 November).",
         "properties": {
+          "format": {
+            "enum": [
+              "spreadsheet",
+              "linkedin"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
           "headers": {
             "items": {
               "type": "string"
@@ -370,6 +379,10 @@
           "mapping": {
             "$ref": "#/components/schemas/ApplicationImportMapping"
           },
+          "month_first_dates": {
+            "title": "Month First Dates",
+            "type": "boolean"
+          },
           "rows": {
             "items": {
               "$ref": "#/components/schemas/ApplicationImportRowOut"
@@ -379,6 +392,8 @@
           }
         },
         "required": [
+          "format",
+          "month_first_dates",
           "headers",
           "mapping",
           "rows"
@@ -13288,6 +13303,11 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "imported": {
+            "default": false,
+            "title": "Imported",
+            "type": "boolean"
           },
           "note": {
             "anyOf": [
