@@ -52,6 +52,7 @@ from careeros_api.roles.router import router as briefs_router
 from careeros_api.rtr.router import router as rtr_router
 from careeros_api.security_headers import SecurityHeaders
 from careeros_api.settings import Settings, get_settings
+from careeros_api.signals.router import router as signals_router
 from careeros_api.sources.router import router as sources_router
 from careeros_api.status.router import router as status_router
 from careeros_api.tailor.router import router as tailor_router
@@ -186,6 +187,7 @@ def create_app(
     app.include_router(excludes_router, responses=errors.COUNTED)
     app.include_router(events_router, responses=errors.COUNTED)
     app.include_router(briefs_router, responses=errors.COUNTED)
+    app.include_router(signals_router, responses=errors.COUNTED)
     app.include_router(career_paths_router, responses=errors.COUNTED)
     app.include_router(bridge_work_router, responses=errors.COUNTED)
     app.include_router(linkedin_router, responses=errors.COUNTED)
