@@ -5,6 +5,7 @@ A scanned PDF (only images) gives no lines; the user is told so instead of getti
 
 import io
 import re
+import zipfile
 
 import docx
 from pypdf import PdfReader
@@ -23,6 +24,15 @@ _CONTROLS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ufffe\uffff]")
 MAX_UPLOAD = 10_000_000
 MAX_UNPACKED = 50_000_000  # a small DOCX that unpacks to gigabytes is refused (a "zip bomb")
 MAX_PAGES = 20  # resumes are short; a hostile PDF with thousands of pages cannot stall a worker
+# Work caps, checked before the slow parse: a tiny file can hold millions of empty paragraphs or
+# gigabytes of page drawing. Real resumes: a few hundred paragraphs, under 100 KB of XML, under
+# 200 KB of drawing per page. The caps are about 10x that.
+MAX_PARAGRAPHS = 5_000
+MAX_CELLS = 5_000
+MAX_DOCUMENT_XML = 5_000_000
+MAX_PAGE_CONTENT = 2_000_000
+MAX_PDF_CONTENT = 5_000_000  # all pages together
+TOO_COMPLEX = "too complex to read"
 PDF = "application/pdf"
 _HIDDEN_RUNS = ".//w:r[w:rPr/w:vanish[not(@w:val='0' or @w:val='false' or @w:val='off')]]"
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -64,12 +74,32 @@ def _pdf_text(body: bytes) -> str:
     try:
         reader = PdfReader(io.BytesIO(body))
         pages = reader.pages[:MAX_PAGES]
+        total = 0
+        for page in pages:  # decoded size of what each page draws, before extract_text works on it
+            content = page.get_contents()
+            size = len(content.get_data()) if content is not None else 0
+            total += size
+            if size > MAX_PAGE_CONTENT or total > MAX_PDF_CONTENT:
+                raise UnsupportedMediaTypeError(reason=TOO_COMPLEX)
         return "\n".join(page.extract_text() or "" for page in pages)
     except PdfReadError as exc:
         raise UnsupportedMediaTypeError(reason="unreadable PDF") from exc
 
 
+def _check_docx_work(body: bytes) -> None:
+    # Word XML may bind its namespace to any prefix (w:, x:, none), so the tag match allows any.
+    with zipfile.ZipFile(io.BytesIO(body)) as archive, archive.open("word/document.xml") as part:
+        xml = part.read(MAX_DOCUMENT_XML + 1)
+    if (
+        len(xml) > MAX_DOCUMENT_XML
+        or len(re.findall(rb"<(?:[A-Za-z_][\w.-]*:)?p[\s/>]", xml)) > MAX_PARAGRAPHS
+        or len(re.findall(rb"<(?:[A-Za-z_][\w.-]*:)?tc[\s/>]", xml)) > MAX_CELLS
+    ):
+        raise UnsupportedMediaTypeError(reason=TOO_COMPLEX)
+
+
 def _docx_text(body: bytes) -> str:
+    _check_docx_work(body)
     document = docx.Document(io.BytesIO(body))
     # Hidden (vanish) words are never resume lines: nobody sees them, so they are no evidence.
     for run in document.element.body.xpath(_HIDDEN_RUNS):

@@ -201,6 +201,41 @@ class ResumeEngagementsOut(BaseModel):
     items: list[ResumeEngagementOut]
 
 
+class BackgroundCheckValue(BaseModel):
+    value: str  # exactly as the resume writes it, or as the person confirmed it
+    line: int  # the resume line it is copied from; for a confirmed value, the entry's first line
+    source: Literal["resume", "confirmed"]
+
+
+class BackgroundCheckPeriod(BaseModel):
+    """One job on the newest resume, as a background-check form asks for it. null = not recorded;
+    who paid the person is never guessed from the client or the vendor."""
+
+    line: int  # the line that starts the entry
+    role: BackgroundCheckValue  # the job's lines without the dates, as written
+    dates: BackgroundCheckValue | None
+    employer_of_record: BackgroundCheckValue | None  # who paid the person; their HR verifies
+    pay_type: BackgroundCheckValue | None  # w2, c2c or 1099
+    client: BackgroundCheckValue | None
+    vendor: BackgroundCheckValue | None
+    # Kinds of the date notes (listResumeDateChecks) on this entry; the notes themselves live there.
+    date_checks: list[DateCheckKind]
+
+
+class BackgroundCheckWarning(BaseModel):
+    kind: Literal["names_only_client"]  # the line names the client, but another company paid
+    line: int
+    message: str
+
+
+class BackgroundCheckSheetOut(BaseModel):
+    resume_id: UUID | None  # null: no resume yet, so the sheet is empty
+    periods: list[BackgroundCheckPeriod]
+    warnings: list[BackgroundCheckWarning]
+    # True when the resume is longer than the lines read; older jobs below them are not listed.
+    more_lines: bool = False
+
+
 Phone = Annotated[
     str,
     StringConstraints(

@@ -44,7 +44,8 @@ async def test_j4_counts_the_extra_strong_matches_each_looser_preference_would_b
         },
     )
     with signed_in_client(fresh_email()) as client:
-        wants_zebra_jobs(client, marker)
+        # A known work status, so a job one preference away is strong under fit-4.
+        wants_zebra_jobs(client, marker, work_status="citizen", work_status_consent=True)
         prefs_before = client.get("/api/v1/profiles").json()
         fits = {
             item["title"].split()[-1]: item["fit"]

@@ -78,7 +78,10 @@ def test_co_rtr_06_only_the_rtr_service_calls_the_repo_writes() -> None:
             if (
                 isinstance(node, ast.Attribute)
                 and node.attr in REPO_WRITES
-                and ast.unparse(node.value) in aliases
+                and (
+                    ast.unparse(node.value) in aliases
+                    or ast.unparse(node.value).endswith("rtr.repo")  # rtr.repo.update(...)
+                )
             ):
                 found.append(f"{path.relative_to(SRC)}: {ast.unparse(node)}")
     assert found == []

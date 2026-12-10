@@ -21,18 +21,16 @@ function mainLinks() {
 const expected = [
   ["Today", "/"],
   ["Jobs", "/jobs"],
-  ["Saved searches", "/saved-searches"],
   ["Applications", "/applications"],
   ["Inbox", "/inbox"],
   ["Network", "/network"],
   ["Money", "/money"],
   ["Me", "/me"],
-  ["Autopilot", "/autopilot"],
   ["Settings", "/settings"],
 ];
 
 describe("Sidebar", () => {
-  it("shows the 9 places and Settings, in order, with their URLs", () => {
+  it("shows the 7 places and Settings, in order, with their URLs", () => {
     renderSidebarAt("/");
     expect(mainLinks().map((a) => [a.textContent, a.getAttribute("href")])).toEqual(expected);
   });
@@ -47,6 +45,19 @@ describe("Sidebar", () => {
     renderSidebarAt("/jobs/J-12");
     const current = mainLinks().filter((a) => a.getAttribute("aria-current") === "page");
     expect(current.map((a) => a.textContent)).toEqual(["Jobs"]);
+  });
+
+  it("keeps Jobs, Network and Settings current on the pages that moved under them", () => {
+    for (const [path, label] of [
+      ["/saved-searches", "Jobs"],
+      ["/events", "Network"],
+      ["/autopilot", "Settings"],
+    ] as const) {
+      cleanup();
+      renderSidebarAt(path);
+      const current = mainLinks().filter((a) => a.getAttribute("aria-current") === "page");
+      expect(current.map((a) => a.textContent)).toEqual([label]);
+    }
   });
 
   it("switches the toggle between collapse and expand", () => {
@@ -70,11 +81,11 @@ describe("PhoneTabBar", () => {
   it("marks More as current on the places that live on the More page", () => {
     for (const path of [
       "/more",
-      "/saved-searches",
       "/network",
+      "/events",
+      "/money",
       "/me",
       "/settings",
-      "/autopilot",
       "/me?resume=1",
     ]) {
       cleanup();
@@ -86,5 +97,7 @@ describe("PhoneTabBar", () => {
     expect(renderTabsAt("/jobs/J-12")).toEqual(["Jobs"]);
     cleanup();
     expect(renderTabsAt("/")).toEqual(["Today"]);
+    cleanup();
+    expect(renderTabsAt("/saved-searches")).toEqual(["Jobs"]);
   });
 });

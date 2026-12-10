@@ -203,7 +203,7 @@ export function EventsPage() {
         title="Events radar"
         purpose="Job fairs, hiring events and meetups: ones you added, and ones found in your job mail and the jobs you track. CareerOS opens no links and sends nothing."
       />
-      <div className="flex max-w-3xl flex-col gap-5">
+      <div className="flex flex-col gap-5">
         <section aria-labelledby={listId} className="flex flex-col gap-2">
           <h2 id={listId} className="text-h2 font-semibold">
             Coming up

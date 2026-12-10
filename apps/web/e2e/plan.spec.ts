@@ -11,6 +11,7 @@ test("Ravi sets a weekly target, plans his day, snoozes the profile reminder and
 }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
+  await page.getByText("Plan your week").click(); // the plan is folded on Today
   const plan = page.getByRole("region", { name: "Your plan" });
   await expect(plan.getByText("1 application sent this week. No weekly target yet.")).toBeVisible();
   await expect(plan.getByText(/Silence and rejections are normal/)).toBeVisible();

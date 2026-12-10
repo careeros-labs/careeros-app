@@ -11,6 +11,7 @@ from careeros_api.tailor.drafting import (
     code_check,
     parse_draft,
     sections,
+    supported_by,
 )
 
 LINES = ["Data Engineer, Example Bank, 2021 - 2024", "Wrote C++ and SQL; cut load time by 40%"]
@@ -75,6 +76,93 @@ def test_co_tlr_13_numbers_and_named_terms_must_be_in_the_cited_lines() -> None:
     )
     assert [e.text for e in kept] == ["Cut load time by 40% with C++ and SQL"]
     assert refused == 4
+
+
+@pytest.mark.parametrize(
+    ("text", "source", "ok"),
+    [
+        # NFR-11: a known skill or a title word counts in any case, so lowercase is no way in.
+        ("Built pipelines on kafka", "Built pipelines", False),
+        ("Built pipelines on kafka", "Built pipelines on Kafka", True),
+        ("built the api in postgres", "Built the API in PostgreSQL", True),  # its other name
+        (
+            "Moved jobs to a queue using Celery and pytest",
+            "Moved jobs to a queue using Celery",
+            False,
+        ),
+        ("As squad lead, built the release pipeline", "Built the release pipeline", False),
+        ("Built the release pipeline as tech lead", "Built the release pipeline", False),
+        ("Led 4 engineers as tech lead", "Tech lead for 4 engineers", True),
+        ("Worked with the product manager on 3 launches", "Worked on 3 launches", False),
+        ("Wrote the plan with the team", "Wrote the plan with the team", True),
+        # A short form in the source is the same title word ("Sr." = senior).
+        ("Built it as senior data engineer", "Sr. data engineer; built it", True),
+        ("Senior Data Engineer at Acme", "Sr. Data Engineer at Acme", True),
+        ("VP of Engineering at Acme", "Vice President of Engineering at Acme", True),
+        ("Reported to a 7-director committee", "Reported to a committee of 7 directors", True),
+        ("Vice President of Engineering at Acme", "VP of Engineering at Acme", True),
+        ("senior vice president of sales", "SVP of Sales", True),
+        ("SVP of Sales at Acme", "VP of Sales at Acme", False),
+        ("Ran 3 sites as operations manager", "Operations Mgr; ran 3 sites", True),
+        ("Ran 3 sites as operations director", "Operations Mgr; ran 3 sites", False),
+        ("As charge nurse, cut late passes by 28%", "Cut late passes by 28%", False),
+        ("as product owner, built the report", "Built the report", False),
+        (
+            "Cut late passes by 28% as charge nurse, on nights",
+            "Charge nurse; cut late passes by 28%",
+            True,
+        ),
+    ],
+)
+def test_nfr_11_known_skills_and_titles_count_in_any_case(text: str, source: str, ok: bool) -> None:
+    assert supported_by(text, source) is ok
+
+
+@pytest.mark.parametrize(
+    ("text", "source", "ok"),
+    [
+        # NFR-11: drugs, vaccines, licences, regulations and awards must be in the cited line, in
+        # any case; a certificate moved from another job is not.
+        ("Gave flu, COVID-19 and shingles vaccines", "Gave flu and COVID-19 vaccines", False),
+        (
+            "Ran drips of norepinephrine, vasopressin and propofol",
+            "Ran drips of norepinephrine and propofol",
+            False,
+        ),
+        (
+            "Ran drips of Propofol and norepinephrine",
+            "Ran drips of norepinephrine and propofol",
+            True,
+        ),
+        # A skill that is also an everyday word keeps its capital: the line's "airflow" is air.
+        (
+            "Built data pipelines in Airflow.",
+            "Improved airflow in the clean room by 20 percent.",
+            False,
+        ),
+        ("Built patient screens in React.", "Helped the team react to outages.", False),
+        (
+            "Built data pipelines in Spark.",
+            "Helped spark interest in the data pipelines program.",
+            False,
+        ),
+        ("Ran workloads on Azure.", "Painted the workloads room azure.", False),
+        ("Led SOX testing for the sales team.", "Led Sox ticket sales for the sales team.", False),
+        ("Taught 40 nurses as an acls instructor", "Taught 40 nurses", False),
+        ("Kept bls and acls current", "Kept BLS and ACLS current", True),
+        ("Loaded and checked hazmat freight", "Loaded and checked freight", False),
+        ("With a local anesthesia permit, saw 9 patients a day", "Saw 9 patients a day", False),
+        ("Kept patient records under hipaa", "Kept patient records", False),
+        ("Grew followers to 18,000 and won a regional award", "Grew followers to 18,000", False),
+        (
+            "Won the regional award with 18,000 followers",
+            "Won a regional award; 18,000 followers",
+            True,
+        ),
+    ],
+)
+def test_nfr_11_regulated_facts_must_be_in_the_cited_line(text: str, source: str, ok: bool) -> None:
+    assert supported_by(text, source) is ok
 
 
 def test_co_tlr_04_one_rewrite_per_line() -> None:

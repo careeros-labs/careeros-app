@@ -197,7 +197,9 @@ def test_co_fit_01_keywords_weigh_under_20_percent() -> None:
 
 
 @pytest.mark.parametrize(
-    ("points", "label"), [(85, "excellent"), (84, "good"), (70, "good"), (55, "fair"), (54, "low")]
+    ("points", "label"),
+    # CO-FIT-02 as changed on 10 Dec 2026 (fit-4): Excellent >= 95, Good 84-94, Fair 60-83.
+    [(95, "excellent"), (94, "good"), (84, "good"), (83, "fair"), (60, "fair"), (59, "low")],
 )
 def test_co_fit_02_labels(points: int, label: str) -> None:
     from careeros_api.matching.fit import _label

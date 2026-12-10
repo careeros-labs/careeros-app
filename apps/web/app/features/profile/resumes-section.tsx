@@ -27,6 +27,8 @@ const TYPES = {
 };
 const TOO_BIG = "This file is bigger than 10 MB. Save a smaller copy and try again.";
 const WRONG_TYPE = "We can read PDF and Word (.docx) files only.";
+const TOO_COMPLEX =
+  "This file is too complex for us to read. Save it as a simpler PDF or DOCX and upload again.";
 const SCANNED = "This PDF is a scanned image. We can't read its text.";
 const HIDDEN =
   "Hidden text found: recruiters and screening tools treat this as a red flag. Remove it in your file and upload again.";
@@ -52,7 +54,7 @@ function Warnings({ title, items }: { title: string; items: ResumeWarning[] }) {
 function DateChecks({ items, more }: { items: ResumeDateCheck[]; more: number }) {
   if (items.length === 0) return null;
   return (
-    <div className="flex flex-col gap-1 text-small">
+    <div id="resume-date-checks" className="flex flex-col gap-1 text-small">
       <p className="font-semibold">Dates to check in your newest file (only you see these notes)</p>
       <ul className="list-disc pl-5">
         {items.map((c) => (
@@ -79,7 +81,10 @@ function fileProblem(file: File): string | null {
 
 function uploadProblem(error: unknown): string {
   if (error instanceof ApiError && error.status === 413) return TOO_BIG;
-  if (error instanceof ApiError && error.status === 415) return WRONG_TYPE;
+  if (error instanceof ApiError && error.status === 415) {
+    const reason = (error.details as { reason?: string } | undefined)?.reason;
+    return reason === "too complex to read" ? TOO_COMPLEX : WRONG_TYPE;
+  }
   return "Could not upload. Try again.";
 }
 
@@ -168,7 +173,7 @@ export function ResumesSection() {
             choose(event.target.files?.[0]);
             event.target.value = "";
           }}
-          className="text-small file:mr-3 file:min-h-9 file:rounded-full file:border file:border-line-strong file:bg-surface file:px-4 file:font-medium"
+          className="text-small file:mr-3 file:min-h-11 file:rounded-full file:border file:border-line-strong file:bg-surface file:px-4 file:font-medium"
         />
       </label>
       <output className="block">{upload.isPending ? "Uploading…" : message}</output>
