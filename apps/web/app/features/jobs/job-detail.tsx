@@ -25,6 +25,20 @@ import { Skeleton } from "./skeleton";
 import { TailorSection } from "./tailor-section";
 import { WorkAuthorization } from "./work-authorization";
 
+// Shown with the posting's own words in "Before you apply", so not repeated in the facts line.
+const WARNING_PARTS = new Set(["always_open", "scam_signs", "check_signs"]);
+
+/** Plain dated facts, good and bad (CO-ING-08); the quality number is for ranking, never shown. */
+function JobFacts({ job }: { job: Job }) {
+  const facts = job.quality?.parts.filter((p) => !WARNING_PARTS.has(p.code));
+  if (!facts?.length) return null;
+  return (
+    <p aria-label="Job facts" className="text-small text-muted">
+      {facts.map((p) => p.reason).join(" · ")}
+    </p>
+  );
+}
+
 function ContractFacts({ job }: { job: Job }) {
   const employment = job.employment_type.value;
   const tax = job.tax_terms.value;
@@ -140,6 +154,7 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
       </div>
       <TailorSection key={job.id} jobId={job.id} />
       <WarningList flags={job.quality_flags} />
+      <JobFacts job={job} />
       {job.fit ? <WhyThisJob fit={job.fit} /> : <PreferencesHint />}
       <ContractFacts job={job} />
       <SameOpening job={job} now={now} />
@@ -152,8 +167,8 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
         <p className="whitespace-pre-line">{job.description}</p>
       </section>
       <p className="text-small text-muted">
-        Source: <SafeLink href={job.source.url}>{job.source.name}</SafeLink> · Open{" "}
-        {job.activity.days_open} days
+        Source: <SafeLink href={job.source.url}>{job.source.name}</SafeLink>
+        {!job.quality && <> · Open {job.activity.days_open} days</>}
       </p>
     </article>
   );

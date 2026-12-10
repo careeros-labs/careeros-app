@@ -47,6 +47,16 @@ export function makeJob(overrides: Partial<JobDetail> = {}): JobDetail {
     apply_url: "https://jobs.example.com/acme/apply/1",
     source: { name: "Greenhouse", url: "https://boards.example.com/acme/jobs/1" },
     activity: { days_open: 3 },
+    quality: {
+      score: 90,
+      parts: [
+        { code: "days_open", points: 0, reason: "Open 3 days" },
+        { code: "pay", points: 0, reason: "Pay given" },
+        { code: "place", points: 0, reason: "Place given" },
+        { code: "poster", points: 0, reason: "Posted by the employer" },
+        { code: "description", points: -10, reason: "Short description (12 words)" },
+      ],
+    },
     ...overrides,
   };
 }

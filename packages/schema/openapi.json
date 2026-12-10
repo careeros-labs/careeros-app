@@ -6162,6 +6162,16 @@
             ],
             "title": "Posted At"
           },
+          "quality": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobQualityOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "quality_flags": {
             "items": {
               "$ref": "#/components/schemas/QualityFlagOut"
@@ -6363,6 +6373,16 @@
             ],
             "title": "Posted At"
           },
+          "quality": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobQualityOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "quality_flags": {
             "items": {
               "$ref": "#/components/schemas/QualityFlagOut"
@@ -6456,6 +6476,30 @@
           "work_authorization"
         ],
         "title": "JobDetail",
+        "type": "object"
+      },
+      "JobQualityOut": {
+        "description": "Rules only, computed on read (CO-ING-06). The score is for ranking, not for showing.",
+        "properties": {
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/QualityPartOut"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "score": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Score",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "score",
+          "parts"
+        ],
+        "title": "JobQualityOut",
         "type": "object"
       },
       "JobSearchOut": {
@@ -9407,6 +9451,41 @@
           "quote"
         ],
         "title": "QualityFlagOut",
+        "type": "object"
+      },
+      "QualityPartOut": {
+        "properties": {
+          "code": {
+            "enum": [
+              "days_open",
+              "reposts",
+              "always_open",
+              "scam_signs",
+              "check_signs",
+              "pay",
+              "place",
+              "poster",
+              "copies",
+              "description"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "points",
+          "reason"
+        ],
+        "title": "QualityPartOut",
         "type": "object"
       },
       "Question": {
