@@ -38,12 +38,12 @@ async def create(
     stage: str = "saved",
     applied_at: datetime | None = None,
 ) -> tuple[UUID, bool]:
-    """Returns (application id, created). One application per job per workspace. stage and
+    """Returns (application id, created). One application per job per person. stage and
     applied_at are for applications brought in from the person's own spreadsheet."""
     cur = await conn.execute(
         "INSERT INTO applications (workspace_id, user_id, job_id, stage, applied_at)"
         " VALUES (%s, %s, %s, %s, %s)"
-        " ON CONFLICT (workspace_id, job_id) DO NOTHING RETURNING id",
+        " ON CONFLICT (workspace_id, user_id, job_id) DO NOTHING RETURNING id",
         (workspace_id, user_id, job_id, stage, applied_at),
     )
     row = await cur.fetchone()
