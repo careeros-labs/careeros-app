@@ -4,13 +4,14 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal, get_args
 from uuid import UUID
 
 from psycopg import AsyncConnection, sql
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from careeros_api.jobs import quality_score as w
 from careeros_api.jobs import query, requisitions
 from careeros_api.jobs.facts import (
     RULES_VERSION,
@@ -19,7 +20,7 @@ from careeros_api.jobs.facts import (
     content_hash,
     to_facts,
 )
-from careeros_api.jobs.schemas import RawJob
+from careeros_api.jobs.schemas import QualityCode, RawJob, Workplace
 
 # Changes only when the content changed, so an unchanged job keeps its facts and first_seen_at.
 _UPSERT = """
@@ -28,7 +29,8 @@ INSERT INTO jobs (board_id, company_id, source, source_job_id, url, apply_url, t
 VALUES (%(board)s, %(company)s, %(source)s, %(id)s, %(url)s, %(apply)s, %(title)s, %(text)s,
         %(raw)s, %(hash)s, %(posted)s, %(seen)s, %(seen)s)
 ON CONFLICT (source, source_job_id) WHERE owner_workspace_id IS NULL DO UPDATE
-SET url = EXCLUDED.url, apply_url = EXCLUDED.apply_url, title = EXCLUDED.title,
+SET company_id = EXCLUDED.company_id, url = EXCLUDED.url, apply_url = EXCLUDED.apply_url,
+    title = EXCLUDED.title,
     raw_text = EXCLUDED.raw_text, raw_json = EXCLUDED.raw_json,
     content_hash = EXCLUDED.content_hash,
     posted_at = EXCLUDED.posted_at, last_seen_at = EXCLUDED.last_seen_at, status = 'active'
@@ -43,6 +45,12 @@ ON CONFLICT (job_id) DO UPDATE
 SET schema_version = EXCLUDED.schema_version, rules_version = EXCLUDED.rules_version,
     facts = EXCLUDED.facts, enriched_at = EXCLUDED.enriched_at
 """
+# A second run whose snapshot still saw the old facts finds them current here and writes nothing.
+_FACTS_IF_STALE = (
+    _FACTS
+    + "WHERE job_facts.rules_version <> EXCLUDED.rules_version"
+    + " OR job_facts.schema_version <> EXCLUDED.schema_version\n"
+)
 
 
 @dataclass(frozen=True)
@@ -76,18 +84,24 @@ async def upsert_postings(
     board_id, company_id, source = board
     cur = await conn.execute("SELECT name FROM companies WHERE id = %s", (company_id,))
     found = await cur.fetchone()
-    company: str | None = found[0] if found else None
+    board_company: str | None = found[0] if found else None
+    employers: dict[str, UUID] = {}
     ids = [job.source_job_id for job in postings]
     # First, so a closed job that is back counts as a repost before its copies are linked.
     await _seen(conn, source, ids, seen_at)
     new = changed = 0
     touched: list[UUID] = []
     for job in postings:
+        company, job_company_id = board_company, company_id
+        if job.company:
+            if job.company not in employers:
+                employers[job.company] = await ensure_company(conn, job.company)
+            company, job_company_id = job.company, employers[job.company]
         cur = await conn.execute(
             _UPSERT,
             {
                 "board": board_id,
-                "company": company_id,
+                "company": job_company_id,
                 "source": source,
                 "id": job.source_job_id,
                 "url": job.url,
@@ -111,18 +125,26 @@ async def upsert_postings(
 
 
 async def _write_facts(
-    conn: AsyncConnection, job_id: UUID, job: RawJob, company: str | None, at: datetime
-) -> None:
+    conn: AsyncConnection,
+    job_id: UUID,
+    job: RawJob,
+    company: str | None,
+    at: datetime,
+    query: str = _FACTS,
+) -> int:
     facts = Jsonb(to_facts(job, company))
-    await conn.execute(_FACTS, (job_id, SCHEMA_VERSION, RULES_VERSION, facts, at))
+    cur = await conn.execute(query, (job_id, SCHEMA_VERSION, RULES_VERSION, facts, at))
+    return cur.rowcount
 
 
 # Oldest facts first. A job another transaction holds (a board read, a second re-enrich) is
 # skipped, never waited for, so two runs at once never write one job twice or deadlock.
 _STALE = """
-SELECT j.id, j.source_job_id, j.title, j.url, j.apply_url, j.raw_text, c.name, f.facts
+SELECT j.id, j.source_job_id, j.title, j.url, j.apply_url, j.raw_text, c.name, f.facts,
+       j.company_id IS DISTINCT FROM b.company_id AS own_employer
 FROM jobs j
 LEFT JOIN companies c ON c.id = j.company_id
+LEFT JOIN boards b ON b.id = j.board_id
 LEFT JOIN job_facts f ON f.job_id = j.id
 WHERE j.owner_workspace_id IS NULL
   AND (f.job_id IS NULL OR f.rules_version <> %s OR f.schema_version <> %s)
@@ -137,11 +159,14 @@ async def re_enrich(conn: AsyncConnection, limit: int, at: datetime) -> int:
     rules, from what is stored: no board is read again. Returns how many were written."""
     cur = await conn.execute(_STALE, (RULES_VERSION, SCHEMA_VERSION, limit))
     rows = await cur.fetchall()
-    for job_id, key, title, url, apply_url, text, company, old in rows:
+    written = 0
+    for job_id, key, title, url, apply_url, text, company, old, own_employer in rows:
         fields = board_fields(old or {})
-        job = RawJob(key, title, url, text, apply_url, **fields)
-        await _write_facts(conn, job_id, job, company, at)
-    return len(rows)
+        # A feed job keeps its own employer, so it is never taken as that employer's own board.
+        employer = company if own_employer and company else None
+        job = RawJob(key, title, url, text, apply_url, **fields, company=employer)
+        written += await _write_facts(conn, job_id, job, company, at, _FACTS_IF_STALE)
+    return written
 
 
 async def mark_seen(
@@ -251,14 +276,15 @@ async def _has_others(conn: AsyncConnection, req_id: UUID, job_id: UUID) -> bool
 
 
 async def board_job_ids(
-    conn: AsyncConnection, board_id: UUID, with_text: bool = False
+    conn: AsyncConnection, board_id: UUID, with_text: bool = False, open_only: bool = False
 ) -> frozenset[str]:
     """The jobs already stored for a board, so a paged reader re-reads only new ones.
-    with_text: only jobs that have text, so a job stored without text is read again."""
+    with_text: only jobs that have text, so a job stored without text is read again.
+    open_only: only jobs still active."""
     cur = await conn.execute(
         "SELECT source_job_id FROM jobs WHERE board_id = %s AND owner_workspace_id IS NULL"
-        " AND (NOT %s OR raw_text <> '')",
-        (board_id, with_text),
+        " AND (NOT %s OR raw_text <> '') AND (NOT %s OR status = 'active')",
+        (board_id, with_text, open_only),
     )
     return frozenset(row[0] for row in await cur.fetchall())
 
@@ -282,8 +308,10 @@ async def expire_missing(
 _CARD_COLUMNS = """
 j.id, j.title, j.status, j.url, j.apply_url, j.source, j.posted_at, j.first_seen_at,
 c.id AS company_id, c.name AS company_name, coalesce(f.facts, '{}'::jsonb) AS facts, j.raw_text,
+j.description_words,
 r.id AS requisition_id, r.first_seen_at AS requisition_first_seen_at, r.repost_count,
 (SELECT count(*) FROM jobs o WHERE o.requisition_id = r.id AND o.status = 'active') AS copies,
+p.reason AS passed_reason, p.note AS passed_note, p.passed_at,
 (SELECT jsonb_build_object(
    'vendors', count(DISTINCT s.sender_email) FILTER (WHERE s.kind = 'vendor_requirement'),
    'vendor_names', coalesce(jsonb_agg(DISTINCT s.sender_name)
@@ -297,7 +325,10 @@ FROM jobs j
 LEFT JOIN companies c ON c.id = j.company_id
 LEFT JOIN job_facts f ON f.job_id = j.id
 LEFT JOIN requisitions r ON r.id = j.requisition_id
+LEFT JOIN passed_jobs p ON p.job_id = j.id
 """
+# Row-level security keeps only the signed-in person's own passes in passed_jobs, so the join
+# above finds at most one row per job.
 
 
 @dataclass(frozen=True)
@@ -310,6 +341,16 @@ class JobFilters:
     level: tuple[str, ...] = ()
     posted_within_days: int | None = None
     seen_after: datetime | None = None  # only jobs we first saw after this time (alert digests)
+    include_passed: bool = False  # jobs the person said are not for them
+    # CO-SRCH-02 chips: each reads the JOB's own terms (CO-LEGAL-02), never who the person is.
+    sponsors_visa: bool = False
+    no_citizenship_required: bool = False
+    hide_staffing: bool = False
+    hide_ghost: bool = False
+    hide_applied: bool = False  # the person's own applications past "saved"
+    # CO-SRCH-05: the person's saved exclude list, read as "-company:x" and "-word" would be.
+    exclude_companies: tuple[str, ...] = ()
+    exclude_words: tuple[str, ...] = ()
 
 
 def _contains(text: str) -> str:
@@ -393,25 +434,163 @@ def _where(filters: JobFilters) -> tuple[sql.Composable, list[object]]:
     if filters.seen_after:
         parts.append(sql.SQL("j.first_seen_at > %s"))
         params.append(filters.seen_after)
-    return sql.SQL(" AND ").join(parts), params
+    if not filters.include_passed:
+        parts.append(sql.SQL("p.job_id IS NULL"))
+    chips, chip_params = _chips(filters)
+    return sql.SQL(" AND ").join(parts + chips), params + chip_params
+
+
+# Who posted the job, as the channel split counts it: any kind of staffing go-between.
+STAFFING_KINDS = ["staffing_agency", "prime_vendor", "implementation_partner", "consulting"]
+
+
+def _chips(filters: JobFilters) -> tuple[list[sql.Composable], list[object]]:
+    parts: list[sql.Composable] = []
+    params: list[object] = []
+    if filters.sponsors_visa:
+        parts.append(sql.SQL("f.facts->'sponsorship'->>'value' = 'offered'"))
+    if filters.no_citizenship_required:
+        # CO-LEGAL-02: leaves out only jobs that say US citizens only. "Citizen or green card"
+        # and "US person" jobs stay: a green card holder or a US person may take them.
+        parts.append(sql.SQL("coalesce(f.facts->'citizenship'->>'value', 'unknown') <> 'usc'"))
+    if filters.hide_staffing:
+        parts.append(sql.SQL("coalesce(f.facts->'poster_kind'->>'value', '') <> ALL(%s)"))
+        params.append(STAFFING_KINDS)
+    if filters.hide_ghost:
+        parts.append(
+            sql.SQL(
+                "NOT coalesce(f.facts->'quality_flags' @> '[{\"code\": \"ghost_evergreen\"}]',"
+                " false)"
+            )
+        )
+    if filters.hide_applied:
+        parts.append(
+            sql.SQL(
+                "NOT EXISTS (SELECT 1 FROM applications a WHERE a.job_id = j.id"
+                " AND a.user_id = (SELECT app_user_id()) AND a.stage <> 'saved')"
+            )
+        )
+    excluded = [query.Term("company", c) for c in filters.exclude_companies]
+    excluded += [query.Term("", w) for w in filters.exclude_words]
+    for term in excluded:
+        piece, piece_params = _term(term)
+        parts.append(sql.SQL("NOT coalesce({}, false)").format(piece))
+        params += piece_params
+    return parts, params
+
+
+def _quality_sql() -> sql.Composable:
+    """The SQL copy of jobs/quality_score.py over the card columns of `s`, with the same weights;
+    tests/jobs/test_quality_sort.py checks it equals quality_score() on many generated jobs."""
+    pay = sql.SQL("s.facts->'pay'->'value'")
+    places = sql.SQL("s.facts->'location'->'value'")
+    # Python's truth test on a stored amount: null, "", 0, false, [] and {} are no amount.
+    some = sql.SQL(
+        "coalesce({}->{} NOT IN ('null', to_jsonb(''::text), '0', 'false', jsonb_build_array(),"
+        " jsonb_build_object()), false)"
+    )
+    parts = {
+        "days": sql.SQL(
+            "floor(extract(epoch FROM now() - least(coalesce(s.posted_at, s.first_seen_at),"
+            " coalesce(s.requisition_first_seen_at, 'infinity'))) / 86400)"
+        ),
+        "flags": sql.SQL(
+            "jsonb_array_elements(CASE WHEN jsonb_typeof(s.facts->'quality_flags') = 'array'"
+            " THEN s.facts->'quality_flags' ELSE '[]' END)"
+        ),
+        "pay": pay,
+        "pay_min": some.format(pay, sql.Literal("min")),
+        "pay_max": some.format(pay, sql.Literal("max")),
+        "places": places,
+    }
+    return sql.SQL(
+        "greatest(0, 100"
+        " + CASE WHEN {days} > {very_old_days} THEN {very_old}"
+        " WHEN {days} > {old_days} THEN {old} ELSE 0 END"
+        " + CASE WHEN s.requisition_id IS NULL THEN 0"
+        " WHEN s.repost_count >= {often_times} THEN {often} WHEN s.repost_count > 0 THEN {reposted}"
+        " ELSE 0 END"
+        " + (SELECT CASE WHEN bool_or(e->>'code' = 'ghost_evergreen') THEN {always_open} ELSE 0 END"
+        " + CASE WHEN bool_or(e->>'level' = 'high') THEN {scam} ELSE 0 END"
+        " + {check} * count(*) FILTER (WHERE e->>'level' = 'check'"
+        " AND e->>'code' <> 'ghost_evergreen')"
+        " FROM {flags} e WHERE jsonb_typeof(e) = 'object' AND e->>'code' = ANY({codes})"
+        " AND e->>'level' IN ('high', 'check'))"
+        " + CASE WHEN jsonb_typeof({pay}) = 'object' AND ({pay_min} OR {pay_max})"
+        " THEN 0 ELSE {no_pay} END"
+        " + CASE WHEN (jsonb_typeof({places}) = 'array' AND {places} <> '[]')"
+        " OR s.facts->'workplace'->>'value' = ANY({workplaces}) THEN 0 ELSE {no_place} END"
+        " + CASE WHEN s.company_id IS NOT NULL"
+        " AND s.facts->'poster_kind'->>'value' = ANY({middle}) THEN {middle_poster} ELSE 0 END"
+        " + CASE WHEN s.requisition_id IS NOT NULL AND s.copies >= {many} THEN {copies} ELSE 0 END"
+        " + CASE WHEN s.description_words < {short_words} THEN {short} ELSE 0 END)"
+    ).format(
+        **parts,
+        very_old_days=w.VERY_OLD_DAYS,
+        very_old=w.VERY_OLD,
+        old_days=w.OLD_DAYS,
+        old=w.OLD,
+        often_times=w.REPOSTED_OFTEN_TIMES,
+        often=w.REPOSTED_OFTEN,
+        reposted=w.REPOSTED,
+        always_open=w.ALWAYS_OPEN,
+        scam=w.SCAM_SIGNS,
+        check=w.CHECK_SIGN,
+        codes=sql.Literal(list(get_args(QualityCode))),
+        no_pay=w.NO_PAY,
+        workplaces=sql.Literal(list(get_args(Workplace))),
+        no_place=w.NO_PLACE,
+        middle=sql.Literal(w.MIDDLE_KINDS),
+        middle_poster=w.MIDDLE_POSTER,
+        many=w.MANY_COPIES,
+        copies=w.COPIES,
+        short_words=w.SHORT_WORDS,
+        short=w.SHORT,
+    )
+
+
+JobSort = Literal["newest", "quality"]
 
 
 async def search_jobs(
-    conn: AsyncConnection, filters: JobFilters, after: tuple[datetime, UUID] | None, limit: int
+    conn: AsyncConnection,
+    filters: JobFilters,
+    after: tuple[Any, ...] | None,
+    limit: int,
+    sort: JobSort = "newest",
 ) -> tuple[list[dict[str, Any]], int]:
-    """One page of jobs, newest first, and the total that match (approximate at scale)."""
+    """One page of jobs and the total that match (approximate at scale). newest: newest first,
+    after = (date, id). quality: best quality score first, then newest; after = (score, date, id),
+    and each row carries its quality_score."""
     where, params = _where(filters)
-    page_where = where
     page_params = list(params)
-    if after is not None:
-        page_where = sql.SQL(
-            "{} AND (coalesce(j.posted_at, j.first_seen_at), j.id) < (%s, %s)"
-        ).format(where)
-        page_params += [after[0], after[1]]
-    query = sql.SQL(
-        "SELECT {cols} {frm} WHERE {where}"
-        " ORDER BY coalesce(j.posted_at, j.first_seen_at) DESC, j.id DESC LIMIT %s"
-    ).format(cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM), where=page_where)
+    if sort == "quality":
+        # The score is read at query time, so a page boundary can move when a job ages a day.
+        keyset = sql.SQL("WHERE (q.quality_score, q.sort_at, q.id) < (%s, %s, %s)")
+        query = sql.SQL(
+            "SELECT * FROM (SELECT s.*, {score} AS quality_score FROM"
+            " (SELECT {cols}, coalesce(j.posted_at, j.first_seen_at) AS sort_at {frm}"
+            " WHERE {where}) s) q {keyset}"
+            " ORDER BY q.quality_score DESC, q.sort_at DESC, q.id DESC LIMIT %s"
+        ).format(
+            score=_quality_sql(),
+            cols=sql.SQL(_CARD_COLUMNS),
+            frm=sql.SQL(_FROM),
+            where=where,
+            keyset=keyset if after is not None else sql.SQL(""),
+        )
+        page_params += list(after or ())
+    else:
+        page_where = where
+        if after is not None:
+            page_where = sql.SQL(
+                "{} AND (coalesce(j.posted_at, j.first_seen_at), j.id) < (%s, %s)"
+            ).format(where)
+            page_params += [after[0], after[1]]
+        query = sql.SQL(
+            "SELECT {cols} {frm} WHERE {where}"
+            " ORDER BY coalesce(j.posted_at, j.first_seen_at) DESC, j.id DESC LIMIT %s"
+        ).format(cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM), where=page_where)
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(query, [*page_params, limit])
         rows = await cur.fetchall()
@@ -434,18 +613,45 @@ async def fresh_jobs(
     title_words: list[str],
     limit: int,
 ) -> list[dict[str, Any]]:
-    """Open jobs first seen after `seen_after` that the workspace has not saved: titles with one of
+    """Open jobs first seen after `seen_after` that the workspace has not saved and the person has
+    not passed: titles with one of
     `title_words` first, then the newest."""
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
             sql.SQL(
                 "SELECT {cols} {frm} WHERE j.status = 'active' AND j.first_seen_at > %s"
                 " AND (j.owner_workspace_id IS NULL OR j.owner_workspace_id = %s)"
+                " AND p.job_id IS NULL"
                 " AND NOT EXISTS (SELECT 1 FROM applications a"
                 "  WHERE a.workspace_id = %s AND a.job_id = j.id)"
                 " ORDER BY j.title ILIKE ANY(%s) DESC, j.first_seen_at DESC, j.id DESC LIMIT %s"
             ).format(cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM)),
             (seen_after, workspace_id, workspace_id, [_contains(w) for w in title_words], limit),
+        )
+        return await cur.fetchall()
+
+
+async def short_term_jobs(
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    employment_types: list[str],
+    tax_terms: list[str],
+    limit: int,
+) -> list[dict[str, Any]]:
+    """Open jobs whose facts name one of `employment_types` or `tax_terms` and that the person has
+    not passed, newest first (as in search)."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            sql.SQL(
+                "SELECT {cols} {frm} WHERE j.status = 'active'"
+                " AND (j.owner_workspace_id IS NULL OR j.owner_workspace_id = %s)"
+                " AND p.job_id IS NULL"
+                " AND (f.facts->'employment_type'->'value' ?| %s"
+                "  OR (jsonb_typeof(f.facts->'tax_terms'->'value') = 'array'"
+                "   AND f.facts->'tax_terms'->'value' ?| %s))"
+                " ORDER BY coalesce(j.posted_at, j.first_seen_at) DESC, j.id DESC LIMIT %s"
+            ).format(cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM)),
+            (workspace_id, employment_types, tax_terms, limit),
         )
         return await cur.fetchall()
 
@@ -497,8 +703,120 @@ async def get_job(conn: AsyncConnection, job_id: UUID) -> dict[str, Any] | None:
         return await cur.fetchone()
 
 
+# A mail job's keys live in raw_json (a private job may not join a requisition). A mail job that
+# proves two openings joins neither, as for public postings.
+_SAME_OPENING = """
+WITH me AS (
+  SELECT id, requisition_id, CASE WHEN owner_workspace_id IS NULL THEN coalesce(proof_keys, '{}')
+    ELSE ARRAY(SELECT jsonb_array_elements_text(raw_json->'opening_keys')) END AS keys
+  FROM jobs WHERE id = %(job)s
+), openings AS (
+  SELECT requisition_id FROM me WHERE requisition_id IS NOT NULL
+  UNION
+  SELECT (array_agg(DISTINCT k.requisition_id))[1] FROM jobs k, me
+  WHERE me.requisition_id IS NULL AND k.owner_workspace_id IS NULL AND k.proof_keys && me.keys
+    AND k.requisition_id IS NOT NULL
+  HAVING count(DISTINCT k.requisition_id) = 1
+), postings AS (
+  SELECT o.id, o.proof_keys FROM jobs o
+  WHERE o.requisition_id IN (SELECT requisition_id FROM openings) AND o.status = 'active'
+), wanted AS (
+  SELECT keys || ARRAY(SELECT unnest(proof_keys) FROM postings) AS keys FROM me
+), copies AS (
+  SELECT id, 'req' AS match FROM postings
+  UNION
+  SELECT o.id, CASE WHEN o.raw_json->'opening_keys'
+    ?| ARRAY(SELECT k FROM unnest(w.keys) k WHERE left(k, 4) = 'req ') THEN 'req' ELSE 'likely' END
+  FROM jobs o, wanted w
+  WHERE o.owner_workspace_id = %(ws)s AND o.source = %(mail)s
+    AND o.raw_json->'opening_keys' ?| w.keys
+)
+SELECT o.id, copies.match,
+  CASE WHEN o.owner_workspace_id IS NULL THEN 'company_site'
+       WHEN s.kind = 'job_alert' THEN 'job_board' ELSE 'vendor_mail' END AS source_kind,
+  coalesce(s.sender_name, c.name) AS poster, coalesce(f.facts, '{}'::jsonb) AS facts,
+  coalesce(s.arrived_at, o.first_seen_at) AS first_seen_at
+FROM copies JOIN jobs o ON o.id = copies.id
+LEFT JOIN companies c ON c.id = o.company_id
+LEFT JOIN job_facts f ON f.job_id = o.id
+LEFT JOIN mail_job_sources s ON s.job_id = o.id
+WHERE o.id <> %(job)s
+ORDER BY 6 DESC, o.id DESC
+LIMIT %(limit)s
+"""
+
+
+async def same_opening(
+    conn: AsyncConnection, workspace_id: UUID, job_id: UUID, limit: int
+) -> list[dict[str, Any]]:
+    """Other copies of the job's opening this person may see, newest first: the requisition's
+    postings, and the workspace's mail jobs sharing a key with the job or those postings. match is
+    "req" for the same requisition or a shared "Req ID" proof, "likely" for the same title, client
+    and duration only. A mail job sent by several vendors is one row per vendor."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            _SAME_OPENING, {"job": job_id, "ws": workspace_id, "mail": MAIL_SOURCE, "limit": limit}
+        )
+        return await cur.fetchall()
+
+
+async def passed_jobs(
+    conn: AsyncConnection, after: tuple[datetime, UUID] | None, limit: int
+) -> list[dict[str, Any]]:
+    """The person's passed jobs, open or closed, the latest pass first."""
+    where = sql.SQL("p.job_id IS NOT NULL")
+    params: list[object] = []
+    if after is not None:
+        where = sql.SQL("p.job_id IS NOT NULL AND (p.passed_at, j.id) < (%s, %s)")
+        params = [after[0], after[1]]
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            sql.SQL(
+                "SELECT {cols} {frm} WHERE {where} ORDER BY p.passed_at DESC, j.id DESC LIMIT %s"
+            ).format(cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM), where=where),
+            [*params, limit],
+        )
+        return await cur.fetchall()
+
+
+async def pass_job(
+    conn: AsyncConnection,
+    who: tuple[UUID, UUID],
+    job_id: UUID,
+    reason: str | None,
+    note: str | None,
+) -> bool:
+    """who = (workspace_id, user_id). Passing again replaces the reason and note. False when the
+    person cannot see the job."""
+    workspace_id, user_id = who
+    # Selecting the job (not trusting the foreign key) keeps another workspace's private job unseen.
+    cur = await conn.execute(
+        "INSERT INTO passed_jobs (workspace_id, user_id, job_id, reason, note)"
+        " SELECT %s, %s, id, %s, %s FROM jobs WHERE id = %s"
+        " ON CONFLICT (workspace_id, user_id, job_id) DO UPDATE"
+        " SET reason = EXCLUDED.reason, note = EXCLUDED.note, passed_at = now()",
+        (workspace_id, user_id, reason, note, job_id),
+    )
+    return cur.rowcount == 1
+
+
+async def undo_pass(conn: AsyncConnection, who: tuple[UUID, UUID], job_id: UUID) -> bool:
+    """who = (workspace_id, user_id). True when the job is visible, passed or not, so a second undo
+    is fine; False when the person cannot see the job."""
+    workspace_id, user_id = who
+    cur = await conn.execute(
+        "DELETE FROM passed_jobs WHERE workspace_id = %s AND user_id = %s AND job_id = %s",
+        (workspace_id, user_id, job_id),
+    )
+    if cur.rowcount:
+        return True
+    cur = await conn.execute("SELECT 1 FROM jobs WHERE id = %s", (job_id,))
+    return await cur.fetchone() is not None
+
+
 # Capture runs as careeros_app: row-level security lets it add private jobs to its own workspace.
 CAPTURE_SOURCE = "capture"
+MAIL_SOURCE = "mail"  # a private job read from the person's own job mail
 
 
 async def public_job_with_link(conn: AsyncConnection, links: list[str]) -> UUID | None:

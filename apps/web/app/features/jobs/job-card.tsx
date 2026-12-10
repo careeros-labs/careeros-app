@@ -10,6 +10,7 @@ import { FromMailLine } from "./from-mail";
 import { CompanyLine, PreferencesHint, StatusPills, TaxTags, placeLine } from "./job-facts";
 import { WarningChips } from "./job-warnings";
 import { RateEstimate } from "./rate-estimate";
+import { PassButton } from "./pass-button";
 import { SaveButton } from "./save-button";
 
 const TONES: Tone[] = ["mint", "rose", "butter", "peach", "lavender", "sky"];
@@ -62,7 +63,9 @@ function MatchRing({ score, label }: { score: number; label: string }) {
   );
 }
 
-export function JobCard({ job, detailsHref }: { job: Job; detailsHref: string }) {
+type JobCardProps = { job: Job; detailsHref: string; isNew?: boolean };
+
+export function JobCard({ job, detailsHref, isNew }: JobCardProps) {
   const titleId = useId();
   const [now] = useState(() => new Date());
   return (
@@ -72,7 +75,7 @@ export function JobCard({ job, detailsHref }: { job: Job; detailsHref: string })
           <div className="flex flex-wrap items-center gap-2 text-small text-muted">
             <span>{placeLine(job)}</span>
             <span>{seenText(job, now)}</span>
-            <StatusPills job={job} />
+            <StatusPills job={job} isNew={isNew} />
           </div>
           {job.fit ? (
             <MatchRing score={job.fit.score} label={FIT_LABELS[job.fit.label]} />
@@ -105,6 +108,7 @@ export function JobCard({ job, detailsHref }: { job: Job; detailsHref: string })
               Apply<span className="sr-only"> to {job.title}</span>
             </SafeLink>
           )}
+          <PassButton job={job} />
         </div>
       </div>
       <CardFooter>

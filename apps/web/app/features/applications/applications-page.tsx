@@ -17,7 +17,7 @@ import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
 import { ApplicationsBoard, ApplicationsTable } from "./application-views";
 import { InterviewsTab } from "./interviews-tab";
-import { FollowUps } from "./follow-ups";
+import { FollowUps, SilenceIsNormal } from "./follow-ups";
 import { cacheApplication, reloadTracker } from "./stage-select";
 import { type Tab, stagesIn } from "./stage-groups";
 
@@ -134,6 +134,9 @@ export function ApplicationsPage() {
             Board
           </Chip>
         </fieldset>
+        <Link to="/applications/import" className="font-medium text-primary underline">
+          Import from a spreadsheet
+        </Link>
       </div>
       <output className="block">
         {moved && !undo.isPending && (
@@ -151,6 +154,11 @@ export function ApplicationsPage() {
         )}
       </output>
       {!interviews && tab === "active" && <FollowUps onMoved={showMoved} />}
+      {!interviews && items.some((a) => a.stage === "rejected" || a.stage === "ghosted") && (
+        <div className="mb-4">
+          <SilenceIsNormal />
+        </div>
+      )}
       {interviews ? (
         <InterviewsTab />
       ) : pages.isPending ? (
@@ -184,7 +192,7 @@ export function ApplicationsPage() {
       {!interviews && pages.hasNextPage && (
         <div className="mt-4">
           <SecondaryButton
-            disabled={pages.isFetchingNextPage}
+            busy={pages.isFetchingNextPage}
             onClick={() => void pages.fetchNextPage()}
           >
             Show more

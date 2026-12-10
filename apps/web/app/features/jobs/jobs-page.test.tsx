@@ -101,6 +101,29 @@ describe("Jobs list", () => {
     );
   });
 
+  it("puts a chip into the URL and the search, and shows the rights note with the citizenship one", async () => {
+    const asked = searchReturns(searchPage(JOBS));
+    openJobs("/jobs?q=python");
+    await screen.findByText("About 3 jobs");
+
+    fireEvent.click(screen.getByRole("button", { name: "Staffing agencies" }));
+    fireEvent.click(screen.getByRole("button", { name: "No citizenship needed" }));
+
+    await waitFor(() =>
+      expect(address()).toBe("/jobs?q=python&no_citizenship_required=true&hide_staffing=true"),
+    );
+    await waitFor(() =>
+      expect(asked.at(-1)?.toString()).toBe(
+        "q=python&no_citizenship_required=true&hide_staffing=true&limit=25",
+      ),
+    );
+    expect(
+      screen
+        .getByRole("link", { name: /Your rights \(US Department of Justice\)/ })
+        .getAttribute("href"),
+    ).toBe("https://www.justice.gov/crt/immigrant-and-employee-rights-section");
+  });
+
   it("reads the filters back from the URL after a reload", async () => {
     searchReturns(searchPage(JOBS));
     openJobs("/jobs?q=python&tax_terms=w2&employment_type=contract&posted_within=7");
@@ -133,6 +156,27 @@ describe("Jobs list", () => {
     expect(address()).toBe("/jobs");
     await waitFor(() => expect(address()).toBe("/jobs?q=spark"));
     await waitFor(() => expect(asked.at(-1)?.get("q")).toBe("spark"));
+  });
+
+  it("sorts by job quality on request, and Clear filters keeps the sort", async () => {
+    const asked = searchReturns(searchPage(JOBS));
+    openJobs("/jobs?q=python&tax_terms=c2c");
+    await screen.findByText("About 3 jobs");
+
+    const sort = screen.getByRole("group", { name: "Sort" });
+    expect(
+      within(sort).getByRole("button", { name: "Newest first" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    fireEvent.click(within(sort).getByRole("button", { name: "Best quality first" }));
+
+    await waitFor(() => expect(address()).toBe("/jobs?q=python&tax_terms=c2c&sort=quality"));
+    await waitFor(() =>
+      expect(asked.at(-1)?.toString()).toBe("q=python&tax_terms=c2c&sort=quality&limit=25"),
+    );
+    fireEvent.click(screen.getAllByRole("button", { name: "Clear filters" })[0]!);
+    await waitFor(() => expect(address()).toBe("/jobs?sort=quality"));
+    fireEvent.click(within(sort).getByRole("button", { name: "Newest first" }));
+    await waitFor(() => expect(address()).toBe("/jobs"));
   });
 
   it("says no jobs match, and Clear filters removes every filter", async () => {
@@ -203,5 +247,79 @@ describe("Jobs list", () => {
 
     expect(await screen.findByText("You don't have access to this.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+});
+
+describe("New since your last visit", () => {
+  // The Java job was first seen on 9 Dec; the other two on 7 Dec.
+  function lastVisit(since: string | null, count: number) {
+    let visits = 0;
+    server.use(
+      http.post("/api/v1/jobs/visit", () => {
+        visits += 1;
+        return HttpResponse.json({ since, count });
+      }),
+    );
+    return () => visits;
+  }
+
+  it("marks the jobs first seen after the last visit as New, once per opening", async () => {
+    const visits = lastVisit("2026-12-08T09:05:00Z", 1);
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    await screen.findByText("About 3 jobs");
+
+    await waitFor(() => expect(within(rows()[1]!).queryByText("New")).toBeTruthy());
+    expect(within(rows()[0]!).queryByText("New")).toBeNull();
+    expect(within(rows()[2]!).queryByText("New")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "C2C" }));
+    await waitFor(() => expect(address()).toBe("/jobs?tax_terms=c2c"));
+    expect(visits()).toBe(1);
+  });
+
+  it("filters to the new jobs and back", async () => {
+    lastVisit("2026-12-08T09:05:00Z", 1);
+    const asked = searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    const only = await screen.findByRole("button", { name: "New since your last visit (1)" });
+
+    fireEvent.click(only);
+
+    await waitFor(() => expect(address()).toBe("/jobs?since=last_visit"));
+    await waitFor(() => expect(asked.at(-1)?.toString()).toBe("since=last_visit&limit=25"));
+    expect(only.getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(only);
+    await waitFor(() => expect(address()).toBe("/jobs"));
+  });
+
+  it("opened with only new jobs, searches after the visit has moved, never before", async () => {
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    let visitAsked = false;
+    server.use(
+      http.post("/api/v1/jobs/visit", async () => {
+        visitAsked = true;
+        await answered;
+        return HttpResponse.json({ since: "2026-12-08T09:05:00Z", count: 1 });
+      }),
+    );
+    const asked = searchReturns(searchPage(JOBS));
+    openJobs("/jobs?since=last_visit");
+
+    await waitFor(() => expect(visitAsked).toBe(true));
+    expect(asked).toHaveLength(0);
+    answer();
+    await screen.findByText("About 3 jobs");
+    expect(asked.map(String)).toEqual(["since=last_visit&limit=25"]);
+  });
+
+  it("shows no New marks and no filter on a first visit", async () => {
+    lastVisit(null, 0);
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    await screen.findByText("About 3 jobs");
+
+    expect(screen.queryByText("New")).toBeNull();
+    expect(screen.queryByRole("button", { name: /New since your last visit/ })).toBeNull();
   });
 });

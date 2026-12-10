@@ -1,16 +1,20 @@
 """Job search and job detail for a signed-in user."""
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any, Literal, get_args
 from uuid import UUID
 
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api import activity
 from careeros_api.applications import MyApplication, my_applications
-from careeros_api.identity import Principal
-from careeros_api.jobs import capture, repo
+from careeros_api.identity import Principal, jobs_visit_since, visit_jobs
+from careeros_api.jobs import capture, excludes, repo
+from careeros_api.jobs.quality_score import opened_at, quality_score
 from careeros_api.jobs.repo import JobFilters
 from careeros_api.jobs.schemas import (
+    SAME_OPENING_CAP,
     ActivityOut,
     Citizenship,
     CitizenshipFact,
@@ -28,9 +32,14 @@ from careeros_api.jobs.schemas import (
     JobCard,
     JobDetail,
     JobSearchOut,
+    JobsVisitOut,
     Level,
     LevelFact,
     Money,
+    OpeningCopyOut,
+    PassedJobsOut,
+    PassedOut,
+    PassIn,
     PayOut,
     PayPeriod,
     QualityCode,
@@ -39,6 +48,7 @@ from careeros_api.jobs.schemas import (
     SourceOut,
     Sponsorship,
     SponsorshipFact,
+    TaxTerm,
     TaxTermsFact,
     TextFact,
     WorkAuthorizationOut,
@@ -48,7 +58,7 @@ from careeros_api.matching import score
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotBuiltError, NotFoundError, NothingToCaptureError
-from careeros_api.platform.pagination import read_cursor, write_cursor
+from careeros_api.platform.pagination import read_cursor, read_ranked_cursor, write_cursor
 from careeros_api.profile import default_preferences
 
 
@@ -59,11 +69,25 @@ async def search(
     filters: JobFilters,
     cursor: str | None,
     limit: int,
+    since_last_visit: bool = False,
+    sort: repo.JobSort = "newest",
 ) -> JobSearchOut:
-    after = read_cursor(cursor) if cursor else None
+    """The first page is logged as shown (impressions with their positions); later pages are
+    not, as a cursor does not tell the position."""
+    read = read_ranked_cursor if sort == "quality" else read_cursor
+    after = read(cursor) if cursor else None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        rows, total = await repo.search_jobs(conn, filters, after, limit + 1)
+        companies, words = await excludes.lists(conn, who)
+        filters = replace(filters, exclude_companies=companies, exclude_words=words)
+        if since_last_visit:
+            seen = await jobs_visit_since(conn, who.user_id)
+            if seen is None:  # a first visit: nothing is new yet
+                return JobSearchOut(items=[], next_cursor=None, approx_total=0)
+            filters = replace(filters, seen_after=seen)
+        rows, total = await repo.search_jobs(conn, filters, after, limit + 1, sort)
         page = rows[:limit]
+        if after is None and page:
+            await activity.jobs_shown(conn, "search", [row["id"] for row in page])
         mine = await my_applications(conn, who.workspace_id, [row["id"] for row in page])
         prefs = await default_preferences(conn, kek, who.workspace_id)
     more = len(rows) > limit
@@ -74,21 +98,84 @@ async def search(
     )
 
 
+async def visit(pool: AsyncConnectionPool, who: Principal) -> JobsVisitOut:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        since = await visit_jobs(conn, who.user_id)
+        count = 0
+        if since is not None:
+            companies, words = await excludes.lists(conn, who)
+            new = JobFilters(seen_after=since, exclude_companies=companies, exclude_words=words)
+            _, count = await repo.search_jobs(conn, new, None, 0)
+    return JobsVisitOut(since=since, count=count)
+
+
 async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID) -> JobDetail:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         row = await repo.get_job(conn, job_id)
+        if row:
+            await activity.job_opened(conn, job_id)
         mine = await my_applications(conn, who.workspace_id, [job_id]) if row else {}
         prefs = await default_preferences(conn, kek, who.workspace_id)
+        copies = await repo.same_opening(conn, who.workspace_id, job_id, SAME_OPENING_CAP)
     if row is None:
         raise NotFoundError
     card = job_card(row, mine.get(job_id), prefs)
-    opened = row["posted_at"] or row["first_seen_at"]
     return JobDetail(
         **card.model_dump(),
         description=row["raw_text"],
         source=SourceOut(name=row["source"], url=row["url"]),
-        activity=ActivityOut(days_open=max(0, (datetime.now(UTC) - opened).days)),
+        activity=ActivityOut(days_open=max(0, (datetime.now(UTC) - opened_at(card)).days)),
         work_authorization=_work_authorization(row["facts"]),
+        same_opening=[_opening_copy(c) for c in copies],
+    )
+
+
+def _opening_copy(row: dict[str, Any]) -> OpeningCopyOut:
+    facts: dict[str, Any] = row["facts"]
+    return OpeningCopyOut(
+        job_id=row["id"],
+        match=row["match"],
+        source_kind=row["source_kind"],
+        poster=row["poster"],
+        pay=_pay(facts.get("pay")),
+        tax_terms=_list_fact(facts.get("tax_terms"), TaxTerm).get("value", []),
+        first_seen_at=row["first_seen_at"],
+    )
+
+
+async def pass_job(pool: AsyncConnectionPool, who: Principal, job_id: UUID, body: PassIn) -> None:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        found = await repo.pass_job(
+            conn, (who.workspace_id, who.user_id), job_id, body.reason, body.note
+        )
+        if found:  # the reason only; the note stays in the person's own pass
+            await activity.record(conn, "job.pass", job_id=job_id, data={"reason": body.reason})
+    if not found:
+        raise NotFoundError
+
+
+async def undo_pass(pool: AsyncConnectionPool, who: Principal, job_id: UUID) -> None:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        found = await repo.undo_pass(conn, (who.workspace_id, who.user_id), job_id)
+    if not found:
+        raise NotFoundError
+
+
+async def passed(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, cursor: str | None, limit: int
+) -> PassedJobsOut:
+    after = read_cursor(cursor) if cursor else None
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        rows = await repo.passed_jobs(conn, after, limit + 1)
+        page = rows[:limit]
+        mine = await my_applications(conn, who.workspace_id, [row["id"] for row in page])
+        prefs = await default_preferences(conn, kek, who.workspace_id)
+    last = page[-1] if page else None
+    return PassedJobsOut(
+        items=[job_card(row, mine.get(row["id"]), prefs) for row in page],
+        next_cursor=write_cursor(last["passed_at"], last["id"])
+        if last and len(rows) > limit
+        else None,
     )
 
 
@@ -175,8 +262,16 @@ def job_card(
         )
         if row["requisition_id"]
         else None,
+        passed=PassedOut(reason=row["passed_reason"], note=row["passed_note"], at=row["passed_at"])
+        if row.get("passed_at")  # rows built elsewhere carry no pass
+        else None,
         from_mail=FromMailOut.model_validate(row["from_mail"]) if row.get("from_mail") else None,
     )
+    # Rows built without the card columns count the words here, the same way (test_quality_sort).
+    words = row.get("description_words")
+    if words is None:
+        words = len((row.get("raw_text") or "").split())
+    card.quality = quality_score(card, words, datetime.now(UTC))
     if prefs is None:
         return card
     # Fit reads the same facts the card and the job detail show, so a reason never cites something
@@ -266,4 +361,5 @@ def _next_cursor(page: list[dict[str, Any]]) -> str | None:
     if not page:
         return None
     last = page[-1]
-    return write_cursor(last["posted_at"] or last["first_seen_at"], last["id"])
+    when = last["posted_at"] or last["first_seen_at"]
+    return write_cursor(when, last["id"], last.get("quality_score"))

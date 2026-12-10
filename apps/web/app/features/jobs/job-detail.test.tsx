@@ -56,6 +56,31 @@ describe("Job detail", () => {
     expect(screen.getByText(/Open 3 days/)).toBeTruthy();
   });
 
+  it("shows the job's plain facts in one line, never the quality number or points", async () => {
+    showJob({
+      ...job,
+      quality: {
+        score: 35,
+        parts: [
+          { code: "days_open", points: -20, reason: "Open 75 days" },
+          { code: "reposts", points: -15, reason: "Reposted 3 times" },
+          { code: "scam_signs", points: -40, reason: "1 scam sign" },
+          { code: "pay", points: -10, reason: "No pay given" },
+          { code: "poster", points: 0, reason: "Posted by the employer" },
+        ],
+      },
+    });
+    openJobs(`/jobs/${job.id}`);
+
+    const facts = await screen.findByLabelText("Job facts");
+    // Warning signs are listed above with the posting's words, so they are not repeated here.
+    expect(facts.textContent).toBe(
+      "Open 75 days · Reposted 3 times · No pay given · Posted by the employer",
+    );
+    expect(screen.queryByText(/35|\/100|-20|points/)).toBeNull();
+    expect(screen.getAllByText(/Open 75 days/)).toHaveLength(1);
+  });
+
   it("never turns an apply_url that is not http(s) into a link", async () => {
     showJob({ ...job, apply_url: "javascript:alert(1)" });
     openJobs(`/jobs/${job.id}`);
@@ -234,6 +259,53 @@ describe("Company, warnings and work authorization", () => {
     expect(panel.textContent).toContain(
       "Not legal advice. General information from the posting text, not legal advice.",
     );
+  });
+
+  it("warns on a US-citizens-only job that is not a clearance job, and only then", async () => {
+    const usc = { value: "usc", quote: "US citizens only.", source: "rules", confidence: 0.9 };
+    const cleared = {
+      value: "required",
+      quote: "Active Secret clearance.",
+      source: "rules",
+      confidence: 0.9,
+    };
+    const withFacts = (citizenship: object, clearance: object) => ({
+      ...staffing,
+      work_authorization: { ...staffing.work_authorization, citizenship, clearance },
+    });
+    const warning = /asks for no security clearance/;
+
+    server.use(
+      http.get(`/api/v1/jobs/${staffing.id}`, () =>
+        HttpResponse.json(withFacts(usc, staffing.work_authorization.clearance)),
+      ),
+    );
+    const { unmount } = openJobs(`/jobs/${staffing.id}`);
+    const panel = await screen.findByRole("region", { name: "Work authorization" });
+    expect(within(panel).getByRole("note").textContent).toBe(
+      "US citizens only, and the post asks for no security clearance. US law protects many green card holders, refugees and asylees from being turned away for not being citizens, unless a law, regulation, executive order or government contract requires it. Treat this as a warning sign. Your rights (US Justice Department)",
+    );
+    expect(within(panel).getByText(warning)).toBeTruthy();
+    const rights = within(panel).getByRole("link", { name: /rights/ });
+    expect(rights.getAttribute("href")).toBe(
+      "https://www.justice.gov/crt/lawful-permanent-residents-employment-rights-under-immigration-and-nationality-act",
+    );
+    expect(rights.getAttribute("target")).toBe("_blank");
+    expect(rights.getAttribute("rel")).toContain("noreferrer");
+    expect(document.body.textContent).not.toMatch(/illegal/i);
+    unmount();
+
+    server.use(
+      http.get(`/api/v1/jobs/${staffing.id}`, () => HttpResponse.json(withFacts(usc, cleared))),
+    );
+    const second = openJobs(`/jobs/${staffing.id}`);
+    await screen.findByRole("region", { name: "Work authorization" });
+    expect(screen.queryByText(warning)).toBeNull();
+    second.unmount();
+
+    showOther(staffing);
+    await screen.findByRole("region", { name: "Work authorization" });
+    expect(screen.queryByText(warning)).toBeNull();
   });
 
   it("shows a value this screen has no words for as it came, never as Not stated", async () => {

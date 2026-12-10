@@ -4,10 +4,13 @@ an avoid flag, and a scorecard counted from the user's own RTRs. Private to the 
 from typing import Any
 from uuid import uuid7
 
+import pytest
 from fastapi.testclient import TestClient
+from psycopg_pool import AsyncConnectionPool
 
 from tests.conftest import World
 from tests.support.client import signed_in_client
+from tests.support.jobs import seed
 
 URL = "/api/v1/network/vendors"
 
@@ -111,3 +114,37 @@ def test_co_ven_07_writes_need_sign_in_and_the_csrf_token(world: World) -> None:
         signed_out = client.get(URL)
     assert no_csrf.json()["error"]["code"] == "csrf_failed"
     assert signed_out.status_code == 401
+
+
+def application_at(client: TestClient, job_id: str, stage: str) -> None:
+    made = client.post("/api/v1/applications", json={"job_id": job_id}).json()
+    moved = client.patch(
+        f"/api/v1/applications/{made['id']}",
+        json={"stage": stage},
+        headers={"If-Match": f'"{made["version"]}"'},
+    )
+    assert moved.status_code == 200, moved.text
+
+
+@pytest.mark.anyio
+async def test_j5_reply_rate_counts_this_vendors_submissions_that_got_an_answer(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = await seed(ingest_pool)
+    vendor = unique("Lakeside Talent")
+    with signed_in_client("ravi@example.com") as client:
+        jobs = [
+            j["id"] for j in client.get("/api/v1/jobs/search", params={"q": marker}).json()["items"]
+        ]
+        for job in jobs:
+            log_rtr(
+                client, vendor=vendor, title="Java Developer", end_client="Example Bank", job_id=job
+            )
+        log_rtr(client, vendor=vendor, title="No job linked")
+        application_at(client, jobs[0], "screening")  # they answered
+        application_at(client, jobs[1], "submitted_by_vendor")  # no answer yet
+        # jobs[2] has no application: nothing to count
+        card = find(client, vendor)["scorecard"]
+    assert (card["rtrs"], card["submissions"], card["replies"]) == (4, 2, 1)
+    assert card["reply_rate"]["text"] == "1 of 2"
+    assert card["reply_rate"]["rate"] is None  # too few to give a percent

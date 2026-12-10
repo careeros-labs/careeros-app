@@ -14,7 +14,7 @@ export function AccountSection() {
       <p>
         Signed in as <bdi className="font-medium">{me.data?.email ?? "…"}</bdi>
       </p>
-      <SecondaryButton disabled={pending} onClick={signOut}>
+      <SecondaryButton busy={pending} onClick={signOut}>
         {pending ? "Signing out…" : "Sign out"}
       </SecondaryButton>
       {failed && (

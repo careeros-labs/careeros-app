@@ -50,7 +50,7 @@ export function RunRow({ run }: { run: RunOut }) {
         <div className="flex flex-wrap gap-2">
           <PrimaryButton
             aria-label={`I applied to ${run.job.title}`}
-            disabled={update.isPending}
+            busy={update.isPending}
             onClick={() => update.mutate({ runId: run.id, data: { state: "submitted" } })}
           >
             I applied
@@ -80,7 +80,7 @@ export function RunRow({ run }: { run: RunOut }) {
               className="min-h-9 rounded-full border border-line-strong bg-surface px-3"
             />
           </label>
-          <PrimaryButton type="submit" disabled={update.isPending}>
+          <PrimaryButton type="submit" busy={update.isPending}>
             Skip this job
           </PrimaryButton>
           <SecondaryButton onClick={() => setSkipping(false)}>Cancel</SecondaryButton>

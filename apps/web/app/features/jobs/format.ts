@@ -46,6 +46,11 @@ function money({ amount, currency, period }: Money): string {
   }
 }
 
+/** "$58/hr": one amount with its period. */
+export function moneyPer(m: Money): string {
+  return `${money(m)}${PERIOD[m.period]}`;
+}
+
 /** "$70/hr", "$145k–$160k/yr", "$70/hr – $145k/yr", "From $70/hr", or "Pay not stated". Never guesses. */
 export function formatPay(pay: PayOut | null): string {
   const { min, max } = pay ?? {};

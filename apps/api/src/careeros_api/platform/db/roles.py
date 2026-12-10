@@ -58,12 +58,17 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "profile_facts": frozenset({"SELECT", "INSERT", "DELETE"}),
         "resumes": frozenset({"SELECT", "INSERT", "DELETE"}),
         "saved_searches": frozenset({"SELECT", "INSERT", "DELETE"}),
+        # UPDATE is a column grant (not listed here): the reason, note and time of a pass.
+        "passed_jobs": frozenset({"SELECT", "INSERT", "DELETE"}),
         "unsubscribe_tokens": frozenset({"INSERT"}),
         "oauth_codes": frozenset({"INSERT"}),
         # Own key only; UPDATE (column grant, not listed here) may only shred it.
         "user_keys": frozenset({"SELECT", "INSERT"}),
         # Append-only: a consent is never changed or deleted by the app.
         "consents": frozenset({"SELECT", "INSERT"}),
+        # UPDATE is a column grant (not listed here): status and progress, never the owner.
+        **{t: frozenset({"SELECT", "INSERT"}) for t in ("documents", "document_changes")},
+        "tailor_runs": frozenset({"SELECT", "INSERT"}),
         "account_exports": frozenset({"SELECT", "INSERT", "DELETE"}),
         # INSERT and UPDATE are column grants (not listed here): no dates, and only cancelling.
         "account_deletions": frozenset({"SELECT"}),
@@ -82,6 +87,19 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "contract_extensions": frozenset({"SELECT", "INSERT"}),
         "invoices": frozenset({"SELECT", "INSERT", "DELETE"}),
         "timesheets": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "status_dates": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "status_unemployment": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "application_receipts": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "channel_plans": frozenset({"SELECT", "INSERT"}),
+        # UPDATE is a column grant (not listed here): pinning again moves the pin.
+        "resume_pins": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "evidence": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "case_studies": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "project_briefs": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "search_excludes": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "events": frozenset({"SELECT", "INSERT", "DELETE"}),
+        # Append-only: never changed or deleted by the app; rows go with the account.
+        "action_events": frozenset({"SELECT", "INSERT"}),
         # UPDATE is a column grant (not listed here): confirming or dismissing only.
         "mail_suggestions": frozenset({"SELECT", "INSERT"}),
     },
@@ -92,7 +110,9 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
     },
 }
 # The only users columns the app may UPDATE (never role, email, id or age_confirmed_18).
-APP_UPDATABLE_USER_COLUMNS = frozenset({"name", "country", "settings", "last_feed_visit_at"})
+APP_UPDATABLE_USER_COLUMNS = frozenset(
+    {"name", "country", "settings", "last_feed_visit_at", "previous_feed_visit_at"}
+)
 # Functions the app may call, each run as a narrow role nobody can log in as. Nobody else may run
 # them.
 APP_FUNCTIONS: dict[str, str] = {

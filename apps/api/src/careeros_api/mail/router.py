@@ -17,6 +17,9 @@ from careeros_api.identity.google import FLOW_SECONDS, GoogleError, identity_in,
 from careeros_api.mail import gmail, inbox, service
 from careeros_api.mail.schemas import (
     MailConnectOut,
+    MailDraftIn,
+    MailDraftOut,
+    MailLinkIn,
     MailMessageDetailOut,
     MailMessageListOut,
     MailMessageOut,
@@ -248,13 +251,50 @@ async def get_mail_message(
     mail_id: UUID, request: Request, who: Annotated[Principal, Depends(signed_in)]
 ) -> MailMessageDetailOut:
     """One kept job mail with its text, as plain text. A vendor requirement opens from its
-    stored text; any other mail is read again from Gmail now and not stored. 404 not_found when
+    stored text; any other mail is read again from Gmail now and not stored. An interview mail
+    whose time is unclear carries the reason in interview_unclear. 404 not_found when
     it is not this person's, 404 mail_gone when Gmail no longer has it; 409 mail_not_connected
     (no mailbox, or Google refused it) or mail_paused; 502 upstream_unavailable when Gmail
     failed or is busy."""
     state = request.app.state
     google = inbox.Google(state.settings, state.google_http)
     return await inbox.message(state.pool, state.kek, google, who, mail_id)
+
+
+@router.patch("/messages/{mail_id}", operation_id="updateMailMessage", responses=INBOX_ERRORS)
+async def update_mail_message(
+    mail_id: UUID,
+    body: MailLinkIn,
+    request: Request,
+    who: Annotated[Principal, Depends(signed_in_write)],
+) -> MailMessageOut:
+    """Link the mail to one of your own applications, change the link, or remove it with null
+    (cookie + CSRF). A linked interview mail's round can then be added. 404 not_found when the
+    mail or the application is not yours. Returns the mail as it is now."""
+    state = request.app.state
+    return await inbox.link(state.pool, state.kek, who, mail_id, body.application_id)
+
+
+@router.post(
+    "/messages/{mail_id}/draft",
+    operation_id="draftMailReply",
+    responses={**INBOX_ERRORS, 409: {"model": ErrorOut}, 502: {"model": ErrorOut}},
+)
+async def draft_mail_reply(
+    mail_id: UUID,
+    body: MailDraftIn,
+    request: Request,
+    who: Annotated[Principal, Depends(signed_in_write)],
+) -> MailDraftOut:
+    """A short reply to copy (cookie + CSRF), built by CareerOS from what you saved: a rate only
+    from your rate floor for the job's tax term, a work status only when you saved it with your
+    OK, and "[please fill: ...]" for anything else. Never sent and not kept. 409
+    draft_not_allowed with details.reason when the mail names an ID, tax or bank paper, comes from
+    a sender to check, shows a scam sign, or is not recruiter, vendor or interview mail; other
+    errors as for getMailMessage."""
+    state = request.app.state
+    google = inbox.Google(state.settings, state.google_http)
+    return await inbox.draft(state.pool, state.kek, google, who, mail_id, body.interested)
 
 
 @router.post(

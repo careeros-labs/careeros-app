@@ -4,6 +4,11 @@ import { Link, useSearchParams } from "react-router";
 import { Chip } from "../../components/chip";
 import { LoadError } from "../../lib/load-error";
 import { STAGE_LABELS } from "../../lib/stages";
+import { SignalOutcomes } from "./signal-outcomes";
+import { BridgeWork } from "./bridge-work";
+import { CareerPaths } from "./career-paths";
+import { ChannelShares } from "./channel-shares";
+import { WhatIf } from "./what-if";
 
 const PERIODS = Object.values(Period);
 const DEFAULT_DAYS = Period.NUMBER_30;
@@ -145,6 +150,11 @@ export function WeeklyReview() {
         ))}
       </fieldset>
       {body}
+      <SignalOutcomes days={days} />
+      <WhatIf />
+      <ChannelShares />
+      <CareerPaths />
+      <BridgeWork />
     </div>
   );
 }

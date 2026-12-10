@@ -1,6 +1,7 @@
 import {
   useConnectGmail,
   useDisconnectMail,
+  useGetDataCounts,
   useGetMailStatus,
   useSyncMailNow,
   useUpdateMail,
@@ -11,6 +12,7 @@ import { useSearchParams } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { Checkbox } from "../../components/checkbox";
+import { focusOnOpen, useAskFirst, useFocusLater } from "../../lib/focus-later";
 import { errorCode } from "../auth/query-client";
 import { arrivedAgo, useNow } from "../jobs/from-mail";
 
@@ -59,10 +61,22 @@ function connectProblem(error: unknown): string {
 }
 
 /** Connect Gmail read-only, see which mailbox is connected, and disconnect it. */
+/** CO-UX-11: how much kept mail "delete the mail data" removes. */
+function KeptMail() {
+  const counts = useGetDataCounts();
+  const kept = counts.data?.items.find((c) => c.key === "mail_messages");
+  if (!kept) return null;
+  return (
+    <p className="text-small">
+      This deletes {kept.count} {kept.label} and the jobs that came only from them.
+    </p>
+  );
+}
+
 export function MailSection() {
   const status = useGetMailStatus();
   const [params] = useSearchParams();
-  const [confirming, setConfirming] = useState(false);
+  const ask = useAskFirst();
   const [deleteData, setDeleteData] = useState(false);
   // A full-page visit: Google's page cannot be shown inside the app.
   const connect = useConnectGmail({
@@ -71,10 +85,12 @@ export function MailSection() {
   const now = useNow();
   const sync = useSyncMailNow();
   const pause = useUpdateMail({ mutation: { onSuccess: () => void status.refetch() } });
+  // The confirm buttons go with the mailbox: Connect Gmail takes the focus when it shows.
+  const connected = useFocusLater();
   const disconnect = useDisconnectMail({
     mutation: {
       onSuccess: () => {
-        setConfirming(false);
+        connected.soon();
         void status.refetch();
       },
     },
@@ -107,7 +123,7 @@ export function MailSection() {
               Google stopped CareerOS from reading this mailbox (the access was removed or has
               expired). Connect Gmail again to keep getting jobs from your mail.
             </p>
-            <PrimaryButton disabled={connect.isPending} onClick={() => connect.mutate()}>
+            <PrimaryButton busy={connect.isPending} onClick={() => connect.mutate()}>
               {connect.isPending ? "Opening Google…" : "Connect Gmail again"}
             </PrimaryButton>
           </>
@@ -140,7 +156,7 @@ export function MailSection() {
             ) : sync.isSuccess ? (
               <output>Reading your mail now. New jobs show up on the Jobs page.</output>
             ) : (
-              <SecondaryButton disabled={sync.isPending} onClick={() => sync.mutate()}>
+              <SecondaryButton busy={sync.isPending} onClick={() => sync.mutate()}>
                 {sync.isPending ? "Asking…" : "Sync now"}
               </SecondaryButton>
             )}
@@ -151,7 +167,7 @@ export function MailSection() {
             )}
           </>
         )}
-        {confirming ? (
+        {ask.asking ? (
           <div className="flex flex-col items-start gap-2 rounded-lg border border-line p-3">
             <p>
               Disconnect Gmail? CareerOS stops reading this mailbox and asks Google to remove its
@@ -162,18 +178,24 @@ export function MailSection() {
               checked={deleteData}
               onChange={setDeleteData}
             />
+            {deleteData && <KeptMail />}
             <div className="flex flex-wrap gap-3">
               <PrimaryButton
-                disabled={disconnect.isPending}
+                busy={disconnect.isPending}
                 onClick={() => disconnect.mutate({ params: { delete_data: deleteData } })}
+                onKeyDown={ask.keepOnEscape}
               >
                 {disconnect.isPending ? "Disconnecting…" : "Yes, disconnect"}
               </PrimaryButton>
-              <SecondaryButton onClick={() => setConfirming(false)}>Cancel</SecondaryButton>
+              <SecondaryButton ref={focusOnOpen} onClick={ask.keep} onKeyDown={ask.keepOnEscape}>
+                Cancel
+              </SecondaryButton>
             </div>
           </div>
         ) : (
-          <SecondaryButton onClick={() => setConfirming(true)}>Disconnect Gmail</SecondaryButton>
+          <SecondaryButton ref={ask.askRef} onClick={ask.ask}>
+            Disconnect Gmail
+          </SecondaryButton>
         )}
         {disconnect.isError && (
           <p role="alert" className="text-danger">
@@ -185,7 +207,11 @@ export function MailSection() {
   } else if (status.data.can_connect) {
     body = (
       <>
-        <PrimaryButton disabled={connect.isPending} onClick={() => connect.mutate()}>
+        <PrimaryButton
+          ref={connected.ref}
+          busy={connect.isPending}
+          onClick={() => connect.mutate()}
+        >
           {connect.isPending ? "Opening Google…" : "Connect Gmail"}
         </PrimaryButton>
         {connect.isError && (

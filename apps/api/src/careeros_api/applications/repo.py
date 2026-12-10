@@ -31,17 +31,24 @@ async def job_is_visible(conn: AsyncConnection, job_id: UUID) -> bool:
 
 
 async def create(
-    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, job_id: UUID
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    user_id: UUID,
+    job_id: UUID,
+    stage: str = "saved",
+    applied_at: datetime | None = None,
 ) -> tuple[UUID, bool]:
-    """Returns (application id, created). One application per job per workspace."""
+    """Returns (application id, created). One application per job per person. stage and
+    applied_at are for applications brought in from the person's own spreadsheet."""
     cur = await conn.execute(
-        "INSERT INTO applications (workspace_id, user_id, job_id) VALUES (%s, %s, %s)"
-        " ON CONFLICT (workspace_id, job_id) DO NOTHING RETURNING id",
-        (workspace_id, user_id, job_id),
+        "INSERT INTO applications (workspace_id, user_id, job_id, stage, applied_at)"
+        " VALUES (%s, %s, %s, %s, %s)"
+        " ON CONFLICT (workspace_id, user_id, job_id) DO NOTHING RETURNING id",
+        (workspace_id, user_id, job_id, stage, applied_at),
     )
     row = await cur.fetchone()
     if row is not None:
-        await _record(conn, workspace_id, row[0], None, "saved")
+        await _record(conn, workspace_id, row[0], None, stage)
         return row[0], True
     cur = await conn.execute(
         "SELECT id FROM applications WHERE workspace_id = %s AND job_id = %s",

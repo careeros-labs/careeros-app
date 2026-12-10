@@ -15,6 +15,7 @@ from careeros_api.platform.errors import (
     UrlNotAllowedError,
 )
 from careeros_api.platform.net.fetch import (
+    OffSiteRedirectError,
     _read_capped,
     is_public,
     make_client,
@@ -116,6 +117,20 @@ async def test_a_redirect_to_an_internal_address_is_refused() -> None:
     with pytest.raises(UrlNotAllowedError):
         await safe_fetch(web.client(), "https://jobs.example.com/go", resolver=dns)
     assert len(web.seen) == 1
+
+
+async def test_a_same_host_fetch_refuses_a_redirect_to_another_site_before_sending() -> None:
+    web = FakeWeb({"/jobs/1": redirect("https://boards.example.net/acme/1"), "/a": redirect("/b")})
+    web.pages["/b"] = page()
+    dns = FakeDns({"jobs.example.com": [PUBLIC_IP], "boards.example.net": [PUBLIC_IP]})
+    with pytest.raises(OffSiteRedirectError):
+        await safe_fetch(
+            web.client(), "https://jobs.example.com/jobs/1", resolver=dns, same_host=True
+        )
+    assert len(web.seen) == 1
+    # the same site may move a page
+    got = await safe_fetch(web.client(), "https://jobs.example.com/a", resolver=dns, same_host=True)
+    assert got.body == b"<p>job</p>"
 
 
 async def test_each_hop_is_resolved_once_and_never_again() -> None:

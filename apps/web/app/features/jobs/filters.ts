@@ -14,7 +14,26 @@ const KEYS = [
   "employment_type",
   "tax_terms",
   "posted_within",
+  ...([
+    "sponsors_visa",
+    "no_citizenship_required",
+    "hide_staffing",
+    "hide_ghost",
+    "hide_applied",
+  ] as const),
+  "sort",
 ] as const satisfies readonly (keyof JobFilters)[];
+
+/** CO-SRCH-02 chips: each one is on or off; on is "true" in the URL. */
+export const CHIPS = {
+  sponsors_visa: "Sponsors visas",
+  no_citizenship_required: "No citizenship needed",
+  hide_staffing: "Hide staffing agencies",
+  hide_ghost: "Hide likely ghost jobs",
+  hide_applied: "Hide jobs I applied to",
+} as const;
+export type ChipKey = keyof typeof CHIPS;
+const CHIP_KEYS = Object.keys(CHIPS) as ChipKey[];
 
 function text(url: URLSearchParams, key: string, max: number): string | undefined {
   return url.get(key)?.trim().slice(0, max) || undefined;
@@ -35,6 +54,8 @@ export function readFilters(url: URLSearchParams): JobFilters {
     employment_type: known(url, "employment_type", EMPLOYMENT_LABELS),
     tax_terms: known(url, "tax_terms", TAX_TERM_LABELS),
     posted_within: Object.values(PostedWithin).find((d) => String(d) === days),
+    ...Object.fromEntries(CHIP_KEYS.map((key) => [key, url.get(key) === "true" || undefined])),
+    sort: url.get("sort") === "quality" ? "quality" : undefined,
   };
 }
 
@@ -45,7 +66,7 @@ export function writeFilters(filters: JobFilters, current: URLSearchParams): URL
   for (const key of KEYS) {
     const value = filters[key];
     for (const v of Array.isArray(value) ? value : [value]) {
-      if (v !== undefined && v !== null && v !== "") url.append(key, String(v));
+      if (v !== undefined && v !== null && v !== "" && v !== false) url.append(key, String(v));
     }
   }
   return url;
@@ -55,7 +76,8 @@ export function toggleValue<T>(list: T[] | null | undefined, value: T): T[] {
   return list?.includes(value) ? list.filter((v) => v !== value) : [...(list ?? []), value];
 }
 
-export function hasFilters(filters: JobFilters): boolean {
+/** The sort is not a filter: it hides nothing. */
+export function hasFilters({ sort: _sort, ...filters }: JobFilters): boolean {
   return Object.values(filters).some((v) => (Array.isArray(v) ? v.length > 0 : v != null));
 }
 
@@ -70,6 +92,7 @@ export function describeFilters(filters: JobFilters): string {
     ...(workplace ?? []).map((w) => WORKPLACE_LABELS[w]),
     location,
     posted_within ? days : null,
+    ...CHIP_KEYS.filter((key) => filters[key]).map((key) => CHIPS[key]),
   ];
   return words.filter(Boolean).join(" · ") || "All jobs";
 }

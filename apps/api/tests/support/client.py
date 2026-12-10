@@ -32,6 +32,7 @@ def signed_in_client(
     settings = Settings(
         env="dev",
         database_url=as_role("careeros_app"),
+        queue_database_url=as_role("careeros_queue"),
         secret_key=SecretStr("test-only-secret"),
         data_key=DATA_KEY,
         legal_log_key=LEGAL_LOG_KEY,

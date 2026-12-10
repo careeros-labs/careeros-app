@@ -36,7 +36,8 @@ function MailList({
   category: MailMessageOutCategory | null;
   hrefFor: (id: string) => string;
 }) {
-  const mails = useListMailMessages({ category, limit: SHOWN });
+  // "All" sends no category: the generated client would send the text "null", which the API refuses.
+  const mails = useListMailMessages({ category: category ?? undefined, limit: SHOWN });
   if (mails.isPending) return <p className="text-muted">Loading…</p>;
   if (mails.isError) {
     return (

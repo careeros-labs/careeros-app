@@ -18,7 +18,7 @@ from careeros_api.mailjobs.message import sender_of
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 
-MAIL_SOURCE = "mail"
+MAIL_SOURCE = jobs_repo.MAIL_SOURCE
 
 
 @dataclass(frozen=True)
@@ -314,6 +314,10 @@ async def _job(conn: AsyncConnection, who: Scope, job: MailJob) -> UUID:
             "confidence": 1.0,
         }
     raw: dict[str, Any] = {"kind": job.kind, "board": job.source, "alert_only": job.alert_only}
+    # shortcut: the first mail's keys only; a later vendor's "Req ID" is not added (the app role
+    # cannot update jobs). Add an update path if copies are missed.
+    if job.opening_keys:
+        raw["opening_keys"] = list(job.opening_keys)
     # The mail's own text stays sealed in mail_messages; the job keeps only the fields read from it.
     posting = replace(job.job, text=_summary(job), posted_at=job.arrived_at)
     return await jobs_repo.add_private_job(
@@ -383,6 +387,23 @@ async def one(conn: AsyncConnection, who: Scope, mail_id: UUID) -> dict[str, Any
         return await cur.fetchone()
 
 
+async def reply_job(
+    conn: AsyncConnection, who: Scope, provider_id: str, application_id: UUID | None
+) -> dict[str, Any] | None:
+    """The job a mail is about: its application's job, else the job its vendor mail sent."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "SELECT j.title, coalesce(c.name, f.facts->'company_as_given'->>'value') AS company,"
+            " f.facts FROM jobs j LEFT JOIN companies c ON c.id = j.company_id"
+            " LEFT JOIN job_facts f ON f.job_id = j.id WHERE j.id = coalesce("
+            " (SELECT job_id FROM applications WHERE workspace_id = %s AND id = %s),"
+            " (SELECT job_id FROM mail_job_sources WHERE workspace_id = %s AND user_id = %s"
+            "  AND provider_id = %s ORDER BY job_id LIMIT 1))",
+            (who.workspace_id, application_id, who.workspace_id, who.user_id, provider_id),
+        )
+        return await cur.fetchone()
+
+
 async def category_counts(conn: AsyncConnection, who: Scope) -> dict[str, int]:
     cur = await conn.execute(
         "SELECT coalesce(category, 'unknown'), count(*) FROM mail_messages"
@@ -430,8 +451,11 @@ async def decide(conn: AsyncConnection, who: Scope, suggestion_id: UUID, status:
     )
 
 
-async def link(conn: AsyncConnection, who: Scope, mail_id: UUID, application_id: UUID) -> None:
-    """Links the mail, and dismisses its other "is it about this application?" questions."""
+async def link(
+    conn: AsyncConnection, who: Scope, mail_id: UUID, application_id: UUID | None
+) -> None:
+    """Links the mail (None unlinks it), and dismisses its "is it about this application?"
+    questions and any move suggested for another application."""
     await conn.execute(
         "UPDATE mail_messages SET application_id = %s"
         " WHERE workspace_id = %s AND user_id = %s AND id = %s",
@@ -439,9 +463,9 @@ async def link(conn: AsyncConnection, who: Scope, mail_id: UUID, application_id:
     )
     await conn.execute(
         "UPDATE mail_suggestions SET status = 'dismissed', decided_at = now()"
-        " WHERE workspace_id = %s AND user_id = %s AND mail_id = %s AND kind = 'link'"
-        " AND status = 'proposed'",
-        (who.workspace_id, who.user_id, mail_id),
+        " WHERE workspace_id = %s AND user_id = %s AND mail_id = %s AND status = 'proposed'"
+        " AND (kind = 'link' OR (kind = 'stage' AND application_id IS DISTINCT FROM %s))",
+        (who.workspace_id, who.user_id, mail_id, application_id),
     )
 
 

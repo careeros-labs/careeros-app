@@ -1,0 +1,81 @@
+{
+ "_about": "CO-ROLE-04(b) and CO-PORT-03 project briefs: a small project that would prove one skill the person has not used yet. Fixed templates per skill family, no AI; {skill} is replaced by the skill's name. A family is chosen when the skill is one of its words (same matching as career paths, case-blind on the whole name); otherwise the general brief. Hours are a rough guess for someone who knows the field, shown as a guess. Edit or add families here.",
+ "families": {
+  "data": {
+   "skills": ["sql", "etl", "spark", "pyspark", "airflow", "dbt", "pandas", "kafka", "snowflake", "bigquery", "redshift", "databricks", "data warehouse", "data pipeline", "data pipelines", "data modeling", "hadoop", "flink"],
+   "goal": "Build a small data pipeline with {skill} that loads a public data set, cleans it and answers one question.",
+   "steps": [
+    "Pick a free public data set (for example city 311 calls or weather) and write down the one question it should answer.",
+    "Load the raw files with {skill} into a staging table or folder, keeping the raw copy unchanged.",
+    "Clean and join the data with {skill}: remove duplicates, fix types, and count the rows you dropped and why.",
+    "Answer the question with one query or one output table, and schedule the run once a day or make it rerunnable.",
+    "Write a short README: how to run it, how long it takes, and one number it produced."
+   ],
+   "show": "A public repository with the pipeline, the README and one chart or table that answers the question.",
+   "hours": 12
+  },
+  "backend": {
+   "skills": ["api", "apis", "rest api", "restful", "fastapi", "django", "flask", "spring boot", "java", "go", "golang", "node.js", "nodejs", "express", "graphql", "microservices", "postgresql", "grpc", "c#", ".net"],
+   "goal": "Build a small web service with {skill} that stores and returns one kind of record, with tests.",
+   "steps": [
+    "Choose one simple record (for example a library book or a parking spot) and write its fields down.",
+    "Build create, read, list and delete endpoints with {skill}, saving to a real database.",
+    "Add input checks and clear error answers (for example 404 and 422) and one automated test per endpoint.",
+    "Add one realistic need: paging, a search filter or login, and measure how fast a list request is.",
+    "Write a README with how to run it, the endpoints and the speed you measured."
+   ],
+   "show": "A public repository with the service, its tests passing, and the README with the measured speed.",
+   "hours": 14
+  },
+  "cloud": {
+   "skills": ["aws", "azure", "gcp", "google cloud", "docker", "kubernetes", "terraform", "ci/cd", "github actions", "jenkins", "ansible", "helm", "linux", "devops", "infrastructure as code", "lambda", "ec2", "s3"],
+   "goal": "Deploy a small existing app with {skill} so that one command builds, checks and ships it.",
+   "steps": [
+    "Take a small app you already have, or a public sample app, and write down how it runs today.",
+    "Describe its setup with {skill} in files kept in the repository, not by clicking in a console.",
+    "Add an automated check that runs on every change and stops a broken change from shipping.",
+    "Deploy it, then break one thing on purpose and write down how you found and fixed it.",
+    "Tear it down with one command, note the cost, and write a README with the steps."
+   ],
+   "show": "A public repository with the setup files, a screenshot of a green pipeline run, and the README with cost and the fix story.",
+   "hours": 10
+  },
+  "ai": {
+   "skills": ["ml", "machine learning", "llm", "llms", "rag", "nlp", "pytorch", "tensorflow", "scikit-learn", "embeddings", "generative ai", "computer vision", "deep learning", "hugging face", "langchain", "mlops"],
+   "goal": "Build a small {skill} project that solves one narrow task on public data and measures how well it works.",
+   "steps": [
+    "Pick one narrow task (for example sorting support emails into 5 groups) and a public data set for it.",
+    "Make a simple baseline first (a rule or a basic model) and write down its score on held-out data.",
+    "Build the {skill} version and measure it on the same held-out data with the same score.",
+    "Look at 10 wrong answers, group the mistakes, and try one change that addresses the biggest group.",
+    "Write a README with the task, both scores, the mistakes you found and what you would try next."
+   ],
+   "show": "A public repository or notebook with both scores side by side and the README.",
+   "hours": 15
+  },
+  "frontend": {
+   "skills": ["react", "typescript", "javascript", "angular", "vue", "next.js", "html", "css", "tailwind", "redux"],
+   "goal": "Build a small {skill} screen that lists, filters and edits records from a public API, usable on a phone.",
+   "steps": [
+    "Pick a free public API and sketch one screen: a list, a filter and a detail view.",
+    "Build it with {skill}, with loading, empty and error states.",
+    "Make it work with only a keyboard and on a 375-pixel-wide screen, and check it with an accessibility tool.",
+    "Add tests for the filter and one error state.",
+    "Deploy it and write a README with a screenshot and what you checked."
+   ],
+   "show": "A live link, the public repository and the README with the screenshot.",
+   "hours": 12
+  }
+ },
+ "general": {
+  "goal": "Do one small, real piece of work with {skill} that you can show and explain in two minutes.",
+  "steps": [
+   "Write down one problem {skill} is used for in the jobs you want.",
+   "Find a small public example of that problem (a data set, an open-source issue or a sample case).",
+   "Solve it with {skill}, keeping notes of each step and each thing that went wrong.",
+   "Measure or check the result in one plain way (time saved, rows fixed, a test that passes)."
+  ],
+  "show": "A public repository, document or short write-up with the result and how you checked it.",
+  "hours": 8
+ }
+}

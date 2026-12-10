@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
-import { makeRtr, makeVendor, networkApi } from "../../mocks/network";
+import { RISKY, UNKNOWN_TRUST, makeRtr, makeVendor, networkApi } from "../../mocks/network";
 import { renderScreens, server } from "../../mocks/test-server";
 import { NetworkPage } from "./network-page";
 
@@ -69,7 +69,12 @@ describe("RTR ledger", () => {
     const fake = api();
     server.use(
       http.post("/api/v1/rtr/check", () =>
-        HttpResponse.json({ conflicts: [held], blocked: true, client_unknown: false }),
+        HttpResponse.json({
+          conflicts: [held],
+          blocked: true,
+          client_unknown: false,
+          vendor_trust: UNKNOWN_TRUST,
+        }),
       ),
     );
     open();
@@ -151,6 +156,19 @@ describe("RTR ledger", () => {
 
     await waitFor(() => expect(fake.created).toHaveLength(1));
     expect(fake.created[0]?.body.override_reason ?? null).toBeNull();
+  });
+
+  it("warns about a risky vendor with its trust line, and still lets you log it", async () => {
+    const fake = api();
+    fake.trust.set("meera tech", RISKY);
+    open();
+    await logRtr();
+
+    const notice = await screen.findByRole("alertdialog", { name: "Check this vendor first" });
+    expect(within(notice).getByText(RISKY.summary)).toBeTruthy();
+    fireEvent.click(within(notice).getByRole("button", { name: "Log it anyway" }));
+
+    await waitFor(() => expect(fake.created).toHaveLength(1));
   });
 
   it("sends the same key again for the same RTR and a new key once it changes", async () => {
@@ -268,6 +286,46 @@ describe("Vendors", () => {
     expect(within(card).getByText("1 Mar 2027 – 2 Apr 2027")).toBeTruthy();
   });
 
+  it("shows how many of a vendor's submissions got an answer, with a percent only from 30", async () => {
+    const fake = api();
+    const card = makeVendor().scorecard;
+    const rate = (replies: number, of: number, text: string, share: number | null) => ({
+      numerator: replies,
+      denominator: of,
+      rate: share,
+      wilson_low: of >= 5 ? 0.2 : null,
+      wilson_high: of >= 5 ? 0.5 : null,
+      enough_data: share !== null,
+      maturity: "final" as const,
+      text,
+    });
+    fake.vendors.push(
+      makeVendor({
+        scorecard: { ...card, submissions: 2, replies: 1, reply_rate: rate(1, 2, "1 of 2", null) },
+      }),
+      makeVendor({
+        id: "0193b0a0-0000-7000-8000-0000000000b2",
+        name: "Lakeside Talent",
+        scorecard: {
+          ...card,
+          submissions: 36,
+          replies: 12,
+          reply_rate: rate(12, 36, "33% (20-50%)", 12 / 36),
+        },
+      }),
+    );
+    fake.rtrs.push(
+      held,
+      makeRtr({ id: "0193b0a0-0000-7000-8000-0000000000a3", vendor: "Lakeside Talent" }),
+    );
+    open("/network");
+
+    const arjun = await screen.findByRole("article", { name: "Arjun Staffing" });
+    expect(within(arjun).getByText("1 of 2 submissions answered")).toBeTruthy();
+    const lakeside = screen.getByRole("article", { name: "Lakeside Talent" });
+    expect(within(lakeside).getByText("12 of 36 submissions answered · 33% (20-50%)")).toBeTruthy();
+  });
+
   it("filters to avoided vendors through the URL", async () => {
     const fake = api();
     fake.vendors.push(
@@ -326,5 +384,30 @@ describe("Vendors", () => {
     expect(await screen.findByRole("heading", { level: 2, name: "Arjun Staffing" })).toBeTruthy();
     expect(screen.getByText("Replies the same day")).toBeTruthy();
     expect(await screen.findByRole("article", { name: "Senior Data Engineer" })).toBeTruthy();
+  });
+
+  it("shows the vendor's trust line on its page", async () => {
+    const fake = api();
+    fake.vendors.push(makeVendor());
+    fake.trust.set("arjun staffing", RISKY);
+    open(`/network?vendor=${fake.vendors[0]?.id}`);
+
+    expect(await screen.findByText(RISKY.summary)).toBeTruthy();
+  });
+
+  it("says plainly when the trust line could not be checked", async () => {
+    const fake = api();
+    fake.vendors.push(makeVendor());
+    server.use(
+      http.get("/api/v1/network/vendors/:id/trust", () =>
+        HttpResponse.json(
+          { error: { code: "internal", message: "", details: {} } },
+          { status: 500 },
+        ),
+      ),
+    );
+    open(`/network?vendor=${fake.vendors[0]?.id}`);
+
+    expect(await screen.findByText("Trust could not be checked.")).toBeTruthy();
   });
 });

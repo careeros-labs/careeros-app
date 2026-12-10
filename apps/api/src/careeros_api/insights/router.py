@@ -3,8 +3,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 
 from careeros_api.identity import Principal, signed_in
-from careeros_api.insights import service
-from careeros_api.insights.schemas import InsightsOut, Period
+from careeros_api.insights import service, signals, whatif
+from careeros_api.insights.schemas import InsightsOut, Period, SignalOutcomesOut, WhatIfOut
 from careeros_api.platform.errors import ErrorOut
 
 router = APIRouter(
@@ -25,3 +25,24 @@ async def get_insights(
     and replied-by-day is often "0 of 0"; 90 days gives settled numbers. A stage counts once it was
     reached, even if a mis-click was undone later."""
     return await service.insights(request.app.state.pool, who, int(days))
+
+
+@router.get("/what-if", operation_id="getWhatIf")
+async def get_what_if(request: Request, who: Annotated[Principal, Depends(signed_in)]) -> WhatIfOut:
+    """How many more strong matches (excellent or good fit) the last 7 days of jobs would give if
+    one saved preference were looser: workplace, job type, tax term, level or 10% lower pay. Read
+    only: it scores a copy and saves nothing."""
+    return await whatif.what_if(request.app.state.pool, request.app.state.kek, who)
+
+
+@router.get("/signals", operation_id="getSignalOutcomes")
+async def get_signal_outcomes(
+    request: Request,
+    who: Annotated[Principal, Depends(signed_in)],
+    days: Period = Period.quarter,
+) -> SignalOutcomesOut:
+    """For each signal a job showed (fit, sponsorship in the posting, who posted it): the replies,
+    interviews and offers that followed the applications you sent. Read only."""
+    return await signals.signal_outcomes(
+        request.app.state.pool, request.app.state.kek, who, int(days)
+    )

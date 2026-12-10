@@ -97,6 +97,14 @@ class ResumeOut(BaseModel):
     already_uploaded: bool = False  # the same file was uploaded before; this is that earlier copy
 
 
+class ResumeWarning(BaseModel):
+    """Something in the person's own files a recruiter may read as dishonest. Only a warning."""
+
+    kind: Literal["hidden_text", "dates_differ"]
+    resume_id: UUID | None  # the upload it is about; null when it compares two files
+    message: str
+
+
 class ResumeLine(BaseModel):
     n: int
     text: str
@@ -210,6 +218,10 @@ class FormQuestion(BaseModel):
 class MatchIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     questions: Annotated[list[FormQuestion], Field(min_length=1, max_length=200)]
+    job_id: UUID | None = Field(
+        default=None,
+        description='The job this form is for: "How did you hear" is then answered from its source',
+    )
 
 
 class MatchItem(BaseModel):

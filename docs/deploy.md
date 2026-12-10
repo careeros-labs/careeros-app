@@ -43,7 +43,7 @@ SSH in (`ssh ubuntu@<vm-ip>`) and follow Docker's
 ```sh
 sudo usermod -aG docker "$USER"   # log out and in again after this
 docker compose version            # must print a version
-sudo apt install age              # encrypts the backups (step 9)
+sudo apt install age              # encrypts the backups (key in step 5, backups in step 10)
 ```
 
 ## 3. Get the code (your GitHub account)
@@ -60,7 +60,29 @@ for `careeros-labs/careeros-app`, then `git clone git@github.com:careeros-labs/c
 3. Public hostname: subdomain `app`, your domain, service type **HTTP**, URL **`api:8000`**.
 4. Login check: Zero Trust → Access → Applications → add a **self-hosted** app for `app.<your-domain>` with a rule that
    lets in only the two founders' emails ([guide](https://developers.cloudflare.com/cloudflare-one/applications/configure-apps/self-hosted-apps/)).
-5. SSL/TLS → Edge Certificates: turn on **Always Use HTTPS** and
+5. Let machines reach the few paths they need. Some callers cannot log in to Cloudflare: a mail program that
+   unsubscribes in one click, and the browser extension swapping its sign-in code for a token. For each path below,
+   add one more **self-hosted** app on `app.<your-domain>` with that path, and give it one policy: action **Bypass**,
+   include **Everyone** ([policy actions](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/)).
+   The more specific path wins ([app paths](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/app-paths/)),
+   so the rest of the app still asks for the login. Each of these paths checks
+   its own secret in the app, so the bypass does not open anything else:
+
+   | Path | Who calls it | What the app checks |
+   |---|---|---|
+   | `/api/v1/notifications/unsubscribe` | mail programs (one-click unsubscribe) | the secret token in the link |
+   | `/oauth/token` | the browser extension | the sign-in code, PKCE and DPoP proof |
+   | `/oauth/revoke` | the browser extension | the token being revoked |
+   | `/.well-known/oauth-authorization-server` | the browser extension | nothing: public sign-in settings |
+
+   Do **not** bypass `/oauth/authorize`: a person signs in there and clicks Allow, so the login check stays.
+   Do not bypass the web page `/unsubscribe` either: the "Stop these emails" link in a mail opens it, the person
+   logs in to Cloudflare once, and the page then unsubscribes them with their own session. Only the mail program's
+   one-click call to `/api/v1/notifications/unsubscribe` needs the bypass.
+   When the Claude (MCP) link lands, also bypass `/mcp` and `/.well-known/oauth-protected-resource/mcp` (they accept
+   only an MCP token). After go-live, try the extension end to end; if Access blocks its other calls, write down what
+   you saw and decide with Phanindra.
+6. SSL/TLS → Edge Certificates: turn on **Always Use HTTPS** and
    [HSTS](https://developers.cloudflare.com/ssl/edge-certificates/additional-options/http-strict-transport-security/).
 
 ## 5. Make the backup key (on your Mac)
@@ -97,6 +119,10 @@ Every line in `.env.example` has a comment saying what it is. The ones that matt
 - `CAREEROS_PUBLIC_URL` and `CAREEROS_API_URL`: both `https://app.<your-domain>` (one address for the app and the API).
 - `CAREEROS_ALLOWED_EMAILS`: the two founders' emails. Empty means nobody can sign in.
 - `CAREEROS_SMTP_*` and `CAREEROS_MAIL_FROM`: from your email provider. Without them the API will not start.
+- `CAREEROS_GOOGLE_CLIENT_ID` and `CAREEROS_GOOGLE_CLIENT_SECRET`: the Google OAuth client, for "Sign in with Google"
+  and Gmail connect. In Google Cloud, add both redirect addresses to that client:
+  `https://app.<your-domain>/auth/google/callback` and `https://app.<your-domain>/api/v1/mail/callback/google`.
+  Empty means no Google button. `CAREEROS_GMAIL_ALLOWED_EMAILS`: who may connect Gmail; empty means nobody.
 - One password per database role (`APP_`, `MIGRATOR_`, `QUEUE_`, `INGEST_DB_PASSWORD`): each process logs in as its own
   role, and none of them as the superuser.
 
@@ -144,14 +170,15 @@ A second copy in Cloudflare R2 is planned but not built yet.
 
 Restore. The key stays on your Mac: the Mac opens the file and sends the plain dump straight into the server's database
 through SSH, so the plain dump is never saved anywhere. This **replaces** everything in the database with the backup,
-so take a fresh backup first.
+so take a fresh backup first. Stop everything that writes to the database (the worker and the scheduler too), or
+the restore can stall on their locks and their new rows can mix with the restored ones.
 
 ```sh
-ssh ubuntu@<vm-ip> 'cd careeros-app/infra && docker compose stop api cloudflared'
+ssh ubuntu@<vm-ip> 'cd careeros-app/infra && docker compose stop api worker scheduler cloudflared'
 age -d -i ~/careeros-backup-key.txt ~/careeros-backups/daily/careeros-2026-12-09.dump.age |
   ssh ubuntu@<vm-ip> 'cd careeros-app/infra && docker compose exec -T postgres sh -c \
     "pg_restore -U \$POSTGRES_USER -d \$POSTGRES_DB --clean --if-exists --single-transaction"'
-ssh ubuntu@<vm-ip> 'cd careeros-app/infra && docker compose start api cloudflared'
+ssh ubuntu@<vm-ip> 'cd careeros-app/infra && docker compose start api worker scheduler cloudflared'
 ```
 
 Once a month, check on your Mac that the newest backup really opens (needs Postgres tools: `brew install postgresql@18`):
@@ -172,10 +199,20 @@ infra/backup.sh
 cd infra && API_TAG=$(git rev-parse --short HEAD) docker compose up -d --build
 ```
 
-Roll back to an earlier image (`docker image ls careeros-api` lists the tags):
+Roll back to an earlier image (`docker image ls careeros-api` lists the tags; each tag is a git commit). First check
+whether the bad update changed the database:
 
 ```sh
-cd ~/careeros-app/infra && API_TAG=<old-tag> docker compose up -d --no-build
+cd ~/careeros-app && git diff --quiet <old-tag> HEAD -- apps/api/migrations && echo "no database change"
 ```
 
-If the bad update also changed the database, restore the backup you took before it (step 10).
+- **No database change:** start the old image.
+
+  ```sh
+  cd ~/careeros-app/infra && API_TAG=<old-tag> docker compose up -d --no-build
+  ```
+
+- **The database changed:** the old image cannot start on the newer database. Its `migrate` step does not know the
+  new migration, fails, and then `api`, `worker` and `scheduler` never start. So restore the backup you took just
+  before the update first (step 10, but skip its last `start` line), then start the old image with the command above.
+  Anything written since that backup is lost.

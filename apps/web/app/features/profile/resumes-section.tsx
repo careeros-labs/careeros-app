@@ -1,8 +1,11 @@
 import {
   ApiError,
   type ResumeOut,
+  type ResumeWarning,
+  getListResumeWarningsQueryKey,
   getListResumesQueryKey,
   useGetResumeLines,
+  useListResumeWarnings,
   useListResumes,
   useUploadResume,
 } from "@careeros/api-client";
@@ -21,6 +24,25 @@ const TYPES = {
 const TOO_BIG = "This file is bigger than 10 MB. Save a smaller copy and try again.";
 const WRONG_TYPE = "We can read PDF and Word (.docx) files only.";
 const SCANNED = "This PDF is a scanned image. We can't read its text.";
+const HIDDEN =
+  "Hidden text found: recruiters and screening tools treat this as a red flag. Remove it in your file and upload again.";
+const DATES =
+  "Dates differ between your files. A recruiter who sees both may doubt them. Make them match in your file and upload again.";
+
+// Only warnings: nothing is blocked, and there is no dismiss button; fixing the file is the way.
+function Warnings({ title, items }: { title: string; items: ResumeWarning[] }) {
+  if (items.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-1 text-small text-warn">
+      <p>{title}</p>
+      <ul className="list-disc pl-5">
+        {items.map((w) => (
+          <li key={w.message}>{w.message}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 function fileProblem(file: File): string | null {
   if (file.size > MAX_BYTES) return TOO_BIG;
@@ -75,11 +97,13 @@ export function ResumesSection() {
   const [url, setUrl] = useSearchParams();
   const openId = url.get("resume");
   const resumes = useListResumes();
+  const warnings = useListResumeWarnings().data ?? [];
   const [message, setMessage] = useState("");
   const upload = useUploadResume({
     mutation: {
       onSuccess: (resume) => {
         setMessage(resume.scanned ? SCANNED : `Uploaded. We read ${resume.line_count} lines.`);
+        void queryClient.invalidateQueries({ queryKey: getListResumeWarningsQueryKey() });
         return queryClient.invalidateQueries({ queryKey: getListResumesQueryKey() });
       },
       onError: (error) => setMessage(uploadProblem(error)),
@@ -155,11 +179,18 @@ export function ResumesSection() {
                 )}
               </div>
               {resume.scanned && <p className="text-warn">{SCANNED}</p>}
+              <Warnings
+                title={HIDDEN}
+                items={warnings.filter(
+                  (w) => w.kind === "hidden_text" && w.resume_id === resume.id,
+                )}
+              />
               {openId === resume.id && <ResumeLines resume={resume} />}
             </li>
           ))}
         </ul>
       )}
+      <Warnings title={DATES} items={warnings.filter((w) => w.kind === "dates_differ")} />
     </section>
   );
 }

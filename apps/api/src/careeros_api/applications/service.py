@@ -9,6 +9,7 @@ from uuid import UUID, uuid7
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api import activity
 from careeros_api.applications import repo
 from careeros_api.applications.schemas import (
     ApplicationJobOut,
@@ -27,6 +28,7 @@ from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import ConflictError, IdempotencyKeyReusedError, NotFoundError
 from careeros_api.platform.pagination import read_cursor, write_cursor
 from careeros_api.platform.spreadsheet import safe_cell
+from careeros_api.receipts import service as receipts
 
 
 async def save_job(
@@ -37,6 +39,8 @@ async def save_job(
         if not await repo.job_is_visible(conn, job_id):
             raise NotFoundError
         application_id, created = await repo.create(conn, who.workspace_id, who.user_id, job_id)
+        if created:
+            await activity.record(conn, "job.save", job_id=job_id, application_id=application_id)
         return await _load(conn, who.workspace_id, application_id), created
 
 
@@ -72,6 +76,9 @@ async def move(
             raise NotFoundError
         if result == "stale":
             raise ConflictError
+        if result == "changed" and stage == "applied":
+            await receipts.snapshot_on_apply(conn, who.workspace_id, who.user_id, application_id)
+            await activity.record(conn, "app.applied", application_id=application_id)
         return await _load(conn, who.workspace_id, application_id)
 
 
@@ -229,7 +236,7 @@ async def add_event(
         sealed = None
         if body.note:  # the person's own words: stored only sealed with the owner's data key
             dek = await crypto.data_key(conn, kek, owner)
-            sealed = crypto.seal(dek, body.note.encode(), _note_ad(who, owner, event_id))
+            sealed = crypto.seal(dek, body.note.encode(), note_ad(who, owner, event_id))
         row = await repo.add_event(
             conn,
             {
@@ -243,6 +250,8 @@ async def add_event(
             },
         )
         if row is not None:
+            if body.type == "reply_received":
+                await activity.record(conn, "app.reply", application_id=application_id)
             return _event_out(row, body.note), True
         # shortcut: keys are kept with their row for good, not 24 hours; fine for a timeline.
         earlier = await repo.event_by_key(conn, who.workspace_id, key) if key else None
@@ -273,6 +282,8 @@ async def mark_applied(
         "missing",
     ):
         raise ConflictError
+    await receipts.snapshot_on_apply(conn, workspace_id, user_id, application_id)
+    await activity.record(conn, "app.applied", application_id=application_id)
 
 
 async def round_added(
@@ -291,6 +302,7 @@ async def round_added(
             "idempotency_key": None,
         },
     )
+    await activity.record(conn, "interview.scheduled", application_id=application_id)
 
 
 async def timeline(
@@ -306,7 +318,7 @@ async def timeline(
     items = []
     for row in rows:
         sealed = row["note_enc"]
-        note = crypto.unseal(dek, sealed, _note_ad(who, owner, row["id"])) if sealed else None
+        note = crypto.unseal(dek, sealed, note_ad(who, owner, row["id"])) if sealed else None
         items.append(_event_out(row, note.decode() if note else None))
     return TimelineOut(items=items)
 
@@ -317,10 +329,10 @@ async def _note(
     if not row["note_enc"]:
         return None
     dek = await crypto.data_key(conn, kek, owner)
-    return crypto.unseal(dek, row["note_enc"], _note_ad(who, owner, row["id"])).decode()
+    return crypto.unseal(dek, row["note_enc"], note_ad(who, owner, row["id"])).decode()
 
 
-def _note_ad(who: Principal, owner: UUID, event_id: UUID) -> bytes:
+def note_ad(who: Principal, owner: UUID, event_id: UUID) -> bytes:
     return crypto.bound_to("application_events", "note_enc", who.workspace_id, owner, event_id)
 
 

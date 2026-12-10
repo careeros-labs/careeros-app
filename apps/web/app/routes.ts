@@ -24,17 +24,26 @@ export default [
   // Every app page sits inside this layout, which only lets signed-in users through.
   layout("routes/app-layout.tsx", [
     route("welcome", "routes/welcome.tsx"),
+    // Outside the shell, so the printout holds only the resume.
+    route("me/versions/:documentId/print", "routes/me-version-print.tsx"),
     layout("routes/shell.tsx", [
       index("routes/today.tsx"),
       route("jobs", "routes/jobs.tsx"),
+      route("jobs/passed", "routes/passed-jobs.tsx"),
+      route("jobs/paste", "routes/paste-job.tsx"),
       route("jobs/:jobId", "routes/job.tsx"),
       route("saved-searches", "routes/saved-searches.tsx"),
       route("applications", "routes/applications.tsx"),
+      route("applications/import", "routes/import-applications.tsx"),
       route("network", "routes/network.tsx"),
       route("money", "routes/money.tsx"),
       route("money/contracts/:contractId", "routes/contract.tsx"),
       route("inbox", "routes/inbox.tsx"),
       route("me", "routes/me.tsx"),
+      route("me/status", "routes/me-status.tsx"),
+      route("me/versions", "routes/me-versions.tsx"),
+      route("evidence", "routes/evidence.tsx"),
+      route("events", "routes/events.tsx"),
       route("settings", "routes/settings.tsx"),
       route("autopilot", "routes/autopilot.tsx"),
       // The other places share one placeholder page; the route id tells it which place to show.
