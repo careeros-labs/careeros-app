@@ -117,6 +117,8 @@ export function MailSection() {
       counts,
       paused,
       auto_move,
+      rejections_to_confirm,
+      rejections_warmup_total,
       last_run,
     } = status.data;
     body = (
@@ -166,6 +168,11 @@ export function MailSection() {
               it, and it says “thank you for applying”, invites you to an interview, makes an offer,
               or says no before any interview. Everything else stays a suggestion in your Inbox.
             </p>
+            {rejections_to_confirm > 0 && (
+              <p className="text-small text-muted">
+                {`Rejections still ask you until you have confirmed ${rejections_warmup_total} (${rejections_to_confirm} to go).`}
+              </p>
+            )}
             {pause.isError && (
               <p role="alert" className="text-danger">
                 Could not change this. Try again.

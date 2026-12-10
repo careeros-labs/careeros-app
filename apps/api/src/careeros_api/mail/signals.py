@@ -61,6 +61,10 @@ SURE_MOVES: dict[str, ApplicationStage] = {
     "offer": "offer",
     "rejection": "rejected",
 }
+# Even with it on, a rejection asks until the person has confirmed this many rejection
+# suggestions since they last undid an automatic rejection or dismissed a rejection
+# suggestion: a wrong one hides a live job.
+WARMUP_REJECTIONS = 10
 OPEN_STAGES: tuple[ApplicationStage, ...] = (
     "saved",
     "applied",

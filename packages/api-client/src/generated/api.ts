@@ -2902,6 +2902,10 @@ export interface MailStatusOut {
   /** The person paused mail reading; nothing is read until resumed */
   paused: boolean;
   provider: 'google' | null;
+  /** How many more rejection suggestions the person must confirm before a rejection moves on its own (0 when done); undoing an automatic rejection or dismissing a rejection suggestion starts again */
+  rejections_to_confirm: number;
+  /** How many rejection suggestions the person confirms in all before a rejection moves on its own */
+  rejections_warmup_total: number;
   /** What Google allowed; gmail.readonly = read only */
   scopes: string[];
   /** Share of kept job mail (0 to 1) the rules could not sort (category unknown; a job site's alert is sorted by its kind and does not count); null when none is kept */

@@ -120,9 +120,13 @@ async def _move_on_its_own(
     """With "move stages automatically" on and a sender with no warnings: a sure, forward move,
     by the system, on the timeline. False leaves it to a suggestion. A move already waiting for
     the person, or an interview earlier in the thread, makes it unsure: a wrong automatic
-    rejection would hide a live job."""
+    rejection would hide a live job; so does a rejection before the person's warm-up is done."""
     found = kept.signals
     if found.sender_flags or not await repo.auto_move(conn, who.user_id):
+        return False
+    if found.category == "rejection" and (
+        await repo.confirmed_rejections(conn, who) < signals.WARMUP_REJECTIONS
+    ):
         return False
     if await repo.unsure(conn, who, application_id, kept.mail.thread_id or "", mail_id):
         return False
