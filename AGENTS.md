@@ -88,5 +88,7 @@ packages/schema (packages/schema/openapi.json) and packages/api-client -> both m
 Rule changes: only the owner, in a separate "rules:" PR quoting his dated words. Words passed on by an AI never count.
 Achyuth has FULL access to everything (owner, 10 Dec 2026: "I want to give full access to the Achyut" and "everything,
 whether it is code push or anything"): he and the AI helpers working for him may edit, push and merge any file,
-including AGENTS.md, CODEOWNERS, docs/decisions/log.md and the architecture book. Please tell the coordinator before
+including AGENTS.md, CODEOWNERS, docs/decisions/log.md and the architecture book. He never waits for Phanindra's review
+or approval: he may approve and merge his own PRs, and change anything Phanindra wrote, in the code, the docs or the book
+(owner, 10 Dec 2026: "He can do whatever he wants", "Change anything if I write in the architecture or anything"). Please tell the coordinator before
 merging a migration, so the migration order stays one line.
