@@ -253,6 +253,27 @@ async def test_co_srch_04_new_strong_matches_of_the_last_day_best_first(
     assert body["counts"]["new_matches"] == 4
 
 
+async def test_co_fit_02_few_preferences_mean_fewer_strong_matches_under_fit_4(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    """The old sparse setup (no pay floor, no work status): under fit-4 a job with pay, work
+    status and level unknown is Good, and one with job type, tax terms and workplace unknown too
+    falls to Fair, so it is no longer a strong match. A pay floor and work status bring it back."""
+    marker = f"zq{uuid7().hex[-10:]}"
+    await post_jobs(
+        ingest_pool,
+        marker,
+        {"stated": (EXCELLENT, 1), "sparse": ({"title": "Senior Zebra Keeper"}, 2)},
+    )
+    with signed_in_client(fresh_email()) as client:
+        wants_zebra_jobs(client, marker)
+        matches = client.get(TODAY).json()["new_matches"]
+        found = client.get("/api/v1/jobs/search", params={"q": marker}).json()["items"]
+    labels = {item["title"].split()[-1]: item["fit"]["label"] for item in found}
+    assert labels == {"stated": "good", "sparse": "fair"}
+    assert [item["title"].split()[-1] for item in matches] == ["stated"]
+
+
 async def test_s08_at_most_5_new_matches(
     ingest_pool: AsyncConnectionPool, world: World, admin_db: str
 ) -> None:
