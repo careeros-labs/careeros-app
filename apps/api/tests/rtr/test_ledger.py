@@ -283,7 +283,8 @@ def test_co_rtr_05_list_pages_newest_signed_first(world: World) -> None:
 
 
 async def test_co_rtr_02_two_vendors_at_once_cannot_both_pass(world: World) -> None:
-    who = Principal(world.meera.user_id, world.meera.workspace_id, b"")
+    # A person's session: an RTR is never made by a background task (CO-RTR-06).
+    who = Principal(world.meera.user_id, world.meera.workspace_id, b"meera's session")
     bank = client_name()
     outcomes: list[str] = []
 
