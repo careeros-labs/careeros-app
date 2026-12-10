@@ -29,6 +29,10 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'careeros_legal') THEN
     CREATE ROLE careeros_legal NOLOGIN;
   END IF;
+  -- Owns question_map_shared() only: counts of people (10 or more), never a person's row.
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'careeros_pooled') THEN
+    CREATE ROLE careeros_pooled NOLOGIN;
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'careeros_migrator') THEN
     CREATE ROLE careeros_migrator LOGIN;
   END IF;
@@ -41,6 +45,7 @@ BEGIN
   GRANT careeros_limits TO careeros_owner WITH INHERIT FALSE, SET TRUE;
   GRANT careeros_admin TO careeros_owner WITH INHERIT FALSE, SET TRUE;
   GRANT careeros_legal TO careeros_owner WITH INHERIT FALSE, SET TRUE;
+  GRANT careeros_pooled TO careeros_owner WITH INHERIT FALSE, SET TRUE;
   FOREACH r IN ARRAY ARRAY['careeros_app', 'careeros_queue', 'careeros_ingest',
                            'careeros_relay', 'careeros_matcher'] LOOP
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
@@ -58,6 +63,7 @@ BEGIN
   ALTER ROLE careeros_limits NOSUPERUSER NOBYPASSRLS;
   ALTER ROLE careeros_admin NOSUPERUSER NOBYPASSRLS;
   ALTER ROLE careeros_legal NOSUPERUSER NOBYPASSRLS;
+  ALTER ROLE careeros_pooled NOSUPERUSER NOBYPASSRLS;
   ALTER ROLE careeros_migrator NOSUPERUSER NOBYPASSRLS;
 END
 $$;

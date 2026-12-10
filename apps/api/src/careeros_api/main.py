@@ -29,6 +29,7 @@ from careeros_api.events.router import router as events_router
 from careeros_api.evidence.case_studies_router import router as case_studies_router
 from careeros_api.evidence.router import router as evidence_router
 from careeros_api.export.router import router as export_router
+from careeros_api.fill_map.router import router as fill_map_router
 from careeros_api.followups.router import router as followups_router
 from careeros_api.identity.google import KeyCache
 from careeros_api.identity.oauth_router import router as oauth_router
@@ -51,7 +52,7 @@ from careeros_api.offers.timesheet_router import router as timesheets_router
 from careeros_api.openingorigin.router import router as opening_origin_router
 from careeros_api.paste.router import router as paste_router
 from careeros_api.plan.router import router as plan_router
-from careeros_api.platform import crypto, errors, legal_log
+from careeros_api.platform import clock, crypto, errors, legal_log
 from careeros_api.platform.db import make_pool
 from careeros_api.platform.logs import drop_query_strings
 from careeros_api.platform.mail import Mailer, mailer_for
@@ -134,6 +135,7 @@ def create_app(
             if settings.secret_key
             else secrets.token_bytes(32)
         )
+        clock.check_time_zone_data()
         app.state.kek = crypto.load_kek(settings)
         app.state.mailer = mailer or mailer_for(settings)
         app.state.legal_key = legal_log.load_key(settings)
@@ -225,6 +227,7 @@ def create_app(
     app.include_router(bridge_work_router, responses=errors.COUNTED)
     app.include_router(linkedin_router, responses=errors.COUNTED)
     app.include_router(live_router, responses=errors.COUNTED)
+    app.include_router(fill_map_router, responses=errors.COUNTED)
     app.add_middleware(SecurityHeaders, env=settings.env, web_dir=settings.web_dir)
     if settings.web_dir is not None:
         mount_web(app, settings.web_dir)

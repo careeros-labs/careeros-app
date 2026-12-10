@@ -52,7 +52,7 @@ function WaitsForm({ initial }: { initial: FollowUpWaits }) {
         aria-describedby={problem ? problemId : undefined}
         value={texts[key]}
         onChange={(event) => setTexts({ ...texts, [key]: event.target.value })}
-        className="min-h-9 w-16 rounded-full border border-line-strong bg-surface px-3"
+        className="min-h-11 w-16 rounded-full border border-line-strong bg-surface px-3"
       />
     </label>
   );

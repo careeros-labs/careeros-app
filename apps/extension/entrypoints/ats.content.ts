@@ -1,3 +1,4 @@
+import { atsOf, questionParts, type FillStep } from "@careeros/fill-core";
 import { browser } from "wxt/browser";
 import { defineContentScript } from "wxt/utils/define-content-script";
 import { ATS_HOSTS } from "../lib/ats-hosts";
@@ -48,15 +49,32 @@ const isType = (message: unknown, type: string) =>
 async function fill(request: FillMessage) {
   if (!(await frameIsShown(document))) return { hidden: true };
   const switches = await loadSwitches(browser.storage.local);
-  const plan = planPage(document, request.profile, switches);
-  showPanel(document, plan, request.profile, request.label);
+  const plan = planPage(document, request.profile, switches, document.URL, {
+    confirmed: new Map(request.questions),
+    shared: new Map(request.shared),
+  });
+  const ats = atsOf(document.URL);
+  // The worker takes the ATS from the browser's address; we send only the question and a key.
+  const confirm = async (step: FillStep) => {
+    if (!ats || !step.key) return false;
+    const { fieldPath, questionHash } = questionParts(step.field);
+    const message = {
+      type: "fill-confirm",
+      field_path: fieldPath,
+      question_hash: questionHash,
+      answer_key: step.key,
+    };
+    const answer: unknown = await browser.runtime.sendMessage(message).catch(() => null);
+    return typeof answer === "object" && answer !== null && "ok" in answer && answer.ok === true;
+  };
+  showPanel(document, plan, request.profile, request.label, ats ? confirm : undefined);
   return { fields: plan.length };
 }
 
 function fillRequest(message: unknown): FillMessage | null {
   if (typeof message !== "object" || message === null) return null;
   // Only our own worker gets here (checked by the caller), so the shape is the one it sends.
-  const { type, profile, label } = message as Partial<FillMessage>;
+  const { type, profile, label, questions, shared } = message as Partial<FillMessage>;
   if (type !== "fill-page" || typeof profile !== "object" || profile === null) return null;
-  return { type, profile, label };
+  return { type, profile, label, questions, shared };
 }

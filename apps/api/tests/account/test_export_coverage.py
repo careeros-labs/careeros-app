@@ -22,6 +22,7 @@ KEK = crypto.load_kek(Settings(data_key=DATA_KEY))
 NOT_EXPORTED = {
     "sessions": "sign-in sessions: secrets for this browser, not the person's data",
     "user_keys": "the person's data key, wrapped: exporting it would leak the lock",
+    "key_shreds": "only that a key was shredded and when; it exists after the account is gone",
     "memberships": "which workspace the person is in; the export is of that workspace",
     "account_exports": "the export files themselves",
     "account_deletions": "the pending delete request; shown in Settings",

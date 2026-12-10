@@ -262,7 +262,7 @@ def test_e6_hostile_bodies_are_fast(body: str) -> None:
         mail("a@v.example", "Java Developer", body),
         mail("a@v.example", "x", html=body),
     ):
-        assert best_cpu_seconds(partial(jobs_from_mail, message)) < 0.5
+        assert best_cpu_seconds(partial(jobs_from_mail, message), limit=0.5) < 0.5
 
 
 def test_e6_a_requirement_named_only_in_the_subject_is_read_from_it() -> None:
@@ -320,4 +320,4 @@ def test_e6_hostile_subjects_are_fast(subject: str) -> None:
         jobs_from_mail(message)
         might_hold_jobs("a@v.example", subject)
 
-    assert best_cpu_seconds(read) < 0.5
+    assert best_cpu_seconds(read, limit=0.5) < 0.5

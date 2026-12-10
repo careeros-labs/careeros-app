@@ -142,6 +142,56 @@ async def test_e8_a_sender_to_check_gets_no_draft(
     assert reason.startswith("Check the sender first")
 
 
+# Gmail's check of the vendor's own mail (talentbridge.example, a domain no list knows). A weak
+# flag is only a note and leaves the draft; a strong one refuses it (mailrules/senders.py).
+VENDOR_AUTH: dict[str, tuple[dict[str, Any], bool]] = {
+    "weak: spf softfail": (
+        {
+            "headers": {
+                "Authentication-Results": "mx.google.com; spf=softfail"
+                " smtp.mailfrom=talentbridge.example; dkim=none; dmarc=none"
+                " header.from=talentbridge.example"
+            }
+        },
+        True,
+    ),
+    "weak: no Gmail check": ({"gmail_check": False}, True),
+    "strong: answers go elsewhere": (
+        {"headers": {"Reply-To": "arjun@other-agency.example"}},
+        False,
+    ),
+}
+
+
+@pytest.mark.parametrize("auth", list(VENDOR_AUTH))
+async def test_e11_only_a_strong_sender_flag_refuses_a_vendor_draft(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, auth: str
+) -> None:
+    add, drafted = VENDOR_AUTH[auth]
+    gmail.add(VENDOR, **add)
+    await run_sync(app_pool, gmail, connected)
+    with signed_in_client("ravi@example.com", google_http=fake_google(gmail)) as client:
+        [item] = inbox(client)
+        answer = draft(client, item["id"])
+    assert item["sender_warnings"]  # the person still sees every flag
+    if drafted:
+        assert answer.status_code == 200, answer.text
+    else:
+        assert refused(answer).startswith("Check the sender first")
+
+
+async def test_e11_a_flag_stored_before_strength_was_kept_still_refuses_the_draft(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    mail_id = await one_mail(app_pool, gmail, connected, VENDOR)
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute(
+            "UPDATE mail_messages SET sender_flags = '{spf_dkim_fail}' WHERE id = %s", (mail_id,)
+        )
+    with signed_in_client("ravi@example.com", google_http=fake_google(gmail)) as client:
+        assert refused(draft(client, mail_id)).startswith("Check the sender first")
+
+
 NO_DRAFT = {
     "rejection": CATEGORY_MAILS["rejection"],
     "offer": CATEGORY_MAILS["offer"],

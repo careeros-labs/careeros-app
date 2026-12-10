@@ -22,7 +22,7 @@ function api() {
 }
 
 async function openTimeline() {
-  renderScreens({ "/applications": ApplicationsPage }, "/applications");
+  renderScreens({ "/applications": ApplicationsPage }, "/applications?view=table");
   fireEvent.click(await screen.findByRole("button", { name: "Timeline for Senior Data Engineer" }));
   return screen.findByRole("region", { name: "Timeline for Senior Data Engineer" });
 }

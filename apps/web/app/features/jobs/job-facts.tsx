@@ -4,11 +4,12 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 
 import { Term } from "../../components/term";
+import { SafeLink } from "../../lib/safe-link";
 import { STAGE_LABELS } from "../../lib/stages";
 import { TAX_TERM_LABELS, WORKPLACE_LABELS } from "../../lib/job-labels";
 import { fitText, kindLabel } from "./format";
 
-const pill = "inline-block rounded-full px-2.5 py-0.5 text-caption font-medium";
+const pill = "inline-block rounded-full px-2.5 py-0.5 text-small font-medium";
 
 /** C2C / W2 / 1099 tags; nothing when the tax terms are unknown. */
 export function TaxTags({ terms }: { terms: JobCard["tax_terms"] }) {
@@ -140,6 +141,21 @@ export function PreferencesHint({ job }: { job: Pick<JobCard, "open_to_you"> }) 
     <Link to="/me" className="text-small text-primary underline">
       Set your preferences to see how well jobs fit
     </Link>
+  );
+}
+
+const ruleDay = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
+
+/** CO-LEGAL-03: the rule an "open to you" answer rests on, its official page, the date the rules
+ * were written from it (not a re-check of the page), and that it is not legal advice. */
+export function EligibilityRule({ job }: { job: Pick<JobCard, "open_to_you"> }) {
+  const open = job.open_to_you;
+  if (!open) return null;
+  return (
+    <p className="text-small text-muted">
+      Rule: <SafeLink href={open.rule_link}>{open.rule}</SafeLink> (rules written{" "}
+      {ruleDay.format(new Date(open.as_of))}). {open.note}
+    </p>
   );
 }
 

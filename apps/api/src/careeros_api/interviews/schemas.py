@@ -13,7 +13,7 @@ from pydantic import (
 )
 
 from careeros_api.applications import ApplicationJobOut
-from careeros_api.platform.time import TimeZone
+from careeros_api.platform.clock import TimeZone
 
 # Contract roles usually go vendor screen → prime vendor screen → client rounds → HR → offer.
 RoundType = Literal[
