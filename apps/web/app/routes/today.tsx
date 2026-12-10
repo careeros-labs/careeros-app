@@ -52,7 +52,17 @@ export default function Today() {
         <WaitingApplications />
         <TodayJobs />
         <ComingUp />
-        <PlanSection />
+        <details className="rounded-card border border-line p-4">
+          <summary className="min-h-11 cursor-pointer font-semibold">
+            Plan your week
+            <span className="block font-normal text-muted">
+              Weekly targets, today&apos;s tasks, profile reminders and a summary to share.
+            </span>
+          </summary>
+          <div className="pt-3">
+            <PlanSection showIdeas={false} />
+          </div>
+        </details>
         {done && seenNothing && (
           <p className="text-h1 font-semibold">
             Nothing to show yet.

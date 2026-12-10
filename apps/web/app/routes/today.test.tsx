@@ -62,6 +62,17 @@ function open() {
 const BLOCKS = ["Waiting on you", "Best new jobs for you", "Coming up"];
 
 describe("Today", () => {
+  it("shows each follow-up once: the plan does not offer it again, and the plan is folded", async () => {
+    api({ today: makeToday({ follow_ups_due: [makeTodayApplication({ company_name: "Apex" })] }) });
+    open();
+
+    await screen.findByRole("region", { name: "Waiting on you" });
+    expect(screen.queryByRole("list", { name: "Ideas from Today" })).toBeNull();
+    const fold = screen.getByText("Plan your week").closest("details");
+    expect(fold?.open).toBe(false);
+    expect(fold?.textContent).toContain("Your plan");
+  });
+
   it("opens with one sentence of real counts and the next step", async () => {
     api({ today: makeToday({ follow_ups_due: [makeTodayApplication({ company_name: "Apex" })] }) });
     open();
@@ -69,7 +80,7 @@ describe("Today", () => {
     const line = await screen.findByRole("region", { name: "Today in one line" });
     expect(line.textContent).toContain("1 follow-up due.");
     expect(line.textContent).toContain("Start with Apex: send the follow-up.");
-    expect(line.textContent).toContain("Sure: interviews and follow-ups");
+    expect(line.textContent).toContain("Sure: counted from your own records");
     expect(line.textContent).not.toContain("Fairly sure");
   });
 
@@ -79,7 +90,7 @@ describe("Today", () => {
 
     const line = await screen.findByRole("region", { name: "Today in one line" });
     expect(line.textContent).toContain("Fairly sure: new jobs are our reading of public postings.");
-    expect(line.textContent).not.toContain("Sure: interviews");
+    expect(line.textContent).not.toContain("Sure: counted");
   });
 
   it("keeps the #legal-reconfirm anchor other pages link to", async () => {

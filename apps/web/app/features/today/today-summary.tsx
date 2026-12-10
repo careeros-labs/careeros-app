@@ -91,7 +91,7 @@ export function summarise(
       ),
       own: false,
     },
-    setupDue && { text: "Setup is not finished", own: true },
+    setupDue && { text: "your setup is not finished", own: true },
   ];
   const facts = all.filter((f) => f !== false).slice(0, 3);
   const followUp = today.follow_ups_due[0];
@@ -143,8 +143,7 @@ export function TodaySummary() {
       </p>
       {!empty && (
         <p className="mt-1 text-small text-muted">
-          {facts.some((f) => f.own) &&
-            "Sure: interviews and follow-ups come from your own records. "}
+          {facts.some((f) => f.own) && "Sure: counted from your own records. "}
           {facts.some((f) => !f.own) && "Fairly sure: new jobs are our reading of public postings."}
         </p>
       )}

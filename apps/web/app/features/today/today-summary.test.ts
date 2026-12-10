@@ -68,7 +68,7 @@ describe("summarise", () => {
   });
 
   it("is not empty while setup is unfinished", () => {
-    expect(texts(makeToday(), true)).toEqual(["Setup is not finished"]);
+    expect(texts(makeToday(), true)).toEqual(["your setup is not finished"]);
   });
 
   it("shows at most 3 facts, most urgent first, and marks new jobs as not own data", () => {
