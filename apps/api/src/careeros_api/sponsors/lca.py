@@ -54,7 +54,7 @@ def _count(value: Any) -> int:
 
 
 # Endings norm_company leaves, once dots are gone: "L.L.C." reads "l l c".
-_MORE_ENDINGS = (" llp", " l l c", " l l p", " pllc")
+_MORE_ENDINGS = (" p l l c", " l l c", " l l p", " pllc", " llp")  # longest first
 
 
 def name_key(name: str | None) -> str:

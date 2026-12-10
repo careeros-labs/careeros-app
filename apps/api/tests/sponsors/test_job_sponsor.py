@@ -7,6 +7,8 @@ import psycopg
 import pytest
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.platform.db import scoped_tx
+from careeros_api.sponsors import _HISTORY
 from tests.conftest import World
 from tests.support.client import signed_in_client
 from tests.support.jobs import seed
@@ -29,6 +31,15 @@ def filed(admin_db: str, key: str, years: dict[int, int]) -> None:
                     filings,
                     max(0, filings - 2),
                     filings // 2,
+                    f"LCA_Disclosure_Data_FY{year}_Q1.xlsx, LCA_Disclosure_Data_FY{year}_Q4.xlsx",
+                    date(year, 9, 30),
+                ),
+            )
+            conn.execute(
+                "INSERT INTO lca_loads (fiscal_year, source_file, as_of) VALUES (%s, %s, %s)"
+                " ON CONFLICT (fiscal_year) DO NOTHING",
+                (
+                    year,
                     f"LCA_Disclosure_Data_FY{year}_Q1.xlsx, LCA_Disclosure_Data_FY{year}_Q4.xlsx",
                     date(year, 9, 30),
                 ),
@@ -84,3 +95,24 @@ async def test_co_ing_07_a_loaded_year_without_filings_shows_zero(
         job = client.get("/api/v1/jobs/search", params={"q": marker}).json()["items"][0]
         years = client.get(f"/api/v1/jobs/{job['id']}").json()["sponsor_history"]["years"]
     assert [(y["fiscal_year"], y["filings"]) for y in years] == [(2025, 0), (2024, 0), (2023, 7)]
+
+
+async def test_co_ing_07_the_job_page_reads_counts_by_key_never_by_scan(
+    app_pool: AsyncConnectionPool, world: World
+) -> None:
+    async with scoped_tx(app_pool, user_id=None, workspace_id=None) as conn:
+        # Price scans out, like the search guard: the plan must use the primary keys.
+        await conn.execute("SET LOCAL enable_seqscan = off")
+        await conn.execute("SET LOCAL enable_bitmapscan = off")
+        plan = "\n".join(
+            row[0]
+            for row in await (
+                await conn.execute(
+                    "EXPLAIN " + _HISTORY.replace("%(years)s", "3").replace("%(key)s", "'zq'")
+                )
+            ).fetchall()
+        )
+    assert "employer_lca_years_pkey" in plan
+    assert "Seq Scan on employer_lca_years" not in plan
+    assert "employer_lca_years_year_idx" not in plan  # no walk over every loaded year's rows
+    assert "lca_loads_pkey" in plan

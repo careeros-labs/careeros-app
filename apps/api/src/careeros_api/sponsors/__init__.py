@@ -29,19 +29,15 @@ async def read_years(conn: AsyncConnection, name_key: str) -> list[dict[str, Any
         return await cur.fetchall()
 
 
-# The newest loaded fiscal years, each with this employer's counts (0 when it filed none that
-# year) and that year's files and date.
+# The newest loaded fiscal years (lca_loads, a few rows), each with this employer's counts by
+# primary key (0 when it filed none that year): no scan of the counts on a job page.
 _HISTORY = """
-SELECT y.fiscal_year, e.legal_name, coalesce(e.filings, 0) AS filings,
-       coalesce(e.certified, 0) AS certified, coalesce(e.new_employment, 0) AS new_positions,
-       f.source_file, f.as_of
-FROM (SELECT DISTINCT fiscal_year FROM employer_lca_years
+SELECT y.fiscal_year, y.source_file, y.as_of, e.legal_name,
+       coalesce(e.filings, 0) AS filings, coalesce(e.certified, 0) AS certified,
+       coalesce(e.new_employment, 0) AS new_positions
+FROM (SELECT fiscal_year, source_file, as_of FROM lca_loads
       ORDER BY fiscal_year DESC LIMIT %(years)s) y
-LEFT JOIN employer_lca_years e ON e.fiscal_year = y.fiscal_year AND e.name_key = %(key)s
-CROSS JOIN LATERAL (
-  SELECT l.source_file, l.as_of FROM employer_lca_years l
-  WHERE l.fiscal_year = y.fiscal_year ORDER BY l.as_of DESC LIMIT 1
-) f
+LEFT JOIN employer_lca_years e ON e.name_key = %(key)s AND e.fiscal_year = y.fiscal_year
 ORDER BY y.fiscal_year DESC
 """
 

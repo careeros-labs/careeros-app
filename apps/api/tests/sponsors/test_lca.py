@@ -187,6 +187,12 @@ async def test_co_ing_07_loading_a_year_again_replaces_it_and_the_app_only_reads
         (2025, 2, "LCA_Disclosure_Data_FY2025_Q4.xlsx")
     ]
     async with scoped_tx(app_pool, user_id=None, workspace_id=None) as conn:
+        loads = await (
+            await conn.execute("SELECT source_file, as_of FROM lca_loads WHERE fiscal_year = 2025")
+        ).fetchall()
+    # One row per loaded year, replaced with the year: the job page reads years from here.
+    assert loads == [("LCA_Disclosure_Data_FY2025_Q4.xlsx", date(2025, 9, 20))]
+    async with scoped_tx(app_pool, user_id=None, workspace_id=None) as conn:
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             await conn.execute("DELETE FROM employer_lca_years")
 
@@ -201,7 +207,9 @@ def test_co_ing_07_a_file_from_another_fiscal_year_is_refused(tmp_path: Path) ->
 def test_co_ing_07_the_same_employer_matches_across_spellings(tmp_path: Path) -> None:
     rows = [
         [f"S-{n}", "Certified", date(2025, 3, 2), "H-1B", "Analyst", 1, name, "", "", "TX"]
-        for n, name in enumerate(("The Zq Group, L.L.C.", "ZQ GROUP LLP", "Zq Group"))
+        for n, name in enumerate(
+            ("The Zq Group, L.L.C.", "ZQ GROUP LLP", "Zq Group", "Zq Group, P.L.L.C.")
+        )
     ]
     keys = {y["name_key"] for y in aggregate([lca_file(tmp_path, rows)], 2025)}
     assert keys == {"zq group"}

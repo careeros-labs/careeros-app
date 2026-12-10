@@ -39,6 +39,7 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
                 "requisitions",
                 "award_signals",
                 "employer_lca_years",
+                "lca_loads",
             )
         },
         # Private jobs only: row-level security limits inserts to the request's own workspace,
@@ -125,6 +126,7 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "signal_sources": frozenset({"SELECT", "UPDATE"}),
         # Loading a fiscal year again deletes it and inserts it whole, so no UPDATE.
         "employer_lca_years": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "lca_loads": frozenset({"SELECT", "INSERT", "DELETE"}),
     },
 }
 # The only users columns the app may UPDATE (never role, email, id or age_confirmed_18).
