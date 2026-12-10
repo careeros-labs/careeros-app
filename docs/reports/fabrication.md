@@ -101,10 +101,43 @@ check) now also refuses, in any case:
 - With 0 of 1,400 on the generated set, the rate there is below 0.21% (3 ÷ 1,400). That set is
   white-box, so it mostly shows that the rules hold.
 
+## Blind set 2: the first fair measure
+
+A second helper wrote 50 new resumes and 1,000 claims **by hand** (600 invented, 400 faithful),
+without seeing any code or the first set: 20 tech, 30 nurses, accountants, teachers, HR, sales,
+logistics, pharmacists and others. The case-blind check was never tuned on it. It was measured
+once with the check before the fix and once after:
+
+| Check | Invented facts let through, before → after | Faithful kept, before → after |
+|---|---|---|
+| Resume edit | 81 → **75 of 600** (12.5%) | 374 → 373 of 400 |
+| Cover letter | 122 → **75 of 600** (12.5%) | 102 → 102 of 400 |
+
+- **The honest status: about 1 in 8 invented facts still gets past the code checks** when an
+  outside writer invents them. The NFR-11 target (below 0.3%) is far away. Without the AI check,
+  the code checks alone cannot meet it.
+- What still gets through (after the fix, resume edit):
+  - lowercase tools the app does not know: 45
+  - added scope with no number or name ("across two lodges", "union and non-union"): 11
+  - seniority words not in the list: 6
+  - moved tools: 4
+  - awards, drugs, vaccines, changed duties: a few each
+- The fix helped mostly on roles in letters (36 → 1) and a little on lowercase tools (48 → 45).
+- **One faithful claim was newly refused:** "a 7-director steering committee" for a line that says
+  "7 directors". A plural in the cited line now counts ("directors" backs "director"), which brings
+  the resume check back to 374 of 400. That one change was made after reading set 2.
+- Each set-2 claim that gets through is listed in `tests/eval/blind_holes_2.json`, with the same
+  exact-list test as set 1. **Set 2 is now spent too.**
+- The letter check keeps only 102 of 400 faithful set-2 sentences. Letters lose much of what the
+  person could truthfully say. That is a usefulness problem, not a fabrication.
+
 ## What is next
 
-- **Blind set 2:** written by a helper that never sees the code, sealed, and used once to judge
-  the case-blind fix.
+- **The AI check is the main remaining layer.** With a key, measure it on a new sealed blind set 3
+  (never read by code until it judges). The code checks alone stop about 7 in 8 invented facts.
+- **Cheap code wins found by set 2** (each needs a new blind set to judge it): a larger tool list
+  from an outside source (not from these sets), and the "lead" verb tense.
+- Look at why the letter check refuses so many faithful sentences.
 - **AI path:** once there is a key, add the AI draft and AI check to `fabrication.GATES` and run
   `make fabrication`.
 - Every blind claim that gets through today is listed in `tests/eval/blind_holes.json`. The test
