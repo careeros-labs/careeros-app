@@ -239,6 +239,18 @@ export interface ApplicationJobOut {
   workplace: ApplicationJobOutWorkplace;
 }
 
+/**
+ * The mail whose move closed the application, while that mail is kept.
+ */
+export interface ClosedByMailOut {
+  /** What the mail was, e.g. rejection */
+  category: string;
+  /** The sender; null once the mail is deleted */
+  from_address: string | null;
+  /** The mail's own date; null once deleted */
+  received_at: string | null;
+}
+
 export type ApplicationOutStage = typeof ApplicationOutStage[keyof typeof ApplicationOutStage];
 
 
@@ -260,6 +272,8 @@ export const ApplicationOutStage = {
 export interface ApplicationOut {
   applied_at: string | null;
   archived_at: string | null;
+  /** Set when a mail made the newest move into the current closed stage */
+  closed_by_mail?: ClosedByMailOut | null;
   created_at: string;
   id: string;
   job: ApplicationJobOut;

@@ -688,6 +688,17 @@
             ],
             "title": "Archived At"
           },
+          "closed_by_mail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClosedByMailOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when a mail made the newest move into the current closed stage"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -3186,6 +3197,48 @@
           }
         },
         "title": "ClearanceFact",
+        "type": "object"
+      },
+      "ClosedByMailOut": {
+        "description": "The mail whose move closed the application, while that mail is kept.",
+        "properties": {
+          "category": {
+            "description": "What the mail was, e.g. rejection",
+            "title": "Category",
+            "type": "string"
+          },
+          "from_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sender; null once the mail is deleted",
+            "title": "From Address"
+          },
+          "received_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The mail's own date; null once deleted",
+            "title": "Received At"
+          }
+        },
+        "required": [
+          "category",
+          "from_address",
+          "received_at"
+        ],
+        "title": "ClosedByMailOut",
         "type": "object"
       },
       "CompanyOut": {

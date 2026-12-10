@@ -40,6 +40,14 @@ class ApplicationJobOut(BaseModel):
     workplace: JobWorkplace | None
 
 
+class ClosedByMailOut(BaseModel):
+    """The mail whose move closed the application, while that mail is kept."""
+
+    category: str = Field(description="What the mail was, e.g. rejection")
+    from_address: str | None = Field(description="The sender; null once the mail is deleted")
+    received_at: datetime | None = Field(description="The mail's own date; null once deleted")
+
+
 class ApplicationOut(BaseModel):
     id: UUID
     stage: ApplicationStage
@@ -50,6 +58,10 @@ class ApplicationOut(BaseModel):
     tags: list[str]
     archived_at: datetime | None
     job: ApplicationJobOut
+    closed_by_mail: ClosedByMailOut | None = Field(
+        default=None,
+        description="Set when a mail made the newest move into the current closed stage",
+    )
 
 
 class ApplicationListOut(BaseModel):

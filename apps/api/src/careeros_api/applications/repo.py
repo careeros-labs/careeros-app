@@ -19,7 +19,17 @@ _COLUMNS = sql.SQL(
     " j.id AS job_id, j.title AS job_title,"
     # A captured job has no shared company; it shows the name its page gave.
     " coalesce(c.name, f.facts->'company_as_given'->>'value') AS company_name,"
-    " f.facts->'workplace'->>'value' AS job_workplace"
+    " f.facts->'workplace'->>'value' AS job_workplace,"
+    # The newest move into a closed stage, when a mail made it: its sender and date are read from
+    # the kept mail (null once that mail is gone). Any later move by the person makes it null.
+    " (SELECT CASE WHEN e.actor = 'system' AND e.data ? 'mail_id' THEN jsonb_build_object("
+    "   'category', e.data->>'category', 'from_address', m.from_address,"
+    "   'received_at', m.received_at) END"
+    "  FROM application_events e LEFT JOIN mail_messages m"
+    "  ON m.workspace_id = e.workspace_id AND m.id = (e.data->>'mail_id')::uuid"
+    "  WHERE e.workspace_id = a.workspace_id AND e.application_id = a.id"
+    "  AND e.to_stage = a.stage AND a.stage IN ('accepted', 'rejected', 'withdrawn', 'ghosted')"
+    "  ORDER BY e.at DESC, e.id DESC LIMIT 1) AS closed_by_mail"
 )
 _FROM = sql.SQL(
     "FROM applications a JOIN jobs j ON j.id = a.job_id"
