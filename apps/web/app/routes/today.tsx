@@ -12,7 +12,7 @@ import { LegalReconfirm, useLegalReconfirmStatus } from "../features/profile/leg
 import { RunwayLine, useRunwayLine } from "../features/money/runway";
 import { SetupBlock, useSetupStatus } from "../features/profile/setup-block";
 import { H1bGraceLine, useH1bGraceStatus } from "../features/status/h1b-grace-line";
-import { PageHeader } from "../shell/page-header";
+import { TodaySummary } from "../features/today/today-summary";
 import { placeById } from "../shell/places";
 
 const today = placeById("today");
@@ -38,8 +38,11 @@ export default function Today() {
     !counts.data.items.some((c) => c.key === "applications" || c.key === "mail_messages");
   return (
     <>
-      <PageHeader title={today.label} purpose={today.purpose} />
+      {/* A short header: the one-line answer below is what Today is for, and it must start high on a phone. */}
+      <title>{`${today.label} · CareerOS`}</title>
+      <h1 className="mb-3 text-h1 font-semibold">{today.label}</h1>
       <div className="flex max-w-3xl flex-col gap-8">
+        <TodaySummary />
         <RunwayLine />
         <SetupBlock />
         <LegalReconfirm />

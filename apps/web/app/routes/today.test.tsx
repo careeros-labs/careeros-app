@@ -62,6 +62,23 @@ function open() {
 const BLOCKS = ["Waiting on you", "Best new jobs for you", "Coming up"];
 
 describe("Today", () => {
+  it("opens with one sentence of real counts and the next step", async () => {
+    api({ today: makeToday({ follow_ups_due: [makeTodayApplication({ company_name: "Apex" })] }) });
+    open();
+
+    const line = await screen.findByRole("region", { name: "Today in one line" });
+    expect(line.textContent).toContain("1 follow-up due.");
+    expect(line.textContent).toContain("Start with Apex: send the follow-up.");
+  });
+
+  it("keeps the #legal-reconfirm anchor other pages link to", async () => {
+    api({ today: { ...makeToday(), legal_reconfirm: { items: ["Work authorization"] } } });
+    open();
+
+    const heading = await screen.findByRole("heading", { name: "Are these still true?" });
+    expect(heading.id).toBe("legal-reconfirm");
+  });
+
   it("shows one calm H-1B grace line only when the clock exists", async () => {
     api();
     server.use(
