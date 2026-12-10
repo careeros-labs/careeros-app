@@ -158,6 +158,21 @@ async def _holders(
     return sorted([(r, how) for r, how in found if how], key=lambda pair: pair[1] != "block")
 
 
+async def holders_for_job(
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    job_id: UUID,
+    title: str | None,
+    end_client: str | None,
+) -> list[tuple[dict[str, Any], str]]:
+    """Active RTRs given for this job or one that looks the same, as (row, 'block' | 'warn').
+    No vendor is named (a mail names a person, not always its company), so none is skipped."""
+    want = RtrCheckIn.model_construct(
+        vendor="", title=title or "", end_client=end_client, job_id=job_id
+    )
+    return await _holders(conn, workspace_id, want)
+
+
 async def check(
     pool: AsyncConnectionPool, kek: Kek, who: Principal, want: RtrCheckIn
 ) -> RtrCheckOut:
