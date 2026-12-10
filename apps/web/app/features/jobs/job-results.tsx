@@ -8,6 +8,7 @@ import { CompareToggle } from "./compare-picker";
 import { type JobFilters, hasFilters, rateText } from "./filters";
 import { JobCard } from "./job-card";
 import { JobRow } from "./job-row";
+import { BulkBar } from "./bulk-bar";
 import { JobsTable } from "./jobs-table";
 import { PassButton } from "./pass-button";
 import { Skeleton } from "./skeleton";
@@ -142,19 +143,22 @@ export function JobResults({
       </div>
       {hiddenLine}
       {view === "table" ? (
-        <JobsTable
-          jobs={jobs}
-          selected={picked}
-          onSelect={(id, on) =>
-            setPicked((before) => {
-              const next = new Set(before);
-              if (on) next.add(id);
-              else next.delete(id);
-              return next;
-            })
-          }
-          now={now}
-        />
+        <>
+          <BulkBar picked={[...picked]} onClear={() => setPicked(new Set())} />
+          <JobsTable
+            jobs={jobs}
+            selected={picked}
+            onSelect={(id, on) =>
+              setPicked((before) => {
+                const next = new Set(before);
+                if (on) next.add(id);
+                else next.delete(id);
+                return next;
+              })
+            }
+            now={now}
+          />
+        </>
       ) : view === "cards" ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {jobs.map((job) => (
