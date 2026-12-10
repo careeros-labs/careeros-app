@@ -125,3 +125,44 @@ export function floorLine(
   }
   return `Your ${name} is inside this range`;
 }
+
+/** The Money rate lens: the same pay as C2C or 1099 per hour, W2 per hour, or per year. */
+export type Lens = "contract" | "w2" | "year";
+
+const yearly = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 0,
+});
+
+/**
+ * One floor seen through a lens: "≈ $52–57/hr" and whether it is an estimate. Only the floor's own
+ * family and period is exact; a C2C ↔ W2 move uses the gap range, and an hour ↔ year move assumes
+ * 2,080 hours. Null when the amount is not plain USD by the hour or the year.
+ */
+export function throughLens(
+  floor: RateFloorOutput,
+  lens: Lens,
+  gap: Gap,
+): { text: string; estimate: boolean } | null {
+  const cents = floor.currency === "USD" ? toCents(floor.amount) : null;
+  if (cents === null || (floor.period !== "hour" && floor.period !== "year")) return null;
+  const byYear = floor.period === "year";
+  if (lens === "year") {
+    const year = byYear ? cents : yearlyCents(cents);
+    return {
+      text: `${byYear ? "" : "≈ "}${yearly.format(wholeDollars(year))}/yr`,
+      estimate: !byYear,
+    };
+  }
+  const hour = byYear ? Math.floor((cents + HOURS_A_YEAR / 2) / HOURS_A_YEAR) : cents;
+  const contractor = floor.tax_term === "c2c" || floor.tax_term === "1099";
+  if ((lens === "contract") === contractor) {
+    const text = byYear ? `≈ $${wholeDollars(hour)}/hr` : `${formatCents(hour)}/hr`;
+    return { text, estimate: byYear };
+  }
+  const [low, high] = contractor
+    ? [toW2Cents(hour, gap.max), toW2Cents(hour, gap.min)]
+    : [toC2cCents(hour, gap.min), toC2cCents(hour, gap.max)];
+  return { text: `≈ ${dollarRange(low, high)}/hr`, estimate: true };
+}

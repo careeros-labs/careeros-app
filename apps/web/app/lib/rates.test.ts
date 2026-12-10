@@ -1,4 +1,4 @@
-import type { PayOut, TaxTermsFact } from "@careeros/api-client";
+import type { PayOut, RateFloorOutput, TaxTermsFact } from "@careeros/api-client";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -6,6 +6,7 @@ import {
   estimateLine,
   floorLine,
   rateFamily,
+  throughLens,
   toC2cCents,
   toCents,
   toW2Cents,
@@ -197,5 +198,44 @@ describe("floorLine", () => {
     expect(floorLine(hourly("70"), terms("c2c"), [floor("w2", "65")])).toBeNull();
     expect(floorLine(hourly("70"), terms("c2c"), [floor("c2c", "140000", "year")])).toBeNull();
     expect(floorLine(null, terms("c2c"), [floor("c2c", "65")])).toBeNull();
+  });
+});
+
+describe("throughLens (the Money rate lens)", () => {
+  it("keeps a floor exact in its own family and marks every conversion an estimate", () => {
+    const c2c = floor("c2c", "65");
+    expect(throughLens(c2c, "contract", DEFAULT_GAP)).toEqual({ text: "$65/hr", estimate: false });
+    // $65 ÷ 1.25 = $52.00 and $65 ÷ 1.15 = $56.52 → $52–57
+    expect(throughLens(c2c, "w2", DEFAULT_GAP)).toEqual({ text: "≈ $52–57/hr", estimate: true });
+    // 2,080 hours a year: $65 × 2,080 = $135,200
+    expect(throughLens(c2c, "year", DEFAULT_GAP)).toEqual({
+      text: "≈ $135,200/yr",
+      estimate: true,
+    });
+  });
+
+  it("turns a W2 floor into a contract range and a salary into hours", () => {
+    // $50 × 1.15 = $57.50 and $50 × 1.25 = $62.50 → $58–63 (half up)
+    expect(throughLens(floor("w2", "50"), "contract", DEFAULT_GAP)).toEqual({
+      text: "≈ $58–63/hr",
+      estimate: true,
+    });
+    const salary = floor("full_time", "130000", "year");
+    expect(throughLens(salary, "year", DEFAULT_GAP)).toEqual({
+      text: "$130,000/yr",
+      estimate: false,
+    });
+    // $130,000 ÷ 2,080 = $62.50 an hour
+    expect(throughLens(salary, "w2", DEFAULT_GAP)).toEqual({ text: "≈ $63/hr", estimate: true });
+    expect(throughLens(salary, "contract", DEFAULT_GAP)).toEqual({
+      text: "≈ $72–78/hr",
+      estimate: true,
+    });
+  });
+
+  it("says nothing for an amount it cannot read or another currency", () => {
+    expect(throughLens(floor("c2c", "about 70"), "w2", DEFAULT_GAP)).toBeNull();
+    const euro = { ...floor("c2c", "65"), currency: "EUR" } as RateFloorOutput;
+    expect(throughLens(euro, "w2", DEFAULT_GAP)).toBeNull();
   });
 });

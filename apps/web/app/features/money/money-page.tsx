@@ -8,6 +8,7 @@ import { placeById } from "../../shell/places";
 import { ContractsTab } from "./contracts-tab";
 import { InvoicesTab } from "./invoices-tab";
 import { OffersTab } from "./offers-tab";
+import { RateLens } from "./rate-lens";
 import { SubmitCard } from "./submit-card";
 
 const money = placeById("money");
@@ -19,19 +20,22 @@ export function MoneyPage() {
   return (
     <>
       <PageHeader title={money.label} purpose={money.purpose} />
+      {/* First on a phone (within 250 px): the person's own pay, three ways. */}
+      <RateLens />
+      {/* Slot for #98 when it lands: insurance (COI) and money due go here, above the tabs. */}
       <div className="mb-4 flex flex-wrap items-center gap-4">
         <fieldset className="flex gap-1.5">
           <legend className="sr-only">Show</legend>
-          <Chip selected={tab === "offers"} onClick={() => setUrl({})}>
+          <Chip large selected={tab === "offers"} onClick={() => setUrl({})}>
             Offers
           </Chip>
-          <Chip selected={tab === "contracts"} onClick={() => setUrl({ tab: "contracts" })}>
+          <Chip large selected={tab === "contracts"} onClick={() => setUrl({ tab: "contracts" })}>
             Contracts
           </Chip>
-          <Chip selected={tab === "invoices"} onClick={() => setUrl({ tab: "invoices" })}>
+          <Chip large selected={tab === "invoices"} onClick={() => setUrl({ tab: "invoices" })}>
             Invoices
           </Chip>
-          <Chip selected={tab === "card"} onClick={() => setUrl({ tab: "card" })}>
+          <Chip large selected={tab === "card"} onClick={() => setUrl({ tab: "card" })}>
             Submit card
           </Chip>
         </fieldset>
