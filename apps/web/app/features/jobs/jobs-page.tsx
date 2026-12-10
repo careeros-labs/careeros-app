@@ -71,9 +71,59 @@ export function JobsPage() {
     return <PageHeader title={jobs.label} purpose="Jobs is not turned on for your account yet." />;
   }
 
+  // Research/10: on a phone the first job starts high up, so these fold into one "More".
+  const extras = (
+    <>
+      <SearchTips />
+      <Excludes />
+      <div className="flex flex-wrap items-center gap-2">
+        <AddJob />
+        {hasFilters(filters) && (
+          <button
+            type="button"
+            onClick={() => setUrl(writeFilters({ sort: filters.sort }, url))}
+            className="min-h-8 font-medium text-primary underline"
+          >
+            Clear filters
+          </button>
+        )}
+        <Link to="/saved-searches#watchlist" className="text-small text-primary underline">
+          Edit watchlist
+        </Link>
+        {(onlyNew || newCount > 0) && (
+          <Chip
+            selected={onlyNew}
+            onClick={() => setUrl(withParam("since", onlyNew ? null : "last_visit"))}
+          >
+            New since your last visit ({newCount})
+          </Chip>
+        )}
+        <Link to="/jobs/passed" className="min-h-8 font-medium text-primary underline">
+          Passed jobs
+        </Link>
+        <Link to="/jobs/before" className="min-h-8 font-medium text-primary underline">
+          Before it is posted
+        </Link>
+        <Link to="/jobs/paste" className="min-h-8 font-medium text-primary underline">
+          Paste a job post
+        </Link>
+        <fieldset className="ml-auto flex gap-1.5">
+          <legend className="sr-only">View</legend>
+          <Chip selected={view === "list"} onClick={() => setUrl(withParam("view", null))}>
+            List
+          </Chip>
+          <Chip selected={view === "cards"} onClick={() => setUrl(withParam("view", "cards"))}>
+            Cards
+          </Chip>
+        </fieldset>
+      </div>
+      <SaveSearch filters={filters} />
+    </>
+  );
+
   return (
     <>
-      <PageHeader title={jobs.label} purpose={jobs.purpose} />
+      <PageHeader title={jobs.label} purpose={wide ? jobs.purpose : undefined} />
       <div className="flex flex-col gap-3">
         <SearchBar
           label="Search jobs"
@@ -87,52 +137,7 @@ export function JobsPage() {
           lead={student ? "level" : "tax"}
           floor={myFloor(prefs?.rate_floors ?? [], filters.tax_terms)}
         />
-        <More wide={wide}>
-          <SearchTips />
-          <Excludes />
-          <div className="flex flex-wrap items-center gap-2">
-            <AddJob />
-            {hasFilters(filters) && (
-              <button
-                type="button"
-                onClick={() => setUrl(writeFilters({ sort: filters.sort }, url))}
-                className="min-h-8 font-medium text-primary underline"
-              >
-                Clear filters
-              </button>
-            )}
-            <Link to="/saved-searches#watchlist" className="text-small text-primary underline">
-              Edit watchlist
-            </Link>
-            {(onlyNew || newCount > 0) && (
-              <Chip
-                selected={onlyNew}
-                onClick={() => setUrl(withParam("since", onlyNew ? null : "last_visit"))}
-              >
-                New since your last visit ({newCount})
-              </Chip>
-            )}
-            <Link to="/jobs/passed" className="min-h-8 font-medium text-primary underline">
-              Passed jobs
-            </Link>
-            <Link to="/jobs/before" className="min-h-8 font-medium text-primary underline">
-              Before it is posted
-            </Link>
-            <Link to="/jobs/paste" className="min-h-8 font-medium text-primary underline">
-              Paste a job post
-            </Link>
-            <fieldset className="ml-auto flex gap-1.5">
-              <legend className="sr-only">View</legend>
-              <Chip selected={view === "list"} onClick={() => setUrl(withParam("view", null))}>
-                List
-              </Chip>
-              <Chip selected={view === "cards"} onClick={() => setUrl(withParam("view", "cards"))}>
-                Cards
-              </Chip>
-            </fieldset>
-          </div>
-          <SaveSearch filters={filters} />
-        </More>
+        {wide && extras}
         <output>{save.isSuccess && "Saved to Applications."}</output>
         {save.isError && (
           <p role="alert" className="text-danger">
@@ -152,6 +157,7 @@ export function JobsPage() {
           onPick={() => (focusRef.current = true)}
           onShowBelow={() => change({ min_rate: undefined, min_rate_unit: undefined })}
           onClear={() => setUrl(writeFilters({ sort: filters.sort }, url))}
+          more={!wide && <More>{extras}</More>}
         />
         {split && (
           <div className="sticky top-4 max-h-[calc(100dvh-2rem)] self-start overflow-y-auto rounded-card border border-line bg-surface p-6">
@@ -172,11 +178,10 @@ export function JobsPage() {
   );
 }
 
-/** Research/10: on a phone the first job starts high up, so the rest folds into one "More". */
-function More({ wide, children }: { wide: boolean; children: ReactNode }) {
-  if (wide) return children;
+/** Open, it takes a full line of its own under the count. */
+function More({ children }: { children: ReactNode }) {
   return (
-    <details>
+    <details className="open:basis-full">
       <summary className="min-h-8 cursor-pointer font-medium text-primary">More</summary>
       <div className="mt-2 flex flex-col gap-3">{children}</div>
     </details>

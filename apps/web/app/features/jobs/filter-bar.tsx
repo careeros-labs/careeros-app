@@ -191,8 +191,19 @@ export function FilterBar({ filters, onChange, lead = "tax", floor }: FilterBarP
   const entry = Boolean(filters.level?.length);
   return (
     <div className="flex flex-col gap-2 py-1">
-      <fieldset className="flex flex-wrap items-center gap-1.5">
+      {/* On a phone the quick filters are one row that scrolls sideways; py-1 keeps focus rings. */}
+      <fieldset className="flex min-w-0 items-center gap-1.5 overflow-x-auto py-1 *:shrink-0 lg:flex-wrap lg:overflow-visible">
         <legend className="sr-only">Quick filters</legend>
+        {/* A disclosure, not a toggle: it opens the rest of the filters below. */}
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={moreId}
+          onClick={() => setOpen(!open)}
+          className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line-strong px-3 font-medium text-ink hover:bg-soft"
+        >
+          {pills.length > 0 ? `Filters (${pills.length})` : "Filters"}
+        </button>
         {lead === "tax" ? (
           TAX_PILLS.map((term) => (
             <Chip
@@ -253,16 +264,6 @@ export function FilterBar({ filters, onChange, lead = "tax", floor }: FilterBarP
             </option>
           ))}
         </select>
-        {/* A disclosure, not a toggle: it opens the rest of the filters below. */}
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={moreId}
-          onClick={() => setOpen(!open)}
-          className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line-strong px-3 font-medium text-ink hover:bg-soft"
-        >
-          {pills.length > 0 ? `Filters (${pills.length})` : "Filters"}
-        </button>
       </fieldset>
       {pills.length > 0 && (
         <ul aria-label="Active filters" className="flex flex-wrap gap-1.5">

@@ -31,7 +31,8 @@ describe("Filter bar", () => {
     const names = within(top())
       .getAllByRole("button")
       .map((b) => b.textContent);
-    expect(names).toEqual(["C2C", "W2", "1099", "Remote", "Filters"]);
+    // Filters comes first: on a phone the row scrolls sideways and it must never be off screen.
+    expect(names).toEqual(["Filters", "C2C", "W2", "1099", "Remote"]);
     expect(within(top()).getByRole("combobox", { name: "Posted within" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "More filters" })).toBeNull();
   });
