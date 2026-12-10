@@ -39,6 +39,7 @@ export function fakeApi() {
     captureAnswers: [] as Response[],
     snapshotAnswers: [] as Response[],
     questionMapAnswers: [] as Response[],
+    confirmAnswers: [] as Response[],
     // Forced answers for the next refresh requests; like the real server, they leave the token unused.
     refreshAnswers: [] as Response[],
     // What the sign-in window hands back.
@@ -145,6 +146,12 @@ export function fakeApi() {
         if (forced) return forced;
         if (!signedIn) return new Response(null, { status: 401 });
         return Response.json(MEERA_SNAPSHOT, { headers: { "Cache-Control": "no-store" } });
+      }
+      if (path === "/api/v1/fill/question-map" && method === "PUT") {
+        const forced = api.confirmAnswers.shift();
+        if (forced) return forced;
+        if (!signedIn) return new Response(null, { status: 401 });
+        return new Response(null, { status: 204 });
       }
       if (path.startsWith("/api/v1/fill/question-map?")) {
         const forced = api.questionMapAnswers.shift();
