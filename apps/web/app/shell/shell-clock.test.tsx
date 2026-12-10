@@ -212,4 +212,25 @@ describe("ShellClock", () => {
     await screen.findByText("OPT clock: unknown — add your start date");
     expect(container.firstElementChild?.className).not.toContain("max-md:hidden");
   });
+
+  it("shows the OPT limit-reached line before an older ended date", async () => {
+    server.use(
+      http.get("/api/v1/me/status", () =>
+        HttpResponse.json({
+          checked: day(-1),
+          clocks: [
+            { id: "a", kind: "ead_end", label: "EAD", days_left: -30, ends_on: "2026-11-01" },
+          ],
+          note: "",
+          rules_may_have_changed: false,
+          unemployment: { days_left: 0, days_used: 90, limit: 90 },
+        }),
+      ),
+    );
+    open();
+    expect(
+      await screen.findByText("OPT jobless days: limit reached — talk to your DSO today"),
+    ).toBeTruthy();
+    expect(screen.queryByText(/EAD ended/)).toBeNull();
+  });
 });

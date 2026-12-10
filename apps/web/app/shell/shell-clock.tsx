@@ -11,13 +11,16 @@ const DAY = 86_400_000;
 const days = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY);
 
 // Known deadlines first: clocks that ran out, then the soonest. An unknown clock never hides a known one.
-const rank = (c: Clock) => (c.endedOn ? -1 : (c.daysLeft ?? 0));
+// "Limit reached" (OPT jobless days) comes before everything: it needs the DSO today.
+const rank = (c: Clock) => (c.words ? -2 : c.endedOn ? -1 : (c.daysLeft ?? 0));
 
 const href = "/me/status";
+const LIMIT_WORDS = "OPT jobless days: limit reached — talk to your DSO today";
 
 /** A running legal clock (OPT jobless days, H-1B grace) with 30 days or fewer left, in words; else undefined. */
 export function useLegalClockWords(): string | undefined {
   const data = useGetStatusClocks().data;
+  if (data?.unemployment && data.unemployment.days_left <= 0) return LIMIT_WORDS + ".";
   const options: [number, string][] = [];
   if (data?.unemployment) {
     options.push([data.unemployment.days_left, "jobless days left on OPT"]);
@@ -54,8 +57,7 @@ export function ShellClock() {
       name: "Days without a job on OPT",
       daysLeft: Math.max(0, days_left),
       totalDays: limit,
-      words:
-        days_left <= 0 ? "OPT jobless days: limit reached — talk to your DSO today" : undefined,
+      words: days_left <= 0 ? LIMIT_WORDS : undefined,
       href,
     });
   }

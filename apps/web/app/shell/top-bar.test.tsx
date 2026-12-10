@@ -156,4 +156,26 @@ describe("TopBar", () => {
       ),
     ).toBeTruthy();
   });
+
+  it("says the OPT jobless limit is reached in the pause confirm when the days are used up", async () => {
+    server.use(
+      http.get("/api/v1/me/status", () =>
+        HttpResponse.json({
+          checked: "2026-12-01",
+          clocks: [],
+          note: "",
+          rules_may_have_changed: false,
+          unemployment: { days_left: -2, days_used: 92, limit: 90 },
+        }),
+      ),
+    );
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: /^Autopilot/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(
+      await screen.findByText(
+        "OPT jobless days: limit reached — talk to your DSO today. Pausing stops prepared applications for 7 days. It is your choice.",
+      ),
+    ).toBeTruthy();
+  });
 });
