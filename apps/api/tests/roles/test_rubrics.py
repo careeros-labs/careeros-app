@@ -134,6 +134,19 @@ def test_co_role_02_we_or_our_asking_for_someone_is_still_about_you() -> None:
     ]
 
 
+def test_co_role_02_hiring_and_seeking_sentences_are_about_you() -> None:
+    asks = {
+        "We're hiring a data engineer with 7+ years of experience in fintech.": "Fintech",
+        "Seeking 4 years of experience in retail.": "Retail",
+        "Join us with 2+ years of experience in logistics.": "Logistics",
+        "We're looking to add 6 years of experience in telecom.": "Telecom",
+    }
+    for sentence, domain in asks.items():
+        found = job_priorities(sentence, {}, [], nobody_has_proof)
+        assert [p.kind for p in found] == ["years", "domain"], sentence
+        assert found[1].name == domain
+
+
 def test_co_role_02_a_skill_and_its_other_name_count_once() -> None:
     found = job_priorities(
         "Postgres is required. PostgreSQL tuning is a plus.", {}, [], nobody_has_proof

@@ -62,8 +62,8 @@ _YEARS = re.compile(
 _EXPERIENCE = re.compile(r"\bexperience\b", re.IGNORECASE)
 # Asked first: "We are looking for someone with 5+ years" is about the reader despite "we".
 _ABOUT_YOU = re.compile(
-    r"\b(?:you|your|someone|looking for|candidates?|required|requires?|minimum|must|preferred"
-    r"|plus|ideally)\b",
+    r"\b(?:you|your|someone|looking for|we're looking|hiring|seeking|join|candidates?|required"
+    r"|requires?|minimum|must|preferred|plus|ideally)\b",
     re.IGNORECASE,
 )
 _ABOUT_COMPANY = re.compile(
