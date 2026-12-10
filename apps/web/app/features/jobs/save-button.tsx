@@ -9,19 +9,23 @@ import { Link } from "react-router";
 
 import { SecondaryButton } from "../../components/button";
 
-/** Save shows "Saved" at once; on an error it comes back with a message. */
-export function SaveButton({ job }: { job: Pick<JobCard, "id" | "title" | "my_application"> }) {
+/** Saves a job to Applications, then asks again so the job, its row and its card show the new stage. */
+export function useSaveJob() {
   const queryClient = useQueryClient();
-  const save = useCreateApplication({
+  return useCreateApplication({
     mutation: {
-      // Ask again so the job, its row and its card show the new stage.
-      onSuccess: () =>
+      onSuccess: (_, { data }) =>
         Promise.all([
-          queryClient.invalidateQueries({ queryKey: getGetJobQueryKey(job.id) }),
+          queryClient.invalidateQueries({ queryKey: getGetJobQueryKey(data.job_id) }),
           queryClient.invalidateQueries({ queryKey: getSearchJobsQueryKey() }),
         ]),
     },
   });
+}
+
+/** Save shows "Saved" at once; on an error it comes back with a message. */
+export function SaveButton({ job }: { job: Pick<JobCard, "id" | "title" | "my_application"> }) {
+  const save = useSaveJob();
 
   // The stage itself shows in the job's status pills.
   if (job.my_application) {
