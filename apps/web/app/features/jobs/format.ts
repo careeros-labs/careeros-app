@@ -1,6 +1,7 @@
 import type { CompanyOutKind, FitOut, JobCard, Money, PayOut } from "@careeros/api-client";
 
 import { daysAgo } from "../../lib/days-ago";
+import { locale } from "../../lib/locale";
 
 // The backend decides the label; this only turns it into a word.
 export const FIT_LABELS: Record<FitOut["label"], string> = {
@@ -36,7 +37,7 @@ const PERIOD: Record<Money["period"], string> = {
 function money({ amount, currency, period }: Money): string {
   try {
     if (period === "year") {
-      const parts = new Intl.NumberFormat("en-US", {
+      const parts = new Intl.NumberFormat(locale(), {
         style: "currency",
         currency,
         notation: "compact",
@@ -44,7 +45,7 @@ function money({ amount, currency, period }: Money): string {
       }).formatToParts(amount as Intl.StringNumericLiteral);
       return parts.map((p) => (p.type === "compact" ? p.value.toLowerCase() : p.value)).join("");
     }
-    return new Intl.NumberFormat("en-US", {
+    return new Intl.NumberFormat(locale(), {
       style: "currency",
       currency,
       minimumFractionDigits: 2,

@@ -127,7 +127,7 @@ function AddDate({ firstField }: { firstField: RefObject<HTMLSelectElement | nul
           ref={firstField}
           value={kind}
           onChange={(e) => setKind(KIND_KEYS.find((k) => k === e.target.value) ?? "ead_end")}
-          className="min-h-9 w-fit rounded-full border border-line-strong bg-surface px-3"
+          className="min-h-11 w-fit rounded-full border border-line-strong bg-surface px-3"
         >
           {KIND_KEYS.map((k) => (
             <option key={k} value={k}>
@@ -142,7 +142,7 @@ function AddDate({ firstField }: { firstField: RefObject<HTMLSelectElement | nul
           type="date"
           value={endsOn}
           onChange={(e) => setEndsOn(e.target.value)}
-          className="min-h-9 w-fit rounded-full border border-line-strong bg-surface px-3"
+          className="min-h-11 w-fit rounded-full border border-line-strong bg-surface px-3"
         />
       </label>
       <Checkbox

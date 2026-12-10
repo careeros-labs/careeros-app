@@ -1,4 +1,4 @@
-import type { ProfileSnapshot } from "@careeros/fill-core";
+import { PROFILE_LABELS, type FillStep, type ProfileSnapshot } from "@careeros/fill-core";
 import { copyList } from "./copy-list";
 import { fillSure, type PlannedField } from "./fill-page";
 import { seenByUser } from "./visibility";
@@ -22,13 +22,15 @@ function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, text =
 /**
  * The plan in a small panel; page text is only ever set with textContent. The shadow root is closed,
  * so the job page's scripts cannot read the profile values shown in it; only we hold the root.
- * `label` warns when the profile is a made-up sample (development builds).
+ * `label` warns when the profile is a made-up sample (development builds). `onConfirm` saves "this
+ * question is my First name" for a Check row (CO-APP-14); it never fills anything.
  */
 export function showPanel(
   doc: Document,
   plan: PlannedField[],
   profile: ProfileSnapshot,
   label?: string,
+  onConfirm?: (step: FillStep) => Promise<boolean>,
 ): ShadowRoot {
   doc.querySelector(TAG)?.remove();
   const host = doc.createElement(TAG);
@@ -37,15 +39,32 @@ export function showPanel(
   const box = el(doc, "section");
   box.setAttribute("aria-label", "CareerOS fill plan");
   const list = el(doc, "ul");
+  const status = el(doc, "p");
+  status.setAttribute("role", "status");
   for (const { step } of plan) {
     const row = el(doc, "li");
     row.className = step.confidence;
     const question = step.field.label || step.field.ariaLabel || step.field.name || "Question";
     row.append(el(doc, "b", step.confidence), ` ${question.slice(0, 80)}: ${step.reason}`);
+    const key = step.key;
+    if (onConfirm && step.confidence === "Check" && key) {
+      const yes = el(doc, "button", `Yes, this is my ${PROFILE_LABELS[key]}: remember it`);
+      yes.addEventListener("click", () => {
+        // Like Fill: a hidden or covered frame cannot trick the user into saving a wrong key.
+        void seenByUser(doc.defaultView, yes).then(async (seen) => {
+          if (!seen) return;
+          yes.disabled = true;
+          const saved = await onConfirm(step);
+          yes.disabled = saved;
+          status.textContent = saved
+            ? `Saved: next time this question is your ${PROFILE_LABELS[key]}.`
+            : "Could not save that. Try again.";
+        });
+      });
+      row.append(" ", yes);
+    }
     list.append(row);
   }
-  const status = el(doc, "p");
-  status.setAttribute("role", "status");
   const fill = el(doc, "button", "Fill");
   fill.addEventListener("click", () => {
     // In an embedded form, the button must be fully visible and not covered at the moment of the

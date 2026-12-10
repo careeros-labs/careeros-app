@@ -3,7 +3,14 @@
  * reads GET /api/v1/profiles/default/fill-snapshot, sends the values in one message to the one tab
  * the user is looking at, and keeps nothing: no cache, no Chrome storage.
  */
-import { isProfileKey, type Ats, type ProfileKey, type ProfileSnapshot } from "@careeros/fill-core";
+import {
+  atsOf,
+  isProfileKey,
+  type Ats,
+  type ProfileKey,
+  type ProfileSnapshot,
+} from "@careeros/fill-core";
+import { isAtsUrl } from "./ats-hosts";
 import { fieldsOf, isOwnPage, MESSAGES, SignInError, type Auth, type Sender } from "./auth";
 import type { FrameTarget } from "./fill-frames";
 
@@ -180,5 +187,32 @@ export async function fillReply(
     return { ok: true };
   } catch {
     return { ok: false, error: FILL_MESSAGES.notAts, profile };
+  }
+}
+
+/**
+ * "This question is my First name": saved on the user's click in the panel (CO-APP-14). Only our own
+ * script in an ATS frame may ask; the ATS comes from the browser-given address, and only a key is
+ * sent, never an answer.
+ */
+export async function confirmReply(
+  message: unknown,
+  sender: { id?: string; url?: string },
+  extensionId: string,
+  auth: Auth,
+): Promise<{ ok: boolean } | undefined> {
+  const fields = fieldsOf(message);
+  if (fields.get("type") !== "fill-confirm") return undefined;
+  const ats = sender.id === extensionId && isAtsUrl(sender.url) ? atsOf(sender.url ?? "") : null;
+  const [path, hash, key] = ["field_path", "question_hash", "answer_key"].map((k) => fields.get(k));
+  if (!ats || typeof path !== "string" || path.length > 200) return undefined;
+  if (typeof hash !== "string" || !/^[0-9a-f]{8}$/.test(hash)) return undefined;
+  if (typeof key !== "string" || !isProfileKey(key)) return undefined;
+  try {
+    if (!(await auth.isSignedIn())) return { ok: false };
+    const body = { ats, field_path: path, question_hash: hash, answer_key: key };
+    return { ok: (await auth.apiFetch("/api/v1/fill/question-map", body, "PUT")).ok };
+  } catch {
+    return { ok: false };
   }
 }
