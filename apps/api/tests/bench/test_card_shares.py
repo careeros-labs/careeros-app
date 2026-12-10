@@ -2,10 +2,17 @@
 named vendor, a consent row says who, when and which fields; they can withdraw it. After 14 days
 with no share and no check-in, sharing waits for a "still looking?" answer. Fictional people."""
 
+import json
 from datetime import UTC, datetime, timedelta
+from uuid import uuid7
 
 import psycopg
+import pytest
+from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.account.service import build_export
+from careeros_api.identity import Principal
+from tests.account.test_export_coverage import KEK
 from tests.conftest import World
 from tests.support.client import signed_in_client
 from tests.today.test_today import fresh_email
@@ -72,3 +79,20 @@ def test_co_prof_09_a_new_person_shares_without_a_check_in(world: World) -> None
     with signed_in_client(fresh_email()) as client:
         first = client.get(URL).json()
     assert first == {"items": [], "still_looking_needed": False}
+
+
+@pytest.mark.anyio
+async def test_co_prof_09_the_export_pairs_a_withdrawal_with_its_share(
+    app_pool: AsyncConnectionPool, world: World
+) -> None:
+    grantee = f"Vendor {uuid7().hex[-8:]}"
+    with signed_in_client("ravi@example.com") as client:
+        made = client.post(URL, json={**SHARE, "grantee": grantee}).json()
+        client.post(f"{URL}/{made['id']}/withdraw")
+    who = Principal(world.ravi.user_id, world.ravi.workspace_id, b"")
+    data = json.loads(await build_export(app_pool, KEK, who, datetime.now(UTC)))
+    rows = [c for c in data["consents"] if c["grantee"] == grantee]
+    share = next(c for c in rows if c["purpose"] == "vendor_submission")
+    withdrawal = next(c for c in rows if c["purpose"] == "vendor_submission_withdrawn")
+    assert share["id"] == made["id"]
+    assert withdrawal["scope"] == share["id"]

@@ -247,6 +247,63 @@ describe("Submit card", () => {
     expect(await made[0]!.text()).toBe(card() + "\n");
   });
 
+  it("starts the clipboard write inside the click, with the text once the share is saved", async () => {
+    const writes: Promise<Blob>[] = [];
+    class FakeItem {
+      constructor(readonly items: Record<string, Promise<Blob>>) {
+        writes.push(items["text/plain"]!);
+      }
+    }
+    const write = vi.fn<(items: FakeItem[]) => Promise<void>>((items) =>
+      Promise.all(items.map((i) => i.items["text/plain"])).then(() => undefined),
+    );
+    vi.stubGlobal("ClipboardItem", FakeItem);
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { write } });
+    person();
+    const sent = sharing();
+    open();
+    await waitFor(() => expect(card()).toContain("Ravi Kumar"));
+    forWhom("Apex Staffing");
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy card" }));
+
+    expect(write).toHaveBeenCalledTimes(1); // in the click itself, before any answer
+    expect(await (await writes[0]!).text()).toBe(card());
+    expect(sent.map((s) => s.what)).toEqual(["share"]);
+    expect(await screen.findByText("Copied. Paste it into your message.")).toBeTruthy();
+  });
+
+  it("copies nothing when the share cannot be recorded", async () => {
+    type Item = { items: Record<string, Promise<Blob>> };
+    const write = vi.fn<(items: Item[]) => Promise<void>>((items) =>
+      Promise.all(items.map((i) => i.items["text/plain"])).then(() => undefined),
+    );
+    vi.stubGlobal(
+      "ClipboardItem",
+      class {
+        constructor(readonly items: Record<string, Promise<Blob>>) {}
+      },
+    );
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { write } });
+    person();
+    sharing();
+    server.use(
+      http.post("/api/v1/me/bench-card/shares", () =>
+        HttpResponse.json({ error: { code: "x", message: "" } }, { status: 500 }),
+      ),
+    );
+    open();
+    await waitFor(() => expect(card()).toContain("Ravi Kumar"));
+    forWhom("Apex Staffing");
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy card" }));
+
+    expect(await screen.findByText("That did not work. Try again.")).toBeTruthy();
+    await expect(write.mock.results[0]!.value).rejects.toBeTruthy();
+    expect(screen.queryByText(/Could not copy/)).toBeNull();
+    expect(screen.queryByText(/Copied/)).toBeNull();
+  });
+
   it("after 14 quiet days, asks 'still looking?' before the card can be shared", async () => {
     person();
     const sent = sharing({ needed: true });
