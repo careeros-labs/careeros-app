@@ -688,6 +688,20 @@ export const worker = setupWorker(
       notes: [],
     });
   }),
+  // Counter-offer draft: a fixed demo draft; the API builds it from the person's numbers.
+  http.get("/api/v1/offers/:id/counter-draft", ({ request }) => {
+    const ask = new URL(request.url).searchParams.get("ask") ?? "100";
+    return HttpResponse.json({
+      ask,
+      tax_term: "c2c",
+      period: "hour",
+      floor: "90.00",
+      floor_worked_out: false,
+      reasons: ["Built nightly pipelines in Spark for 40 teams."],
+      text: `Hello,\n\nThank you for the offer. I am glad to move forward.\n\nFor this role I am asking for $${ask}/hr C2C.\n\nHere is what I bring:\n- Built nightly pipelines in Spark for 40 teams.\n\nCan we agree on $${ask}/hr C2C?\n\nThank you,`,
+      walk_away: "Private: your lowest is $90/hr C2C. Keep this number to yourself.",
+    });
+  }),
   http.get("/api/v1/career-paths", () =>
     HttpResponse.json({
       paths: [

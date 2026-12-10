@@ -10,6 +10,7 @@ import { Link } from "react-router";
 
 import { SecondaryButton } from "../../components/button";
 import { TAX_TYPE_LABELS, payText, useReloadMoney } from "./words";
+import { CounterDraft } from "./counter-draft";
 import { GoQuiet, type QuietState } from "./go-quiet";
 
 const pill = "rounded-full bg-soft px-2 text-small font-medium";
@@ -150,6 +151,7 @@ export function OfferCard({ offer, comparing, compareFull, onCompare }: Props) {
           </div>
         )
       )}
+      {offer.status === "open" && !contract && <CounterDraft offerId={offer.id} />}
       {((justAccepted && contract) || quiet) && <GoQuiet state={quiet} onChange={setQuiet} />}
       {failed && (
         <p role="alert" className="text-small text-danger">
