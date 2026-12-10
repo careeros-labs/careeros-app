@@ -13,6 +13,7 @@ from careeros_api.mail.signals import (
     known_sender,
     matching,
     moves_on_its_own,
+    stage_to_suggest,
 )
 from careeros_api.mailrules import Message
 
@@ -84,3 +85,44 @@ def test_co_trk_07_only_a_forward_move_from_an_open_stage_happens_on_its_own(
     assert moves_on_its_own("interview", "rejection") is None  # after an interview: ask
     assert moves_on_its_own("withdrawn", "offer") is None  # a closed stage never moves
     assert moves_on_its_own("applied", "assessment") is None  # not a sure category
+
+
+VENDOR_SENT = Message(
+    sender="Priya Nair <priya@brightstaffing.example>",
+    subject="Re: Platform Engineer at Example Bank",
+    text="Hi Ravi, I have submitted your profile to the client (Example Bank) at $68/hr C2C."
+    " I will update you once I hear back.",
+)
+ATS_RECEIPT = Message(
+    sender="Example Bank <no-reply@hire.lever.co>",
+    subject="Thank you for applying",
+    text="Thank you for applying to the Platform Engineer role. We have received your application.",
+)
+
+
+def test_co_trk_02_a_vendor_sending_the_profile_to_its_client_is_marked_not_resorted() -> None:
+    vendor, receipt = signals.read(VENDOR_SENT), signals.read(ATS_RECEIPT)
+    assert (vendor.category, vendor.vendor_submission) == ("confirmation", True)
+    assert (receipt.category, receipt.vendor_submission) == ("confirmation", False)
+
+
+def test_co_trk_02_a_vendor_submission_moves_to_submitted_by_vendor_only_forward(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(signals, "ACCURACY", PROVEN)
+    assert moves_on_its_own("saved", "confirmation", vendor_submission=True) == (
+        "submitted_by_vendor"
+    )
+    assert moves_on_its_own("applied", "confirmation", vendor_submission=True) == (
+        "submitted_by_vendor"
+    )
+    assert moves_on_its_own("submitted_by_vendor", "confirmation", vendor_submission=True) is None
+    assert moves_on_its_own("screening", "confirmation", vendor_submission=True) is None
+    assert moves_on_its_own("withdrawn", "confirmation", vendor_submission=True) is None
+    assert moves_on_its_own("saved", "confirmation") == "applied"  # an ordinary receipt
+    assert stage_to_suggest("saved", "confirmation", vendor_submission=True) == (
+        "submitted_by_vendor"
+    )
+    assert stage_to_suggest("interview", "confirmation", vendor_submission=True) is None
+    assert stage_to_suggest("saved", "confirmation") is None  # a receipt suggests nothing
+    assert stage_to_suggest("saved", "rejection") == "rejected"

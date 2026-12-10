@@ -9,6 +9,7 @@ from careeros_api.profile.service import (
     legal_reconfirm,
     list_profiles,
     list_resumes,
+    own_preferences,
     resume_lines,
     work_status_waiting,
 )
@@ -22,6 +23,7 @@ __all__ = [
     "legal_reconfirm",
     "list_profiles",
     "list_resumes",
+    "own_preferences",
     "resume_lines",
     "work_status_waiting",
 ]

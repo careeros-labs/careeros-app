@@ -104,6 +104,9 @@ export function JobsPage() {
           <Link to="/jobs/passed" className="min-h-8 font-medium text-primary underline">
             Passed jobs
           </Link>
+          <Link to="/jobs/before" className="min-h-8 font-medium text-primary underline">
+            Before it is posted
+          </Link>
           <Link to="/jobs/paste" className="min-h-8 font-medium text-primary underline">
             Paste a job post
           </Link>

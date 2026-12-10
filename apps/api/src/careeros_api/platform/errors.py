@@ -148,6 +148,15 @@ class CsrfFailedError(AppError):
     message = "This request was blocked for your safety. Reload the page and try again."
 
 
+class ApplicationHasHistoryError(AppError):
+    status = 409
+    code = "application_has_history"
+    message = (
+        "This job has history now (a step, a note, an interview or mail), so it stays in"
+        " Applications. Move it to Withdrawn instead."
+    )
+
+
 class ConflictError(AppError):
     """Someone changed it after you loaded it (If-Match version is old)."""
 
@@ -181,7 +190,7 @@ class RtrConflictError(AppError):
     status = 409
     code = "rtr_conflict"
     message = (
-        "Another vendor already holds your RTR for this opening. "
+        "Another vendor holds your RTR for this opening, or for one that looks the same. "
         "A second submission can get you rejected."
     )
 

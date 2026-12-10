@@ -1264,6 +1264,37 @@
         "title": "AutopilotSettingsOut",
         "type": "object"
       },
+      "Availability": {
+        "additionalProperties": false,
+        "description": "When the person can take calls, in their own time zone. Saving replaces the whole set;\nnothing saved means no times are offered.",
+        "properties": {
+          "dates": {
+            "items": {
+              "$ref": "#/components/schemas/DatedWindow"
+            },
+            "maxItems": 60,
+            "title": "Dates",
+            "type": "array"
+          },
+          "time_zone": {
+            "default": "UTC",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Time Zone",
+            "type": "string"
+          },
+          "weekly": {
+            "items": {
+              "$ref": "#/components/schemas/WeeklyWindow"
+            },
+            "maxItems": 28,
+            "title": "Weekly",
+            "type": "array"
+          }
+        },
+        "title": "Availability",
+        "type": "object"
+      },
       "BenchCardOut": {
         "description": "What a vendor needs to submit the person, from their own records only. Never an SSN, birth\ndate, visa number or ID copy. Nothing is sent: the person prints, copies or downloads it.",
         "properties": {
@@ -3766,6 +3797,34 @@
         "title": "DataCountsOut",
         "type": "object"
       },
+      "DatedWindow": {
+        "additionalProperties": false,
+        "description": "Only on this date.",
+        "properties": {
+          "ends": {
+            "format": "time",
+            "title": "Ends",
+            "type": "string"
+          },
+          "on": {
+            "format": "date",
+            "title": "On",
+            "type": "string"
+          },
+          "starts": {
+            "format": "time",
+            "title": "Starts",
+            "type": "string"
+          }
+        },
+        "required": [
+          "starts",
+          "ends",
+          "on"
+        ],
+        "title": "DatedWindow",
+        "type": "object"
+      },
       "DayOut": {
         "properties": {
           "applied": {
@@ -5987,6 +6046,73 @@
           "alert_only"
         ],
         "title": "FromMailOut",
+        "type": "object"
+      },
+      "H1bGraceOut": {
+        "description": "H-1B grace period after work ends (8 CFR 214.1(l)(2)), worked out on read. An estimate.",
+        "properties": {
+          "days_left": {
+            "title": "Days Left",
+            "type": "integer"
+          },
+          "days_used": {
+            "title": "Days Used",
+            "type": "integer"
+          },
+          "ended": {
+            "description": "Today is after the end date",
+            "title": "Ended",
+            "type": "boolean"
+          },
+          "ends_on": {
+            "description": "The earlier of last work day + 60 days and the I-94 end",
+            "format": "date",
+            "title": "Ends On",
+            "type": "string"
+          },
+          "i94_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "I94 End"
+          },
+          "last_work_day": {
+            "format": "date",
+            "title": "Last Work Day",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "total_days": {
+            "description": "60, or fewer when the I-94 ends sooner",
+            "title": "Total Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "last_work_day",
+          "i94_end",
+          "ends_on",
+          "total_days",
+          "days_used",
+          "days_left",
+          "ended",
+          "note",
+          "source"
+        ],
+        "title": "H1bGraceOut",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -11161,6 +11287,30 @@
             "title": "Employment Types",
             "type": "array"
           },
+          "h1b_i94_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "H1B I94 End"
+          },
+          "h1b_last_work_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "H1B Last Work Day"
+          },
           "level_ceiling": {
             "anyOf": [
               {
@@ -11325,6 +11475,30 @@
             "maxItems": 6,
             "title": "Employment Types",
             "type": "array"
+          },
+          "h1b_i94_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "H1B I94 End"
+          },
+          "h1b_last_work_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "H1B Last Work Day"
           },
           "level_ceiling": {
             "anyOf": [
@@ -14666,6 +14840,156 @@
         "title": "RunUpdateIn",
         "type": "object"
       },
+      "RunwayOut": {
+        "properties": {
+          "contract_id": {
+            "format": "uuid",
+            "title": "Contract Id",
+            "type": "string"
+          },
+          "days_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Left"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          },
+          "estimates": {
+            "description": "Keys of steps whose number is an estimate; none now, kept for the contract",
+            "items": {
+              "type": "string"
+            },
+            "title": "Estimates",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Shown when there is no plan, in plain words",
+            "title": "Note"
+          },
+          "state": {
+            "enum": [
+              "no_end_date",
+              "running",
+              "ended"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/RunwayStepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "this_week_steps": {
+            "title": "This Week Steps",
+            "type": "integer"
+          },
+          "weeks_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whole weeks to the end, rounded up",
+            "title": "Weeks Left"
+          }
+        },
+        "required": [
+          "contract_id",
+          "state",
+          "end_date",
+          "weeks_left",
+          "days_left",
+          "this_week_steps",
+          "steps",
+          "estimates",
+          "note"
+        ],
+        "title": "RunwayOut",
+        "type": "object"
+      },
+      "RunwayStepOut": {
+        "properties": {
+          "from_weeks": {
+            "description": "The first weeks_left value this step is for",
+            "title": "From Weeks",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "path": {
+            "description": "The screen that does it, an in-app path",
+            "title": "Path",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "to_weeks": {
+            "description": "The last weeks_left value this step is for",
+            "title": "To Weeks",
+            "type": "integer"
+          },
+          "when": {
+            "description": "now: for this week; later: not yet; earlier: its weeks have passed",
+            "enum": [
+              "later",
+              "now",
+              "earlier"
+            ],
+            "title": "When",
+            "type": "string"
+          },
+          "why": {
+            "description": "One plain line: why this step now",
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "title",
+          "why",
+          "path",
+          "from_weeks",
+          "to_weeks",
+          "when"
+        ],
+        "title": "RunwayStepOut",
+        "type": "object"
+      },
       "SavedSearchIn": {
         "additionalProperties": false,
         "properties": {
@@ -15794,6 +16118,17 @@
             },
             "title": "Clocks",
             "type": "array"
+          },
+          "h1b_grace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/H1bGraceOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for an H-1B work status with a last work day saved"
           },
           "note": {
             "title": "Note",
@@ -18547,6 +18882,35 @@
         "title": "WeeklyPlanOut",
         "type": "object"
       },
+      "WeeklyWindow": {
+        "additionalProperties": false,
+        "description": "Every week on this day; 0 is Monday, 6 is Sunday.",
+        "properties": {
+          "ends": {
+            "format": "time",
+            "title": "Ends",
+            "type": "string"
+          },
+          "starts": {
+            "format": "time",
+            "title": "Starts",
+            "type": "string"
+          },
+          "weekday": {
+            "maximum": 6.0,
+            "minimum": 0.0,
+            "title": "Weekday",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "starts",
+          "ends",
+          "weekday"
+        ],
+        "title": "WeeklyWindow",
+        "type": "object"
+      },
       "WhatIfChange": {
         "properties": {
           "examples": {
@@ -18814,7 +19178,7 @@
     },
     "/api/v1/admin/sources/suggestions": {
       "get": {
-        "description": "Boards we do not read yet that public jobs' links point at; people's saves add to the\ncount only when 10 or more people saved there, give or take 2 of noise. Nothing is fetched;\nadd one with addSource.",
+        "description": "Boards we do not read yet that public jobs' links point at; people's saves add to the\ncount only when 10 or more other people saved there, give or take 2 of noise (the same each\ntime). Nothing is fetched; add one with addSource.",
         "operationId": "listSourceSuggestions",
         "responses": {
           "200": {
@@ -20237,6 +20601,99 @@
       }
     },
     "/api/v1/applications/{application_id}": {
+      "delete": {
+        "description": "Unsave a job: removes an application that is only saved and has nothing else yet (no step,\nnote, interview, offer, contract, receipt or mail). 409 application_has_history otherwise, 404\nfor anyone else's.",
+        "operationId": "deleteApplication",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Delete Application",
+        "tags": [
+          "applications"
+        ]
+      },
       "get": {
         "operationId": "getApplication",
         "parameters": [
@@ -22311,6 +22768,154 @@
         "summary": "Put Settings",
         "tags": [
           "autopilot"
+        ]
+      }
+    },
+    "/api/v1/availability": {
+      "get": {
+        "description": "The person's own times for calls; time zone UTC and no windows until saved.",
+        "operationId": "getAvailability",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Availability"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Availability",
+        "tags": [
+          "availability"
+        ]
+      },
+      "put": {
+        "description": "Replaces all the person's windows. Interview-scheduling replies offer only these times.",
+        "operationId": "putAvailability",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Availability"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Availability"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put Availability",
+        "tags": [
+          "availability"
         ]
       }
     },
@@ -24648,6 +25253,98 @@
           }
         },
         "summary": "Extend Contract",
+        "tags": [
+          "offers"
+        ]
+      }
+    },
+    "/api/v1/contracts/{contract_id}/runway": {
+      "get": {
+        "description": "Weeks left and a week-by-week plan to line up the next contract, from fixed rules. With no\nend date it asks for one; for an ended contract it has no steps. Read only.",
+        "operationId": "getContractRunway",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contract_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contract Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunwayOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Contract Runway",
         "tags": [
           "offers"
         ]

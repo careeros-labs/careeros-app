@@ -32,6 +32,7 @@ from careeros_api.platform import crypto, legal_log
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import (
+    ApplicationHasHistoryError,
     ConflictError,
     IdempotencyKeyReusedError,
     NotFoundError,
@@ -53,6 +54,16 @@ async def save_job(
         if created:
             await activity.record(conn, "job.save", job_id=job_id, application_id=application_id)
         return await _load(conn, who.workspace_id, application_id), created
+
+
+async def unsave(pool: AsyncConnectionPool, who: Principal, application_id: UUID) -> None:
+    """Undoes a save while the job is only saved. 404 for anyone else's; 409 once it has history
+    (a step, a note, an interview, an offer, a contract, a receipt or mail)."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        if not await repo.lock_own(conn, who.workspace_id, who.user_id, application_id):
+            raise NotFoundError
+        if not await repo.delete_saved(conn, who.workspace_id, who.user_id, application_id):
+            raise ApplicationHasHistoryError
 
 
 async def get(pool: AsyncConnectionPool, who: Principal, application_id: UUID) -> ApplicationOut:

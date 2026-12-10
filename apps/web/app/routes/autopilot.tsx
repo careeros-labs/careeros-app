@@ -3,7 +3,6 @@ import { useSearchParams } from "react-router";
 import { Chip } from "../components/chip";
 import { AutopilotRuns } from "../features/autopilot/autopilot-runs";
 import { WeeklyReview } from "../features/insights/weekly-review";
-import { WeeklySummaryCopy } from "../features/insights/weekly-summary-copy";
 import { PageHeader } from "../shell/page-header";
 import { placeById } from "../shell/places";
 
@@ -36,7 +35,6 @@ export default function Autopilot() {
         </Chip>
       </fieldset>
       {runs ? <AutopilotRuns /> : <WeeklyReview />}
-      {!runs && <WeeklySummaryCopy />}
     </>
   );
 }

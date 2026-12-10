@@ -59,7 +59,9 @@ PREFIX = "pref."
 # Immigration status is sensitive data, so its value is sealed. The
 # consent stays readable: a dated yes/no that says nothing about the status, and is the proof of
 # the person's OK.
-SEALED_KEYS = frozenset({"pref.work_status"})
+# The H-1B dates are sealed too and are deleted (every version) when the status is not H-1B.
+H1B_KEYS = ("pref.h1b_last_work_day", "pref.h1b_i94_end")
+SEALED_KEYS = frozenset({"pref.work_status", "pref.h1b_last_work_day", "pref.h1b_i94_end"})
 WORK_STATUS_KEYS = ("pref.work_status", "pref.work_status_consent")
 # Contact details are all personal data, so every value is sealed, the phone consent too.
 CONTACT = "contact."
@@ -123,6 +125,9 @@ async def put_preferences(
     that withdrawing the work status deletes every earlier status and consent version."""
     if wanted.work_status is not None and not wanted.work_status_consent:
         raise ConsentRequiredError(field="work_status_consent")
+    # "Today" is the UTC date, like the other clocks.
+    if wanted.h1b_last_work_day and wanted.h1b_last_work_day > datetime.now(UTC).date():
+        raise AnswerNotValidError("h1b_last_work_day", "Last day of work is in the future")
     new_values = wanted.model_dump(mode="json")
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         owner = await repo.profile_owner(conn, who.workspace_id, profile_id)
@@ -131,6 +136,10 @@ async def put_preferences(
         had = await _consent(conn, kek, who.workspace_id, (profile_id, owner), WORK_STATUS_KEYS[1])
         if wanted.work_status is None:
             await repo.forget(conn, who.workspace_id, profile_id, WORK_STATUS_KEYS)
+        if wanted.work_status != "h1b":
+            for key in H1B_KEYS:
+                await repo.forget_key(conn, who.workspace_id, profile_id, key)
+                new_values.pop(key.removeprefix(PREFIX))
         await _write_facts(conn, kek, who, (profile_id, owner), PREFIX, new_values, SEALED_KEYS)
     await _log_consent(who, profile_id, "work_status", had, wanted.work_status_consent)
     return Preferences.model_validate(new_values)
@@ -383,6 +392,16 @@ async def default_preferences(
 
 
 LEGAL_CONFIRMED = "legal.confirmed_at"
+
+
+async def own_preferences(conn: AsyncConnection, kek: Kek, who: Principal) -> Preferences | None:
+    """The person's own default profile's preferences; None when it is someone else's (a
+    teammate's immigration facts are never read for you) or there is no profile."""
+    found = await repo.default_profile(conn, who.workspace_id)
+    if found is None or found[1] != who.user_id:
+        return None
+    facts = await _open_facts(conn, kek, who.workspace_id, found[0], found[1], PREFIX)
+    return Preferences.model_validate(_values(facts, PREFIX))
 
 
 async def _stale_core(conn: AsyncConnection, workspace_id: UUID, profile_id: UUID) -> list[str]:
