@@ -82,6 +82,17 @@ export const server = setupServer(
   http.get("/api/v1/resumes/:id/engagements", () => HttpResponse.json({ items: [] })),
   // No proof kept, unless a test says otherwise.
   http.get("/api/v1/applications/:id/receipts", () => HttpResponse.json({ items: [] })),
+  // No RTR or offer to compare, unless a test says otherwise.
+  http.get("/api/v1/applications/:id/story-check", ({ params }) =>
+    HttpResponse.json({
+      application_id: params.id,
+      all_consistent: true,
+      differences: [],
+      sources_read: [],
+      fields_compared: [],
+      not_checked: ["availability"],
+    }),
+  ),
   // No applications sent, unless a test says otherwise.
   http.get("/api/v1/insights/signals", ({ request }) =>
     HttpResponse.json({
@@ -190,6 +201,15 @@ export const server = setupServer(
   // Nothing to widen, unless a test says otherwise.
   http.get("/api/v1/insights/what-if", () =>
     HttpResponse.json({ days: 7, matches: 0, changes: [] }),
+  ),
+  // No dates saved (no clocks), unless a test says otherwise.
+  http.get("/api/v1/me/status", () =>
+    HttpResponse.json({
+      checked: "2026-12-01",
+      clocks: [],
+      note: "",
+      rules_may_have_changed: false,
+    }),
   ),
   // No contracts, so Today shows no runway line, unless a test says otherwise.
   http.get("/api/v1/contracts", () => HttpResponse.json({ items: [], next_cursor: null })),

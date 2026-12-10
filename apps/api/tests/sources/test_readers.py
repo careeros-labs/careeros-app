@@ -162,7 +162,8 @@ def test_co_tax_01_lever_posting_reads_w2_or_c2c() -> None:
         ("No C2C or 1099.", ["no_c2c"]),
         ("No C2C/1099.", ["no_c2c"]),
         ("1099 not available.", None),
-        ("W2 only, no C2C.", ["no_c2c"]),
+        # "W2 only" is plainly allowed next to the refusal, as in "1099 only, no W2".
+        ("W2 only, no C2C.", ["no_c2c", "w2"]),
         ("Sorry, C2C, 1099 not accepted.", ["no_c2c"]),
         ("C2C: No", ["no_c2c"]),
         ("No C2C, 1099 or W2.", ["no_c2c"]),

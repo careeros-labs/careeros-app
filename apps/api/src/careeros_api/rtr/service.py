@@ -108,6 +108,16 @@ def alike(held: dict[str, Any], want: RtrCheckIn, seen: dict[UUID, Opening]) -> 
     return "warn" if score is not None and score >= SUGGEST_AT else None
 
 
+class NotByAPersonError(RuntimeError):
+    """CO-RTR-06: an RTR is made or changed only by the person in the app, never by a task."""
+
+
+def _by_a_person(who: Principal) -> None:
+    # A caller built by a background task carries no session (account/tasks.py, workers).
+    if not who.session_hash:
+        raise NotByAPersonError("An RTR is only made or changed by the person, in the app.")
+
+
 class Opener:
     """Opens sealed RTR fields, reading each owner's data key once."""
 
@@ -194,6 +204,7 @@ async def check(
 async def create_rtr(
     pool: AsyncConnectionPool, kek: Kek, who: Principal, want: RtrIn, key: UUID
 ) -> RtrOut:
+    _by_a_person(who)
     signed_at = want.signed_at or datetime.now(UTC)
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         opener = Opener(conn, kek)
@@ -283,6 +294,7 @@ async def get_rtr(pool: AsyncConnectionPool, kek: Kek, who: Principal, rtr_id: U
 async def update_rtr(
     pool: AsyncConnectionPool, kek: Kek, who: Principal, rtr_id: UUID, change: RtrPatch
 ) -> RtrOut:
+    _by_a_person(who)
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         row = await repo.get(conn, who.workspace_id, rtr_id)
         if row is None:

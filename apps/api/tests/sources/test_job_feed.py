@@ -2,7 +2,6 @@
 never a crash, and reading it never takes more than linear time. Fictional site (Example Bank)."""
 
 import contextlib
-import time
 from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid7
@@ -16,6 +15,7 @@ from careeros_api.sources import service
 from careeros_api.sources.readers import feeds, reader_for_board
 from careeros_api.sources.readers.common import BadExtractionError
 from tests.sources.test_read_board import resolver, task_for
+from tests.support.timing import best_cpu_seconds
 
 FEED = "https://careers.example-bank.com/jobs/feed.xml"
 SITE = "https://careers.example-bank.com"
@@ -111,10 +111,11 @@ def test_c2_no_entity_is_expanded() -> None:
     ],
 )
 def test_c2_a_hostile_feed_is_read_in_linear_time(body: bytes) -> None:
-    started = time.process_time()
-    with contextlib.suppress(BadExtractionError):
-        feeds.parse(body, FEED)
-    assert time.process_time() - started < 0.5
+    def read() -> None:
+        with contextlib.suppress(BadExtractionError):
+            feeds.parse(body, FEED)
+
+    assert best_cpu_seconds(read) < 0.5
 
 
 def items(count: int) -> bytes:

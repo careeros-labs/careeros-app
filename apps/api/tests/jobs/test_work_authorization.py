@@ -2,7 +2,6 @@
 The sentences and their expected answers come from the old CareerOS tests."""
 
 import json
-import time
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +11,7 @@ from careeros_api.jobs.facts import to_facts
 from careeros_api.jobs.schemas import RawJob
 from careeros_api.jobs.service import _work_authorization
 from careeros_api.jobs.work_authorization import work_authorization
+from tests.support.timing import best_cpu_seconds
 
 BASE = "Full-time. Fully remote. Python. "
 
@@ -258,10 +258,7 @@ HOSTILE = [
 
 @pytest.mark.parametrize("text", HOSTILE, ids=lambda t: repr(t[:16]))
 def test_long_hostile_text_is_read_in_well_under_a_second(text: str) -> None:
-    # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
-    started = time.process_time()
-    work_authorization(text)
-    assert time.process_time() - started < 0.5
+    assert best_cpu_seconds(lambda: work_authorization(text)) < 0.5
 
 
 # Gold set: 145 fictional postings with hand labels from the old app.
@@ -320,3 +317,18 @@ def test_gold_set_clearance_and_export_labels() -> None:
             checked += 1
             assert got["export_control"]["value"] == "mentioned", p["id"]
     assert checked == 5
+
+
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [
+        # A transfer with no visa word is not about visas (review, 10 Dec 2026).
+        ("Internal transfers welcome.", "unknown"),
+        ("We cannot sponsor. Data transfers welcome.", "not_offered"),
+        ("No sponsorship; H1B transfers only.", "unclear"),
+        ("Sponsorship not available except for H-1B transfers.", "unclear"),
+        ("We do not sponsor, but can transfer H-1B.", "unclear"),
+    ],
+)
+def test_co_srch_02_a_transfer_counts_only_with_a_visa_word(text: str, value: str) -> None:
+    assert work_authorization(text)["sponsorship"]["value"] == value

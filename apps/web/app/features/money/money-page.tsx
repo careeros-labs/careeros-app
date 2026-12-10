@@ -22,16 +22,24 @@ export function MoneyPage() {
       <div className="mb-4 flex flex-wrap items-center gap-4">
         <fieldset className="flex gap-1.5">
           <legend className="sr-only">Show</legend>
-          <Chip selected={tab === "offers"} onClick={() => setUrl({})}>
+          <Chip kind="choice" selected={tab === "offers"} onClick={() => setUrl({})}>
             Offers
           </Chip>
-          <Chip selected={tab === "contracts"} onClick={() => setUrl({ tab: "contracts" })}>
+          <Chip
+            kind="choice"
+            selected={tab === "contracts"}
+            onClick={() => setUrl({ tab: "contracts" })}
+          >
             Contracts
           </Chip>
-          <Chip selected={tab === "invoices"} onClick={() => setUrl({ tab: "invoices" })}>
+          <Chip
+            kind="choice"
+            selected={tab === "invoices"}
+            onClick={() => setUrl({ tab: "invoices" })}
+          >
             Invoices
           </Chip>
-          <Chip selected={tab === "card"} onClick={() => setUrl({ tab: "card" })}>
+          <Chip kind="choice" selected={tab === "card"} onClick={() => setUrl({ tab: "card" })}>
             Submit card
           </Chip>
         </fieldset>

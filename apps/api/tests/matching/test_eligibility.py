@@ -163,14 +163,22 @@ def test_unknown_citizenship_and_unknown_tax_terms_is_check() -> None:
     assert part.status == "check"
 
 
-@pytest.mark.parametrize("status", ["opt", "stem_opt", "h1b"])
-def test_no_sponsorship_is_check_for_statuses_that_need_it(status: str) -> None:
-    # The old table says check (the person decides); a visa holder is never told "yes" here.
+@pytest.mark.parametrize("status", ["opt", "stem_opt"])
+def test_no_sponsorship_is_check_for_statuses_that_need_it_later(status: str) -> None:
+    # They can start now (the person decides); a visa holder is never told "yes" here.
     facts = job(kinds=("full_time",), text="No sponsorship now or in the future.")
     part = eligibility(status, facts)
     assert part.status == "check"
-    # H-1B full-time is already check in the table, and that reason comes first.
-    assert ("sponsor" if status != "h1b" else "petition") in part.reason
+    assert "sponsor" in part.reason
+
+
+def test_co_fit_01_a_refused_sponsorship_closes_the_job_to_an_h1b_in_the_postings_words() -> None:
+    # An H-1B can only move if the new employer files for them; the posting says it will not.
+    facts = job(kinds=("full_time",), text="No sponsorship now or in the future.")
+    part = eligibility("h1b", facts)
+    assert part.status == "miss"
+    assert "“No sponsorship now or in the future”" in part.reason
+    assert "transfer petition" in part.reason
 
 
 @pytest.mark.parametrize(
@@ -288,7 +296,6 @@ async def test_job_cards_read_the_postings_citizenship_limit(
     [
         ("opt", "You can work now on F-1 OPT, but the posting says"),
         ("stem_opt", "You can work now on F-1 STEM OPT, but the posting says"),
-        ("h1b", "The posting says"),
     ],
 )
 def test_co_tax_02_no_sponsorship_reason_says_why_it_is_a_check(status: str, start: str) -> None:
@@ -296,5 +303,10 @@ def test_co_tax_02_no_sponsorship_reason_says_why_it_is_a_check(status: str, sta
     result = eligibility(status, facts)
     assert result.status == "check"
     assert result.reason.startswith(start)
-    if status == "h1b":
-        assert "transfer petition" in result.reason
+
+
+def test_co_tax_02_unclear_sponsorship_stays_a_check_for_an_h1b() -> None:
+    said = "We do not sponsor visas. H-1B transfers welcome."
+    result = eligibility("h1b", {"work_authorization": work_authorization(said)})
+    assert result.status == "check"
+    assert "transfer petition" in result.reason
