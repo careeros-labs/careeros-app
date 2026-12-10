@@ -1,7 +1,7 @@
 """The RTR ledger: log each right-to-represent once, warn before a second vendor takes the same
 opening, keep the signed text unchanged, and keep it private."""
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid7
 

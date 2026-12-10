@@ -11,7 +11,7 @@ import { type FormEvent, useId, useState } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { LoadError } from "../../lib/load-error";
-import { serverReason } from "../money/words";
+import { serverReason } from "../../lib/server-reason";
 
 const box = "rounded-2xl border border-line-strong bg-surface p-2";
 
