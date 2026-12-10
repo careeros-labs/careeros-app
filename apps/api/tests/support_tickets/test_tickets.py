@@ -14,6 +14,7 @@ from psycopg_pool import AsyncConnectionPool
 from careeros_api.account.service import build_export
 from careeros_api.identity import Principal
 from careeros_api.main import create_app
+from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.mail import MemoryMailer
 from careeros_api.settings import Settings
 from tests.account.test_export_coverage import KEK
@@ -150,3 +151,19 @@ async def test_co_port_03_export_holds_your_tickets_and_replies(
     data = json.loads(await build_export(app_pool, KEK, who, datetime.now(UTC)))
     mine = [t for t in data["support_tickets"] if t["question"] == text]
     assert [r["body"] for r in mine[0]["replies"]] == ["One more thing"]
+
+
+@pytest.mark.anyio
+async def test_h7_a_reply_can_never_hang_on_another_persons_ticket(
+    app_pool: AsyncConnectionPool, world: World
+) -> None:
+    with signed_in_client("ravi@example.com") as ravi:
+        made = ravi.post(URL, json=question()).json()
+    meera = world.meera
+    with pytest.raises(psycopg.errors.ForeignKeyViolation):
+        async with scoped_tx(app_pool, user_id=meera.user_id, workspace_id=meera.workspace_id) as c:
+            await c.execute(
+                "INSERT INTO support_ticket_replies (ticket_id, workspace_id, user_id, body)"
+                " VALUES (%s, %s, %s, 'Hello')",
+                (made["id"], meera.workspace_id, meera.user_id),
+            )
