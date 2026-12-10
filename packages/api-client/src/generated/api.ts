@@ -3741,6 +3741,67 @@ export interface MatchOut {
   items: MatchItem[];
 }
 
+export type McpTokenInScopesItem = typeof McpTokenInScopesItem[keyof typeof McpTokenInScopesItem];
+
+
+export const McpTokenInScopesItem = {
+  'jobs:read': 'jobs:read',
+  'applications:read': 'applications:read',
+  'interviews:read': 'interviews:read',
+  'today:read': 'today:read',
+} as const;
+
+export interface McpTokenIn {
+  /**
+     * @minItems 1
+     * @maxItems 4
+     */
+  scopes: McpTokenInScopesItem[];
+}
+
+export type McpTokenOutScopesItem = typeof McpTokenOutScopesItem[keyof typeof McpTokenOutScopesItem];
+
+
+export const McpTokenOutScopesItem = {
+  'jobs:read': 'jobs:read',
+  'applications:read': 'applications:read',
+  'interviews:read': 'interviews:read',
+  'today:read': 'today:read',
+} as const;
+
+export interface McpTokenOut {
+  created_at: string;
+  expires_at: string;
+  id: string;
+  scopes: McpTokenOutScopesItem[];
+}
+
+export interface McpTokenListOut {
+  items: McpTokenOut[];
+  /** The address to give the assistant */
+  mcp_url: string;
+}
+
+export type McpTokenMadeScopesItem = typeof McpTokenMadeScopesItem[keyof typeof McpTokenMadeScopesItem];
+
+
+export const McpTokenMadeScopesItem = {
+  'jobs:read': 'jobs:read',
+  'applications:read': 'applications:read',
+  'interviews:read': 'interviews:read',
+  'today:read': 'today:read',
+} as const;
+
+export interface McpTokenMade {
+  created_at: string;
+  expires_at: string;
+  id: string;
+  mcp_url: string;
+  scopes: McpTokenMadeScopesItem[];
+  /** Shown only this once. Paste it into the assistant. */
+  token: string;
+}
+
 export type MeOutFlags = {[key: string]: boolean};
 
 export interface MeOut {
@@ -19801,6 +19862,274 @@ export const useSyncMailNow = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getSyncMailNowMutationOptions(options), queryClient);
+    }
+
+export const getListMcpTokensUrl = () => {
+
+
+
+
+  return `/api/v1/mcp/tokens`
+}
+
+/**
+ * The person's live MCP tokens in this workspace (never the tokens themselves).
+ * @summary List Tokens
+ */
+export const listMcpTokens = async ( options?: Parameters<typeof apiFetch>[1]): Promise<McpTokenListOut> => {
+
+  return apiFetch<McpTokenListOut>(getListMcpTokensUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMcpTokensQueryKey = () => {
+    return [
+    `/api/v1/mcp/tokens`
+    ] as const;
+    }
+
+
+export const getListMcpTokensQueryOptions = <TData = Awaited<ReturnType<typeof listMcpTokens>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMcpTokens>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMcpTokensQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMcpTokens>>> = ({ signal }) => listMcpTokens({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMcpTokens>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListMcpTokensQueryResult = NonNullable<Awaited<ReturnType<typeof listMcpTokens>>>
+export type ListMcpTokensQueryError = ErrorOut
+
+
+/**
+ * The person's live MCP tokens in this workspace (never the tokens themselves).
+ * @summary List Tokens
+ */
+export function useListMcpTokens<TData = Awaited<ReturnType<typeof listMcpTokens>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMcpTokens>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMcpTokens>>,
+          TError,
+          Awaited<ReturnType<typeof listMcpTokens>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's live MCP tokens in this workspace (never the tokens themselves).
+ * @summary List Tokens
+ */
+export function useListMcpTokens<TData = Awaited<ReturnType<typeof listMcpTokens>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMcpTokens>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMcpTokens>>,
+          TError,
+          Awaited<ReturnType<typeof listMcpTokens>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's live MCP tokens in this workspace (never the tokens themselves).
+ * @summary List Tokens
+ */
+export function useListMcpTokens<TData = Awaited<ReturnType<typeof listMcpTokens>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMcpTokens>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's live MCP tokens in this workspace (never the tokens themselves).
+ * @summary List Tokens
+ */
+export function useListMcpTokens<TData = Awaited<ReturnType<typeof listMcpTokens>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMcpTokens>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListMcpTokensQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateMcpTokenUrl = () => {
+
+
+
+
+  return `/api/v1/mcp/tokens`
+}
+
+/**
+ * A token for an AI assistant (Claude, ChatGPT, Cursor) to read CareerOS over MCP, with only
+ * the read scopes picked. The token is in this answer only; it ends after 30 days.
+ * @summary Create Token
+ */
+export const createMcpToken = async (mcpTokenIn: McpTokenIn, options?: Parameters<typeof apiFetch>[1]): Promise<McpTokenMade> => {
+
+  return apiFetch<McpTokenMade>(getCreateMcpTokenUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(mcpTokenIn)
+  }
+);}
+
+
+
+
+
+export const getCreateMcpTokenMutationKey = () => ['createMcpToken'] as const;
+
+export const getCreateMcpTokenMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMcpToken>>, TError,CreateMcpTokenMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createMcpToken>>, TError,CreateMcpTokenMutationVariables, TContext> => {
+
+const mutationKey = getCreateMcpTokenMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createMcpToken>>, CreateMcpTokenMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createMcpToken(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateMcpTokenMutationResult = NonNullable<Awaited<ReturnType<typeof createMcpToken>>>
+    export type CreateMcpTokenMutationBody = McpTokenIn
+    export type CreateMcpTokenMutationError = ErrorOut
+    export type CreateMcpTokenMutationVariables = {data: McpTokenIn}
+
+    /**
+ * A token for an AI assistant (Claude, ChatGPT, Cursor) to read CareerOS over MCP, with only
+ * the read scopes picked. The token is in this answer only; it ends after 30 days.
+ * @summary Create Token
+ */
+export const useCreateMcpToken = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMcpToken>>, TError,CreateMcpTokenMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createMcpToken>>,
+        TError,
+        CreateMcpTokenMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateMcpTokenMutationOptions(options), queryClient);
+    }
+
+export const getRevokeMcpTokenUrl = (tokenId: string,) => {
+
+
+
+
+  return `/api/v1/mcp/tokens/${tokenId}`
+}
+
+/**
+ * Ends the token at once. 404 when it is not one of yours or already ended.
+ * @summary Revoke Token
+ */
+export const revokeMcpToken = async (tokenId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getRevokeMcpTokenUrl(tokenId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRevokeMcpTokenMutationKey = () => ['revokeMcpToken'] as const;
+
+export const getRevokeMcpTokenMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeMcpToken>>, TError,RevokeMcpTokenMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeMcpToken>>, TError,RevokeMcpTokenMutationVariables, TContext> => {
+
+const mutationKey = getRevokeMcpTokenMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeMcpToken>>, RevokeMcpTokenMutationVariables> = (props) => {
+          const {tokenId} = props ?? {};
+
+          return  revokeMcpToken(tokenId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeMcpTokenMutationResult = NonNullable<Awaited<ReturnType<typeof revokeMcpToken>>>
+
+    export type RevokeMcpTokenMutationError = ErrorOut
+    export type RevokeMcpTokenMutationVariables = {tokenId: string}
+
+    /**
+ * Ends the token at once. 404 when it is not one of yours or already ended.
+ * @summary Revoke Token
+ */
+export const useRevokeMcpToken = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeMcpToken>>, TError,RevokeMcpTokenMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof revokeMcpToken>>,
+        TError,
+        RevokeMcpTokenMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRevokeMcpTokenMutationOptions(options), queryClient);
     }
 
 export const getDeleteAccountUrl = () => {

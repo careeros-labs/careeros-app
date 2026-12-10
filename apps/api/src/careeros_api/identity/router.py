@@ -96,18 +96,19 @@ async def _accepted(request: Request, principal: Principal) -> Principal:
     return principal
 
 
-async def _count_call(request: Request, principal: Principal) -> None:
+async def _count_call(request: Request, principal: Principal, reads: bool | None = None) -> None:
     """Counts the call against the person's reads or writes for this minute (429 when over).
 
     Runs only after sign-in, CSRF and the terms check passed, so a stranger or a forged request
     never uses up someone else's count. Cookie and extension token count as the same person.
+    reads: None = decide by the method.
     """
     # Once per request, even if a route ever asks for two of the shared dependencies.
     if getattr(request.state, "user_limit_counted", False):
         return
     request.state.user_limit_counted = True
     settings = request.app.state.settings
-    if request.method in ("GET", "HEAD"):
+    if request.method in ("GET", "HEAD") if reads is None else reads:
         name, limit = "reads:user", settings.limit_reads_per_user
     else:
         name, limit = "writes:user", settings.limit_writes_per_user
@@ -122,40 +123,57 @@ async def signed_in_write(request: Request) -> Principal:
     return await _accepted(request, await _session_write(request, await _session(request)))
 
 
-def with_token(scope: str) -> Callable[[Request], Awaitable[Principal]]:
-    """Token sign-in (the browser extension): a live access token that carries `scope`.
+async def _token(request: Request) -> tuple[Principal, tuple[str, ...], str]:
+    """The live token on the request: who it acts for, its scopes and its scheme name.
 
     A key-bound token comes as `Authorization: DPoP <token>` with a `DPoP` proof by its key for
     this method and address (RFC 9449); a plain one as `Authorization: Bearer <token>`, unless the
     server requires DPoP. A bound token sent as Bearer is refused like an unknown one.
     """
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    scheme, token = scheme.lower(), token.strip()
+    # A request never carries both a token and the session cookie.
+    if scheme not in ("bearer", "dpop") or not token or SESSION_COOKIE in request.cookies:
+        raise UnauthenticatedError(headers={"WWW-Authenticate": "Bearer"})
+    name = "DPoP" if scheme == "dpop" else "Bearer"
+    algs = f'algs="{" ".join(dpop.ALGS)}"'
+    if scheme == "bearer" and request.app.state.settings.oauth_require_dpop:
+        raise UnauthenticatedError(headers={"WWW-Authenticate": f"DPoP {algs}"})
+    bad_proof = {"WWW-Authenticate": f'DPoP error="invalid_dpop_proof", {algs}'}
+    try:
+        proof = _resource_proof(request, token) if scheme == "dpop" else None
+        found = await oauth.principal_from_token(_pool(request), token, proof)
+    except dpop.ProofError as exc:
+        raise UnauthenticatedError(headers=bad_proof) from exc
+    if found is None:
+        challenge = f'{name} error="invalid_token"' + (f", {algs}" if name == "DPoP" else "")
+        raise UnauthenticatedError(headers={"WWW-Authenticate": challenge})
+    return found[0], found[1], name
+
+
+def with_token(scope: str) -> Callable[[Request], Awaitable[Principal]]:
+    """Token sign-in (the browser extension): a live access token that carries `scope`."""
 
     async def token_principal(request: Request) -> Principal:
-        scheme, _, token = request.headers.get("authorization", "").partition(" ")
-        scheme, token = scheme.lower(), token.strip()
-        # A request never carries both a token and the session cookie.
-        if scheme not in ("bearer", "dpop") or not token or SESSION_COOKIE in request.cookies:
-            raise UnauthenticatedError(headers={"WWW-Authenticate": "Bearer"})
-        name = "DPoP" if scheme == "dpop" else "Bearer"
-        algs = f'algs="{" ".join(dpop.ALGS)}"'
-        if scheme == "bearer" and request.app.state.settings.oauth_require_dpop:
-            raise UnauthenticatedError(headers={"WWW-Authenticate": f"DPoP {algs}"})
-        bad_proof = {"WWW-Authenticate": f'DPoP error="invalid_dpop_proof", {algs}'}
-        try:
-            proof = _resource_proof(request, token) if scheme == "dpop" else None
-            found = await oauth.principal_from_token(_pool(request), token, proof)
-        except dpop.ProofError as exc:
-            raise UnauthenticatedError(headers=bad_proof) from exc
-        if found is None:
-            challenge = f'{name} error="invalid_token"' + (f", {algs}" if name == "DPoP" else "")
-            raise UnauthenticatedError(headers={"WWW-Authenticate": challenge})
-        principal, scopes = found
+        principal, scopes, name = await _token(request)
         if scope not in scopes:
             challenge = f'{name} error="insufficient_scope", scope="{scope}"'
             raise InsufficientScopeError(headers={"WWW-Authenticate": challenge})
         return await _accepted(request, principal)
 
     return token_principal
+
+
+async def mcp_token(request: Request) -> tuple[Principal, tuple[str, ...]]:
+    """A token made for MCP (it carries MCP read scopes only; an extension token is refused).
+    Each tool checks its own scope. MCP calls are POSTs that only read, so they count as reads."""
+    principal, scopes, name = await _token(request)
+    if not set(scopes) <= oauth.MCP_SCOPES:
+        raise UnauthenticatedError(headers={"WWW-Authenticate": f'{name} error="invalid_token"'})
+    settings = request.app.state.settings
+    principal = await service.require_acceptance(_pool(request), settings, principal)
+    await _count_call(request, principal, reads=True)
+    return principal, scopes
 
 
 def _resource_proof(request: Request, token: str) -> dpop.Proof:

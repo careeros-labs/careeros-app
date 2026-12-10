@@ -42,6 +42,8 @@ from careeros_api.linkedin.router import router as linkedin_router
 from careeros_api.live.router import router as live_router
 from careeros_api.live.service import Hub
 from careeros_api.mail.router import router as mail_router
+from careeros_api.mcp.router import router as mcp_router
+from careeros_api.mcp.router import settings_router as mcp_tokens_router
 from careeros_api.network.router import router as vendors_router
 from careeros_api.offers.invoice_router import router as invoices_router
 from careeros_api.offers.router import contracts_router, offers_router, reminders_router
@@ -221,6 +223,8 @@ def create_app(
     app.include_router(bridge_work_router, responses=errors.COUNTED)
     app.include_router(linkedin_router, responses=errors.COUNTED)
     app.include_router(live_router, responses=errors.COUNTED)
+    app.include_router(mcp_tokens_router, responses=errors.COUNTED)
+    app.include_router(mcp_router)
     app.add_middleware(SecurityHeaders, env=settings.env, web_dir=settings.web_dir)
     if settings.web_dir is not None:
         mount_web(app, settings.web_dir)

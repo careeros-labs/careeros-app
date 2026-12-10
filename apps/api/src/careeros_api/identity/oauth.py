@@ -12,6 +12,7 @@ import hmac
 import re
 from dataclasses import dataclass
 from datetime import timedelta
+from typing import Literal, get_args
 from urllib.parse import urlencode, urlsplit
 
 from psycopg import AsyncConnection, Rollback
@@ -30,6 +31,9 @@ SCOPES = {
     "fill:read": "Read your profile and answers to fill application forms. You still click Submit.",
     "runs:needs_you": "See applications that need you, so you can finish them in this browser.",
 }
+# Read scopes a person can give an AI assistant's MCP token in Settings.
+McpScope = Literal["jobs:read", "applications:read", "interviews:read", "today:read"]
+MCP_SCOPES = frozenset(get_args(McpScope))
 CODE_TTL = timedelta(seconds=60)
 ACCESS_TTL = timedelta(minutes=15)
 REFRESH_TTL = timedelta(days=7)

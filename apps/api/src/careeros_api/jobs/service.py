@@ -78,9 +78,12 @@ async def search(
     limit: int,
     since_last_visit: bool = False,
     sort: repo.JobSort = "newest",
+    *,
+    logged: bool = True,
 ) -> JobSearchOut:
     """The first page is logged as shown (impressions with their positions); later pages are
-    not, as a cursor does not tell the position."""
+    not, as a cursor does not tell the position. logged=False: an assistant read it, not the
+    person, so nothing is logged."""
     read = read_ranked_cursor if sort == "quality" else read_cursor
     after = read(cursor) if cursor else None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
@@ -105,7 +108,7 @@ async def search(
         rows, total = await repo.search_jobs(conn, filters, after, limit + 1, sort)
         hidden = await repo.count_below_floor(conn, filters) if after is None else 0
         page = rows[:limit]
-        if after is None and page:
+        if logged and after is None and page:
             await activity.jobs_shown(conn, "search", [row["id"] for row in page])
         mine = await my_applications(conn, who.workspace_id, [row["id"] for row in page])
     more = len(rows) > limit
@@ -134,10 +137,13 @@ async def visit(pool: AsyncConnectionPool, who: Principal) -> JobsVisitOut:
     return JobsVisitOut(since=since, count=count)
 
 
-async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID) -> JobDetail:
+async def get(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID, *, logged: bool = True
+) -> JobDetail:
+    """logged=False: an assistant read it, not the person, so it is not logged as opened."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         row = await repo.get_job(conn, job_id, await search_terms(conn, who.workspace_id))
-        if row:
+        if row and logged:
             await activity.job_opened(conn, job_id)
         mine = await my_applications(conn, who.workspace_id, [job_id]) if row else {}
         at_source = await apply_source.find(conn, row) if row else None
