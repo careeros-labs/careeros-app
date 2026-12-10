@@ -106,6 +106,13 @@ async def test_co_adm_01_postgres_knows_every_accepted_zone(
     assert "posixrules" not in accepted_zones()
 
 
+def test_co_adm_01_old_alias_names_are_not_accepted() -> None:
+    """Some Postgres builds lack the old alias names, so only the real place names are offered;
+    one saved before this rule falls back to UTC (person_zone) instead of breaking a page."""
+    assert not {"Africa/Asmera", "America/Fort_Wayne", "US/Central"} & accepted_zones()
+    assert {"Africa/Asmara", "America/Indiana/Indianapolis", "Europe/Amsterdam"} <= accepted_zones()
+
+
 def _no_zone_events(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
     return [r for r in caplog.records if r.msg == "clock.no_time_zone_data"]
 

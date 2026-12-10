@@ -1,14 +1,17 @@
 """Open to you: each job says whether THIS person can take it, from their own work status and the
 same eligibility rules as the fit. Fictional people and postings only."""
 
+from datetime import date
 from typing import Any
+from urllib.parse import urlparse
 from uuid import uuid7
 
 import pytest
 from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api.jobs.open_to_you import open_to_you
+from careeros_api.jobs.open_to_you import LEGAL_NOTE, open_to_you
+from careeros_api.matching.eligibility import rules
 from tests.conftest import World
 from tests.support.client import signed_in_client
 from tests.support.jobs import seed
@@ -25,6 +28,33 @@ def test_citizen_only_is_not_open_to_a_green_card_holder_and_quotes_the_posting(
     assert got is not None
     assert (got.state, got.quote) == ("not_open", "US citizens only")
     assert "your work status is" in got.reason
+
+
+@pytest.mark.parametrize("status", ["citizen", "green_card", "h1b", "opt", "stem_opt", "h4_ead"])
+def test_co_legal_03_each_answer_shows_its_rule_link_date_and_not_legal_advice(status: str) -> None:
+    got = open_to_you(status, NO_SPONSOR)
+    assert got is not None
+    source = rules()["sources"][status]
+    assert (got.rule, got.rule_link) == (source["name"], source["url"])
+    assert got.as_of == date.fromisoformat(rules()["checked"])
+    assert got.note == LEGAL_NOTE
+    assert "based on what you told us" in LEGAL_NOTE.lower()
+    assert "not legal advice" in LEGAL_NOTE.lower()
+    assert "DSO" in LEGAL_NOTE
+    assert "immigration lawyer" in LEGAL_NOTE
+
+
+def test_co_legal_03_every_rule_names_its_status_source_with_an_official_https_link() -> None:
+    data = rules()
+    for status, cells in data["rules"].items():
+        source = data["sources"][status]
+        assert {cell["source"] for cell in cells.values()} == {source["name"]}, status
+        if status == "other":  # no rule for this status in CareerOS, so no link
+            assert source["url"] is None
+            continue
+        url = urlparse(source["url"])
+        assert url.scheme == "https", status
+        assert (url.hostname or "").endswith(".gov"), status
 
 
 def test_citizen_only_is_open_to_a_citizen() -> None:

@@ -183,6 +183,7 @@ const DEMO_MAIL: MailMessageOut[] = [
     reason: "Says the application was received.",
   }),
 ];
+let fillSharing = true;
 // Signed in until Sign out; a reload signs in again.
 let signedIn = true;
 const NOTICE = "draft-2026-12";
@@ -1457,6 +1458,9 @@ export const worker = setupWorker(
   http.get("/api/v1/resumes", () => HttpResponse.json([makeResume()])),
   http.get("/api/v1/resumes/warnings", () => HttpResponse.json([])),
   http.get("/api/v1/resumes/date-checks", () => HttpResponse.json({ items: [], more: 0 })),
+  http.get("/api/v1/resumes/background-check-sheet", () =>
+    HttpResponse.json({ resume_id: null, periods: [], warnings: [], more_lines: false }),
+  ),
   http.get("/api/v1/resumes/:id/lines", () => HttpResponse.json({ lines: makeDocument().lines })),
   // A fictional contractor entry read from the demo resume, waiting for the person to confirm.
   http.get("/api/v1/resumes/:id/engagements", () =>
@@ -1507,6 +1511,22 @@ export const worker = setupWorker(
     return new HttpResponse(null, { status: 204 });
   }),
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
+  // "Help others fill forms": on unless turned off (kept in this page only).
+  http.get("/api/v1/fill/question-map/sharing", () =>
+    HttpResponse.json({
+      share: fillSharing,
+      disclosure:
+        "Help others fill forms: share which saved-answer KEY fits a form question (never your answers; counted only when 10+ people agree)",
+    }),
+  ),
+  http.put("/api/v1/fill/question-map/sharing", async ({ request }) => {
+    fillSharing = ((await request.json()) as { share: boolean }).share;
+    return HttpResponse.json({
+      share: fillSharing,
+      disclosure:
+        "Help others fill forms: share which saved-answer KEY fits a form question (never your answers; counted only when 10+ people agree)",
+    });
+  }),
   http.get("/api/v1/usage", () => HttpResponse.json(usage)),
   http.patch("/api/v1/usage", async ({ request }) => {
     usage.ai_paused = ((await request.json()) as { ai_paused: boolean }).ai_paused;
@@ -1550,6 +1570,16 @@ export const worker = setupWorker(
         ? DEMO_MAIL.filter((m) => !category || m.category === category)
         : [];
     return HttpResponse.json({ items, next_cursor: null });
+  }),
+  http.get("/api/v1/mail/messages/:id", ({ params }) => {
+    const mail = (PIPELINE ? PIPELINE_MAIL : DEMO_MAIL).find((m) => m.id === params.id);
+    if (!mail || !(PIPELINE || MAIL_ON)) {
+      return HttpResponse.json(
+        { error: { code: "not_found", message: "No such mail." } },
+        { status: 404 },
+      );
+    }
+    return HttpResponse.json({ ...mail, body: `Hi Ravi,\n\n${mail.subject}.\n\nThanks, Sam` });
   }),
   http.get("/api/v1/sources/health", () => HttpResponse.json(boards)),
   http.post("/api/v1/admin/sources", async ({ request }) => {

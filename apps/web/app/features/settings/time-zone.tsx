@@ -58,7 +58,7 @@ function ZoneForm({ saved }: { saved: string | null }) {
           id={id}
           value={choice}
           onChange={(event) => setChoice(event.target.value)}
-          className="min-h-9 rounded-xl border border-line-strong bg-surface px-3"
+          className="min-h-11 rounded-xl border border-line-strong bg-surface px-3"
         >
           <option value="">Not set</option>
           {options.map((zone) => (
