@@ -40,7 +40,7 @@ describe("Unsave", () => {
   it("co_ai_07_save_offers_undo_and_undo_unsaves_it", async () => {
     const { job, unsaved } = jobApi(null);
     fireEvent.click(await screen.findByRole("button", { name: `Save ${job.title}` }));
-    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    fireEvent.click(await screen.findByRole("button", { name: `Undo save of ${job.title}` }));
     expect(await screen.findByRole("button", { name: `Save ${job.title}` })).toBeTruthy();
     expect(unsaved).toEqual([APP_ID]);
   });
@@ -49,9 +49,11 @@ describe("Unsave", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { job } = jobApi(null);
     fireEvent.click(await screen.findByRole("button", { name: `Save ${job.title}` }));
-    expect(await screen.findByRole("button", { name: "Undo" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: `Undo save of ${job.title}` })).toBeTruthy();
     await act(() => vi.advanceTimersByTimeAsync(10_000));
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Undo" })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: `Undo save of ${job.title}` })).toBeNull(),
+    );
     expect(screen.getByRole("button", { name: `Unsave ${job.title}` })).toBeTruthy();
   });
 
@@ -60,6 +62,23 @@ describe("Unsave", () => {
     fireEvent.click(await screen.findByRole("button", { name: `Unsave ${job.title}` }));
     expect(await screen.findByRole("button", { name: `Save ${job.title}` })).toBeTruthy();
     expect(unsaved).toEqual([APP_ID]);
+  });
+
+  it("co_trk_01_a_job_with_history_can_move_to_withdrawn_in_one_click", async () => {
+    const { job } = jobApi({ id: APP_ID, stage: "saved" }, "history");
+    const moved: { match: string | null; body: unknown }[] = [];
+    server.use(
+      http.get(`/api/v1/applications/${APP_ID}`, () =>
+        HttpResponse.json({ id: APP_ID, stage: "saved", version: 3 }),
+      ),
+      http.patch(`/api/v1/applications/${APP_ID}`, async ({ request }) => {
+        moved.push({ match: request.headers.get("If-Match"), body: await request.json() });
+        return HttpResponse.json({ id: APP_ID, stage: "withdrawn", version: 4 });
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: `Unsave ${job.title}` }));
+    fireEvent.click(await screen.findByRole("button", { name: "Move to Withdrawn" }));
+    await waitFor(() => expect(moved).toEqual([{ match: '"3"', body: { stage: "withdrawn" } }]));
   });
 
   it("co_trk_01_a_job_with_history_says_why_it_stays", async () => {

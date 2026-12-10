@@ -1,12 +1,15 @@
 import {
   ApiError,
   type JobCard,
+  type JobDetail,
+  getApplication,
   getGetJobQueryKey,
   getSearchJobsQueryKey,
+  updateApplication,
   useCreateApplication,
   useDeleteApplication,
 } from "@careeros/api-client";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 
@@ -40,8 +43,28 @@ export function SaveButton({ job }: { job: Pick<JobCard, "id" | "title" | "my_ap
       onSuccess: () => {
         setUndoFor(null);
         save.reset();
+        // Gone at once, so a second click never reaches an application that no longer exists.
+        queryClient.setQueryData<JobDetail>(
+          getGetJobQueryKey(job.id),
+          (old) => old && { ...old, my_application: null },
+        );
         return refresh();
       },
+    },
+  });
+  // A job with history cannot be unsaved; withdrawing it is the honest way to put it away.
+  const withdraw = useMutation({
+    mutationFn: async (applicationId: string) => {
+      const current = await getApplication(applicationId);
+      return updateApplication(
+        applicationId,
+        { stage: "withdrawn" },
+        { headers: { "If-Match": `"${current.version}"` } },
+      );
+    },
+    onSuccess: () => {
+      unsave.reset();
+      return refresh();
     },
   });
   useEffect(() => {
@@ -50,12 +73,23 @@ export function SaveButton({ job }: { job: Pick<JobCard, "id" | "title" | "my_ap
     return () => clearTimeout(offer);
   }, [undoFor]);
 
+  const hasHistory =
+    unsave.error instanceof ApiError && unsave.error.code === "application_has_history";
   const problem = unsave.isError && (
-    <span role="alert" className="text-danger">
-      {unsave.error instanceof ApiError && unsave.error.code === "application_has_history"
-        ? HAS_HISTORY
-        : "Could not unsave. Try again."}
-    </span>
+    <>
+      <span role="alert" className="text-danger">
+        {hasHistory ? HAS_HISTORY : "Could not unsave. Try again."}
+      </span>
+      {hasHistory && unsave.variables && (
+        <SecondaryButton
+          busy={withdraw.isPending}
+          onClick={() => withdraw.mutate(unsave.variables.applicationId)}
+        >
+          Move to Withdrawn
+        </SecondaryButton>
+      )}
+      {withdraw.isError && <span role="alert">Could not move it. Try again.</span>}
+    </>
   );
 
   if (undoFor) {
@@ -63,6 +97,7 @@ export function SaveButton({ job }: { job: Pick<JobCard, "id" | "title" | "my_ap
       <span className="inline-flex flex-wrap items-center gap-2">
         <span className="font-medium">Saved</span>·
         <SecondaryButton
+          aria-label={`Undo save of ${job.title}`}
           busy={unsave.isPending}
           onClick={() => unsave.mutate({ applicationId: undoFor })}
         >
