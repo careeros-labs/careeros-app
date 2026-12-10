@@ -67,6 +67,23 @@ async def add_new_board(
     return cur.rowcount == 1
 
 
+async def pause_replaced(conn: AsyncConnection, company_id: UUID, reader: str, note: str) -> int:
+    """Pauses the company's active boards of this reader (never deletes them) and expires their
+    jobs, as any pause does; a paused board is left as it is, so a re-run changes nothing."""
+    cur = await conn.execute(
+        "UPDATE boards SET status = 'paused', last_error = %s"
+        " WHERE company_id = %s AND reader = %s AND status = 'active' RETURNING id",
+        (note[:100], company_id, reader),
+    )
+    paused = [row[0] for row in await cur.fetchall()]
+    if paused:
+        await conn.execute(
+            "UPDATE jobs SET status = 'expired' WHERE board_id = ANY(%s) AND status = 'active'",
+            (paused,),
+        )
+    return len(paused)
+
+
 async def board_pack(conn: AsyncConnection) -> list[dict[str, str]]:
     """Every board as {company, url, reader, tier, status}, in a stable order."""
     cur = await conn.execute(

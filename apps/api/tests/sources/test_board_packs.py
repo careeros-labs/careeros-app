@@ -125,3 +125,54 @@ async def test_c16_odd_rows_in_a_pack_are_skipped_not_guessed(
         f"https://jobs.lever.co/lina{m}b",
     ]
     assert stored == (0,)
+
+
+async def test_c16_a_careers_site_in_the_pack_pauses_the_old_workday_board_once(
+    ingest_pool: AsyncConnectionPool, admin_db: str
+) -> None:
+    """Installs seeded before 10 Dec keep the old Workday board of a company the starter list now
+    reads from its careers site (#346): loading the list again pauses it, never deletes it, and
+    expires its jobs, so the company is not read twice. Another company's Workday board stays."""
+    m = mark()
+    workday = f"https://acme{m}.wd5.myworkdayjobs.com/External"
+    other = f"https://lina{m}.wd1.myworkdayjobs.com/Careers"
+    old = [
+        {"company": f"Acme {m}", "url": workday},
+        {"company": f"Lina Labs {m}", "url": other},
+    ]
+    await service.add_boards(ingest_pool, old, "normal")
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute(
+            "INSERT INTO jobs (source, source_job_id, url, title, raw_text, raw_json, content_hash,"
+            " first_seen_at, last_seen_at, board_id)"
+            " SELECT 'workday', %s, %s, 'Analyst', 't', '{}', '\\x00', now(), now(), id"
+            " FROM boards WHERE url = %s",
+            (f"{m}-1", f"{workday}/job/1", workday),
+        )
+    new = [
+        {
+            "company": f"Acme {m}",
+            "url": f"https://careers.acme{m}.example.com",
+            "reader": "careers_site",
+        }
+    ]
+    first = await service.add_boards(ingest_pool, new, "normal")
+    again = await service.add_boards(ingest_pool, new, "normal")
+    with psycopg.connect(admin_db) as conn:
+        boards: dict[str, str] = dict(
+            conn.execute(
+                "SELECT reader, status || ' ' || coalesce(last_error, '') FROM boards b"
+                " JOIN companies c ON c.id = b.company_id WHERE c.name LIKE %s",
+                (f"Acme {m}",),
+            ).fetchall()
+        )
+        kept = conn.execute("SELECT status FROM boards WHERE url = %s", (other,)).fetchone()
+        jobs = conn.execute(
+            "SELECT status FROM jobs WHERE source_job_id = %s", (f"{m}-1",)
+        ).fetchall()
+    assert (first, again) == ((1, []), (0, []))
+    assert boards == {
+        "workday": "paused Paused: replaced by the careers site (10 Dec)",
+        "careers_site": "active ",
+    }
+    assert (kept, jobs) == (("active",), [("expired",)])

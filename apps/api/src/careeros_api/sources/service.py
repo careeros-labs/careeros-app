@@ -163,7 +163,14 @@ async def add_boards(
             added += await repo.add_new_board(
                 conn, company_id, name, canonical, host, row_tier, status
             )
+            if name == careers_site.NAME and status == "active":
+                # #346: the starter list reads some companies from their careers site now; an
+                # install seeded before keeps their old Workday board, which would read them twice.
+                await repo.pause_replaced(conn, company_id, "workday", REPLACED_NOTE)
     return added, skipped
+
+
+REPLACED_NOTE = "Paused: replaced by the careers site (10 Dec)"
 
 
 def _pack_reader(name: object, url: str) -> tuple[Reader, str]:

@@ -169,12 +169,12 @@ The starter list (263 boards) in one go (the list is not in the image, so it is 
 docker compose run --rm -v "$PWD/seed:/seed:ro" worker python -m careeros_api.worker_main add-boards /seed/boards.json
 ```
 
-**Loaded the starter list before 10 Dec 2026?** Adding it again never changes a board you already
-have, so 9 companies would then be read twice: from their own careers site (new) and from their
-old Workday board, which now answers a browser check. Pause the old ones on Settings → Job boards
-(an admin's page): Adobe, Amgen, BlackRock, Cisco, CVS Health, Fiserv, Fidelity Investments,
-Mastercard and Micron Technology, each the row whose link ends in `myworkdayjobs.com`. A new install
-needs nothing.
+**Loaded the starter list before 10 Dec 2026?** Load it again with the same command. Boards you
+already have are left as they are, but for each company the list now reads from its own careers
+site (Adobe, Amgen, BlackRock, Cisco, CVS Health, Fiserv, Fidelity Investments, Mastercard and Micron
+Technology) the old Workday board is paused (never deleted) with the note "Paused: replaced by the
+careers site (10 Dec)", and its jobs stop showing as open. Running it again changes nothing. A new
+install needs nothing.
 
 ## 10. Back up and restore
 
