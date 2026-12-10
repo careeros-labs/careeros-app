@@ -86,14 +86,25 @@ function Progress({ task, onRetry }: { task?: TaskOut; onRetry?: () => void }) {
 type Strength = TailorInStrength | "off";
 
 // CO-TLR-06. Off is decided here: no call is made, so nothing on the server changes.
-const STRENGTHS: { value: Strength; name: string; what: string }[] = [
-  { value: "off", name: "Off", what: "use my resume as it is" },
+const STRENGTHS: { value: Strength; name: string; what: string; example: string }[] = [
+  {
+    value: "off",
+    name: "Off",
+    what: "use my resume as it is",
+    example: "Your resume stays word for word.",
+  },
   {
     value: "honest",
     name: "Honest",
     what: "rewords your own lines to show how you used the job's skills",
+    example: "“Built pipelines in Python and Spark” becomes “Built Spark pipelines in Python”.",
   },
-  { value: "strong", name: "Strong", what: "also reorders your lines and rewrites more" },
+  {
+    value: "strong",
+    name: "Strong",
+    what: "also reorders your lines and rewrites more",
+    example: "The same, and your Spark line moves to the top.",
+  },
 ];
 
 function StrengthChoice({ value, onChange }: { value: Strength; onChange: (s: Strength) => void }) {
@@ -114,6 +125,7 @@ function StrengthChoice({ value, onChange }: { value: Strength; onChange: (s: St
           />
           <span>
             <span className="font-medium">{s.name}</span> · {s.what}
+            <span className="block text-small text-muted">Example: {s.example}</span>
           </span>
         </label>
       ))}

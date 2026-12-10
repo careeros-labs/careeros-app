@@ -214,6 +214,10 @@ export function DocumentView({ documentId }: { documentId: string }) {
       <h4 tabIndex={-1} ref={headingArrives} className="text-h2 font-semibold">
         Tailored resume draft
       </h4>
+      <p className="text-small">
+        <span className="font-semibold">Draft by CareerOS AI</span>. Every change cites your own
+        lines; read each one before you approve.
+      </p>
       <p>
         {editable
           ? "Nothing is sent anywhere. Accept or reject each change, then approve the draft."

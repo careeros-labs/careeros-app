@@ -115,6 +115,8 @@ describe("Tailoring a resume", () => {
 
   it("h4_says_how_many_suggestions_were_dropped_and_that_nothing_is_sent", async () => {
     await openDraft();
+    // F3.1: AI-written text always says so.
+    expect(screen.getByText("Draft by CareerOS AI")).toBeTruthy();
 
     expect(
       screen.getByText("2 suggestions were dropped because your resume did not support them."),
@@ -443,15 +445,15 @@ describe("What an ATS reads (CO-ATS-01..04)", () => {
     expect(skillLines(panel)).toEqual([
       "Python (must-have): shown",
       "Spark (must-have): shown",
-      "Kafka (must-have): missing",
-      "Snowflake (asked for): missing, you have proof",
+      "Kafka (must-have): missing, you have proof",
+      "SQL (asked for): missing",
     ]);
-    expect(within(panel).getByText(/Snowflake: you have proof \(1 story\)/)).toBeTruthy();
+    expect(within(panel).getByText(/Kafka: you have proof \(2 stories\)/)).toBeTruthy();
     expect(panel.textContent).not.toMatch(/\bpass(es|ed)?\b|ATS score/i);
   });
 
   it("co_ats_02_a_skill_with_no_confirmed_story_never_claims_proof", async () => {
-    const kafka = { ...KEYWORD_CHECK.items[2]!, status: "missing_with_evidence" as const };
+    const kafka = { ...KEYWORD_CHECK.items[2]!, stories: 0 };
     server.use(
       http.post("/api/v1/documents/:id/keyword-check", () =>
         HttpResponse.json({ ...KEYWORD_CHECK, items: [{ ...kafka, proof: "mentioned" }] }),
@@ -479,24 +481,24 @@ describe("What an ATS reads (CO-ATS-01..04)", () => {
 
     // Only a skill with no proof gets the button; one with proof says tailor again.
     expect(within(panel).getAllByRole("button", { name: /^I have this/ })).toHaveLength(1);
-    fireEvent.click(await within(panel).findByRole("button", { name: "I have this: Kafka" }));
-    const form = await within(panel).findByRole("form", { name: "Questions about Kafka" });
+    fireEvent.click(await within(panel).findByRole("button", { name: "I have this: SQL" }));
+    const form = await within(panel).findByRole("form", { name: "Questions about SQL" });
     const boxes = within(form).getAllByRole("textbox");
     expect(boxes).toHaveLength(3);
-    fireEvent.change(boxes[0]!, { target: { value: "A Kafka feed of card payments" } });
-    fireEvent.change(boxes[1]!, { target: { value: "Kafka Connect into Postgres" } });
+    fireEvent.change(boxes[0]!, { target: { value: "A SQL report of card payments" } });
+    fireEvent.change(boxes[1]!, { target: { value: "Window queries in Postgres" } });
     fireEvent.change(boxes[2]!, { target: { value: "Reports came hourly, not daily" } });
     fireEvent.click(within(form).getByRole("button", { name: "Save as a draft" }));
 
     expect(
       await within(panel).findByText(
-        "Saved a draft story about Kafka. Confirm it in your evidence, then tailor again. Your resume is not changed.",
+        "Saved a draft story about SQL. Confirm it in your evidence, then tailor again. Your resume is not changed.",
       ),
     ).toBeTruthy();
     expect(await saved[0]!.json()).toEqual({
-      skill: "Kafka",
-      built: "A Kafka feed of card payments",
-      tools_how: "Kafka Connect into Postgres",
+      skill: "SQL",
+      built: "A SQL report of card payments",
+      tools_how: "Window queries in Postgres",
       result: "Reports came hourly, not daily",
     });
     // The check runs again, so the saved draft shows as "not confirmed yet", not a second button.
@@ -522,6 +524,10 @@ describe("Proof chips, Not added and strength (CO-TLR-01, CO-TLR-06)", () => {
       .filter((r) => (r as HTMLInputElement).checked);
     expect(checked.map((r) => r.getAttribute("value"))).toEqual(["honest"]);
     expect(group.textContent).toContain("Never adds a skill you have no proof for.");
+    // One plain example per level, for a reader whose first language is not English.
+    expect(group.textContent).toContain(
+      "“Built pipelines in Python and Spark” becomes “Built Spark pipelines in Python”",
+    );
 
     fireEvent.click(within(group).getByRole("radio", { name: /^Strong/ }));
     fireEvent.click(screen.getByRole("button", { name: "Tailor my resume" }));
@@ -567,7 +573,7 @@ describe("Proof chips, Not added and strength (CO-TLR-01, CO-TLR-06)", () => {
     );
     expect(
       await within(notAdded).findByText(
-        "Kafka: the job asks for it, and you have no proof yet. Add proof in your evidence if it is true.",
+        "SQL: the job asks for it, and you have no proof yet. Add proof in your evidence if it is true.",
       ),
     ).toBeTruthy();
   });

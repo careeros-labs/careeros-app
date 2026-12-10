@@ -121,22 +121,22 @@ export const KEYWORD_CHECK: KeywordCheckOut = {
       name: "Kafka",
       need: "must",
       quote: "Kafka is required.",
+      status: "missing_with_evidence",
+      proof: "proven",
+      stories: 2,
+    },
+    {
+      name: "SQL",
+      need: "listed",
+      quote: "Strong SQL.",
       status: "missing",
       proof: "none",
       stories: 0,
     },
-    {
-      name: "Snowflake",
-      need: "listed",
-      quote: "Snowflake is a plus.",
-      status: "missing_with_evidence",
-      proof: "proven",
-      stories: 1,
-    },
   ],
   fixes: [
-    "Kafka: not in your resume or your stories. Add it only if it is true: tap I have this.",
-    "Snowflake: you have proof (1 story). Tailor again to show it.",
+    "Kafka: you have proof (2 stories). Tailor again to show it.",
+    "SQL: not in your resume or your stories. Add it only if it is true: tap I have this.",
   ],
   note:
     "A keyword check of your own file, read by rules, not AI. An employer's system may read it" +

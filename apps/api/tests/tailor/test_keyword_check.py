@@ -137,3 +137,21 @@ async def test_co_ats_01_keyword_check_of_my_tailored_draft(pools: Pools, world:
     assert {"label", "coverage_score", "must", "listed", "nice", "items", "fixes"} <= set(body)
     assert {i["name"]: i["status"] for i in body["items"]}.get("Airflow") == "shown"
     assert theirs.status_code == 404
+
+
+async def test_co_ats_02_the_keyword_check_and_the_job_rubric_agree_on_proof(
+    pools: Pools, world: World
+) -> None:
+    # The same skill must never read "you have proof" on one panel and "no proof" on the next.
+    with signed_in_client("ravi@example.com", **KEY) as client:
+        s = await job(client, pools, "Example Health")
+        document = await draft(client, pools, s)
+        checked = client.post(f"/api/v1/documents/{document['id']}/keyword-check").json()
+        rubric = client.get(f"/api/v1/jobs/{s.job_id}/rubric").json()
+    ours = {i["name"]: (i["proof"], i["stories"]) for i in checked["items"]}
+    theirs = {
+        p["name"]: (p["proof"], p["stories"]) for p in rubric["priorities"] if p["kind"] == "skill"
+    }
+    both = ours.keys() & theirs.keys()
+    assert both, (ours, theirs)
+    assert {n: ours[n] for n in both} == {n: theirs[n] for n in both}
