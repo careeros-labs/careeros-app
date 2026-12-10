@@ -8061,11 +8061,49 @@
             "title": "Minutes",
             "type": "integer"
           },
+          "notes": {
+            "default": [],
+            "description": "The round's notes, then your notes on this application, newest first",
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "say_for": {
+            "default": "long",
+            "description": "Which spoken case-study version fits the time: 30 seconds, 1 or 2 minutes",
+            "enum": [
+              "short",
+              "medium",
+              "long"
+            ],
+            "title": "Say For",
+            "type": "string"
+          },
+          "skills": {
+            "default": [],
+            "description": "Your skills the job names, the unproven ones first",
+            "items": {
+              "$ref": "#/components/schemas/PrepSkill"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
           "steps": {
             "items": {
               "$ref": "#/components/schemas/PrepStep"
             },
             "title": "Steps",
+            "type": "array"
+          },
+          "stories": {
+            "default": [],
+            "description": "Case studies to say out loud",
+            "items": {
+              "$ref": "#/components/schemas/PrepStory"
+            },
+            "title": "Stories",
             "type": "array"
           }
         },
@@ -8076,6 +8114,29 @@
           "ask_them"
         ],
         "title": "PrepOut",
+        "type": "object"
+      },
+      "PrepSkill": {
+        "properties": {
+          "level": {
+            "enum": [
+              "proven",
+              "mentioned",
+              "none"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "skill": {
+            "title": "Skill",
+            "type": "string"
+          }
+        },
+        "required": [
+          "skill",
+          "level"
+        ],
+        "title": "PrepSkill",
         "type": "object"
       },
       "PrepStep": {
@@ -8099,6 +8160,34 @@
           "detail"
         ],
         "title": "PrepStep",
+        "type": "object"
+      },
+      "PrepStory": {
+        "properties": {
+          "case_study_id": {
+            "format": "uuid",
+            "title": "Case Study Id",
+            "type": "string"
+          },
+          "skills": {
+            "description": "The job's skills its confirmed stories show",
+            "items": {
+              "type": "string"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_study_id",
+          "title",
+          "skills"
+        ],
+        "title": "PrepStory",
         "type": "object"
       },
       "PrepareOut": {
@@ -26261,7 +26350,7 @@
     },
     "/api/v1/rounds/{round_id}/prep": {
       "get": {
-        "description": "Fixed prep steps that add up to the time chosen, and questions to ask them, by round type.\nEmpty with `hidden` while the round is on.",
+        "description": "Fixed prep steps that add up to the time chosen, questions to ask them by round type, and\nyour own records cut to fit: the job's skills with their proof, case studies to say out loud,\nand your notes. Rules only. Empty with `hidden` while the round is on.",
         "operationId": "getInterviewPrep",
         "parameters": [
           {
@@ -26275,17 +26364,18 @@
             }
           },
           {
-            "description": "The time you have to prepare: 10, 30, 60 or 180",
+            "description": "The time you have to prepare: 10, 30, 60, 180 or 480 (a day)",
             "in": "query",
             "name": "minutes",
             "required": true,
             "schema": {
-              "description": "The time you have to prepare: 10, 30, 60 or 180",
+              "description": "The time you have to prepare: 10, 30, 60, 180 or 480 (a day)",
               "enum": [
                 10,
                 30,
                 60,
-                180
+                180,
+                480
               ],
               "title": "Minutes",
               "type": "integer"
