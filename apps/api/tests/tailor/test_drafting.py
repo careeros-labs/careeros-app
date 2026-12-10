@@ -98,6 +98,10 @@ def test_co_tlr_13_numbers_and_named_terms_must_be_in_the_cited_lines() -> None:
         # A short form in the source is the same title word ("Sr." = senior).
         ("Built it as senior data engineer", "Sr. data engineer; built it", True),
         ("Senior Data Engineer at Acme", "Sr. Data Engineer at Acme", True),
+        ("VP of Engineering at Acme", "Vice President of Engineering at Acme", True),
+        ("Vice President of Engineering at Acme", "VP of Engineering at Acme", True),
+        ("senior vice president of sales", "SVP of Sales", True),
+        ("SVP of Sales at Acme", "VP of Sales at Acme", False),
         ("Ran 3 sites as operations manager", "Operations Mgr; ran 3 sites", True),
         ("Ran 3 sites as operations director", "Operations Mgr; ran 3 sites", False),
         ("As charge nurse, cut late passes by 28%", "Cut late passes by 28%", False),
