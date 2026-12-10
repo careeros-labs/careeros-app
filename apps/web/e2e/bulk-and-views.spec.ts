@@ -16,6 +16,7 @@ test("Ravi moves two applications at once, undoes it, tags one and saves the vie
     await expect(page.getByRole("link", { name: "Open in Applications" })).toBeVisible();
   }
   await page.getByRole("link", { name: "Open in Applications" }).click();
+  await expect(page).toHaveURL(/\/applications/); // Jobs has its own Table button
   await page.getByRole("button", { name: "Table" }).click(); // rounds, history and bulk live in the table
 
   await page.getByRole("checkbox", { name: "Select all shown" }).check();

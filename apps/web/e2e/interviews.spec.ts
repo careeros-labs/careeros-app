@@ -21,6 +21,7 @@ test("Ravi adds an interview round, sees it under Interviews and on Today, and s
   await page.getByRole("list", { name: "Jobs" }).getByRole("link").first().click();
   await page.getByRole("button", { name: "Save Senior Data Engineer" }).click();
   await page.getByRole("link", { name: "Open in Applications" }).click();
+  await expect(page).toHaveURL(/\/applications/); // Jobs has its own Table button
   await page.getByRole("button", { name: "Table" }).click(); // rounds, history and bulk live in the table
 
   await page.getByRole("button", { name: "Rounds for Senior Data Engineer" }).click();

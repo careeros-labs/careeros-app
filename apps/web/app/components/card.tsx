@@ -24,5 +24,5 @@ export function Card({
 }
 
 export function CardFooter({ children }: { children: ReactNode }) {
-  return <div className="mt-auto bg-tone-footer px-5 py-4">{children}</div>;
+  return <div className="mt-auto bg-tone-footer px-5 py-4 md:px-4 md:py-3">{children}</div>;
 }

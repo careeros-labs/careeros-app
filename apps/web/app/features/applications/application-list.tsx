@@ -62,16 +62,18 @@ export function nextStep(
 
 type ListProps = {
   items: ApplicationOut[];
+  /** Where the item opens beside a narrow list (?open=<id>). */
+  openHref: (id: string) => string;
   followUps: FollowUpOut[];
   onMoved: (updated: ApplicationOut, from: Stage) => void;
   now: Date;
 };
 
 /** One calm list, grouped by stage in pipeline order. No counts: more pages may not be loaded yet. */
-export function ApplicationsList({ items, followUps, onMoved, now }: ListProps) {
+export function ApplicationsList({ items, openHref, followUps, onMoved, now }: ListProps) {
   const due = new Map(followUps.map((f) => [f.application_id, f]));
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       {STAGES.filter((stage) => items.some((a) => a.stage === stage)).map((stage) => (
         <section key={stage} aria-labelledby={`stage-${stage}`}>
           <h2 id={`stage-${stage}`} className="mb-2 font-semibold">
@@ -85,6 +87,7 @@ export function ApplicationsList({ items, followUps, onMoved, now }: ListProps) 
                   key={application.id}
                   application={application}
                   next={nextStep(application, due.get(application.id), now)}
+                  openHref={openHref(application.id)}
                   onMoved={onMoved}
                 />
               ))}
@@ -98,10 +101,12 @@ export function ApplicationsList({ items, followUps, onMoved, now }: ListProps) 
 function Row({
   application,
   next,
+  openHref,
   onMoved,
 }: {
   application: ApplicationOut;
   next: { step: string; reason: string };
+  openHref: string;
   onMoved: ListProps["onMoved"];
 }) {
   const { job } = application;
@@ -112,7 +117,13 @@ function Row({
     >
       <div className="flex min-w-0 flex-col gap-1">
         <span>
-          <bdi className="font-semibold">{job.title}</bdi>
+          <Link
+            to={openHref}
+            aria-label={`Open ${job.title}`}
+            className="font-semibold underline-offset-2 hover:underline"
+          >
+            <bdi>{job.title}</bdi>
+          </Link>
           <span className="text-small text-muted">
             {" · "}
             <bdi>{job.company_name ?? "Company not stated"}</bdi>
