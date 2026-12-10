@@ -10,7 +10,7 @@ from psycopg_pool import AsyncConnectionPool
 from careeros_api import activity
 from careeros_api.applications import MyApplication, my_applications
 from careeros_api.identity import Principal, jobs_visit_since, visit_jobs
-from careeros_api.jobs import capture, repo
+from careeros_api.jobs import capture, excludes, repo
 from careeros_api.jobs.repo import JobFilters
 from careeros_api.jobs.schemas import (
     SAME_OPENING_CAP,
@@ -74,6 +74,8 @@ async def search(
     not, as a cursor does not tell the position."""
     after = read_cursor(cursor) if cursor else None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        companies, words = await excludes.lists(conn, who)
+        filters = replace(filters, exclude_companies=companies, exclude_words=words)
         if since_last_visit:
             seen = await jobs_visit_since(conn, who.user_id)
             if seen is None:  # a first visit: nothing is new yet
@@ -98,7 +100,9 @@ async def visit(pool: AsyncConnectionPool, who: Principal) -> JobsVisitOut:
         since = await visit_jobs(conn, who.user_id)
         count = 0
         if since is not None:
-            _, count = await repo.search_jobs(conn, JobFilters(seen_after=since), None, 0)
+            companies, words = await excludes.lists(conn, who)
+            new = JobFilters(seen_after=since, exclude_companies=companies, exclude_words=words)
+            _, count = await repo.search_jobs(conn, new, None, 0)
     return JobsVisitOut(since=since, count=count)
 
 

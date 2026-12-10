@@ -315,6 +315,15 @@ class JobFilters:
     posted_within_days: int | None = None
     seen_after: datetime | None = None  # only jobs we first saw after this time (alert digests)
     include_passed: bool = False  # jobs the person said are not for them
+    # CO-SRCH-02 chips: each reads the JOB's own terms (CO-LEGAL-02), never who the person is.
+    sponsors_visa: bool = False
+    no_citizenship_required: bool = False
+    hide_staffing: bool = False
+    hide_ghost: bool = False
+    hide_applied: bool = False  # the person's own applications past "saved"
+    # CO-SRCH-05: the person's saved exclude list, read as "-company:x" and "-word" would be.
+    exclude_companies: tuple[str, ...] = ()
+    exclude_words: tuple[str, ...] = ()
 
 
 def _contains(text: str) -> str:
@@ -400,7 +409,47 @@ def _where(filters: JobFilters) -> tuple[sql.Composable, list[object]]:
         params.append(filters.seen_after)
     if not filters.include_passed:
         parts.append(sql.SQL("p.job_id IS NULL"))
-    return sql.SQL(" AND ").join(parts), params
+    chips, chip_params = _chips(filters)
+    return sql.SQL(" AND ").join(parts + chips), params + chip_params
+
+
+# Who posted the job, as the channel split counts it: any kind of staffing go-between.
+STAFFING_KINDS = ["staffing_agency", "prime_vendor", "implementation_partner", "consulting"]
+
+
+def _chips(filters: JobFilters) -> tuple[list[sql.Composable], list[object]]:
+    parts: list[sql.Composable] = []
+    params: list[object] = []
+    if filters.sponsors_visa:
+        parts.append(sql.SQL("f.facts->'sponsorship'->>'value' = 'offered'"))
+    if filters.no_citizenship_required:
+        # CO-LEGAL-02: leaves out only jobs that say US citizens only. "Citizen or green card"
+        # and "US person" jobs stay: a green card holder or a US person may take them.
+        parts.append(sql.SQL("coalesce(f.facts->'citizenship'->>'value', 'unknown') <> 'usc'"))
+    if filters.hide_staffing:
+        parts.append(sql.SQL("coalesce(f.facts->'poster_kind'->>'value', '') <> ALL(%s)"))
+        params.append(STAFFING_KINDS)
+    if filters.hide_ghost:
+        parts.append(
+            sql.SQL(
+                "NOT coalesce(f.facts->'quality_flags' @> '[{\"code\": \"ghost_evergreen\"}]',"
+                " false)"
+            )
+        )
+    if filters.hide_applied:
+        parts.append(
+            sql.SQL(
+                "NOT EXISTS (SELECT 1 FROM applications a WHERE a.job_id = j.id"
+                " AND a.user_id = (SELECT app_user_id()) AND a.stage <> 'saved')"
+            )
+        )
+    excluded = [query.Term("company", c) for c in filters.exclude_companies]
+    excluded += [query.Term("", w) for w in filters.exclude_words]
+    for term in excluded:
+        piece, piece_params = _term(term)
+        parts.append(sql.SQL("NOT coalesce({}, false)").format(piece))
+        params += piece_params
+    return parts, params
 
 
 async def search_jobs(

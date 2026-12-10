@@ -12,10 +12,12 @@ import { Skeleton } from "./skeleton";
 const PAGE_SIZE = 25;
 
 // orval makes no infinite-query hook for this API, so the generated searchJobs and its key are used here.
-function useJobPages(filters: JobFilters, onlyNew: boolean) {
+function useJobPages(filters: JobFilters, onlyNew: boolean, visited: boolean) {
   const asked = { ...filters, since: onlyNew ? ("last_visit" as const) : undefined };
   return useInfiniteQuery({
     queryKey: [...getSearchJobsQueryKey(asked), "pages"],
+    // "Only new" is measured from the visit the server moves on opening, so it waits for that.
+    enabled: !onlyNew || visited,
     queryFn: ({ pageParam, signal }) =>
       searchJobs({ ...asked, limit: PAGE_SIZE, cursor: pageParam || undefined }, { signal }),
     initialPageParam: "",
@@ -35,8 +37,8 @@ type JobResultsProps = {
   filters: JobFilters;
   /** Only jobs first seen after the last visit. */
   onlyNew: boolean;
-  /** Jobs first seen after this time get a "New" mark; null = none. */
-  newSince: string | null;
+  /** Jobs first seen after this time get a "New" mark; null = none; undefined = visit not answered yet. */
+  newSince: string | null | undefined;
   view: "list" | "cards";
   selected: string | null;
   jobHref: (id: string) => string;
@@ -54,7 +56,7 @@ export function JobResults({
   onPick,
   onClear,
 }: JobResultsProps) {
-  const pages = useJobPages(filters, onlyNew);
+  const pages = useJobPages(filters, onlyNew, newSince !== undefined);
   const since = newSince ? Date.parse(newSince) : null;
   const isNew = (job: { first_seen_at: string }) =>
     since !== null && Date.parse(job.first_seen_at) > since;

@@ -13,7 +13,7 @@ compares with the visit before this one and the marks stay while the person look
 from alembic import op
 
 revision = "0115"
-down_revision = "0112"
+down_revision = "0114"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';

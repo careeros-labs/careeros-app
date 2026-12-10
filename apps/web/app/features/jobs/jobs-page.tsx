@@ -7,6 +7,7 @@ import { Chip } from "../../components/chip";
 import { SearchBar } from "../../components/search-bar";
 import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
+import { Excludes } from "./excludes";
 import { FilterBar } from "./filter-bar";
 import { type JobFilters, hasFilters, readFilters, writeFilters } from "./filters";
 import { JobDetail } from "./job-detail";
@@ -71,6 +72,7 @@ export function JobsPage() {
         />
         <SearchTips />
         <FilterBar filters={filters} onChange={change} />
+        <Excludes />
         <div className="flex flex-wrap items-center gap-2">
           {hasFilters(filters) && (
             <button
@@ -111,7 +113,7 @@ export function JobsPage() {
         <JobResults
           filters={filters}
           onlyNew={onlyNew}
-          newSince={visit.data?.since ?? null}
+          newSince={visit.isPending ? undefined : (visit.data?.since ?? null)}
           view={view}
           selected={split ? selected : null}
           jobHref={jobHref}

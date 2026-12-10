@@ -17,11 +17,18 @@ export const ALERT_CAP_REACHED =
   "You have 20 email alerts. Turn one off in Saved searches first, or save without email.";
 
 // The URL never gives null lists, but the search type allows them and a saved search does not.
-function savedFilters({
+// shortcut: a saved search keeps no chips (its alerts run without them); add them to the saved
+// filters and the alert run together when people ask.
+export function savedFilters({
   workplace,
   employment_type,
   tax_terms,
   level,
+  sponsors_visa: _sponsors,
+  no_citizenship_required: _citizenship,
+  hide_staffing: _staffing,
+  hide_ghost: _ghost,
+  hide_applied: _applied,
   ...rest
 }: JobFilters): SearchFilters {
   return {

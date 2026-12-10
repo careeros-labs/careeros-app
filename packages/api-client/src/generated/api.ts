@@ -1201,6 +1201,43 @@ export interface EvidencePatch {
   where?: string | null;
 }
 
+export type ExcludeInKind = typeof ExcludeInKind[keyof typeof ExcludeInKind];
+
+
+export const ExcludeInKind = {
+  company: 'company',
+  keyword: 'keyword',
+} as const;
+
+export interface ExcludeIn {
+  kind: ExcludeInKind;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  value: string;
+}
+
+export type ExcludeOutKind = typeof ExcludeOutKind[keyof typeof ExcludeOutKind];
+
+
+export const ExcludeOutKind = {
+  company: 'company',
+  keyword: 'keyword',
+} as const;
+
+export interface ExcludeOut {
+  created_at: string;
+  id: string;
+  kind: ExcludeOutKind;
+  value: string;
+}
+
+export interface ExcludeListOut {
+  /** Companies first, then words, oldest first */
+  items: ExcludeOut[];
+}
+
 export type ExportControlFactSource = typeof ExportControlFactSource[keyof typeof ExportControlFactSource] | null;
 
 
@@ -1457,6 +1494,49 @@ export interface HTTPValidationError {
 export interface Health {
   status: string;
   version: string;
+}
+
+export interface HiringEventIn {
+  on: string;
+  online?: boolean;
+  place?: string | null;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  title: string;
+  /** A public http(s) page; shown, never opened */
+  url?: string | null;
+}
+
+export type HiringEventOutSource = typeof HiringEventOutSource[keyof typeof HiringEventOutSource];
+
+
+export const HiringEventOutSource = {
+  typed: 'typed',
+  mail: 'mail',
+  job: 'job',
+} as const;
+
+export interface HiringEventOut {
+  /** Only events you added have one (and can be removed) */
+  id: string | null;
+  job_id: string | null;
+  mail_id: string | null;
+  /** null when the mail or post names no day near the event */
+  on: string | null;
+  online: boolean;
+  place: string | null;
+  source: HiringEventOutSource;
+  /** Where it came from, in plain words */
+  source_text: string;
+  title: string;
+  url: string | null;
+}
+
+export interface HiringEventListOut {
+  /** Upcoming, soonest first; no-day ones last */
+  items: HiringEventOut[];
 }
 
 export interface ImportOut {
@@ -4276,6 +4356,16 @@ export type SearchJobsParams = {
   posted_within?: PostedWithin | null;
   /** Also jobs you passed (said are not for you) */
   include_passed?: boolean;
+  /** The job says it sponsors visas */
+  sponsors_visa?: boolean;
+  /** Leave out jobs that say US citizens only (citizen-or-green-card and US-person jobs stay) */
+  no_citizenship_required?: boolean;
+  /** Hide jobs posted by staffing agencies and vendors */
+  hide_staffing?: boolean;
+  /** Hide likely ghost jobs (talent pools, general applications) */
+  hide_ghost?: boolean;
+  /** Hide jobs you already applied to */
+  hide_applied?: boolean;
   /** last_visit: only jobs first seen after you last looked at the jobs list before this visit (the `since` of visitJobs); none on a first visit. */
   since?: 'last_visit' | null;
   /**
@@ -8030,6 +8120,275 @@ export const useUpdateDocumentChange = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getUpdateDocumentChangeMutationOptions(options), queryClient);
+    }
+
+export const getListEventsUrl = () => {
+
+
+
+
+  return `/api/v1/events`
+}
+
+/**
+ * Upcoming events: the ones you added, and hiring events found in your kept job mail (the
+ * subject only) and in the jobs you track. Rules only; nothing is fetched.
+ * @summary List Events
+ */
+export const listEvents = async ( options?: Parameters<typeof apiFetch>[1]): Promise<HiringEventListOut> => {
+
+  return apiFetch<HiringEventListOut>(getListEventsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListEventsQueryKey = () => {
+    return [
+    `/api/v1/events`
+    ] as const;
+    }
+
+
+export const getListEventsQueryOptions = <TData = Awaited<ReturnType<typeof listEvents>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvents>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListEventsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listEvents>>> = ({ signal }) => listEvents({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listEvents>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListEventsQueryResult = NonNullable<Awaited<ReturnType<typeof listEvents>>>
+export type ListEventsQueryError = ErrorOut
+
+
+/**
+ * Upcoming events: the ones you added, and hiring events found in your kept job mail (the
+ * subject only) and in the jobs you track. Rules only; nothing is fetched.
+ * @summary List Events
+ */
+export function useListEvents<TData = Awaited<ReturnType<typeof listEvents>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvents>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listEvents>>,
+          TError,
+          Awaited<ReturnType<typeof listEvents>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Upcoming events: the ones you added, and hiring events found in your kept job mail (the
+ * subject only) and in the jobs you track. Rules only; nothing is fetched.
+ * @summary List Events
+ */
+export function useListEvents<TData = Awaited<ReturnType<typeof listEvents>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvents>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listEvents>>,
+          TError,
+          Awaited<ReturnType<typeof listEvents>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Upcoming events: the ones you added, and hiring events found in your kept job mail (the
+ * subject only) and in the jobs you track. Rules only; nothing is fetched.
+ * @summary List Events
+ */
+export function useListEvents<TData = Awaited<ReturnType<typeof listEvents>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvents>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Upcoming events: the ones you added, and hiring events found in your kept job mail (the
+ * subject only) and in the jobs you track. Rules only; nothing is fetched.
+ * @summary List Events
+ */
+export function useListEvents<TData = Awaited<ReturnType<typeof listEvents>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listEvents>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListEventsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAddEventUrl = () => {
+
+
+
+
+  return `/api/v1/events`
+}
+
+/**
+ * An event you want to go to. A link must be a public http(s) page; it is shown, never
+ * opened by CareerOS.
+ * @summary Add Event
+ */
+export const addEvent = async (hiringEventIn: HiringEventIn, options?: Parameters<typeof apiFetch>[1]): Promise<HiringEventOut> => {
+
+  return apiFetch<HiringEventOut>(getAddEventUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(hiringEventIn)
+  }
+);}
+
+
+
+
+
+export const getAddEventMutationKey = () => ['addEvent'] as const;
+
+export const getAddEventMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addEvent>>, TError,AddEventMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addEvent>>, TError,AddEventMutationVariables, TContext> => {
+
+const mutationKey = getAddEventMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addEvent>>, AddEventMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  addEvent(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddEventMutationResult = NonNullable<Awaited<ReturnType<typeof addEvent>>>
+    export type AddEventMutationBody = HiringEventIn
+    export type AddEventMutationError = ErrorOut
+    export type AddEventMutationVariables = {data: HiringEventIn}
+
+    /**
+ * An event you want to go to. A link must be a public http(s) page; it is shown, never
+ * opened by CareerOS.
+ * @summary Add Event
+ */
+export const useAddEvent = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addEvent>>, TError,AddEventMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addEvent>>,
+        TError,
+        AddEventMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddEventMutationOptions(options), queryClient);
+    }
+
+export const getDeleteEventUrl = (eventId: string,) => {
+
+
+
+
+  return `/api/v1/events/${eventId}`
+}
+
+/**
+ * @summary Delete Event
+ */
+export const deleteEvent = async (eventId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteEventUrl(eventId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteEventMutationKey = () => ['deleteEvent'] as const;
+
+export const getDeleteEventMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteEvent>>, TError,DeleteEventMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteEvent>>, TError,DeleteEventMutationVariables, TContext> => {
+
+const mutationKey = getDeleteEventMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteEvent>>, DeleteEventMutationVariables> = (props) => {
+          const {eventId} = props ?? {};
+
+          return  deleteEvent(eventId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteEventMutationResult = NonNullable<Awaited<ReturnType<typeof deleteEvent>>>
+
+    export type DeleteEventMutationError = ErrorOut
+    export type DeleteEventMutationVariables = {eventId: string}
+
+    /** @summary Delete Event */
+export const useDeleteEvent = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteEvent>>, TError,DeleteEventMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteEvent>>,
+        TError,
+        DeleteEventMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteEventMutationOptions(options), queryClient);
     }
 
 export const getListEvidenceUrl = () => {
@@ -18325,6 +18684,268 @@ export const useUpdateSavedSearch = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getUpdateSavedSearchMutationOptions(options), queryClient);
+    }
+
+export const getListSearchExcludesUrl = () => {
+
+
+
+
+  return `/api/v1/search-excludes`
+}
+
+/**
+ * Companies and words you never want to see in search.
+ * @summary List Excludes
+ */
+export const listSearchExcludes = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ExcludeListOut> => {
+
+  return apiFetch<ExcludeListOut>(getListSearchExcludesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSearchExcludesQueryKey = () => {
+    return [
+    `/api/v1/search-excludes`
+    ] as const;
+    }
+
+
+export const getListSearchExcludesQueryOptions = <TData = Awaited<ReturnType<typeof listSearchExcludes>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSearchExcludes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSearchExcludesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSearchExcludes>>> = ({ signal }) => listSearchExcludes({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSearchExcludes>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSearchExcludesQueryResult = NonNullable<Awaited<ReturnType<typeof listSearchExcludes>>>
+export type ListSearchExcludesQueryError = ErrorOut
+
+
+/**
+ * Companies and words you never want to see in search.
+ * @summary List Excludes
+ */
+export function useListSearchExcludes<TData = Awaited<ReturnType<typeof listSearchExcludes>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSearchExcludes>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSearchExcludes>>,
+          TError,
+          Awaited<ReturnType<typeof listSearchExcludes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Companies and words you never want to see in search.
+ * @summary List Excludes
+ */
+export function useListSearchExcludes<TData = Awaited<ReturnType<typeof listSearchExcludes>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSearchExcludes>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSearchExcludes>>,
+          TError,
+          Awaited<ReturnType<typeof listSearchExcludes>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Companies and words you never want to see in search.
+ * @summary List Excludes
+ */
+export function useListSearchExcludes<TData = Awaited<ReturnType<typeof listSearchExcludes>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSearchExcludes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Companies and words you never want to see in search.
+ * @summary List Excludes
+ */
+export function useListSearchExcludes<TData = Awaited<ReturnType<typeof listSearchExcludes>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSearchExcludes>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSearchExcludesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAddSearchExcludeUrl = () => {
+
+
+
+
+  return `/api/v1/search-excludes`
+}
+
+/**
+ * 201 new, 200 when the same company or word (any capitals) is already on your list.
+ * @summary Add Exclude
+ */
+export const addSearchExclude = async (excludeIn: ExcludeIn, options?: Parameters<typeof apiFetch>[1]): Promise<ExcludeOut> => {
+
+  return apiFetch<ExcludeOut>(getAddSearchExcludeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(excludeIn)
+  }
+);}
+
+
+
+
+
+export const getAddSearchExcludeMutationKey = () => ['addSearchExclude'] as const;
+
+export const getAddSearchExcludeMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSearchExclude>>, TError,AddSearchExcludeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addSearchExclude>>, TError,AddSearchExcludeMutationVariables, TContext> => {
+
+const mutationKey = getAddSearchExcludeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addSearchExclude>>, AddSearchExcludeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  addSearchExclude(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddSearchExcludeMutationResult = NonNullable<Awaited<ReturnType<typeof addSearchExclude>>>
+    export type AddSearchExcludeMutationBody = ExcludeIn
+    export type AddSearchExcludeMutationError = ErrorOut
+    export type AddSearchExcludeMutationVariables = {data: ExcludeIn}
+
+    /**
+ * 201 new, 200 when the same company or word (any capitals) is already on your list.
+ * @summary Add Exclude
+ */
+export const useAddSearchExclude = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSearchExclude>>, TError,AddSearchExcludeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addSearchExclude>>,
+        TError,
+        AddSearchExcludeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddSearchExcludeMutationOptions(options), queryClient);
+    }
+
+export const getDeleteSearchExcludeUrl = (excludeId: string,) => {
+
+
+
+
+  return `/api/v1/search-excludes/${excludeId}`
+}
+
+/**
+ * @summary Delete Exclude
+ */
+export const deleteSearchExclude = async (excludeId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteSearchExcludeUrl(excludeId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteSearchExcludeMutationKey = () => ['deleteSearchExclude'] as const;
+
+export const getDeleteSearchExcludeMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSearchExclude>>, TError,DeleteSearchExcludeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteSearchExclude>>, TError,DeleteSearchExcludeMutationVariables, TContext> => {
+
+const mutationKey = getDeleteSearchExcludeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSearchExclude>>, DeleteSearchExcludeMutationVariables> = (props) => {
+          const {excludeId} = props ?? {};
+
+          return  deleteSearchExclude(excludeId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteSearchExcludeMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSearchExclude>>>
+
+    export type DeleteSearchExcludeMutationError = ErrorOut
+    export type DeleteSearchExcludeMutationVariables = {excludeId: string}
+
+    /** @summary Delete Exclude */
+export const useDeleteSearchExclude = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSearchExclude>>, TError,DeleteSearchExcludeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteSearchExclude>>,
+        TError,
+        DeleteSearchExcludeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteSearchExcludeMutationOptions(options), queryClient);
     }
 
 export const getListSourcesUrl = () => {

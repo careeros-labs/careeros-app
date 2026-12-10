@@ -101,6 +101,29 @@ describe("Jobs list", () => {
     );
   });
 
+  it("puts a chip into the URL and the search, and shows the rights note with the citizenship one", async () => {
+    const asked = searchReturns(searchPage(JOBS));
+    openJobs("/jobs?q=python");
+    await screen.findByText("About 3 jobs");
+
+    fireEvent.click(screen.getByRole("button", { name: "Staffing agencies" }));
+    fireEvent.click(screen.getByRole("button", { name: "No citizenship needed" }));
+
+    await waitFor(() =>
+      expect(address()).toBe("/jobs?q=python&no_citizenship_required=true&hide_staffing=true"),
+    );
+    await waitFor(() =>
+      expect(asked.at(-1)?.toString()).toBe(
+        "q=python&no_citizenship_required=true&hide_staffing=true&limit=25",
+      ),
+    );
+    expect(
+      screen
+        .getByRole("link", { name: /Your rights \(US Department of Justice\)/ })
+        .getAttribute("href"),
+    ).toBe("https://www.justice.gov/crt/immigrant-and-employee-rights-section");
+  });
+
   it("reads the filters back from the URL after a reload", async () => {
     searchReturns(searchPage(JOBS));
     openJobs("/jobs?q=python&tax_terms=w2&employment_type=contract&posted_within=7");
@@ -246,6 +269,27 @@ describe("New since your last visit", () => {
     expect(only.getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(only);
     await waitFor(() => expect(address()).toBe("/jobs"));
+  });
+
+  it("opened with only new jobs, searches after the visit has moved, never before", async () => {
+    let answer = () => {};
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    let visitAsked = false;
+    server.use(
+      http.post("/api/v1/jobs/visit", async () => {
+        visitAsked = true;
+        await answered;
+        return HttpResponse.json({ since: "2026-12-08T09:05:00Z", count: 1 });
+      }),
+    );
+    const asked = searchReturns(searchPage(JOBS));
+    openJobs("/jobs?since=last_visit");
+
+    await waitFor(() => expect(visitAsked).toBe(true));
+    expect(asked).toHaveLength(0);
+    answer();
+    await screen.findByText("About 3 jobs");
+    expect(asked.map(String)).toEqual(["since=last_visit&limit=25"]);
   });
 
   it("shows no New marks and no filter on a first visit", async () => {
