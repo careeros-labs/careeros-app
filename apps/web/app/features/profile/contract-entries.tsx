@@ -1,6 +1,7 @@
 import {
   type EngagementIn,
   type EngagementText,
+  ApiError,
   type ResumeEngagementOut,
   type ResumeOut,
   getGetResumeEngagementsQueryKey,
@@ -8,7 +9,7 @@ import {
   useGetResumeEngagements,
 } from "@careeros/api-client";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { PrimaryButton } from "../../components/button";
 
@@ -22,6 +23,7 @@ const NAMES: [Name, string][] = [
 const TAX = { w2: "W2", c2c: "C2C", "1099": "1099" } as const;
 type Tax = keyof typeof TAX;
 const REFUSED = "Could not save. Check the values (no account or ID numbers) and try again.";
+const CLASHED = "This was saved somewhere else at the same time. Reload the page, then save again.";
 
 type Values = Record<Name, string> & { tax_type: Tax | ""; tools: string };
 
@@ -55,43 +57,65 @@ function toBody(values: Values): EngagementIn {
   };
 }
 
-function From({ cited }: { cited: EngagementText | null | undefined }) {
-  return cited ? <span className="text-small text-muted">From line {cited.line}</span> : null;
+function From({ id, cited }: { id: string; cited: EngagementText }) {
+  return (
+    <span id={id} className="text-small text-muted">
+      From line {cited.line}
+    </span>
+  );
 }
 
 function Entry({ resumeId, entry }: { resumeId: string; entry: ResumeEngagementOut }) {
   const queryClient = useQueryClient();
+  const id = useId();
   const [values, setValues] = useState(() => start(entry));
+  const [changed, setChanged] = useState(false);
   const save = useConfirmResumeEngagement({
     mutation: {
-      onSuccess: () =>
-        queryClient.invalidateQueries({ queryKey: getGetResumeEngagementsQueryKey(resumeId) }),
+      onSuccess: () => {
+        setChanged(false);
+        return queryClient.invalidateQueries({
+          queryKey: getGetResumeEngagementsQueryKey(resumeId),
+        });
+      },
     },
+    // The version this screen loaded: an older one is refused, so two tabs never overwrite.
+    request: entry.confirmed
+      ? { headers: { "If-Match": `"${entry.confirmed.version}"` } }
+      : undefined,
   });
   const done = entry.confirmed !== null || save.isSuccess;
-  const set = (patch: Partial<Values>) => setValues((now) => ({ ...now, ...patch }));
+  const set = (patch: Partial<Values>) => {
+    setChanged(true);
+    setValues((now) => ({ ...now, ...patch }));
+  };
+  const status = done && changed ? "Changed, not saved yet" : done ? "Confirmed" : null;
   return (
     <fieldset className="flex flex-col gap-3 rounded-2xl border border-line p-4">
       <legend className="px-1 font-medium">Entry at line {entry.line}</legend>
-      <p className={done ? "text-small font-medium" : "text-small text-warn"}>
-        {done ? "Confirmed" : "Draft: check each value"}
+      <p className={status ? "text-small font-medium" : "text-small text-warn"}>
+        {status ?? "Draft: check each value"}
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
-        {NAMES.map(([name, label]) => (
-          <div key={name} className="flex flex-col gap-1">
-            <label className="flex flex-col gap-1 font-medium">
-              {label}
-              <input
-                type="text"
-                maxLength={200}
-                value={values[name]}
-                onChange={(event) => set({ [name]: event.target.value })}
-                className="min-h-9 rounded-full border border-line-strong bg-surface px-3 font-normal"
-              />
-            </label>
-            {!entry.confirmed && <From cited={entry[name]} />}
-          </div>
-        ))}
+        {NAMES.map(([name, label]) => {
+          const cited = entry.confirmed ? null : entry[name];
+          return (
+            <div key={name} className="flex flex-col gap-1">
+              <label className="flex flex-col gap-1 font-medium">
+                {label}
+                <input
+                  type="text"
+                  maxLength={200}
+                  aria-describedby={cited ? `${id}-${name}` : undefined}
+                  value={values[name]}
+                  onChange={(event) => set({ [name]: event.target.value })}
+                  className="min-h-9 rounded-full border border-line-strong bg-surface px-3 font-normal"
+                />
+              </label>
+              {cited && <From id={`${id}-${name}`} cited={cited} />}
+            </div>
+          );
+        })}
         <label className="flex flex-col gap-1 font-medium">
           Tax type
           <select
@@ -119,7 +143,7 @@ function Entry({ resumeId, entry }: { resumeId: string; entry: ResumeEngagementO
       </div>
       {save.isError && (
         <p role="alert" className="text-small text-danger">
-          {REFUSED}
+          {save.error instanceof ApiError && save.error.status === 409 ? CLASHED : REFUSED}
         </p>
       )}
       <div>
