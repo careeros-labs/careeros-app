@@ -20,7 +20,7 @@ from uuid import UUID
 
 from careeros_api.sources.readers import parse_board_url
 
-_SUFFIXES = {"inc", "llc", "ltd", "corp", "corporation", "co", "company", "plc", "lp"}
+COMPANY_SUFFIXES = {"inc", "llc", "ltd", "corp", "corporation", "co", "company", "plc", "lp"}
 # "Req ID 4521", "Requisition ID: R-12345", "Req #77", "Job Requisition ID JR-0042". A label is
 # required and the value needs a digit. Every gap is bounded, so hostile text stays linear.
 _REQ_ID = re.compile(
@@ -41,7 +41,7 @@ _MAX_LINK = 2048
 def norm_company(name: str | None) -> str:
     """'Acme, Inc.' -> 'acme'."""
     words = re.sub(r"[^a-z0-9 ]+", " ", (name or "").casefold()).split()
-    while words and words[-1] in _SUFFIXES:
+    while words and words[-1] in COMPANY_SUFFIXES:
         words.pop()
     return " ".join(words)
 

@@ -56,6 +56,31 @@ describe("Job detail", () => {
     expect(screen.getByText(/Open 3 days/)).toBeTruthy();
   });
 
+  it("shows the job's plain facts in one line, never the quality number or points", async () => {
+    showJob({
+      ...job,
+      quality: {
+        score: 35,
+        parts: [
+          { code: "days_open", points: -20, reason: "Open 75 days" },
+          { code: "reposts", points: -15, reason: "Reposted 3 times" },
+          { code: "scam_signs", points: -40, reason: "1 scam sign" },
+          { code: "pay", points: -10, reason: "No pay given" },
+          { code: "poster", points: 0, reason: "Posted by the employer" },
+        ],
+      },
+    });
+    openJobs(`/jobs/${job.id}`);
+
+    const facts = await screen.findByLabelText("Job facts");
+    // Warning signs are listed above with the posting's words, so they are not repeated here.
+    expect(facts.textContent).toBe(
+      "Open 75 days · Reposted 3 times · No pay given · Posted by the employer",
+    );
+    expect(screen.queryByText(/35|\/100|-20|points/)).toBeNull();
+    expect(screen.getAllByText(/Open 75 days/)).toHaveLength(1);
+  });
+
   it("never turns an apply_url that is not http(s) into a link", async () => {
     showJob({ ...job, apply_url: "javascript:alert(1)" });
     openJobs(`/jobs/${job.id}`);
