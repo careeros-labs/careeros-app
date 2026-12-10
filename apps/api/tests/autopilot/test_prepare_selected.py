@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4, uuid7
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
@@ -164,6 +165,8 @@ async def test_co_app_06_undo_takes_back_the_batch_but_never_a_submitted_run(
         listed = {r["id"]: r for r in client.get(RUNS).json()["items"]}
         other = signed_in_client(fresh_email())
     assert undone.status_code == 200, undone.text
+    # Never "nothing was sent" when one was: the message says what stays sent.
+    assert undone.json()["message"] == "Took back 1 job. 1 was already sent and stays sent."
     assert listed[sent["id"]]["state"] == "submitted"  # sent is sent: never undone
     back = listed[made[1]["id"]]
     assert (back["state"], back["undoable"]) == ("skipped", True)
@@ -192,3 +195,53 @@ async def test_co_app_06_a_job_not_open_to_you_is_skipped_with_the_posting_s_wor
     assert citizens["reason"].startswith("Not open to you: “")
     assert "US citizens only" in citizens["reason"]
     assert body["to_type"] == 1
+
+
+async def test_co_app_06_a_job_picked_again_says_what_happened_to_its_old_run(
+    ingest_pool: AsyncConnectionPool,
+) -> None:
+    marker = f"zq{uuid7().hex[-10:]}"
+    await post_jobs(ingest_pool, marker, "Example Bank", {"one": GOOD, "two": GOOD, "three": GOOD})
+    with signed_in_client(fresh_email()) as client:
+        wants(client, marker)
+        ids = job_ids(client, marker)
+        key = str(uuid4())
+        made = {
+            r["job"]["title"].split()[-1]: r
+            for r in prepare(client, list(ids.values()), 3, key).json()["items"]
+        }
+        one = made["one"]
+        client.patch(
+            f"{RUNS}/{one['id']}",
+            json={"state": "submitted"},
+            headers={"If-Match": f'"{one["version"]}"'},
+        )
+        client.post(f"/api/v1/autopilot/batches/{key}/undo")
+        again = preview(client, [ids["one"], ids["two"]])
+    reasons = {i["job"]["title"].split()[-1]: i["reason"] for i in again["items"]}
+    assert will(again) == {"one": "skip", "two": "skip"}
+    assert reasons["one"] == "Already prepared and sent."
+    assert reasons["two"] == (
+        "You skipped this before: undo the skip in the review list to bring it back."
+    )
+
+
+async def test_co_app_06_a_still_looking_stop_carries_its_flag(
+    ingest_pool: AsyncConnectionPool, admin_db: str
+) -> None:
+    marker = f"zq{uuid7().hex[-10:]}"
+    await post_jobs(ingest_pool, marker, "Example Bank", {"one": GOOD})
+    with signed_in_client(fresh_email()) as client:
+        wants(client, marker)
+        share = client.post(
+            "/api/v1/me/bench-card/shares",
+            json={"grantee": "Apex Staffing", "how": "copy", "fields": ["name"]},
+        ).json()
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            conn.execute(
+                "UPDATE consents SET granted_at = %s WHERE id = %s",
+                (datetime.now(UTC) - timedelta(days=15), share["id"]),
+            )
+        body = preview(client, list(job_ids(client, marker).values()))
+    # The web can then show the same "I'm still looking" answer as plain Prepare.
+    assert (body["stopped"], body["still_looking_due"]) == ("paused", True)

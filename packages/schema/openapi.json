@@ -15903,9 +15903,21 @@
             "title": "Items",
             "type": "array"
           },
+          "legal_reconfirm_due": {
+            "default": false,
+            "description": "Stopped until the legal answers are confirmed, as in Prepare",
+            "title": "Legal Reconfirm Due",
+            "type": "boolean"
+          },
           "message": {
             "title": "Message",
             "type": "string"
+          },
+          "still_looking_due": {
+            "default": false,
+            "description": "Stopped until 'still looking?' is answered, as in Prepare",
+            "title": "Still Looking Due",
+            "type": "boolean"
           },
           "stopped": {
             "anyOf": [

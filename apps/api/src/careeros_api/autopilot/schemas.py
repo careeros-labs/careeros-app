@@ -153,3 +153,9 @@ class SelectedPreviewOut(BaseModel):
     to_type: int = Field(description="How many will be prepared: the number the person types")
     stopped: StopCode | None = Field(description="Why nothing will be prepared, if so")
     message: str
+    still_looking_due: bool = Field(
+        default=False, description="Stopped until 'still looking?' is answered, as in Prepare"
+    )
+    legal_reconfirm_due: bool = Field(
+        default=False, description="Stopped until the legal answers are confirmed, as in Prepare"
+    )

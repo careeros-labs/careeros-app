@@ -382,7 +382,7 @@ async def _plan(
     them, so fit and per-company rules do not apply; safety, "already done" and the daily cap do.
     The last item is the run state to make, or None for no run."""
     history = await repo.run_history(conn, who.workspace_id, who.user_id, now - CAP_WINDOW)
-    had = {h["job_id"] for h in history}
+    had = {h["job_id"]: h for h in history}
     left = settings.daily_cap - sum(h["counts"] for h in history)
     ids = list(dict.fromkeys(job_ids))
     applied = await repo.applied_jobs(conn, who.workspace_id, who.user_id, ids)
@@ -399,7 +399,8 @@ async def _plan(
         name = card.company.name if card.company else card.company_as_given.value
         job = RunJobOut(id=card.id, title=card.title, company_name=name, apply_url=card.apply_url)
         if job_id in had:
-            plan.append((job, "skip", "Already in your review list.", None))
+            # One run per job: picked again, it says what happened to the old one.
+            plan.append((job, "skip", _before(had[job_id]), None))
         elif job_id in applied:
             plan.append((job, "skip", "You already applied to this job.", None))
         elif card.open_to_you is not None and card.open_to_you.state == "not_open":
@@ -419,6 +420,26 @@ async def _plan(
             )
             left -= 1
     return plan
+
+
+def _before(run: dict[str, Any]) -> str:
+    if run["state"] == "submitted":
+        return "Already prepared and sent."
+    if run["state"] == "failed":
+        return "Prepared before, but it failed. Open the job to apply yourself."
+    if run["state"] == "skipped" and run["undoable"]:
+        return "You skipped this before: undo the skip in the review list to bring it back."
+    if run["state"] == "skipped":
+        return "Skipped before for your safety; it is never prepared."
+    return "Already in your review list."
+
+
+def _flags(stop: tuple[StopCode, str]) -> dict[str, bool]:
+    """The same flags plain Prepare sets, so the screen can offer the same answer."""
+    return {
+        "still_looking_due": stop[1] == STILL_LOOKING,
+        "legal_reconfirm_due": stop[1] == LEGAL_RECONFIRM,
+    }
 
 
 def _counted(plan: Plan) -> int:
@@ -451,7 +472,9 @@ async def preview_selected(
         settings = await _settings(conn, who)
         stop = await _batch_stop(conn, kek, who, settings, now)
         if stop is not None:
-            return SelectedPreviewOut(items=[], to_type=0, stopped=stop[0], message=stop[1])
+            return SelectedPreviewOut(
+                items=[], to_type=0, stopped=stop[0], message=stop[1], **_flags(stop)
+            )
         prefs = await default_preferences(conn, kek, who.workspace_id) or {}
         plan = await _plan(conn, who, settings, prefs, job_ids, now)
     n = _counted(plan)
@@ -477,7 +500,7 @@ async def prepare_selected(
         settings = AutopilotSettingsIn(**row) if row else AutopilotSettingsIn()
         stop = await _batch_stop(conn, kek, who, settings, now)
         if stop is not None:
-            return PrepareOut(items=[], stopped=stop[0], message=stop[1])
+            return PrepareOut(items=[], stopped=stop[0], message=stop[1], **_flags(stop))
         prefs = await default_preferences(conn, kek, who.workspace_id) or {}
         plan = await _plan(conn, who, settings, prefs, body.job_ids, now)
         if body.typed_count != _counted(plan):
@@ -506,8 +529,15 @@ async def undo_batch(pool: AsyncConnectionPool, who: Principal, key: UUID) -> Pr
             )
         after = await repo.runs_made_with(conn, who.workspace_id, who.user_id, key)
     n = len(open_runs)
+    sent = sum(r["state"] == "submitted" for r in rows)
+    # Never "nothing was sent" when one was.
+    tail = (
+        f"{sent} was already sent and stays sent."
+        if sent == 1
+        else (f"{sent} were already sent and stay sent." if sent else "Nothing was sent.")
+    )
     return PrepareOut(
         items=[_run(r) for r in after],
         stopped=None,
-        message=f"Took back {n} {'job' if n == 1 else 'jobs'}. Nothing was sent.",
+        message=f"Took back {n} {'job' if n == 1 else 'jobs'}. {tail}",
     )
