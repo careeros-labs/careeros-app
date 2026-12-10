@@ -191,11 +191,41 @@ describe("Welcome work status", () => {
     expect(saved).toMatchObject({ work_status: "opt", work_status_consent: true });
   });
 
-  it("lets the person skip it with Prefer not to say", async () => {
+  it("lets the person skip it with Prefer not to say, and sends nothing", async () => {
+    let sent = 0;
+    server.use(
+      http.put("/api/v1/me/status/:kind", () => {
+        sent += 1;
+        return HttpResponse.json({});
+      }),
+    );
     open("/welcome?step=2");
     await screen.findByText("Step 2 of 7");
     next();
     await waitFor(() => expect(address()).toBe("/welcome?step=3"));
+    expect(saved).toBeUndefined();
+    expect(sent).toBe(0);
+  });
+
+  it("has no Remove button, which would claim a deletion that has not happened", async () => {
+    open("/welcome?step=2");
+    fireEvent.change(await screen.findByRole("combobox", { name: "Your work status" }), {
+      target: { value: "opt" },
+    });
+    expect(screen.queryByRole("button", { name: "Remove my work status" })).toBeNull();
+    expect(screen.queryByText(/deletes it now/)).toBeNull();
+  });
+
+  it("stops at Next when a date is typed but its box is not ticked", async () => {
+    open("/welcome?step=2");
+    fireEvent.change(await screen.findByRole("combobox", { name: "Your work status" }), {
+      target: { value: "opt" },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: /stores my work status/ }));
+    fireEvent.change(screen.getByLabelText(/OPT end date/), { target: { value: "2027-06-30" } });
+    next();
+    expect(await screen.findByText(/Date not saved: tick the box/)).toBeTruthy();
+    expect(address()).toBe("/welcome?step=2");
   });
 
   it("stores the OPT end date with the person's OK after the profile is saved", async () => {

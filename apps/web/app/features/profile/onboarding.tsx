@@ -26,6 +26,7 @@ import { useSavePreferences } from "./use-save-preferences";
 import { DATE_FOR, NO_DATE, type PermitDate, WorkStatusStep } from "./work-status-step";
 
 const STEPS = 7;
+const DATE_NOTE = "Date not saved: tick the box to save it, or clear the date.";
 type Path = "contractor" | "student";
 
 const QUESTIONS: Record<number, string> = {
@@ -127,6 +128,8 @@ function Steps({ profileId, initial, matches }: StepsProps) {
   // Steps 2 and 5 hold answers that can be wrong: check them before going on.
   function nextChecked() {
     const found = checkDraft(draft);
+    const asked = step === 2 && draft.work_status && DATE_FOR[draft.work_status];
+    if (asked && date.endsOn && !date.consent) found.date_consent = DATE_NOTE;
     if (Object.keys(found).length > 0) setErrors(found);
     else goTo(step + 1);
   }

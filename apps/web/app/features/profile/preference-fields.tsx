@@ -254,12 +254,12 @@ export function WorkStatusField({
   errors,
   onChange,
   onRemove,
-  hideDatesLink = false,
-}: FieldProps & { onRemove: () => void; hideDatesLink?: boolean }) {
+  hideRemove = false,
+}: FieldProps & { onRemove?: () => void; hideRemove?: boolean }) {
   return (
     <fieldset className="flex flex-col gap-3">
       <legend className="mb-1 font-medium">Work status</legend>
-      {!hideDatesLink && (
+      {!hideRemove && (
         <Link to="/me/status" className="self-start font-medium text-primary underline">
           Your permit dates and days left →
         </Link>
@@ -294,12 +294,14 @@ export function WorkStatusField({
             error={errors.work_status_consent}
             onChange={(work_status_consent) => onChange({ work_status_consent })}
           />
-          <div className="flex flex-wrap items-center gap-3">
-            <SecondaryButton onClick={onRemove}>Remove my work status</SecondaryButton>
-            <p className="text-small text-muted">
-              This deletes it now, with every earlier version we kept.
-            </p>
-          </div>
+          {!hideRemove && onRemove && (
+            <div className="flex flex-wrap items-center gap-3">
+              <SecondaryButton onClick={onRemove}>Remove my work status</SecondaryButton>
+              <p className="text-small text-muted">
+                This deletes it now, with every earlier version we kept.
+              </p>
+            </div>
+          )}
         </>
       )}
     </fieldset>

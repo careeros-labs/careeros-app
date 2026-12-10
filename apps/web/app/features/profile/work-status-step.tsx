@@ -32,13 +32,7 @@ export function WorkStatusStep({ draft, errors, onChange, date, onDate }: Props)
         So we can show only jobs you can legally take, and count your days. We never guess this. You
         can skip it and add it later in Me.
       </p>
-      <WorkStatusField
-        draft={draft}
-        errors={errors}
-        onChange={onChange}
-        hideDatesLink
-        onRemove={() => onChange({ work_status: null, work_status_consent: false })}
-      />
+      <WorkStatusField draft={draft} errors={errors} onChange={onChange} hideRemove />
       {ask && (
         <div className="flex flex-col gap-3 rounded-2xl bg-soft p-4">
           <label className="flex flex-col gap-1">
@@ -54,6 +48,7 @@ export function WorkStatusStep({ draft, errors, onChange, date, onDate }: Props)
             <Checkbox
               label="I agree CareerOS stores this date, locked with my own key, to count the days left. It is never sent to an AI, and I can delete it any time."
               checked={date.consent}
+              error={errors.date_consent}
               onChange={(consent) => onDate({ ...date, consent })}
             />
           )}
