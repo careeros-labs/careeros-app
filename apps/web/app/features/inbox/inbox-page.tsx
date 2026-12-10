@@ -21,13 +21,13 @@ const SHOWN = 100;
 
 function NotConnected({ canConnect }: { canConnect: boolean }) {
   // can_connect is also false when the server has no Google client; the sign-in options tell which.
-  const googleOn = useGetAuthOptions().data?.google !== false;
+  // Until they have loaded, no reason is given.
+  const google = useGetAuthOptions().data?.google;
   if (!canConnect) {
     return (
       <p>
-        {googleOn
-          ? "Reading your Gmail is open to a few test users for now."
-          : "Reading Gmail is not set up on this server yet."}{" "}
+        {google === true && "Reading your Gmail is open to a few test users for now. "}
+        {google === false && "Reading Gmail is not set up on this server yet. "}
         You can{" "}
         <Link to="/jobs/paste" className="font-medium underline">
           paste a job email

@@ -137,6 +137,15 @@ describe("Inbox", () => {
     expect(screen.queryByText(/few test users/)).toBeNull();
   });
 
+  it("gives no reason while the sign-in options have not loaded", async () => {
+    server.use(http.get("/api/v1/auth/options", () => HttpResponse.error()));
+    renderScreens({ "/inbox": InboxPage }, "/inbox");
+
+    expect(await screen.findByRole("link", { name: "paste a job email" })).toBeTruthy();
+    expect(screen.queryByText(/few test users/)).toBeNull();
+    expect(screen.queryByText(/not set up on this server/)).toBeNull();
+  });
+
   it("asks to connect Gmail in Settings when no mailbox is connected", async () => {
     server.use(
       http.get("/api/v1/mail/status", () =>
