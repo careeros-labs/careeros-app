@@ -44,7 +44,7 @@
   --ink: #3b3842;
   --muted: #625e6b;
   --line: #e7e3dc;
-  --line-strong: #b9b3a8; /* input border */
+  --line-strong: #8c887f; /* input border: 3.3:1 on page, 3.5:1 on white (WCAG 1.4.11) */
   --primary: #3f3b7a; /* links and emphasis text */
   --focus: #5f5b9e;
   --bar: #7d79bc; /* progress bar, switch "on" */
