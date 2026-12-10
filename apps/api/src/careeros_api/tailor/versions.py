@@ -92,10 +92,7 @@ async def export_file(
     saved = Preferences.model_validate(prefs or {})
     status = saved.work_status if saved.work_status_consent else None
     label = rules()["statuses"].get(status or "") if status != "other" else None
-    skills = [*saved.skills, *consultant.KNOWN_SKILLS]
-    paragraphs = consultant.layout(list(map(without_controls, lines)), skills, label, clients)
-    texts = [text for text, _ in paragraphs]
-    return texts, as_docx(texts, [n for n, (_, bold) in enumerate(paragraphs) if bold])
+    return consultant_docx(lines, [*saved.skills, *consultant.KNOWN_SKILLS], label, clients)
 
 
 async def parser_view(
@@ -129,13 +126,13 @@ def consultant_docx(
     skills: list[str],
     work_status: str | None,
     clients: Mapping[str, str] | None = None,
-) -> bytes:
-    """The consultant layout of consultant.layout, read from clean lines and written like
+) -> tuple[list[str], bytes]:
+    """(the paragraphs, the .docx) of consultant.layout, read from clean lines and written like
     as_docx, so a control character neither splits a job line nor breaks the file."""
     clean = list(map(without_controls, lines))
     paragraphs = consultant.layout(clean, skills, work_status, clients)
-    bold = [n for n, (_, is_bold) in enumerate(paragraphs) if is_bold]
-    return as_docx([text for text, _ in paragraphs], bold)
+    texts = [without_controls(text) for text, _ in paragraphs]
+    return texts, as_docx(texts, [n for n, (_, bold) in enumerate(paragraphs) if bold])
 
 
 async def pin(
