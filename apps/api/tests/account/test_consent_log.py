@@ -65,6 +65,31 @@ def test_co_fnd_04_the_log_lists_the_persons_consents_newest_first(
     assert {terms["withdraw_path"], privacy["withdraw_path"], adult["withdraw_path"]} == {None}
 
 
+def test_co_fnd_04_a_share_made_in_another_workspace_has_no_withdraw_link(
+    admin_db: str, world: World
+) -> None:
+    """The card page lists and withdraws only this workspace's shares, so the log links none
+    from elsewhere."""
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        row = conn.execute(  # Ravi's share, made in Meera's workspace
+            "INSERT INTO consents (workspace_id, user_id, grantee, data_kind, purpose, scope,"
+            " channel) VALUES (%s, %s, 'Elsewhere Vendor', 'submit_card', 'vendor_submission',"
+            " 'copy:name', 'web') RETURNING id",
+            (world.meera.workspace_id, world.ravi.user_id),
+        ).fetchone()
+    assert row is not None
+    try:
+        with signed_in_client("ravi@example.com") as ravi:
+            items = ravi.get(URL).json()["items"]
+            shares = ravi.get(SHARES).json()["items"]
+    finally:
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            conn.execute("DELETE FROM consents WHERE id = %s", (row[0],))
+    [elsewhere] = [i for i in items if i["id"] == str(row[0])]
+    assert (elsewhere["kind"], elsewhere["withdraw_path"]) == ("vendor_submission", None)
+    assert str(row[0]) not in [s["id"] for s in shares]  # the card page does not offer it either
+
+
 def test_co_fnd_04_a_teammate_and_another_person_never_see_the_log(
     admin_db: str, world: World
 ) -> None:

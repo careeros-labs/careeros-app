@@ -19,9 +19,10 @@ from careeros_api.platform.errors import AppError, NotFoundError
 
 QUIET = timedelta(days=14)
 _SHARE = "data_kind = 'submit_card' AND purpose = 'vendor_submission'"
-# The same rules with the table names the queries below give: s = a share, w = its withdrawal.
-_SHARE_S = "s.data_kind = 'submit_card' AND s.purpose = 'vendor_submission'"
-_WITHDRAWN_W = (
+# The same rules with the table names the queries give: s = a share, w = its withdrawal. The
+# consent log uses them too, so it offers a withdraw only where withdraw() accepts one.
+SHARE_SQL = "s.data_kind = 'submit_card' AND s.purpose = 'vendor_submission'"
+WITHDRAWN_SQL = (
     "w.user_id = s.user_id AND w.data_kind = 'submit_card'"
     " AND w.purpose = 'vendor_submission_withdrawn' AND w.scope = s.id::text"
 )
@@ -80,8 +81,8 @@ async def shares(pool: AsyncConnectionPool, who: Principal) -> ShareListOut:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         cur = await conn.execute(
             "SELECT s.id, s.grantee, s.scope, s.granted_at, (SELECT min(w.granted_at)"  # noqa: S608
-            f" FROM consents w WHERE {_WITHDRAWN_W}) FROM consents s"
-            f" WHERE s.user_id = %s AND s.workspace_id = %s AND {_SHARE_S}"
+            f" FROM consents w WHERE {WITHDRAWN_SQL}) FROM consents s"
+            f" WHERE s.user_id = %s AND s.workspace_id = %s AND {SHARE_SQL}"
             " ORDER BY s.granted_at DESC, s.id DESC",
             (who.user_id, who.workspace_id),
         )
@@ -118,8 +119,8 @@ async def withdraw(pool: AsyncConnectionPool, who: Principal, share_id: UUID) ->
         )
         cur = await conn.execute(
             "SELECT s.id, s.grantee, s.scope, s.granted_at FROM consents s"  # noqa: S608
-            f" WHERE s.id = %s AND s.user_id = %s AND s.workspace_id = %s AND {_SHARE_S}"
-            f" AND NOT EXISTS (SELECT 1 FROM consents w WHERE {_WITHDRAWN_W})",
+            f" WHERE s.id = %s AND s.user_id = %s AND s.workspace_id = %s AND {SHARE_SQL}"
+            f" AND NOT EXISTS (SELECT 1 FROM consents w WHERE {WITHDRAWN_SQL})",
             (share_id, who.user_id, who.workspace_id),
         )
         row = await cur.fetchone()

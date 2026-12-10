@@ -8,6 +8,8 @@ from uuid import UUID
 from psycopg import AsyncConnection
 from psycopg.rows import dict_row
 
+from careeros_api.bench.shares import SHARE_SQL, WITHDRAWN_SQL
+
 
 async def signed_in_at(conn: AsyncConnection, session_hash: bytes) -> datetime | None:
     """When this session last proved who it is (its sign-in)."""
@@ -73,11 +75,9 @@ async def consent_log(
 ) -> list[tuple[Any, ...]]:
     """Newest first; open_share is true for a card share in this workspace not yet withdrawn."""
     cur = await conn.execute(
-        "SELECT s.id, s.purpose, s.grantee, s.notice_version, s.granted_at,"
-        " s.data_kind = 'submit_card' AND s.purpose = 'vendor_submission'"
-        " AND s.workspace_id = %s AND NOT EXISTS (SELECT 1 FROM consents w"
-        " WHERE w.user_id = s.user_id AND w.data_kind = 'submit_card'"
-        " AND w.purpose = 'vendor_submission_withdrawn' AND w.scope = s.id::text)"
+        "SELECT s.id, s.purpose, s.grantee, s.notice_version, s.granted_at,"  # noqa: S608
+        f" ({SHARE_SQL}) AND s.workspace_id = %s"
+        f" AND NOT EXISTS (SELECT 1 FROM consents w WHERE {WITHDRAWN_SQL})"
         " FROM consents s WHERE s.user_id = %s ORDER BY s.granted_at DESC, s.id DESC",
         (workspace_id, user_id),
     )
