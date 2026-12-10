@@ -5,6 +5,7 @@ import { Link } from "react-router";
 import { Card, CardFooter, type Tone } from "../../components/card";
 import { rememberJob } from "../../lib/recent-jobs";
 import { SafeLink, safeHref } from "../../lib/safe-link";
+import { type RateFloor, floorLines } from "./deal-sheet";
 import { FIT_LABELS, honestyLine, payLine, seenText, shownFit } from "./format";
 import { FromMailLine } from "./from-mail";
 import {
@@ -16,6 +17,7 @@ import {
   placeLine,
 } from "./job-facts";
 import { WarningChips } from "./job-warnings";
+import { FactMarks } from "./jobs-table";
 import { RateEstimate } from "./rate-estimate";
 import { PassButton } from "./pass-button";
 import { SaveButton } from "./save-button";
@@ -70,12 +72,21 @@ function MatchRing({ score, label }: { score: number; label: string }) {
   );
 }
 
-type JobCardProps = { job: Job; detailsHref: string; isNew?: boolean };
+type JobCardProps = {
+  job: Job;
+  detailsHref: string;
+  isNew?: boolean;
+  /** The user's rate floors, to say how the pay compares (design v3). */
+  floors?: RateFloor[];
+  /** The design's Compact: no why line. */
+  compact?: boolean;
+};
 
-export function JobCard({ job, detailsHref, isNew }: JobCardProps) {
+export function JobCard({ job, detailsHref, isNew, floors = [], compact = false }: JobCardProps) {
   const titleId = useId();
   const [now] = useState(() => new Date());
   const fit = shownFit(job);
+  const client = job.end_client.value;
   return (
     <Card tone={toneOf(job)} labelledBy={titleId}>
       <div className="flex flex-1 flex-col gap-3 p-5">
@@ -95,6 +106,11 @@ export function JobCard({ job, detailsHref, isNew }: JobCardProps) {
         <h2 id={titleId} className="text-h2 font-semibold">
           <bdi>{job.title}</bdi>
         </h2>
+        {client && (
+          <p className="text-small text-muted">
+            Client: <bdi>{client}</bdi>
+          </p>
+        )}
         <FromMailLine fromMail={job.from_mail} />
         <TaxTags terms={job.tax_terms} />
         <WarningChips flags={job.quality_flags} />
@@ -103,6 +119,19 @@ export function JobCard({ job, detailsHref, isNew }: JobCardProps) {
           {payLine(job.pay)}
           <RateEstimate job={job} />
         </p>
+        {floorLines(job, floors).map((line) => (
+          <p key={line.name} className="-mt-2 text-small text-muted">
+            {line.text}
+          </p>
+        ))}
+        {fit && fit.reasons.length > 0 && (
+          <p className="flex items-center gap-2 text-small">
+            <FactMarks reasons={fit.reasons} />
+            {!compact && (
+              <span className="text-muted">{fit.reasons.map((r) => r.text).join(" · ")}</span>
+            )}
+          </p>
+        )}
         <div className="mt-auto flex flex-wrap items-center gap-2">
           <SaveButton job={job} />
           <Link

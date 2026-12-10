@@ -604,6 +604,59 @@ export interface Availability {
   weekly?: WeeklyWindow[];
 }
 
+export type BackgroundCheckValueSource = typeof BackgroundCheckValueSource[keyof typeof BackgroundCheckValueSource];
+
+
+export const BackgroundCheckValueSource = {
+  resume: 'resume',
+  confirmed: 'confirmed',
+} as const;
+
+export interface BackgroundCheckValue {
+  line: number;
+  source: BackgroundCheckValueSource;
+  value: string;
+}
+
+export type DateCheckKind = typeof DateCheckKind[keyof typeof DateCheckKind];
+
+
+export const DateCheckKind = {
+  end_before_start: 'end_before_start',
+  future: 'future',
+  no_month: 'no_month',
+  overlap: 'overlap',
+  gap: 'gap',
+} as const;
+
+/**
+ * One job on the newest resume, as a background-check form asks for it. null = not recorded;
+ * who paid the person is never guessed from the client or the vendor.
+ */
+export interface BackgroundCheckPeriod {
+  client: BackgroundCheckValue | null;
+  date_checks: DateCheckKind[];
+  dates: BackgroundCheckValue | null;
+  employer_of_record: BackgroundCheckValue | null;
+  line: number;
+  pay_type: BackgroundCheckValue | null;
+  role: BackgroundCheckValue;
+  vendor: BackgroundCheckValue | null;
+}
+
+export interface BackgroundCheckWarning {
+  kind: 'names_only_client';
+  line: number;
+  message: string;
+}
+
+export interface BackgroundCheckSheetOut {
+  more_lines?: boolean;
+  periods: BackgroundCheckPeriod[];
+  resume_id: string | null;
+  warnings: BackgroundCheckWarning[];
+}
+
 export interface CardLink {
   label: string;
   url: string;
@@ -1126,6 +1179,7 @@ export interface JobCard {
   fit: FitOut | null;
   from_mail?: FromMailOut | null;
   id: string;
+  last_checked_at?: string | null;
   level: LevelFact;
   locations: string[];
   my_application: MyApplication | null;
@@ -1834,17 +1888,6 @@ export interface DataCountsOut {
   /** Only kinds the person has, in a fixed order */
   items: DataCount[];
 }
-
-export type DateCheckKind = typeof DateCheckKind[keyof typeof DateCheckKind];
-
-
-export const DateCheckKind = {
-  end_before_start: 'end_before_start',
-  future: 'future',
-  no_month: 'no_month',
-  overlap: 'overlap',
-  gap: 'gap',
-} as const;
 
 /**
  * Your daily time budget
@@ -3152,6 +3195,7 @@ export interface JobDetail {
   fit: FitOut | null;
   from_mail?: FromMailOut | null;
   id: string;
+  last_checked_at?: string | null;
   level: LevelFact;
   locations: string[];
   my_application: MyApplication | null;
@@ -3281,6 +3325,8 @@ export interface JobRubricOut {
 export interface JobSearchOut {
   /** Jobs that match, counted up to 1,000: 1,000 means that many or more. */
   approx_total: number;
+  /** With hide_applied, on the first page: matching jobs it hid (you applied, or were not selected), counted among the newest 1,000 (a lower bound when approx_total is that large). 0 without hide_applied. */
+  hidden_applied?: number;
   /** With min_rate: jobs the other filters keep that min_rate hides because their stated pay is below it, counted among the newest 1,000 jobs that match (a lower bound when approx_total is that large). 0 without min_rate. */
   hidden_below_floor?: number;
   /** With hide_not_open: jobs left out because they are not open to your work status, found among the newest 1,000 matches only (a lower bound). 0 otherwise. */
@@ -27128,6 +27174,130 @@ export const useUploadResume = <TError = ErrorOut,
       > => {
       return useMutation(getUploadResumeMutationOptions(options), queryClient);
     }
+
+export const getGetBackgroundCheckSheetUrl = () => {
+
+
+
+
+  return `/api/v1/resumes/background-check-sheet`
+}
+
+/**
+ * Each job on the newest upload as a background-check form asks for it: dates, role, client,
+ * vendor and who paid you (employer of record; their HR verifies the job), each with the line it
+ * came from. Only your own data, re-ordered; nothing is guessed, stored or fetched.
+ * @summary Get Background Check Sheet
+ */
+export const getBackgroundCheckSheet = async ( options?: Parameters<typeof apiFetch>[1]): Promise<BackgroundCheckSheetOut> => {
+
+  return apiFetch<BackgroundCheckSheetOut>(getGetBackgroundCheckSheetUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBackgroundCheckSheetQueryKey = () => {
+    return [
+    `/api/v1/resumes/background-check-sheet`
+    ] as const;
+    }
+
+
+export const getGetBackgroundCheckSheetQueryOptions = <TData = Awaited<ReturnType<typeof getBackgroundCheckSheet>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBackgroundCheckSheet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBackgroundCheckSheetQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBackgroundCheckSheet>>> = ({ signal }) => getBackgroundCheckSheet({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBackgroundCheckSheet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetBackgroundCheckSheetQueryResult = NonNullable<Awaited<ReturnType<typeof getBackgroundCheckSheet>>>
+export type GetBackgroundCheckSheetQueryError = ErrorOut
+
+
+/**
+ * Each job on the newest upload as a background-check form asks for it: dates, role, client,
+ * vendor and who paid you (employer of record; their HR verifies the job), each with the line it
+ * came from. Only your own data, re-ordered; nothing is guessed, stored or fetched.
+ * @summary Get Background Check Sheet
+ */
+export function useGetBackgroundCheckSheet<TData = Awaited<ReturnType<typeof getBackgroundCheckSheet>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBackgroundCheckSheet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBackgroundCheckSheet>>,
+          TError,
+          Awaited<ReturnType<typeof getBackgroundCheckSheet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Each job on the newest upload as a background-check form asks for it: dates, role, client,
+ * vendor and who paid you (employer of record; their HR verifies the job), each with the line it
+ * came from. Only your own data, re-ordered; nothing is guessed, stored or fetched.
+ * @summary Get Background Check Sheet
+ */
+export function useGetBackgroundCheckSheet<TData = Awaited<ReturnType<typeof getBackgroundCheckSheet>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBackgroundCheckSheet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBackgroundCheckSheet>>,
+          TError,
+          Awaited<ReturnType<typeof getBackgroundCheckSheet>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Each job on the newest upload as a background-check form asks for it: dates, role, client,
+ * vendor and who paid you (employer of record; their HR verifies the job), each with the line it
+ * came from. Only your own data, re-ordered; nothing is guessed, stored or fetched.
+ * @summary Get Background Check Sheet
+ */
+export function useGetBackgroundCheckSheet<TData = Awaited<ReturnType<typeof getBackgroundCheckSheet>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBackgroundCheckSheet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Each job on the newest upload as a background-check form asks for it: dates, role, client,
+ * vendor and who paid you (employer of record; their HR verifies the job), each with the line it
+ * came from. Only your own data, re-ordered; nothing is guessed, stored or fetched.
+ * @summary Get Background Check Sheet
+ */
+export function useGetBackgroundCheckSheet<TData = Awaited<ReturnType<typeof getBackgroundCheckSheet>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBackgroundCheckSheet>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetBackgroundCheckSheetQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListResumeDateChecksUrl = () => {
 

@@ -83,6 +83,9 @@ export const server = setupServer(
   // No warnings about the resumes, unless a test says otherwise.
   http.get("/api/v1/resumes/warnings", () => HttpResponse.json([])),
   http.get("/api/v1/resumes/date-checks", () => HttpResponse.json({ items: [], more: 0 })),
+  http.get("/api/v1/resumes/background-check-sheet", () =>
+    HttpResponse.json({ resume_id: null, periods: [], warnings: [], more_lines: false }),
+  ),
   // No contract details read from a resume, unless a test says otherwise.
   http.get("/api/v1/resumes/:id/engagements", () => HttpResponse.json({ items: [] })),
   // No proof kept, unless a test says otherwise.

@@ -63,6 +63,8 @@ class FakeApis:
 GH = "https://boards-api.greenhouse.io/v1/boards/"
 LEVER = "https://api.lever.co/v0/postings/"
 ASHBY = "https://api.ashbyhq.com/posting-api/job-board/"
+WORKABLE = "https://apply.workable.com/api/v1/widget/accounts/"
+SR = "https://api.smartrecruiters.com/v1/companies/"
 
 
 async def test_c10_a_greenhouse_board_with_the_same_name_is_a_match() -> None:
@@ -129,6 +131,38 @@ async def test_c10_a_network_or_address_error_is_one_failed_site_not_a_crash(
         ("greenhouse", "unchecked"),
         ("lever", "unknown"),
     ]
+
+
+async def test_c10_workable_and_smartrecruiters_give_the_board_name() -> None:
+    fake = FakeApis(
+        {
+            f"{WORKABLE}meeralabs": b'{"name": "Meera Labs", "jobs": []}',
+            f"{SR}meera-labs/postings?limit=1": (
+                b'{"totalFound": 1, "content": [{"company": {"name": "Meera Labs Ltd"}}]}'
+            ),
+        }
+    )
+    found = await find(fake, "Meera Labs")
+    assert [(f.reader, f.url, f.board_name, f.match) for f in found] == [
+        ("workable", "https://apply.workable.com/meeralabs", "Meera Labs", "same"),
+        (
+            "smartrecruiters",
+            "https://careers.smartrecruiters.com/meera-labs",
+            "Meera Labs Ltd",
+            "same",
+        ),
+    ]
+
+
+async def test_c10_a_smartrecruiters_company_with_no_postings_is_not_a_board() -> None:
+    # SmartRecruiters answers any name with an empty list, so an empty answer proves nothing.
+    fake = FakeApis(
+        {
+            f"{SR}samsoftware/postings?limit=1": b'{"totalFound": 0, "content": []}',
+            f"{SR}sam-software/postings?limit=1": b'{"totalFound": 0, "content": []}',
+        }
+    )
+    assert await find(fake, "Sam Software") == []
 
 
 async def test_c10_a_board_name_is_cut_to_plain_printable_text() -> None:
