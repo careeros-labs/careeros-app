@@ -9,6 +9,7 @@ import type {
   VendorIn,
   VendorOut,
   VendorPatch,
+  VendorTrust,
 } from "@careeros/api-client";
 import { HttpResponse, http } from "msw";
 
@@ -49,6 +50,25 @@ export function makeVendor(overrides: Partial<VendorOut> = {}): VendorOut {
     ...overrides,
   };
 }
+
+export const UNKNOWN_TRUST: VendorTrust = {
+  level: "unknown",
+  summary: "Trust: unknown — domain age unknown",
+  reasons: [{ code: "domain_age_unknown", sign: "fact", text: "domain age unknown" }],
+  domain: null,
+  registered_on: null,
+};
+
+export const RISKY: VendorTrust = {
+  level: "risky",
+  summary: "Trust: risky — domain 3 weeks old; 2 scam-shield warnings",
+  reasons: [
+    { code: "young_domain", sign: "warning", text: "domain 3 weeks old" },
+    { code: "scam_signs", sign: "warning", text: "2 scam-shield warnings" },
+  ],
+  domain: "meeratech.example",
+  registered_on: "2027-02-08",
+};
 
 export const RATE_CONVERSION: RateConvertOut = {
   from_tax_type: "c2c",
@@ -148,6 +168,8 @@ export function networkApi() {
   const created: { body: RtrIn; key: string | null }[] = [];
   const checked: RtrCheckIn[] = [];
   const patched: RtrPatch[] = [];
+  const trust = new Map<string, VendorTrust>(); // by vendor name key; unknown when not set
+  const trustOf = (name: string) => trust.get(key(name)) ?? UNKNOWN_TRUST;
   const keys = new Map<string, { body: string; rtr: RtrOut }>();
   // shortcut: no applications here, so the reply counts are the ones stored on the vendor.
   const withCard = (v: VendorOut) => {
@@ -203,6 +225,7 @@ export function networkApi() {
         client_unknown: !want.end_client,
         vendor_avoided: Boolean(avoided),
         avoid_reason: avoided?.avoid_reason ?? null,
+        vendor_trust: trustOf(want.vendor),
       } satisfies RtrCheckOut);
     }),
     http.post("/api/v1/rtr", async ({ request }) => {
@@ -274,6 +297,10 @@ export function networkApi() {
         rtrs: rtrs.filter((r) => key(r.vendor) === key(vendor.name)),
       });
     }),
+    http.get("/api/v1/network/vendors/:id/trust", ({ params }) => {
+      const vendor = vendors.find((v) => v.id === params.id);
+      return vendor ? json(trustOf(vendor.name)) : error(404, "not_found");
+    }),
     http.patch("/api/v1/network/vendors/:id", async ({ request, params }) => {
       const at = vendors.findIndex((v) => v.id === params.id);
       const current = vendors[at];
@@ -305,5 +332,5 @@ export function networkApi() {
       } satisfies RateConvertOut);
     }),
   ];
-  return { handlers, rtrs, vendors, created, checked, patched };
+  return { handlers, rtrs, vendors, created, checked, patched, trust };
 }
