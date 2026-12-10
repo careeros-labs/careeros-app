@@ -155,6 +155,10 @@ test("embedded form: fills only the ATS iframe; the company page and other frame
     await expect(form.locator(`[id="${id}"]`)).toHaveValue(value);
   }
   expect(api.seen.snapshots).toBe(1);
+  // The form's ATS has a question map (CO-APP-14); asking for it never ends the sign-in.
+  expect(api.seen.paths).toContain("GET /api/v1/fill/question-map");
+  await popup.reload();
+  await expect(popup.getByText("Signed in as ravi@example.com")).toBeVisible();
 
   // The company page and the chat widget: no panel, no values.
   await expect(page.locator("careeros-fill-panel")).toHaveCount(0);

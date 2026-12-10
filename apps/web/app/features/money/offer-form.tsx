@@ -7,7 +7,7 @@ import { TAX_TYPE_LABELS, useReloadMoney } from "./words";
 
 type TaxType = OfferIn["tax_term"];
 const TAX_TYPES = Object.keys(TAX_TYPE_LABELS) as TaxType[];
-const input = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
+const input = "min-h-11 rounded-xl border border-line-strong bg-surface px-3";
 
 function Field({ label, children }: { label: string; children: (id: string) => ReactNode }) {
   const id = useId();

@@ -6,19 +6,23 @@ from datetime import UTC, datetime
 from typing import Any, Literal, get_args
 from uuid import UUID
 
+from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api import activity, sponsors
 from careeros_api.applications import MyApplication, my_applications
 from careeros_api.apply_source import service as apply_source
 from careeros_api.identity import Principal, jobs_visit_since, visit_jobs
-from careeros_api.jobs import capture, excludes, repo
+from careeros_api.jobs import capture, excludes, repo, requisitions
 from careeros_api.jobs.open_to_you import open_to_you
 from careeros_api.jobs.quality_score import opened_at, quality_score
 from careeros_api.jobs.repo import JobFilters
 from careeros_api.jobs.schemas import (
+    COUNT_CAP,
     SAME_OPENING_CAP,
     ActivityOut,
+    Chip,
+    ChipCountOut,
     Citizenship,
     CitizenshipFact,
     Clearance,
@@ -33,6 +37,7 @@ from careeros_api.jobs.schemas import (
     FromMailOut,
     JobCaptureIn,
     JobCard,
+    JobChipCountsOut,
     JobDetail,
     JobSearchOut,
     JobSkillsOut,
@@ -84,24 +89,10 @@ async def search(
     read = read_ranked_cursor if sort == "quality" else read_cursor
     after = read(cursor) if cursor else None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        companies, words = await excludes.lists(conn, who)
-        watches = await search_terms(conn, who.workspace_id)
-        filters = replace(
-            filters, watches=watches, exclude_companies=companies, exclude_words=words
-        )
-        if since_last_visit:
-            seen = await jobs_visit_since(conn, who.user_id)
-            if seen is None:  # a first visit: nothing is new yet
-                return JobSearchOut(items=[], next_cursor=None, approx_total=0)
-            filters = replace(filters, seen_after=seen)
-        prefs = await default_preferences(conn, kek, who.workspace_id)
-        status = (prefs or {}).get("work_status")
-        hidden_open = 0
-        if filters.hide_not_open and status:
-            # Eligibility runs only on the newest COUNT_CAP matches' facts, never on all jobs.
-            found = await repo.eligibility_facts(conn, filters)
-            closed = tuple(i for i, facts in found if _not_open(status, facts))
-            filters, hidden_open = replace(filters, exclude_ids=closed), len(closed)
+        ready = await _prepared_filters(conn, kek, who, filters, since_last_visit)
+        if ready is None:  # a first visit: nothing is new yet
+            return JobSearchOut(items=[], next_cursor=None, approx_total=0)
+        filters, prefs, hidden_open = ready
         rows, total = await repo.search_jobs(conn, filters, after, limit + 1, sort)
         hidden_applied = 0
         if filters.hide_applied and after is None:
@@ -124,6 +115,51 @@ async def search(
         hidden_not_open=hidden_open,
         hidden_below_floor=below_floor,
     )
+
+
+async def _prepared_filters(
+    conn: AsyncConnection, kek: Kek, who: Principal, filters: JobFilters, since_last_visit: bool
+) -> tuple[JobFilters, dict[str, Any] | None, int] | None:
+    """The person's hide list, watches, last visit and work status added to the filters, with
+    their preferences and how many jobs not open to them are hidden; None on a first visit with
+    since_last_visit (nothing is new yet)."""
+    companies, words = await excludes.lists(conn, who)
+    watches = await search_terms(conn, who.workspace_id)
+    filters = replace(filters, watches=watches, exclude_companies=companies, exclude_words=words)
+    if since_last_visit:
+        seen = await jobs_visit_since(conn, who.user_id)
+        if seen is None:
+            return None
+        filters = replace(filters, seen_after=seen)
+    prefs = await default_preferences(conn, kek, who.workspace_id)
+    status = (prefs or {}).get("work_status")
+    hidden_open = 0
+    if filters.hide_not_open and status:
+        # Eligibility runs only on the newest COUNT_CAP matches' facts, never on all jobs.
+        found = await repo.eligibility_facts(conn, filters)
+        closed = tuple(i for i, facts in found if _not_open(status, facts))
+        filters, hidden_open = replace(filters, exclude_ids=closed), len(closed)
+    return filters, prefs, hidden_open
+
+
+CHIP_NOTE = f"Each count stops at {COUNT_CAP:,}: then it means {COUNT_CAP:,} or more."
+
+
+async def chip_counts(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, filters: JobFilters, since_last_visit: bool
+) -> JobChipCountsOut:
+    """CO-SRCH-02: for each on/off chip, the jobs this search would list with it on too (the same
+    count as approx_total). Read only; the screen asks after the list, so counts never slow it."""
+    chips: list[ChipCountOut] = []
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        ready = await _prepared_filters(conn, kek, who, filters, since_last_visit)
+        for chip in get_args(Chip):
+            count = 0
+            if ready is not None:
+                on: dict[str, Any] = {chip: True}
+                _, count = await repo.search_jobs(conn, replace(ready[0], **on), None, 0)
+            chips.append(ChipCountOut(chip=chip, count=count, at_least=count >= COUNT_CAP))
+    return JobChipCountsOut(chips=chips, note=CHIP_NOTE)
 
 
 def _not_open(status: str, facts: dict[str, Any]) -> bool:
@@ -278,6 +314,12 @@ def job_card(
         else None
     )
     places = _value(facts.get("location"))
+    client = _fact(facts.get("end_client")) or _client_in(row.get("raw_text"))
+    if client and requisitions.norm_company(client["value"]) == requisitions.norm_company(
+        row["company_name"]
+    ):
+        client = {}  # the poster's own name is not its client
+    from_vendor = bool(row.get("from_mail") and row["from_mail"].get("vendors"))
     card = JobCard(
         id=row["id"],
         title=row["title"],
@@ -292,7 +334,8 @@ def job_card(
         tax_terms=tax_terms_fact(facts.get("tax_terms")),
         level=LevelFact(**_one_of(facts.get("level"), Level)),
         pay=pay_out(facts.get("pay")),
-        end_client=TextFact(**_fact(facts.get("end_client"))),
+        end_client=TextFact(**client),
+        end_client_unknown=(poster.get("value") in _MIDDLE or from_vendor) and not client,
         posted_at=row["posted_at"],
         first_seen_at=row["first_seen_at"],
         last_checked_at=row.get("last_seen_at"),
@@ -345,6 +388,18 @@ def _value(stored: Any) -> Any:
         return None
     value = stored.get("value")
     return None if value == "unknown" else value
+
+
+# Companies that place people at a client: their posting should name that client.
+_MIDDLE = {"staffing_agency", "prime_vendor", "implementation_partner", "consulting"}
+
+
+def _client_in(text: str | None) -> dict[str, Any]:
+    """The end client the posting names, read by code from its first 20,000 characters."""
+    said = requisitions.end_client_said((text or "")[:20_000])
+    if said is None:
+        return {}
+    return {"value": said[0], "quote": said[1], "source": "rules", "confidence": 0.9}
 
 
 def _fact(stored: Any) -> dict[str, Any]:

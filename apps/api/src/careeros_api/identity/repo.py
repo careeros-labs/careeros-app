@@ -3,6 +3,8 @@ from uuid import UUID
 
 from psycopg import AsyncConnection
 
+from careeros_api.identity.schemas import MeUpdateIn
+
 
 async def issue_magic_link(
     conn: AsyncConnection, token_hash: bytes, email: str, ttl: timedelta, per_hour: int
@@ -70,12 +72,36 @@ async def revoke_session(conn: AsyncConnection, session_hash: bytes) -> None:
     await conn.execute("UPDATE sessions SET revoked_at = now() WHERE id = %s", (session_hash,))
 
 
+async def locale_of(conn: AsyncConnection, user_id: UUID) -> tuple[str, str]:
+    cur = await conn.execute("SELECT locale, currency FROM users WHERE id = %s", (user_id,))
+    row = await cur.fetchone()
+    return (row[0], row[1]) if row else ("en-US", "USD")
+
+
 async def get_user(
     conn: AsyncConnection, user_id: UUID
-) -> tuple[UUID, str, str | None, str] | None:
-    cur = await conn.execute("SELECT id, email, name, role FROM users WHERE id = %s", (user_id,))
+) -> tuple[UUID, str, str | None, str, str | None] | None:
+    cur = await conn.execute(
+        "SELECT id, email, name, role, time_zone FROM users WHERE id = %s", (user_id,)
+    )
     row = await cur.fetchone()
-    return (row[0], row[1], row[2], row[3]) if row else None
+    return (row[0], row[1], row[2], row[3], row[4]) if row else None
+
+
+async def update_me(conn: AsyncConnection, user_id: UUID, changes: MeUpdateIn) -> None:
+    """One UPDATE: a field left out keeps its saved value (a null time zone clears it)."""
+    await conn.execute(
+        "UPDATE users SET time_zone = CASE WHEN %(zone_sent)s THEN %(zone)s ELSE time_zone END,"
+        " locale = coalesce(%(locale)s, locale), currency = coalesce(%(currency)s, currency)"
+        " WHERE id = %(id)s",
+        {
+            "zone_sent": "timezone" in changes.model_fields_set,
+            "zone": changes.timezone,
+            "locale": changes.locale,
+            "currency": changes.currency,
+            "id": user_id,
+        },
+    )
 
 
 async def has_accepted(conn: AsyncConnection, user_id: UUID, terms: str, privacy: str) -> bool:

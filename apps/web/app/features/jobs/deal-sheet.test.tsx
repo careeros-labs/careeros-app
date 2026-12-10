@@ -5,7 +5,7 @@ import { HttpResponse, http } from "msw";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { JOBS, JOB_RUBRIC, makeJob, toCard } from "../../mocks/jobs";
+import { JOBS, JOB_RUBRIC, OPEN_TO_YOU_RULE, makeJob, toCard } from "../../mocks/jobs";
 import { makeVendor } from "../../mocks/network";
 import { server } from "../../mocks/test-server";
 import { DealSheet } from "./deal-sheet";
@@ -58,7 +58,12 @@ describe("Deal sheet, v3", () => {
       toCard(
         makeJob({
           fit,
-          open_to_you: { state: "not_open", reason: "US citizens only", quote: "US citizens only" },
+          open_to_you: {
+            ...OPEN_TO_YOU_RULE,
+            state: "not_open",
+            reason: "US citizens only",
+            quote: "US citizens only",
+          },
         }),
       ),
     );

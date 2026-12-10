@@ -7,7 +7,7 @@ type ButtonProps = Omit<ComponentProps<"button">, "className"> & {
 };
 
 const pill =
-  "inline-flex min-h-11 items-center justify-center gap-1 rounded-full px-4 font-medium disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 md:min-h-9";
+  "inline-flex min-h-11 items-center justify-center gap-1 rounded-full px-4 font-medium disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 md:px-3.5";
 
 // While busy, a click (and so a second submit of its form) does nothing.
 function waiting({ busy, ...props }: ButtonProps): ComponentProps<"button"> {

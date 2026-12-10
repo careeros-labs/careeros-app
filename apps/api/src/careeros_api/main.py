@@ -29,6 +29,7 @@ from careeros_api.events.router import router as events_router
 from careeros_api.evidence.case_studies_router import router as case_studies_router
 from careeros_api.evidence.router import router as evidence_router
 from careeros_api.export.router import router as export_router
+from careeros_api.fill_map.router import router as fill_map_router
 from careeros_api.followups.router import router as followups_router
 from careeros_api.identity.google import KeyCache
 from careeros_api.identity.oauth_router import router as oauth_router
@@ -43,6 +44,7 @@ from careeros_api.linkedin.router import router as linkedin_router
 from careeros_api.live.router import router as live_router
 from careeros_api.live.service import Hub
 from careeros_api.mail.router import router as mail_router
+from careeros_api.matching.eligibility import rules as eligibility_rules
 from careeros_api.network.router import router as vendors_router
 from careeros_api.offers.invoice_router import router as invoices_router
 from careeros_api.offers.router import contracts_router, offers_router, reminders_router
@@ -51,7 +53,7 @@ from careeros_api.offers.timesheet_router import router as timesheets_router
 from careeros_api.openingorigin.router import router as opening_origin_router
 from careeros_api.paste.router import router as paste_router
 from careeros_api.plan.router import router as plan_router
-from careeros_api.platform import crypto, errors, legal_log
+from careeros_api.platform import clock, crypto, errors, legal_log
 from careeros_api.platform.db import make_pool
 from careeros_api.platform.logs import drop_query_strings
 from careeros_api.platform.mail import Mailer, mailer_for
@@ -66,6 +68,7 @@ from careeros_api.settings import Settings, get_settings
 from careeros_api.signals.router import router as signals_router
 from careeros_api.sources.router import admin_router
 from careeros_api.sources.router import router as sources_router
+from careeros_api.status.clocks import check_rules as check_clocks
 from careeros_api.status.router import router as status_router
 from careeros_api.storycheck.router import router as story_check_router
 from careeros_api.support_tickets.router import router as support_router
@@ -122,6 +125,9 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.settings = settings
+        # Work-status rules: the released files only, each number set by one rule in force.
+        check_clocks()
+        eligibility_rules()
         if settings.secret_key is None and settings.env != "dev":
             raise RuntimeError("CAREEROS_SECRET_KEY must be set outside dev.")
         if settings.secret_key is None:
@@ -134,6 +140,7 @@ def create_app(
             if settings.secret_key
             else secrets.token_bytes(32)
         )
+        clock.check_time_zone_data()
         app.state.kek = crypto.load_kek(settings)
         app.state.mailer = mailer or mailer_for(settings)
         app.state.legal_key = legal_log.load_key(settings)
@@ -225,6 +232,7 @@ def create_app(
     app.include_router(bridge_work_router, responses=errors.COUNTED)
     app.include_router(linkedin_router, responses=errors.COUNTED)
     app.include_router(live_router, responses=errors.COUNTED)
+    app.include_router(fill_map_router, responses=errors.COUNTED)
     app.add_middleware(SecurityHeaders, env=settings.env, web_dir=settings.web_dir)
     if settings.web_dir is not None:
         mount_web(app, settings.web_dir)

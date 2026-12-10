@@ -170,6 +170,16 @@ async def re_enrich(conn: AsyncConnection, limit: int, at: datetime) -> int:
     return written
 
 
+async def mark_board_seen(conn: AsyncConnection, board_id: UUID, seen_at: datetime) -> int:
+    """The board answered that nothing changed: every job it still lists was seen in this read."""
+    cur = await conn.execute(
+        "UPDATE jobs SET last_seen_at = %s"
+        " WHERE board_id = %s AND status = 'active' AND owner_workspace_id IS NULL",
+        (seen_at, board_id),
+    )
+    return cur.rowcount
+
+
 async def mark_seen(
     conn: AsyncConnection, source: str, source_job_ids: Sequence[str], seen_at: datetime
 ) -> None:
@@ -322,7 +332,9 @@ p.reason AS passed_reason, p.note AS passed_note, p.passed_at,
    'vendor_names', coalesce(jsonb_agg(DISTINCT s.sender_name)
                             FILTER (WHERE s.kind = 'vendor_requirement'), '[]'),
    'first_arrived_at', min(s.arrived_at),
-   'alert_only', bool_and(s.kind = 'job_alert'))
+   'alert_only', bool_and(s.kind = 'job_alert') AND j.page_state IS DISTINCT FROM 'read',
+   'page', CASE WHEN j.page_state = 'read' THEN 'read'
+                WHEN j.page_state IS NOT NULL AND j.page_next_at IS NULL THEN 'not_readable' END)
  FROM mail_job_sources s WHERE s.job_id = j.id HAVING count(*) > 0) AS from_mail
 """
 _FROM = """
@@ -363,6 +375,10 @@ class JobFilters:
     hide_staffing: bool = False
     hide_ghost: bool = False
     hide_applied: bool = False  # the person's own applications past "saved"
+    # The posting says so itself (jobs/audience.py): new grads, OPT/CPT, a non-profit employer.
+    new_grad: bool = False
+    opt_cpt_ok: bool = False
+    nonprofit: bool = False
     # Minimum pay: hides only jobs whose STATED USD hourly/yearly pay is below it (2,080 h a year).
     min_rate: Decimal | None = None
     min_rate_unit: str = "hour"
@@ -527,11 +543,26 @@ async def count_below_floor(conn: AsyncConnection, filters: JobFilters) -> int:
     return int(row["n"]) if row else 0
 
 
+def _posting_says(filters: JobFilters) -> list[sql.Composable]:
+    """The chips the posting answers itself with a yes (jobs/audience.py)."""
+    wanted = {
+        "new_grad": filters.new_grad,
+        "opt_cpt": filters.opt_cpt_ok,
+        "nonprofit": filters.nonprofit,
+    }
+    return [
+        sql.SQL("f.facts->{}->>'value' = 'yes'").format(sql.Literal(fact))
+        for fact, on in wanted.items()
+        if on
+    ]
+
+
 def _chips(filters: JobFilters) -> tuple[list[sql.Composable], list[object]]:
     parts: list[sql.Composable] = []
     params: list[object] = []
     if filters.sponsors_visa:
         parts.append(sql.SQL("f.facts->'sponsorship'->>'value' = 'offered'"))
+    parts += _posting_says(filters)
     if filters.min_rate is not None:
         below, below_params = _below_floor(filters, filters.min_rate)
         parts.append(sql.SQL("NOT coalesce({}, false)").format(below))
@@ -1032,6 +1063,22 @@ async def add_private_job(
     )
     job_id: UUID = row[0]
     return job_id
+
+
+async def refresh_private_job(
+    conn: AsyncConnection, workspace_id: UUID, job_id: UUID, job: RawJob, facts: dict[str, Any]
+) -> None:
+    """New text and facts for one of the workspace's own jobs; its title and links stay."""
+    await conn.execute(
+        "UPDATE jobs SET raw_text = %s, content_hash = %s, posted_at = coalesce(%s, posted_at)"
+        " WHERE id = %s AND owner_workspace_id = %s",
+        (job.text, content_hash(job), job.posted_at, job_id, workspace_id),
+    )
+    await conn.execute(
+        "UPDATE job_facts SET schema_version = %s, rules_version = %s, facts = %s,"
+        " enriched_at = %s WHERE job_id = %s",
+        (SCHEMA_VERSION, RULES_VERSION, Jsonb(facts), datetime.now(UTC), job_id),
+    )
 
 
 async def openings(

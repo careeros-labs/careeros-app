@@ -5,7 +5,7 @@ import { HttpResponse, http } from "msw";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { makeJob, toCard } from "../../mocks/jobs";
+import { OPEN_TO_YOU_RULE, makeJob, toCard } from "../../mocks/jobs";
 import { server } from "../../mocks/test-server";
 import { JobRow } from "./job-row";
 
@@ -127,6 +127,7 @@ describe("Job row, F3.1", () => {
         makeJob({
           fit: { score: 82, label: "good", reasons: [] },
           open_to_you: {
+            ...OPEN_TO_YOU_RULE,
             state: "not_open",
             reason: "US citizens only",
             quote: "Must be a US citizen.",

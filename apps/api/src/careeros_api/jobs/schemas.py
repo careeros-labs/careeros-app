@@ -225,6 +225,12 @@ class OpenToYouOut(BaseModel):
     state: Literal["open", "check", "not_open"]
     reason: str  # plain words
     quote: str | None  # the posting's sentence behind the reason, when it has one
+    # CO-LEGAL-03: the rule behind the answer, its official page, the date the rules were written
+    # from it (the page was not re-read then), and that this is not legal advice.
+    rule: str
+    rule_link: str | None  # none when CareerOS has no rule for the status
+    as_of: date
+    note: str
 
 
 class RequisitionOut(BaseModel):
@@ -273,6 +279,11 @@ class FromMailOut(BaseModel):
     alert_only: bool = Field(
         description="Only from board alert mail: title, company, place and link, nothing more"
     )
+    page: Literal["read", "not_readable"] | None = Field(
+        default=None,
+        description="An alert job's own board page: read (its text and facts are in), or"
+        " not_readable (gone, blocked or not a job page; not tried again). Null until then",
+    )
 
 
 SAME_OPENING_CAP = 20
@@ -307,6 +318,11 @@ class JobCard(BaseModel):
     level: LevelFact
     pay: PayOut | None
     end_client: TextFact
+    end_client_unknown: bool = Field(
+        False,
+        description="A staffing or vendor posting that names no end client: ask before any RTR"
+        " (CO-RTR-03). False for an employer's own posting",
+    )
     posted_at: datetime | None
     first_seen_at: datetime
     # The last time a read saw the posting still open; None for rows built without it.
@@ -475,3 +491,29 @@ class JobCaptureIn(BaseModel):
     text: str | None = Field(
         default=None, max_length=MAX_PASTED_TEXT, description="Job text the person pasted"
     )
+
+
+# The on/off chips, named as searchJobs' own query parameters.
+Chip = Literal[
+    "sponsors_visa",
+    "no_citizenship_required",
+    "hide_staffing",
+    "hide_ghost",
+    "hide_applied",
+    "new_grad",
+    "opt_cpt_ok",
+    "nonprofit",
+]
+
+
+class ChipCountOut(BaseModel):
+    chip: Chip
+    count: int = Field(description=f"Jobs listed with this chip on too, up to {COUNT_CAP:,}")
+    at_least: bool = Field(description=f"The count stopped at {COUNT_CAP:,}: there may be more")
+
+
+class JobChipCountsOut(BaseModel):
+    """CO-SRCH-02 live counts for the current search, one per on/off chip."""
+
+    chips: list[ChipCountOut]
+    note: str

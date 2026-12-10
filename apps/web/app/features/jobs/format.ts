@@ -1,6 +1,7 @@
 import type { CompanyOutKind, FitOut, JobCard, Money, PayOut } from "@careeros/api-client";
 
 import { daysAgo } from "../../lib/days-ago";
+import { locale } from "../../lib/locale";
 
 // The backend decides the label; this only turns it into a word.
 export const FIT_LABELS: Record<FitOut["label"], string> = {
@@ -19,6 +20,10 @@ export function fitText(fit: Pick<FitOut, "score" | "label">): string {
   return `${fit.score} · ${FIT_LABELS[fit.label]}`;
 }
 
+/** A reason that only says the profile lacks a fact ("Add target titles…"); the Jobs page shows these once, not on every card. */
+export const isProfileGap = (r: FitOut["reasons"][number]) =>
+  r.status === "check" && (r.fact === "title" || r.fact === "pay") && /^(Add|Set) /.test(r.text);
+
 const PERIOD: Record<Money["period"], string> = {
   hour: "/hr",
   day: "/day",
@@ -32,7 +37,7 @@ const PERIOD: Record<Money["period"], string> = {
 function money({ amount, currency, period }: Money): string {
   try {
     if (period === "year") {
-      const parts = new Intl.NumberFormat("en-US", {
+      const parts = new Intl.NumberFormat(locale(), {
         style: "currency",
         currency,
         notation: "compact",
@@ -40,7 +45,7 @@ function money({ amount, currency, period }: Money): string {
       }).formatToParts(amount as Intl.StringNumericLiteral);
       return parts.map((p) => (p.type === "compact" ? p.value.toLowerCase() : p.value)).join("");
     }
-    return new Intl.NumberFormat("en-US", {
+    return new Intl.NumberFormat(locale(), {
       style: "currency",
       currency,
       minimumFractionDigits: 2,

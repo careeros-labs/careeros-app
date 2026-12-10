@@ -42,3 +42,24 @@ for (const [name, width, height] of [
     await expectNoSeriousAccessibilityProblems(page);
   });
 }
+
+test("Today with no applications shows one slim pipeline line and one recruiter-mail row", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.removeItem("careeros.mock.pipeline");
+    localStorage.setItem("careeros.mock.mail", "1");
+  });
+  await page.goto("/");
+  await expect(
+    page.getByText("No applications yet. Save a job or track one from a recruiter mail."),
+  ).toBeVisible();
+  await expect(page.getByRole("region", { name: "Saved", exact: true })).toHaveCount(0);
+  await expect(page.getByText("2 recruiter messages", { exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Recruiter messages without an application" })
+      .locator("xpath=ancestor::li")
+      .getByRole("link", { name: "Open Inbox" }),
+  ).toHaveAttribute("href", "/inbox");
+});

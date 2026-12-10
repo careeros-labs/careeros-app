@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { makeApplication } from "../mocks/applications";
 import { makeJob } from "../mocks/jobs";
+import { CONNECTED, makeMail } from "../mocks/mail";
 import { PREFERENCES, PROFILE } from "../mocks/profile";
 import { NO_MAILBOX, renderScreens, server } from "../mocks/test-server";
 import { makeInterview, makeToday, makeTodayApplication } from "../mocks/today";
@@ -50,7 +51,10 @@ function withFlags(flags: MeOut["flags"]) {
         role: "member",
         workspace_id: "0193b0a0-0000-7000-8000-000000000002",
         flags,
+        timezone: null,
         needs_acceptance: false,
+        locale: "en-US",
+        currency: "USD",
       }),
     ),
   );
@@ -63,6 +67,49 @@ function open() {
 const BLOCKS = ["Your applications", "Best new jobs for you", "Coming up"];
 
 describe("Today", () => {
+  it("with no applications and recruiter mail: one Needs you row with the newest mail, and one slim pipeline line", async () => {
+    api({ kept: [{ key: "mail_messages", label: "mail", count: 2 }] });
+    server.use(
+      http.get("/api/v1/mail/status", () => HttpResponse.json(CONNECTED)),
+      http.get("/api/v1/mail/messages", () =>
+        HttpResponse.json({
+          items: [1, 2].map((n) =>
+            makeMail({
+              id: `0193b0a0-0000-7000-8000-00000000e00${n}`,
+              category: "recruiter_outreach",
+              application: null,
+            }),
+          ),
+          next_cursor: null,
+        }),
+      ),
+    );
+    open();
+
+    const card = await screen.findByRole("region", {
+      name: "Recruiter messages without an application",
+    });
+    // One row says it, once: the old separate card and list are gone.
+    expect(screen.getAllByText(/2 recruiter messages/)).toHaveLength(1);
+    expect(screen.getByText("2 recruiter messages").parentElement?.textContent).toContain(
+      "2 need you",
+    );
+    expect(card.querySelectorAll("time")).toHaveLength(2);
+    expect(screen.queryByRole("region", { name: "Recruiter messages to check" })).toBeNull();
+    const row = card.closest("li") as HTMLElement;
+    expect(within(row).getByRole("link", { name: "Open Inbox" }).getAttribute("href")).toBe(
+      "/inbox",
+    );
+    // No applications: one slim line, not five empty columns.
+    for (const column of ["Saved", "Applied", "Screening", "Interview", "Offer"]) {
+      expect(screen.queryByRole("region", { name: column })).toBeNull();
+    }
+    expect(
+      screen.getByText("No applications yet. Save a job or track one from a recruiter mail."),
+    ).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Find jobs" }).getAttribute("href")).toBe("/jobs");
+  });
+
   it("shows each follow-up once: the plan does not offer it again, and the plan is folded", async () => {
     api({ today: makeToday({ follow_ups_due: [makeTodayApplication({ company_name: "Apex" })] }) });
     open();

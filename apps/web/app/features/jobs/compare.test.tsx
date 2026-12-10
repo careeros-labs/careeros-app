@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { HttpResponse, delay, http } from "msw";
 import { describe, expect, it } from "vitest";
 
-import { JOBS, searchPage } from "../../mocks/jobs";
+import { JOBS, searchPage, OPEN_TO_YOU_RULE } from "../../mocks/jobs";
 import { renderScreens } from "../../mocks/test-server";
 import { ComparePage } from "./compare-page";
 import { openJobs, searchReturns, server } from "./test-setup";
@@ -105,7 +105,12 @@ describe("Compare jobs", () => {
     const closed = {
       ...acme,
       fit: { score: 40, label: "low" as const, reasons: [] },
-      open_to_you: { state: "not_open" as const, reason: "Limited.", quote: "US citizens only" },
+      open_to_you: {
+        ...OPEN_TO_YOU_RULE,
+        state: "not_open" as const,
+        reason: "Limited.",
+        quote: "US citizens only",
+      },
     };
     server.use(
       http.get("/api/v1/jobs/:id", ({ params }) =>

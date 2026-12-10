@@ -28,6 +28,7 @@ import type {
   JobDetail,
   MailMessageOut,
   MeOut,
+  MeUpdateIn,
   WeeklyPlanIn,
   PassIn,
   PassedJobsOut,
@@ -140,6 +141,8 @@ const demoMail = (
 ): MailMessageOut => ({
   id: `0193b0a0-0000-7000-8000-00000000d${id}`,
   received_at: "2026-12-10T14:0" + id.slice(-1) + ":00Z",
+  direction: "received",
+  last_contact_at: "2026-12-10T14:0" + id.slice(-1) + ":00Z",
   sender_warnings: [],
   document_mention: null,
   application: null,
@@ -181,6 +184,7 @@ const DEMO_MAIL: MailMessageOut[] = [
     reason: "Says the application was received.",
   }),
 ];
+let fillSharing = true;
 // Signed in until Sign out; a reload signs in again.
 let signedIn = true;
 const NOTICE = "draft-2026-12";
@@ -315,6 +319,7 @@ let deletion: DeletionOut | null = null;
 let waits: FollowUpWaits = { follow_up_days: 7, ghost_days: 21 };
 // The demo's daily digest: off until turned on; once on, one made-up digest for today.
 let digestSettings: DigestSettingsOut = { on: false, time: "08:30", time_zone: null };
+let timezone: string | null = null;
 let callTimes: Availability = {
   time_zone: "America/Chicago",
   weekly: [{ weekday: 1, starts: "09:00:00", ends: "11:00:00" }],
@@ -444,17 +449,16 @@ export const worker = setupWorker(
   http.get("/api/v1/auth/options", () => HttpResponse.json({ google: GOOGLE_ON })),
   http.get("/api/v1/me", () =>
     signedIn
-      ? HttpResponse.json<MeOut>({
-          id: "0193b0a0-0000-7000-8000-000000000001",
-          email: "ravi@example.com",
-          name: "Ravi",
-          role: ADMIN ? "admin" : "member",
-          workspace_id: "0193b0a0-0000-7000-8000-000000000002",
-          flags: { jobs: true, tracker: true, profile: true },
-          needs_acceptance: !accepted,
-        })
+      ? HttpResponse.json<MeOut>(me())
       : HttpResponse.json({ error: { code: "unauthenticated", message: "" } }, { status: 401 }),
   ),
+  // shortcut: any name is saved here; the real API accepts only real IANA zones.
+  http.patch("/api/v1/me", async ({ request }) => {
+    // Each field may be left out: only what is sent changes.
+    const changes = (await request.json()) as MeUpdateIn;
+    if ("timezone" in changes) timezone = changes.timezone ?? null;
+    return HttpResponse.json<MeOut>(me());
+  }),
   // No live stream in the mocks (204 closes it): the screens poll for their answers, as they do
   // whenever the real stream is down.
   http.get("/api/v1/live", () => new HttpResponse(null, { status: 204 })),
@@ -1539,6 +1543,22 @@ export const worker = setupWorker(
     return new HttpResponse(null, { status: 204 });
   }),
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
+  // "Help others fill forms": on unless turned off (kept in this page only).
+  http.get("/api/v1/fill/question-map/sharing", () =>
+    HttpResponse.json({
+      share: fillSharing,
+      disclosure:
+        "Help others fill forms: share which saved-answer KEY fits a form question (never your answers; counted only when 10+ people agree)",
+    }),
+  ),
+  http.put("/api/v1/fill/question-map/sharing", async ({ request }) => {
+    fillSharing = ((await request.json()) as { share: boolean }).share;
+    return HttpResponse.json({
+      share: fillSharing,
+      disclosure:
+        "Help others fill forms: share which saved-answer KEY fits a form question (never your answers; counted only when 10+ people agree)",
+    });
+  }),
   http.get("/api/v1/usage", () => HttpResponse.json(usage)),
   http.patch("/api/v1/usage", async ({ request }) => {
     usage.ai_paused = ((await request.json()) as { ai_paused: boolean }).ai_paused;
@@ -1559,6 +1579,8 @@ export const worker = setupWorker(
       paused: false,
       still_looking_due: false,
       last_run: null,
+      skip_streak: 0,
+      reading_broken: false,
       counts: MAIL_ON
         ? {
             messages: DEMO_MAIL.length,
@@ -1580,6 +1602,16 @@ export const worker = setupWorker(
         ? DEMO_MAIL.filter((m) => !category || m.category === category)
         : [];
     return HttpResponse.json({ items, next_cursor: null });
+  }),
+  http.get("/api/v1/mail/messages/:id", ({ params }) => {
+    const mail = (PIPELINE ? PIPELINE_MAIL : DEMO_MAIL).find((m) => m.id === params.id);
+    if (!mail || !(PIPELINE || MAIL_ON)) {
+      return HttpResponse.json(
+        { error: { code: "not_found", message: "No such mail." } },
+        { status: 404 },
+      );
+    }
+    return HttpResponse.json({ ...mail, body: `Hi Ravi,\n\n${mail.subject}.\n\nThanks, Sam` });
   }),
   http.get("/api/v1/sources/health", () => HttpResponse.json(boards)),
   http.post("/api/v1/admin/sources", async ({ request }) => {
@@ -1694,3 +1726,18 @@ export const worker = setupWorker(
     return new HttpResponse(null, { status: 204 });
   }),
 );
+
+function me(): MeOut {
+  return {
+    id: "0193b0a0-0000-7000-8000-000000000001",
+    email: "ravi@example.com",
+    name: "Ravi",
+    role: ADMIN ? "admin" : "member",
+    workspace_id: "0193b0a0-0000-7000-8000-000000000002",
+    flags: { jobs: true, tracker: true, profile: true },
+    needs_acceptance: !accepted,
+    timezone,
+    locale: "en-US",
+    currency: "USD",
+  };
+}

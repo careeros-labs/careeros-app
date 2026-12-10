@@ -7,6 +7,7 @@ import { NoAccess, isForbidden } from "../../lib/no-access";
 import { CompareToggle } from "./compare-picker";
 import { type JobFilters, hasFilters, rateText } from "./filters";
 import { JobCard } from "./job-card";
+import { ProfileBanner } from "./profile-banner";
 import { JobRow } from "./job-row";
 import { BulkBar } from "./bulk-bar";
 import { DealSheet } from "./deal-sheet";
@@ -191,16 +192,25 @@ export function JobResults({
           </div>
         </>
       ) : view === "cards" ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {jobs.map((job) => (
-            <div key={job.id} data-list-item={job.id} className="flex flex-col gap-1">
-              <JobCard job={job} detailsHref={jobHref(job.id)} isNew={isNew(job)} />
-              <CompareToggle id={job.id} title={job.title} />
-            </div>
-          ))}
-        </div>
+        <>
+          <ProfileBanner jobs={jobs} />
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {jobs.map((job) => (
+              <div key={job.id} data-list-item={job.id} className="relative flex flex-col">
+                <JobCard
+                  job={job}
+                  detailsHref={jobHref(job.id)}
+                  isNew={isNew(job)}
+                  floors={floors}
+                  compact={compact}
+                />
+                <CompareToggle id={job.id} title={job.title} corner />
+              </div>
+            ))}
+          </div>
+        </>
       ) : (
-        <ul aria-label="Jobs" className="flex flex-col gap-2">
+        <ul aria-label="Jobs" className="flex flex-col gap-2 md:gap-1">
           {jobs.map((job) => (
             <li key={job.id} data-list-item={job.id}>
               <JobRow
