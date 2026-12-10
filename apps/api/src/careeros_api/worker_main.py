@@ -349,7 +349,8 @@ def main() -> None:
     commands.add_parser("relay", help="send live events on to the API processes")
     add = commands.add_parser(
         "add-board",
-        help="add a Greenhouse, Lever, Ashby, Workday, Workable, Recruitee or SmartRecruiters link",
+        help="add a Greenhouse, Lever, Ashby, Gem, Workday, Workable, Recruitee, Breezy or"
+        " SmartRecruiters link",
     )
     add.add_argument("url")
     add.add_argument("--company", required=True)
@@ -398,7 +399,8 @@ def main() -> None:
     many.add_argument("--tier", default="normal", choices=sorted(service.READ_EVERY))
     find = commands.add_parser(
         "find-boards",
-        help="find the Greenhouse, Lever and Ashby boards of a JSON list of company names",
+        help="find the ATS boards (Greenhouse, Lever, Workable, SmartRecruiters, Ashby) of a JSON"
+        " list of company names",
     )
     find.add_argument("path")
     find.add_argument("--out", help="write the board pack here instead of printing it")

@@ -82,7 +82,7 @@ export function FoundationJobCard({
       <p>
         <span aria-hidden="true">{closed || stateWord ? "— " : ""}</span>
         {closed ? (
-          "Not open to you"
+          <span className="font-semibold">{`Not open to you: “${job.closedReason}”`}</span>
         ) : stateWord ? (
           <span className="font-semibold">{stateWord}</span>
         ) : job.match ? (
@@ -91,7 +91,6 @@ export function FoundationJobCard({
           "Add skills to see your match"
         )}
       </p>
-      {closed && <p className="font-semibold">{`Not open to you: “${job.closedReason}”`}</p>}
       <div className="flex flex-wrap gap-2">
         {!settled && (
           <>
