@@ -103,6 +103,8 @@
 @layer base {
   body {
     @apply bg-page font-sans text-body text-ink;
+    /* A long link or file name wraps instead of widening the page on a phone. */
+    overflow-wrap: anywhere;
   }
   /* On a phone the fixed tab bar must not hide the focused element. */
   html {
