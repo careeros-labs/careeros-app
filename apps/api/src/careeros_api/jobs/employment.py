@@ -115,7 +115,9 @@ def _types_in(sentence: str) -> tuple[set[str], re.Match[str]] | None:
     if field := _FIELD.search(sentence):
         value = field["value"]
         for kind, pattern in _FIELD_COMPILED:
-            if pattern.search(value):
+            if (said := pattern.search(value)) and (
+                kind != "full_time" or _employee_is_this_job(value, said)
+            ):
                 found.add(kind)
                 first = first or field
     for kind, pattern in _COMPILED:
@@ -130,20 +132,41 @@ def _types_in(sentence: str) -> tuple[set[str], re.Match[str]] | None:
 
 
 # "Full-time employee" is this job's type when it opens a sentence ("Full-time employee, salary …"),
-# follows a label ("Position: Full-time employee") or follows "hiring a", "as a", "is a". Anywhere
-# else it is about the staff ("Benefits for full-time employee …"), and ": no" answers no.
-_EMPLOYEE_AFTER = re.compile(r"\s+employee\b(?P<no>\s*:\s*(?:no|none|n/?a)\b)?", re.IGNORECASE)
+# follows a label ("Position: Full-time employee") or follows "hiring a", "as a", "is a". It is not
+# when "employee" only describes the next word ("referral bonus", "benefit"), in a question or a
+# "no", or after a negation ("will not be hired as a full-time employee"). A wrong type is worse
+# than none, so anything else counts as about the staff.
+_EMPLOYEE_AFTER = re.compile(
+    r"\s+employee\b(?P<no>\s*:\s*(?:no|none|n/?a)\b)?(?:\s+(?P<next>[a-z]+))?", re.IGNORECASE
+)
+_MODIFIED = {
+    "referral",
+    "benefit",
+    "benefits",
+    "handbook",
+    "program",
+    "discount",
+    "perk",
+    "perks",
+    "plan",
+    "policy",
+    "bonus",
+}
 _THIS_JOB_BEFORE = re.compile(
     r"(?:\b(?:position|job\s+type|type|employment)\s*:|\b(?:hiring|as|is)\s+an?)\s*$",
     re.IGNORECASE,
 )
+_NEGATED_BEFORE = re.compile(r"\b(?:not|never|no\s+longer|won't|will\s+not|cannot|can't)\b", re.I)
+_NO_AFTER = re.compile(r"\?|\bno\b", re.IGNORECASE)
 
 
 def _employee_is_this_job(sentence: str, m: re.Match[str]) -> bool:
     after = _EMPLOYEE_AFTER.match(sentence, m.end())
     if after is None:
         return True
-    if after["no"]:
+    rest, before = sentence[after.end() :], sentence[: m.start()]
+    if after["no"] or (after["next"] or "").lower() in _MODIFIED:
         return False
-    before = sentence[: m.start()]
+    if _NO_AFTER.search(rest) or _NEGATED_BEFORE.search(before):
+        return False
     return not before.strip() or bool(_THIS_JOB_BEFORE.search(before))
