@@ -171,7 +171,7 @@ async def _create_imported(
         given = {"value": row.company, "quote": row.company, "source": "source_field"}
         facts = to_facts(job) | {"company_as_given": given | {"confidence": 1.0}}
         job_id = await jobs_repo.add_private_job(
-            conn, workspace_id, job, facts, {"kind": "imported"}, source=source
+            conn, workspace_id, who.user_id, job, facts, {"kind": "imported"}, source=source
         )
     applied_at = (
         datetime.combine(row.applied_on, time(), UTC)

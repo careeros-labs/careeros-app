@@ -1,8 +1,9 @@
 """A workspace with two members (book plan/current.md, the two 9 Dec open items): each person sees,
 opens and exports only their own personal rows. A teammate's sealed row is sealed with the
 teammate's key, which only they may read, so it is never read at all instead of failing with 500.
-Captured jobs stay shared by the workspace (they have no owner)."""
+Jobs a person captured are theirs too (jobs.captured_by)."""
 
+import importlib.util
 import json
 from typing import Any
 from uuid import uuid7
@@ -12,6 +13,7 @@ import pytest
 from psycopg_pool import AsyncConnectionPool
 
 from tests.account.test_account import fill_account, fresh_email, work_all
+from tests.conftest import API_DIR
 from tests.support.client import signed_in_client
 from tests.support.files import pdf_with_lines
 from tests.support.jobs import seed
@@ -140,7 +142,72 @@ async def test_download_everything_holds_only_your_own_rows(
     assert file.status_code == 200, file.text
     data = json.loads(file.content)
     assert data["account"]["email"] == asha
-    for section in ("profiles", "resumes", "applications", "saved_searches"):
+    for section in ("profiles", "resumes", "applications", "saved_searches", "captured_jobs"):
         assert data[section] == [], section
     text = file.content.decode()
     assert not [words for words in SAMS if words in text]
+
+
+async def test_a_captured_job_is_the_capturers_own(
+    ingest_pool: AsyncConnectionPool, team: tuple[str, str]
+) -> None:
+    asha, sam = team
+    page = {"url": f"https://careers.example.com/{uuid7().hex}", "posting": {"title": "Captured"}}
+    with signed_in_client(sam) as client:
+        sams = client.post("/api/v1/jobs/capture", json=page)
+        assert sams.status_code == 201, sams.text
+    with signed_in_client(asha) as client:
+        seen = client.get(f"/api/v1/jobs/{sams.json()['id']}")
+        mine = client.post("/api/v1/jobs/capture", json=page)
+        again = client.post("/api/v1/jobs/capture", json=page)
+    assert seen.status_code == 404
+    # The same page gives Asha her own job, and capturing it again finds hers.
+    assert mine.status_code == 201, mine.text
+    assert mine.json()["id"] != sams.json()["id"]
+    assert (again.status_code, again.json()["id"]) == (200, mine.json()["id"])
+
+
+def test_existing_private_jobs_go_to_their_workspaces_only_member(admin_db: str) -> None:
+    """0119's backfill: a one-member workspace's private job gets that member; a job in a
+    workspace with two members keeps NULL (hidden from the app) rather than a guessed owner."""
+    path = API_DIR / "migrations" / "versions" / "0119_captured_by.py"
+    spec = importlib.util.spec_from_file_location("m0119", path)
+    assert spec is not None
+    assert spec.loader is not None
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    jobs = []
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        for members in (1, 2):
+            workspace = conn.execute(
+                "INSERT INTO workspaces (kind, name) VALUES ('team', 'Old') RETURNING id"
+            ).fetchone()
+            assert workspace is not None
+            people = []
+            for _ in range(members):
+                user = conn.execute(
+                    "INSERT INTO users (email, name) VALUES (%s, 'Old') RETURNING id",
+                    (fresh_email(),),
+                ).fetchone()
+                assert user is not None
+                conn.execute(
+                    "INSERT INTO memberships (workspace_id, user_id, role)"
+                    " VALUES (%s, %s, 'owner')",
+                    (workspace[0], user[0]),
+                )
+                people.append(user[0])
+            job = conn.execute(
+                "INSERT INTO jobs (source, source_job_id, url, title, raw_text, raw_json,"
+                " content_hash, first_seen_at, last_seen_at, owner_workspace_id)"
+                " VALUES ('capture', %s, 'https://example.com', 'Old', '', '{}', '\\x00',"
+                " now(), now(), %s) RETURNING id",
+                (uuid7().hex, workspace[0]),
+            ).fetchone()
+            assert job is not None
+            jobs.append((job[0], people))
+        conn.execute(migration.BACKFILL)
+        owners = [
+            conn.execute("SELECT captured_by FROM jobs WHERE id = %s", (job_id,)).fetchone()
+            for job_id, _ in jobs
+        ]
+    assert owners == [(jobs[0][1][0],), (None,)]
