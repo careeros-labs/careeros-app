@@ -320,3 +320,18 @@ def test_gold_set_clearance_and_export_labels() -> None:
             checked += 1
             assert got["export_control"]["value"] == "mentioned", p["id"]
     assert checked == 5
+
+
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [
+        # A transfer with no visa word is not about visas (review, 10 Dec 2026).
+        ("Internal transfers welcome.", "unknown"),
+        ("We cannot sponsor. Data transfers welcome.", "not_offered"),
+        ("No sponsorship; H1B transfers only.", "unclear"),
+        ("Sponsorship not available except for H-1B transfers.", "unclear"),
+        ("We do not sponsor, but can transfer H-1B.", "unclear"),
+    ],
+)
+def test_co_srch_02_a_transfer_counts_only_with_a_visa_word(text: str, value: str) -> None:
+    assert work_authorization(text)["sponsorship"]["value"] == value
