@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Literal, get_args
 
 from careeros_api.matching.eligibility import eligibility
-from careeros_api.matching.skills import exact_word, mentions
+from careeros_api.matching.skills import has_skill
 
 Status = Literal["match", "miss", "check"]
 Fact = Literal[
@@ -111,19 +111,10 @@ def _title(wanted: list[str], title: str) -> FitPart:
     return FitPart("title", "miss", "Title is not one of your target titles.")
 
 
-def _mentions(skill: str, text: str) -> bool:
-    """Short skills (Go, R, C) need their own capitals and a whole word (skills.exact_word).
-    Longer skills match as whole words in any case, also by their other names
-    (rules/skill_synonyms.json: Postgres = PostgreSQL)."""
-    if len(skill.strip()) <= 2:
-        return exact_word(skill.strip(), text)
-    return mentions(skill, text)
-
-
 def _skills(skills: list[str], text: str) -> FitPart:
     if not skills:
         return FitPart("skills", "check", "Add skills to your profile.")
-    found = [s for s in skills if _mentions(s, text)]
+    found = [s for s in skills if has_skill(s, text)]
     if not found:
         return FitPart("skills", "miss", "None of your skills are mentioned.")
     share = len(found) / min(len(skills), 8)

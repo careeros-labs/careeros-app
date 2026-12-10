@@ -127,6 +127,7 @@ async def run_scheduler() -> None:
                     await mail_sync.enqueue_due_syncs(queue_pool, settings.mail_sync_minutes)
                     async with queue_pool.connection() as conn:
                         await queue.sweep(conn)
+                        await queue.beat(conn, "scheduler")
                     # Its own transaction, so a problem here never undoes the queue sweep.
                     async with queue_pool.connection() as conn:
                         await legal_log.sweep(conn)

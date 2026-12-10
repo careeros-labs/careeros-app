@@ -28,6 +28,6 @@ test("Ravi saves a job, sees it in Applications, moves it to Applied and undoes"
   await expect(stage).toHaveValue("saved");
 
   await page.getByRole("button", { name: "Board" }).click();
-  await expect(page.getByRole("region", { name: "Saved" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Saved", exact: true })).toBeVisible();
   await expectNoSeriousAccessibilityProblems(page);
 });
