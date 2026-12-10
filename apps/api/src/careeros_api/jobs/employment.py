@@ -121,8 +121,22 @@ def _types_in(sentence: str) -> tuple[set[str], re.Match[str]] | None:
                 first = first or field
     for kind, pattern in _COMPILED:
         for m in pattern.finditer(sentence):
+            if kind == "full_time" and not _employee_is_this_job(sentence, m):
+                continue
             if not _REFUSED_BEFORE.search(sentence, max(0, m.start() - 40), m.start()):
                 found.add(kind)
                 first = first or m
                 break
     return (found, first) if first else None
+
+
+# "Full-time employee, salary …" opens a sentence about this job; "Benefits for full-time
+# employee …" is about the staff, and "Full-time employee: no." answers no.
+_EMPLOYEE_AFTER = re.compile(r"\s+employee\b(?P<no>\s*:\s*(?:no|none|n/?a)\b)?", re.IGNORECASE)
+
+
+def _employee_is_this_job(sentence: str, m: re.Match[str]) -> bool:
+    after = _EMPLOYEE_AFTER.match(sentence, m.end())
+    if after is None:
+        return True
+    return not sentence[: m.start()].strip() and not after["no"]

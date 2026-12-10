@@ -19,6 +19,9 @@ def job(title: str, text: str, employment: str | None = None) -> RawJob:
     )
 
 
+STAFF_BENEFITS = "Benefits for full-time employee, including 401k, are not offered."
+
+
 def read(title: str, text: str) -> list[str] | None:
     value = to_facts(job(title, text))["employment_type"]["value"]
     return None if value == "unknown" else value
@@ -71,6 +74,15 @@ def read(title: str, text: str) -> list[str] | None:
         ("Python Developer", "US citizens and Permanent Residents only.", None),
         ("Python Developer", "Duration: 12 months", None),
         ("Python Developer", "No full-time roles at this time.", None),
+        # About the team's benefits or a "no" answer, not this job (trap pass 3, 10 Dec 2026).
+        ("Python Developer", STAFF_BENEFITS, None),
+        ("Python Developer", "Full-time employee: no.", None),
+        (
+            "Python Developer",
+            f"Contract, C2C $85/hr. {STAFF_BENEFITS}",
+            ["contract"],
+        ),
+        ("Python Developer", "Contract, C2C $85/hr. Full-time employee: no.", ["contract"]),
         # A full-time job paid only as C2C or 1099 is a contradiction: unknown, never a guess.
         ("Python Developer", "Full-time, C2C only.", None),
         ("Python Developer", "Permanent role; only corp-to-corp.", None),
