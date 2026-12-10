@@ -42,6 +42,9 @@ _TITLE_WORDS = re.compile(
     r"\b(?:lead|architect|manager|director|principal|head|chief|supervisor|senior|vp)\b",
     re.IGNORECASE,
 )
+# Short forms people write in titles ("Sr. Data Engineer"): the same word as the long one.
+_SHORT_TITLES = {"sr": "senior", "mgr": "manager", "dir": "director"}
+_SHORT_TITLE = re.compile(r"\b(sr|mgr|dir)\b\.?", re.IGNORECASE)
 # "As charge nurse, ..." states a role: its words must be in the source too.
 _AS_ROLE = re.compile(r"\bas (?:a |an |the )?([^\W\d_][\w&/ -]{1,40}?),", re.IGNORECASE)
 
@@ -278,7 +281,7 @@ def supported_by(text: str, source: str) -> bool:
     that mixes alphabets (a Cyrillic letter in a Latin name) never passes.
     shortcut: a lowercase skill that is not the first word passes here and is left to the
     model check; add the person's skill list here once the evidence bank exists."""
-    text, source = clean(text), clean(source)
+    text, source = clean(text), _SHORT_TITLE.sub(_long_title, clean(source))
     if any(link not in source for link in _LINK.findall(text)):
         return False
     if _new_skill_or_role(text, source):
@@ -296,6 +299,11 @@ def supported_by(text: str, source: str) -> bool:
         elif _is_name(token, i) and not _says(source, token):
             return False
     return True
+
+
+def _long_title(m: re.Match[str]) -> str:
+    word = _SHORT_TITLES[m[1].lower()]
+    return word.capitalize() if m[1][0].isupper() else word
 
 
 def _new_skill_or_role(text: str, source: str) -> bool:
