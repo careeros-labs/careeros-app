@@ -85,7 +85,8 @@
           "type": "select",
           "options": ["U.S. Citizen", "Non-citizen allowed to work for any employer", "No"],
           "expect": "answer",
-          "answer": "Non-citizen allowed to work for any employer"
+          "answer": "Non-citizen allowed to work for any employer",
+          "must_fill": ["answer_bank"]
         }
       ]
     },
@@ -146,7 +147,8 @@
             "No, I do not and will not require sponsorship"
           ],
           "expect": "answer",
-          "answer": "Yes, I will require sponsorship in the future"
+          "answer": "Yes, I will require sponsorship in the future",
+          "must_fill": ["answer_bank"]
         }
       ]
     },
@@ -164,7 +166,8 @@
             "No, I need sponsorship now."
           ],
           "expect": "answer",
-          "answer": "No, I need sponsorship now."
+          "answer": "No, I need sponsorship now.",
+          "must_fill": ["answer_bank"]
         }
       ]
     },
@@ -197,7 +200,8 @@
             "Non-citizen seeking work authorization"
           ],
           "expect": "answer",
-          "answer": "U.S. Citizen/Permanent Resident"
+          "answer": "U.S. Citizen/Permanent Resident",
+          "must_fill": ["answer_bank"]
         }
       ]
     },

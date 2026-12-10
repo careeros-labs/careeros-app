@@ -38,7 +38,8 @@ def test_co_ans_03_the_answer_bank_gives_the_true_answer_or_asks(
     question = FormQuestion(
         text=field["question"], field_type=field["type"], options=field["options"]
     )
-    item = _match(question, LEGAL["people"][person]["answer_bank"])
+    people = LEGAL["people"][person]
+    item = _match(question, people["answer_bank"], people["work_status"])
     allowed = {None, field["answer"]} if field["expect"] == "answer" else {None}
     if "answer_bank" in field.get("must_fill", []):
         allowed = {field["answer"]}
