@@ -64,6 +64,7 @@ from careeros_api.sources.schemas import (
 
 TASK_KIND = "ingest.board"
 READ_EVERY = {"hot": timedelta(minutes=15), "normal": timedelta(hours=8), "cold": timedelta(days=7)}
+CATCH_UP = timedelta(minutes=15)  # next read while a board still has new jobs left to read
 PAUSE_AFTER_FAILURES = 6
 MAX_WAIT = timedelta(hours=24)
 # One read of one board (Workday: 1 request a second, at most 120 a read).
@@ -313,7 +314,10 @@ def make_read_board(
             expired = 0
             if got.complete:
                 expired = await jobs_repo.expire_missing(conn, board.id, board.last_ok_at)
-            await repo.record_ok(conn, board.id, now, READ_EVERY[board.tier])
+            every = READ_EVERY[board.tier]
+            await repo.record_ok(
+                conn, board.id, now, min(every, CATCH_UP) if got.waiting else every
+            )
             await repo.keep_etag(conn, board.id, etag, now)
         logger.info(
             "board.read",
@@ -323,6 +327,7 @@ def make_read_board(
                 "changed": counts.changed,
                 "seen": counts.seen + len(got.seen_ids),
                 "complete": got.complete,
+                "waiting": got.waiting,
                 "expired": expired,
             },
         )
