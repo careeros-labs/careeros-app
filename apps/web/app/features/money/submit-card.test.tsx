@@ -1,36 +1,44 @@
-import type { AnswerOut, PreferencesOutput } from "@careeros/api-client";
+import type { BenchCardOut, PreferencesOutput } from "@careeros/api-client";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
-import { CONTACT, PREFERENCES, PROFILE } from "../../mocks/profile";
+import { BENCH_CARD, PREFERENCES, PROFILE } from "../../mocks/profile";
 import { renderScreens, server } from "../../mocks/test-server";
 import { MoneyPage } from "./money-page";
 
-function answer(key: string, value: string): AnswerOut {
-  return {
-    key,
-    kind: "text",
-    legal: false,
-    answer: value,
-    question_text_example: null,
-    source: "user",
-    version: 1,
-    updated_at: "2026-12-08T09:00:00Z",
-  };
-}
-
-function person(preferences: PreferencesOutput = PREFERENCES) {
+function person(preferences: PreferencesOutput = PREFERENCES, card: Partial<BenchCardOut> = {}) {
+  const converted: unknown[] = [];
   server.use(
     http.get("/api/v1/profiles", () => HttpResponse.json([PROFILE])),
     http.get(`/api/v1/profiles/${PROFILE.id}/preferences`, () => HttpResponse.json(preferences)),
-    http.get(`/api/v1/profiles/${PROFILE.id}/contact`, () => HttpResponse.json(CONTACT)),
-    http.get(`/api/v1/profiles/${PROFILE.id}/answers`, () =>
-      HttpResponse.json({
-        items: [answer("start_date", "2 weeks after an offer"), answer("notice_period", "2 weeks")],
+    http.get("/api/v1/me/bench-card", () =>
+      HttpResponse.json<BenchCardOut>({
+        ...BENCH_CARD,
+        available_from: "2 weeks after an offer",
+        notice: "2 weeks",
+        ...card,
       }),
     ),
+    http.post("/api/v1/rates/convert", async ({ request }) => {
+      converted.push(await request.json());
+      return HttpResponse.json({
+        from_tax_type: "c2c",
+        amount: "80",
+        cases: [
+          {
+            bench_weeks: 0,
+            paid_hours: "2080",
+            yearly_value: "150000",
+            equivalents: [{ tax_type: "w2", amount: "66.40", period: "hour", currency: "USD" }],
+          },
+        ],
+        assumptions: [],
+        note: "",
+      });
+    }),
   );
+  return converted;
 }
 
 function open() {
@@ -94,7 +102,10 @@ describe("Submit card", () => {
   });
 
   it("shows the work status only after the person turns it on", async () => {
-    person({ ...PREFERENCES, work_status: "green_card", work_status_consent: true });
+    person(
+      { ...PREFERENCES, work_status: "green_card", work_status_consent: true },
+      { work_status: "Green card holder (US permanent resident)" },
+    );
     open();
 
     await waitFor(() => expect(card()).toContain("Ravi Kumar"));
@@ -118,6 +129,71 @@ describe("Submit card", () => {
 
     expect(await screen.findByText("Copied. Paste it into your message.")).toBeTruthy();
     expect(writeText).toHaveBeenCalledWith(card());
+  });
+
+  it("adds highlights, links and place, each of which the person can leave out", async () => {
+    person(PREFERENCES, {
+      relocate: true,
+      highlights: ["Faster loads: Loads finish in 40 minutes."],
+    });
+    open();
+    await waitFor(() => expect(card()).toContain("Ravi Kumar"));
+    expect(card()).toContain("Austin, TX · Remote preferred · Open to relocation");
+    expect(card()).toContain("Highlights:\n- Faster loads: Loads finish in 40 minutes.");
+    expect(card()).toContain("LinkedIn: https://www.linkedin.com/in/ravi-example");
+    expect(
+      screen.getByText(
+        "Still to fill (not on the card): your start date (answer bank), a confirmed story for a skill (Evidence).",
+      ),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Highlights from my case studies" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "My links" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Location and remote" }));
+    expect(card()).not.toContain("Highlights");
+    expect(card()).not.toContain("LinkedIn");
+    expect(card()).not.toContain("Austin");
+    expect(card()).toContain("Top skills: Python, Spark");
+  });
+
+  it("works out the other rate as a marked estimate, for the amount shown only", async () => {
+    const converted = person();
+    open();
+    await waitFor(() => expect(card()).toContain("Ravi Kumar"));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Show a rate on this card" }));
+    const c2c = screen.getByRole<HTMLInputElement>("textbox", { name: "C2C rate (USD per hour)" });
+    fireEvent.change(c2c, { target: { value: "80" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add a W2 estimate" }));
+
+    await waitFor(() =>
+      expect(card()).toContain("Rate: $80/hr C2C · about $66.40/hr W2 (estimate from my C2C rate)"),
+    );
+    expect(converted).toEqual([{ amount: "80", from_tax_type: "c2c" }]);
+    fireEvent.change(c2c, { target: { value: "90" } });
+    expect(card()).toContain("Rate: $90/hr C2C");
+    expect(card()).not.toContain("estimate");
+  });
+
+  it("saves the card as a .txt file", async () => {
+    const made: Blob[] = [];
+    const { createObjectURL, revokeObjectURL } = URL;
+    URL.createObjectURL = (blob: Blob) => {
+      made.push(blob);
+      return "blob:card";
+    };
+    URL.revokeObjectURL = () => {};
+    // The test browser cannot follow a download link; the file's text is what matters.
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    onTestFinished(() => {
+      URL.createObjectURL = createObjectURL;
+      URL.revokeObjectURL = revokeObjectURL;
+      click.mockRestore();
+    });
+    person();
+    open();
+    await waitFor(() => expect(card()).toContain("Ravi Kumar"));
+    fireEvent.click(screen.getByRole("button", { name: "Download .txt" }));
+    expect(await made[0]!.text()).toBe(card() + "\n");
   });
 
   it("asks for a profile when there is none", async () => {

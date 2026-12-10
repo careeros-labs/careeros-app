@@ -1,11 +1,11 @@
-import type { MailStatusOut } from "@careeros/api-client";
-import { fireEvent, screen, within } from "@testing-library/react";
+import type { MailStatusOut, UsageOut } from "@careeros/api-client";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resetGap, storedGap } from "../lib/rate-gap";
 import { SOURCES } from "../mocks/sources";
-import { NO_MAILBOX, renderScreens, server } from "../mocks/test-server";
+import { NO_MAILBOX, NO_AI_USE, renderScreens, server } from "../mocks/test-server";
 import Settings from "./settings";
 
 function open(path = "/settings") {
@@ -368,5 +368,46 @@ describe("Mail", () => {
     open("/settings?mail_error=scope_missing");
     const section = await screen.findByRole("region", { name: "Mail" });
     expect(within(section).getByRole("alert").textContent).toMatch(/permission to read your mail/);
+  });
+});
+
+describe("AI use", () => {
+  const USED: UsageOut = {
+    ai_paused: false,
+    items: [
+      { ...NO_AI_USE.items[0]!, used: 2 },
+      { ...NO_AI_USE.items[1]!, used: 7 },
+    ],
+  };
+
+  it("shows runs today and this month against the limits, and when they start again", async () => {
+    server.use(http.get("/api/v1/usage", () => HttpResponse.json(USED)));
+    open();
+    const section = await screen.findByRole("region", { name: "AI use" });
+    expect(await within(section).findByText(/AI runs today: 2 of 5\. More from /)).toBeTruthy();
+    expect(within(section).getByText(/AI runs this month: 7 of 100\. More from /)).toBeTruthy();
+    expect(section.textContent).not.toMatch(/credit|\$|token/i);
+    expect(section.textContent).toMatch(/Runs stopped before the AI was called do not count\./);
+  });
+
+  it("pauses and resumes AI with the switch", async () => {
+    let usage = USED;
+    const sent: unknown[] = [];
+    server.use(
+      http.get("/api/v1/usage", () => HttpResponse.json(usage)),
+      http.patch("/api/v1/usage", async ({ request }) => {
+        const body = (await request.json()) as { ai_paused: boolean };
+        sent.push(body);
+        usage = { ...usage, ai_paused: body.ai_paused };
+        return HttpResponse.json(usage);
+      }),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "AI use" });
+    fireEvent.click(await within(section).findByRole("checkbox", { name: "Pause AI" }));
+    expect(await within(section).findByText(/AI is paused/)).toBeTruthy();
+    fireEvent.click(within(section).getByRole("checkbox", { name: "Pause AI" }));
+    await waitFor(() => expect(within(section).queryByText(/AI is paused/)).toBeNull());
+    expect(sent).toEqual([{ ai_paused: true }, { ai_paused: false }]);
   });
 });

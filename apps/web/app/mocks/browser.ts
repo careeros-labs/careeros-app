@@ -23,12 +23,13 @@ import type {
   SavedSearchIn,
   SavedSearchOut,
   SavedSearchPatch,
+  UsageOut,
 } from "@careeros/api-client";
 import { HttpResponse, http } from "msw";
 import { setupWorker } from "msw/browser";
 
 import { ANSWER_KEYS } from "../features/profile/answers";
-import { applicationPage, makeApplication } from "./applications";
+import { applicationPage, importHandlers, makeApplication } from "./applications";
 import { autopilotApi } from "./autopilot";
 import { INSIGHTS } from "./insights";
 import { moneyApi } from "./money";
@@ -156,6 +157,14 @@ function evidenceItem(over: Record<string, unknown>): DemoEvidence {
   };
 }
 let profiles: ProfileOut[] = [];
+// AI use: a little used, AI on; Pause lives only in this page's memory.
+const usage: UsageOut = {
+  ai_paused: false,
+  items: [
+    { feature: "tailor", period: "day", used: 1, limit: 5, resets_at: "2026-12-10T00:00:00Z" },
+    { feature: "tailor", period: "month", used: 12, limit: 100, resets_at: "2027-01-01T00:00:00Z" },
+  ],
+};
 const rounds = roundsApi((id) => [...saved.values()].find((a) => a.id === id)?.job);
 // Like saved jobs: only in this page's memory.
 let searches: SavedSearchOut[] = [];
@@ -326,6 +335,7 @@ export const worker = setupWorker(
     );
     return HttpResponse.json(applicationPage(items));
   }),
+  ...importHandlers,
   http.get("/api/v1/applications/:id", ({ params }) => {
     const current = [...saved.values()].find((a) => a.id === params.id);
     return current
@@ -664,6 +674,32 @@ export const worker = setupWorker(
       history: channelPlan ? [{ shares: channelPlan, approved_at: new Date().toISOString() }] : [],
     }),
   ),
+  // Submit card: built from the demo profile, like the API (no work status, no private numbers).
+  http.get("/api/v1/me/bench-card", () => {
+    const name = [contact.first_name, contact.last_name].filter(Boolean).join(" ") || null;
+    const place = [contact.city, contact.state].filter(Boolean).join(", ") || null;
+    return HttpResponse.json({
+      name,
+      title: contact.current_title ?? preferences?.titles?.[0] ?? null,
+      years_experience: contact.years_experience ?? null,
+      work_status: null,
+      available_from: null,
+      notice: null,
+      location: place,
+      workplace: preferences?.workplace === "remote_only" ? "Remote only" : null,
+      relocate: null,
+      skills: (preferences?.skills ?? [])
+        .slice(0, 8)
+        .map((skill) => ({ skill, level: "mentioned" })),
+      highlights: [],
+      links: contact.linkedin_url ? [{ label: "LinkedIn", url: contact.linkedin_url }] : [],
+      missing: [
+        ...(name ? [] : ["your name"]),
+        "your start date (answer bank)",
+        "a confirmed story for a skill (Evidence)",
+      ],
+    });
+  }),
   // Interview prep: a fixed demo plan that adds up to the time chosen; the API fills it from records.
   http.get("/api/v1/rounds/:id/prep", ({ request }) => {
     const minutes = Number(new URL(request.url).searchParams.get("minutes"));
@@ -714,6 +750,18 @@ export const worker = setupWorker(
         { name: "O*NET OnLine: occupation details", url: "https://www.onetonline.org/" },
         { name: "BLS Occupational Outlook Handbook", url: "https://www.bls.gov/ooh/" },
       ],
+    }),
+  ),
+  http.get("/api/v1/bridge-work", () =>
+    HttpResponse.json({
+      items: [
+        {
+          job: toCard(CONTRACT_JOB),
+          why: "Contract, C2C, remote. Your work status (Green card) fits this job's terms: C2C.",
+        },
+      ],
+      work_status_set: true,
+      note: "Based on the work status you gave and the posting's own words. General information, not legal advice: check with your DSO or an immigration attorney.",
     }),
   ),
   http.post("/api/v1/insights/channels/plan", async ({ request }) => {
@@ -985,6 +1033,11 @@ export const worker = setupWorker(
   }),
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
   http.get("/api/v1/sources/health", () => HttpResponse.json(SOURCES)),
+  http.get("/api/v1/usage", () => HttpResponse.json(usage)),
+  http.patch("/api/v1/usage", async ({ request }) => {
+    usage.ai_paused = ((await request.json()) as { ai_paused: boolean }).ai_paused;
+    return HttpResponse.json(usage);
+  }),
   // Mocks cannot reach Google, so connecting Gmail is shown as not open to this person.
   http.get("/api/v1/mail/status", () =>
     HttpResponse.json({

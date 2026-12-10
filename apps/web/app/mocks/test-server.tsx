@@ -1,4 +1,4 @@
-import type { MailStatusOut, MeOut } from "@careeros/api-client";
+import type { MailStatusOut, MeOut, UsageOut } from "@careeros/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
@@ -31,6 +31,14 @@ export const NO_MAILBOX: MailStatusOut = {
   last_run: null,
   counts: { messages: 0, jobs: 0, by_category: [] },
 };
+// No AI used yet, and AI is on.
+export const NO_AI_USE: UsageOut = {
+  ai_paused: false,
+  items: [
+    { feature: "tailor", period: "day", used: 0, limit: 5, resets_at: "2026-12-10T00:00:00Z" },
+    { feature: "tailor", period: "month", used: 0, limit: 100, resets_at: "2027-01-01T00:00:00Z" },
+  ],
+};
 export const server = setupServer(
   http.get("/api/v1/me", () => HttpResponse.json(ravi)),
   // No profile yet, unless a test says otherwise.
@@ -62,6 +70,24 @@ export const server = setupServer(
       note: "Fit is scored with your profile as it is now, not as it was when you applied.",
     }),
   ),
+  // An empty submit card, unless a test says otherwise.
+  http.get("/api/v1/me/bench-card", () =>
+    HttpResponse.json({
+      name: null,
+      title: null,
+      years_experience: null,
+      work_status: null,
+      available_from: null,
+      notice: null,
+      location: null,
+      workplace: null,
+      relocate: null,
+      skills: [],
+      highlights: [],
+      links: [],
+      missing: [],
+    }),
+  ),
   // No records to count before a delete, unless a test says otherwise.
   http.get("/api/v1/me/data-counts", () => HttpResponse.json({ items: [] })),
   // No project briefs yet, unless a test says otherwise.
@@ -73,6 +99,10 @@ export const server = setupServer(
       best: null,
       sources: [],
     }),
+  ),
+  // No work status yet, unless a test says otherwise.
+  http.get("/api/v1/bridge-work", () =>
+    HttpResponse.json({ items: [], work_status_set: false, note: "Not legal advice." }),
   ),
   // The default split and no answers yet, unless a test says otherwise.
   http.get("/api/v1/insights/channels", () =>
@@ -127,6 +157,7 @@ export const server = setupServer(
   // No account deletion waiting.
   http.get("/api/v1/me/deletion", () => HttpResponse.json(null)),
   http.get("/api/v1/mail/status", () => HttpResponse.json(NO_MAILBOX)),
+  http.get("/api/v1/usage", () => HttpResponse.json(NO_AI_USE)),
   // No resumes, so a job shows "Add a resume" instead of "Tailor my resume".
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
 );

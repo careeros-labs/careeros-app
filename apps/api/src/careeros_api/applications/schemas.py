@@ -2,7 +2,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 # The job's workplace values; jobs imports this module, so it cannot import them back.
 JobWorkplace = Literal["remote", "hybrid", "onsite"]
@@ -104,3 +104,64 @@ class TimelineEventOut(BaseModel):
 
 class TimelineOut(BaseModel):
     items: list[TimelineEventOut]
+
+
+# Bringing in applications from a spreadsheet: a preview first, then only the rows you confirm.
+IMPORT_MAX_ROWS = 2000
+ImportField = Literal["company", "title", "link", "stage", "applied_on", "notes"]
+ImportSkipReason = Literal[
+    "no_company_or_title", "bad_date", "bad_link", "already_tracked", "repeated_in_file"
+]
+
+
+class ApplicationImportRowIn(BaseModel):
+    """One row you confirmed from the preview. It is checked again before anything is saved."""
+
+    model_config = ConfigDict(extra="forbid")
+    company: Annotated[str, StringConstraints(max_length=300)]
+    title: Annotated[str, StringConstraints(max_length=300)]
+    link: Annotated[str, StringConstraints(max_length=2048)] | None = None
+    stage: ApplicationStage = "applied"
+    applied_on: date | None = None
+    notes: Annotated[str, StringConstraints(max_length=2000)] | None = None
+
+
+class ApplicationImportIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    rows: Annotated[list[ApplicationImportRowIn], Field(max_length=IMPORT_MAX_ROWS)]
+
+
+class ApplicationImportRowOut(BaseModel):
+    """line: the row number in the file (the header is line 1). reason is set only for a skip."""
+
+    line: int
+    action: Literal["create", "skip"]
+    reason: ImportSkipReason | None
+    company: str
+    title: str
+    link: str | None
+    stage: ApplicationStage
+    applied_on: date | None
+    notes: str | None
+
+
+class ApplicationImportMapping(BaseModel):
+    """The file's column header used for each field; null when no column is used."""
+
+    company: str | None
+    title: str | None
+    link: str | None
+    stage: str | None
+    applied_on: str | None
+    notes: str | None
+
+
+class ApplicationImportPreviewOut(BaseModel):
+    headers: list[str]
+    mapping: ApplicationImportMapping
+    rows: list[ApplicationImportRowOut]
+
+
+class ApplicationImportOut(BaseModel):
+    created: int
+    skipped: int

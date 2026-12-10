@@ -71,7 +71,8 @@ _NEGATED = re.compile(r"\b(no|not|non)\b", re.IGNORECASE)
 
 
 def to_facts(job: RawJob, company: str | None = None) -> dict[str, Any]:
-    """company: the name of the company whose own job board listed the job."""
+    """company: the employer's name: the job's own (a feed of many companies) or else the company
+    whose own job board listed it."""
     tax_terms = _tax_terms("\n".join([*_title_terms(job.title), job.text]))
     given = _employment(job.employment)
     return {
@@ -84,7 +85,9 @@ def to_facts(job: RawJob, company: str | None = None) -> dict[str, Any]:
         "tax_terms": tax_terms,
         "level": level(job.title),
         "pay": _pay(job.pay) if job.pay else _pay_from_text(job.text),
-        "poster_kind": poster_kind(company, job.text, own_board=company is not None),
+        "poster_kind": poster_kind(
+            company, job.text, own_board=company is not None and job.company is None
+        ),
         **work_authorization(job.text),
         # The title too: "Software Engineer - Talent Pool" says it in the title only.
         "quality_flags": quality_flags(f"{job.title}\n{job.text}", job.apply_url or job.url),
@@ -100,6 +103,8 @@ def content_hash(job: RawJob, company: str | None = None) -> bytes:
         job.text,
         json.dumps(to_facts(job, company), sort_keys=True),
     ]
+    if job.company:  # only then, so every job read before keeps its hash
+        parts.append(job.company)
     return hashlib.sha256("\x1f".join(parts).encode()).digest()
 
 

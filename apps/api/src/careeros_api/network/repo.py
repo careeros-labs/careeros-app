@@ -68,6 +68,7 @@ async def select(
     workspace_id: UUID,
     *,
     vendor_id: UUID | None = None,
+    vendor_key: str | None = None,
     avoid: bool | None = None,
     limit: int = 500,
 ) -> list[dict[str, Any]]:
@@ -76,6 +77,9 @@ async def select(
     if vendor_id is not None:
         clauses.append(sql.SQL("v.id = %(vendor_id)s"))
         params["vendor_id"] = vendor_id
+    if vendor_key is not None:
+        clauses.append(sql.SQL("v.vendor_key = %(vendor_key)s"))
+        params["vendor_key"] = vendor_key
     if avoid is not None:
         clauses.append(sql.SQL("v.avoid = %(avoid)s"))
         params["avoid"] = avoid

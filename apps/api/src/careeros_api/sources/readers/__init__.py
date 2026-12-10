@@ -14,6 +14,7 @@ from careeros_api.sources.readers import (
     careers_site,
     feeds,
     greenhouse,
+    jobicy,
     lever,
     oracle,
     recruitee,
@@ -37,6 +38,7 @@ READERS: dict[str, Reader] = {
         careers_site.READER,
         feeds.READER,
         bullhorn.READER,
+        jobicy.READER,
     )
 }
 
@@ -72,6 +74,8 @@ def board_url(reader: str, slug: str) -> str:
         return oracle.board_url(slug)
     if reader in (careers_site.NAME, feeds.NAME, bullhorn.NAME):
         return slug  # the site root or the feed address itself
+    if reader == jobicy.NAME:
+        return jobicy.board_url(slug)
     return f"{_BOARD_PAGES[reader]}/{slug}"
 
 
@@ -100,7 +104,7 @@ def parse_board_url(url: str) -> tuple[Reader, str]:
 
 
 # Boards that are never guessed from a link: their reader comes from the stored or chosen name.
-CHOSEN_READERS = (careers_site.NAME, feeds.NAME, bullhorn.NAME)
+CHOSEN_READERS = (careers_site.NAME, feeds.NAME, bullhorn.NAME, jobicy.NAME)
 
 
 def reader_for_board(reader: str, url: str) -> tuple[Reader, str]:
@@ -111,6 +115,8 @@ def reader_for_board(reader: str, url: str) -> tuple[Reader, str]:
         return feeds.READER, feeds.feed_address(url)
     if reader == bullhorn.NAME:
         return bullhorn.READER, bullhorn.portal_address(url)
+    if reader == jobicy.NAME:
+        return jobicy.READER, jobicy.area(url)
     return parse_board_url(url)
 
 
