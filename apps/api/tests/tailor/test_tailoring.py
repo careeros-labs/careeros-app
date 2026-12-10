@@ -18,7 +18,7 @@ from pydantic import SecretStr
 from careeros_api.platform import crypto
 from careeros_api.platform.worker import queue
 from careeros_api.settings import Settings
-from careeros_api.tailor import service
+from careeros_api.tailor import arrange, service
 from careeros_api.tailor.ai import Call
 from tests.conftest import DATA_KEY, World
 from tests.support.client import signed_in_client
@@ -124,6 +124,11 @@ async def work(app_pool: AsyncConnectionPool, queue_pool: AsyncConnectionPool, m
             await queue.finish(conn, task)
 
 
+def ai_changes(document: dict[str, Any]) -> list[dict[str, Any]]:
+    """The model's changes, without the rule-made job summary (CO-TLR-01: test_arrange.py)."""
+    return [c for c in document["changes"] if not (c["after"] or "").endswith(arrange.TAIL)]
+
+
 async def tailor(
     client: TestClient,
     pools: tuple[AsyncConnectionPool, AsyncConnectionPool, AsyncConnectionPool],
@@ -163,7 +168,7 @@ async def test_co_tlr_01_draft_then_check_gives_changes_that_cite_resume_lines(
     )
     assert document["refused_changes"] == 0
     assert [line["text"] for line in document["lines"]] == list(RESUME)
-    rewrite, added = document["changes"]
+    rewrite, added = ai_changes(document)
     assert (rewrite["line_n"], rewrite["before"], rewrite["status"]) == (5, RESUME[4], "proposed")
     assert (added["line_n"], added["before"], added["after"]) == (8, None, GOOD[1]["text"])
     assert [(p["line_n"], p["text"]) for p in added["proof"]] == [(8, RESUME[7])]
@@ -189,7 +194,7 @@ async def test_co_tlr_04_change_without_evidence_is_dropped_and_counted(
     with signed_in_client("ravi@example.com", **KEY) as client:
         _, document = await tailor(client, pools, fake(changes))
     assert document is not None
-    assert [c["after"] for c in document["changes"]] == [GOOD[0]["text"]]
+    assert [c["after"] for c in ai_changes(document)] == [GOOD[0]["text"]]
     assert document["refused_changes"] == 3
 
 
@@ -207,7 +212,7 @@ async def test_co_tlr_13_invented_employer_degree_and_number_are_dropped(
     with signed_in_client("ravi@example.com", **KEY) as client:
         _, document = await tailor(client, pools, model)
     assert document is not None
-    assert [c["after"] for c in document["changes"]] == [GOOD[1]["text"]]
+    assert [c["after"] for c in ai_changes(document)] == [GOOD[1]["text"]]
     assert document["refused_changes"] == 5
     # Code refuses these before any model sees them.
     assert "Google" not in model.calls[1].prompt
@@ -220,7 +225,7 @@ async def test_co_tlr_12_check_model_refuses_a_claim_the_lines_do_not_support(
     with signed_in_client("ravi@example.com", **KEY) as client:
         _, document = await tailor(client, pools, fake([led, GOOD[0]], unsupported={0}))
     assert document is not None
-    assert [c["line_n"] for c in document["changes"]] == [5]
+    assert [c["line_n"] for c in ai_changes(document)] == [5]
     assert document["refused_changes"] == 1
 
 
@@ -329,7 +334,7 @@ async def test_co_tlr_05_each_change_is_accepted_rejected_or_undone_then_approve
         _, document = await tailor(client, pools, fake(GOOD))
         assert document is not None
         url = f"/api/v1/documents/{document['id']}"
-        rewrite, added = (c["id"] for c in document["changes"])
+        rewrite, added = (c["id"] for c in ai_changes(document))
 
         def patch(change: str, status: str, version: str) -> Any:
             return client.patch(
@@ -350,7 +355,7 @@ async def test_co_tlr_05_each_change_is_accepted_rejected_or_undone_then_approve
     assert texts == [*RESUME, GOOD[1]["text"]]
     assert (stale.status_code, stale.json()["error"]["code"]) == (409, "conflict")
     assert rejected.json()["version"] == 3
-    assert [c["status"] for c in rejected.json()["changes"]] == ["rejected", "accepted"]
+    assert [c["status"] for c in ai_changes(rejected.json())] == ["rejected", "accepted"]
     assert [line["text"] for line in undone.json()["lines"]] == list(RESUME)
     assert accepted_again.json()["version"] == 5
     assert no_version.status_code == 422

@@ -37,7 +37,7 @@ from careeros_api.platform.worker.runner import Handler, task_tx
 from careeros_api.profile import repo as profile_repo
 from careeros_api.profile.service import open_resume_lines
 from careeros_api.settings import Settings
-from careeros_api.tailor import drafting, letter, repo
+from careeros_api.tailor import arrange, drafting, letter, repo
 from careeros_api.tailor.ai import AiFailedError, Model
 from careeros_api.tailor.drafting import Edit
 from careeros_api.tailor.letter import Sentence
@@ -326,6 +326,10 @@ async def _suggest_edits(
         edits, more = drafting.apply_verdicts(await model.ask(check), edits)
         refused += more
     edits += drafting.both_ways_edits(f"{job['title']}\n{job['raw_text']}", lines, edits)
+    # CO-TLR-01: a summary for this job from the person's own lines, first in the list.
+    summary = arrange.summary_edit(job["raw_text"] or "", job.get("company_name"), lines)
+    if summary and len(edits) < drafting.MAX_CHANGES:
+        edits = [summary, *edits]
     return edits, refused
 
 

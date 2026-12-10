@@ -20,7 +20,17 @@ from tests.mail.test_reply_drafts import save_preferences
 from tests.support.client import signed_in_client
 from tests.support.files import pdf_with_lines
 from tests.support.jobs import seed
-from tests.tailor.test_tailoring import GOOD, KEY, RESUME, Setup, fake, setup, start, work
+from tests.tailor.test_tailoring import (
+    GOOD,
+    KEY,
+    RESUME,
+    Setup,
+    ai_changes,
+    fake,
+    setup,
+    start,
+    work,
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -61,7 +71,7 @@ async def draft(client: TestClient, pools: Pools, s: Setup) -> dict[str, Any]:
 async def approved(client: TestClient, pools: Pools, s: Setup) -> dict[str, Any]:
     """A draft with its added line accepted, then approved."""
     url = f"/api/v1/documents/{(await draft(client, pools, s))['id']}"
-    added = client.get(url).json()["changes"][1]["id"]
+    added = ai_changes(client.get(url).json())[1]["id"]
     client.patch(f"{url}/changes/{added}", json={"status": "accepted"}, headers={"If-Match": '"1"'})
     answer = client.post(f"{url}/approve", headers={"If-Match": '"2"'})
     assert answer.status_code == 200, answer.text
