@@ -177,7 +177,7 @@ describe("Inbox", () => {
     );
     renderScreens({ "/inbox": InboxPage }, "/inbox");
 
-    const list = await screen.findByRole("list", { name: "Job mail" });
+    const list = await screen.findByRole("region", { name: "Application news" });
     expect(
       within(list).getByText("Move Senior Data Engineer at Acme Analytics to Not selected?"),
     ).toBeTruthy();
@@ -370,10 +370,13 @@ describe("Inbox", () => {
     ]);
     renderScreens({ "/inbox": InboxPage }, "/inbox");
 
-    const list = await screen.findByRole("list", { name: "Job mail" });
-    const [papers, other] = within(list)
-      .getAllByRole("listitem")
-      .filter((li) => li.parentElement === list);
+    // In groups on "All": papers are application news, the other a recruiter reply.
+    const papers = within(
+      await screen.findByRole("region", { name: "Application news" }),
+    ).getAllByRole("listitem")[0];
+    const other = within(screen.getByRole("region", { name: "Recruiter replies" })).getAllByRole(
+      "listitem",
+    )[0];
     expect(within(papers!).getByText(/document abuse/).textContent).toBe(
       "Send ID papers, your SSN, date of birth or bank details only after an offer, during onboarding. For the I-9 you choose which document to show; asking for one specific document can be “document abuse” under US law. Your rights (US Justice Department)",
     );

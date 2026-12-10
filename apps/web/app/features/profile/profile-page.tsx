@@ -7,6 +7,7 @@ import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
 import { useDefaultProfile } from "../../lib/default-profile";
 import { AnswersSection } from "./answers-section";
+import { KnownSummary } from "./known-summary";
 import { ContactForm } from "./contact-form";
 import { PreferencesForm } from "./preferences-form";
 import { EMPTY_PREFERENCES } from "./preferences";
@@ -66,6 +67,7 @@ export function ProfilePage() {
   return (
     <>
       <PageHeader title={me.label} purpose={me.purpose} />
+      <KnownSummary />
       <section aria-labelledby="preferences-heading" className="flex flex-col gap-4">
         <h2 id="preferences-heading" className="text-h2 font-semibold">
           What you are looking for
@@ -108,7 +110,10 @@ export function ProfilePage() {
       <div className="mt-10">
         <ResumesSection />
         <p className="mt-3">
-          <Link to="/me/versions" className="font-medium text-primary underline">
+          <Link
+            to="/me/versions"
+            className="inline-flex min-h-11 items-center font-medium text-primary underline"
+          >
             Resume versions
           </Link>{" "}
           <span className="text-muted">
@@ -117,7 +122,10 @@ export function ProfilePage() {
         </p>
       </div>
       <p className="mt-10">
-        <Link to="/me/journal" className="font-medium text-primary underline">
+        <Link
+          to="/me/journal"
+          className="inline-flex min-h-11 items-center font-medium text-primary underline"
+        >
           Private journal
         </Link>
         <span className="text-muted"> · a place to write how the search feels, only for you</span>

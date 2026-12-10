@@ -35,7 +35,15 @@ from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.queue import Task
 from careeros_api.settings import Settings
 from tests.conftest import DATA_KEY, Person, World
-from tests.mailjobs.mails import HOTLISTS, SAME_REQUIREMENT, linkedin, mail, requirement, rows
+from tests.mailjobs.mails import (
+    HOTLISTS,
+    SAME_REQUIREMENT,
+    linkedin,
+    mail,
+    monster,
+    requirement,
+    rows,
+)
 from tests.support.client import signed_in_client
 
 pytestmark = pytest.mark.anyio
@@ -684,6 +692,26 @@ async def test_e5_alert_digest_gives_alert_only_jobs_merged_by_link(
             "Bluestem Health",
             "Prairie Fintech",
         }
+    with psycopg.connect(admin_db) as conn:
+        assert conn.execute("SELECT count(*) FROM mail_job_sources").fetchone() == (6,)
+
+
+async def test_co_brd_04_monster_alert_gives_alert_only_jobs_with_stated_pay(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    digest = Message("Monster <jobalerts@monster.com>", "3 new jobs", T, html=monster(rows(3)))
+    gmail.add(at(digest, 60))
+    gmail.add(at(digest, 5))  # the same jobs again the next day
+
+    await run_sync(app_pool, gmail, connected)
+
+    with signed_in_client("ravi@example.com") as client:
+        cards = {card["title"]: card for card in mail_cards(client)}
+    assert sorted(cards) == sorted(title for title, _, _ in rows(3))
+    for card in cards.values():
+        assert card["from_mail"]["alert_only"] is True
+    assert cards["Backend Engineer (Python)"]["pay"]["min"]["amount"] == "60"
+    assert cards["Senior Software Engineer, Platform"]["pay"] is None
     with psycopg.connect(admin_db) as conn:
         assert conn.execute("SELECT count(*) FROM mail_job_sources").fetchone() == (6,)
 

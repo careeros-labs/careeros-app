@@ -694,6 +694,11 @@ export interface BodyAddFileReceipt {
   file: Blob | File;
 }
 
+export interface BodyCheckVendorResume {
+  file: Blob | File;
+  version_id?: string | null;
+}
+
 export interface BodyImportLinkedin {
   file: Blob | File;
 }
@@ -934,6 +939,26 @@ export interface MyApplication {
   stage: MyApplicationStage;
 }
 
+export type OpenToYouOutState = typeof OpenToYouOutState[keyof typeof OpenToYouOutState];
+
+
+export const OpenToYouOutState = {
+  open: 'open',
+  check: 'check',
+  not_open: 'not_open',
+} as const;
+
+/**
+ * Can YOU take this job, from your saved work status and the posting's own words (the same
+ * rules as the fit's eligibility part; general information, never legal advice). Absent when you
+ * have not saved a work status.
+ */
+export interface OpenToYouOut {
+  quote: string | null;
+  reason: string;
+  state: OpenToYouOutState;
+}
+
 export type PassedOutReason = typeof PassedOutReason[keyof typeof PassedOutReason] | null;
 
 
@@ -1104,6 +1129,7 @@ export interface JobCard {
   level: LevelFact;
   locations: string[];
   my_application: MyApplication | null;
+  open_to_you?: OpenToYouOut | null;
   passed?: PassedOut | null;
   pay: PayOut | null;
   posted_at: string | null;
@@ -3129,6 +3155,7 @@ export interface JobDetail {
   level: LevelFact;
   locations: string[];
   my_application: MyApplication | null;
+  open_to_you?: OpenToYouOut | null;
   passed?: PassedOut | null;
   pay: PayOut | null;
   posted_at: string | null;
@@ -3256,6 +3283,8 @@ export interface JobSearchOut {
   approx_total: number;
   /** With min_rate: jobs the other filters keep that min_rate hides because their stated pay is below it, counted among the newest 1,000 jobs that match (a lower bound when approx_total is that large). 0 without min_rate. */
   hidden_below_floor?: number;
+  /** With hide_not_open: jobs left out because they are not open to your work status, found among the newest 1,000 matches only (a lower bound). 0 otherwise. */
+  hidden_not_open?: number;
   items: JobCard[];
   next_cursor: string | null;
 }
@@ -3544,6 +3573,17 @@ export interface MailSuggestionOut {
   proposed_stage: MailSuggestionOutProposedStage;
 }
 
+/**
+ * What the vendor-mail reader read from a requirement, each fact with the mail's own words
+ * (quote). Read by rules, not AI; the mail stays untrusted text.
+ */
+export interface MailUnderstoodOut {
+  /** The client the mail names, if any */
+  end_client: TextFact | null;
+  pay: PayOut | null;
+  tax_terms: TaxTermsFact;
+}
+
 export interface MailMessageDetailOut {
   /** The application this mail is about */
   application: ApplicationOut | null;
@@ -3574,6 +3614,8 @@ export interface MailMessageDetailOut {
   subject: string;
   /** Open suggestions, oldest first */
   suggestions: MailSuggestionOut[];
+  /** A vendor requirement only: its tax terms, pay and client as the reader saw them */
+  understood?: MailUnderstoodOut | null;
 }
 
 export type MailMessageOutCategory = typeof MailMessageOutCategory[keyof typeof MailMessageOutCategory];
@@ -3643,6 +3685,8 @@ export interface MailMessageOut {
   subject: string;
   /** Open suggestions, oldest first */
   suggestions: MailSuggestionOut[];
+  /** A vendor requirement only: its tax terms, pay and client as the reader saw them */
+  understood?: MailUnderstoodOut | null;
 }
 
 export interface MailMessageListOut {
@@ -3991,6 +4035,44 @@ export interface OfferPatch {
   vendor_chain?: string[] | null;
 }
 
+export interface OpeningOriginCopyOut {
+  arrived_at: string;
+  job_id: string;
+  /** The vendor's name as its mail gave it */
+  vendor: string | null;
+}
+
+export type OpeningOriginRateOutTaxTerm = typeof OpeningOriginRateOutTaxTerm[keyof typeof OpeningOriginRateOutTaxTerm];
+
+
+export const OpeningOriginRateOutTaxTerm = {
+  w2: 'w2',
+  c2c: 'c2c',
+  NUMBER_1099: '1099',
+} as const;
+
+/**
+ * The highest hourly rate one vendor stated for this tax term. Never a client bill rate.
+ */
+export interface OpeningOriginRateOut {
+  amount: string;
+  currency: string;
+  tax_term: OpeningOriginRateOutTaxTerm;
+  vendor: string | null;
+}
+
+export interface OpeningOriginOut {
+  /** Vendor copies of this opening compared; under 2: nothing shown */
+  copies: number;
+  /** The highest hourly rate seen per tax term and currency (W2 and C2C are never compared); not the client's bill rate, which is likely higher */
+  highest_rates: OpeningOriginRateOut[];
+  /** The copy likely closest to the client (a guess); null when the signals disagree, tie or are too weak */
+  likely_first: OpeningOriginCopyOut | null;
+  note: string;
+  /** Plain reasons for the guess, e.g. "arrived first" */
+  reasons: string[];
+}
+
 export type PassInReason = typeof PassInReason[keyof typeof PassInReason] | null;
 
 
@@ -4215,6 +4297,40 @@ export const PostedWithin = {
   NUMBER_7: 7,
   NUMBER_14: 14,
 } as const;
+
+export type PostingChangeOutField = typeof PostingChangeOutField[keyof typeof PostingChangeOutField];
+
+
+export const PostingChangeOutField = {
+  pay: 'pay',
+  workplace: 'workplace',
+  tax_terms: 'tax_terms',
+  status: 'status',
+} as const;
+
+export interface PostingChangeOut {
+  /** Short value now; null: not stated */
+  after: string | null;
+  /** The posting's own sentence now */
+  after_quote: string | null;
+  /** Short value when you applied; null: not stated */
+  before: string | null;
+  /** The posting's own sentence when you applied */
+  before_quote: string | null;
+  field: PostingChangeOutField;
+}
+
+export interface PostingChangesOut {
+  applied_at: string | null;
+  /** Set while the job's board is paused, or after a resume until a good read no longer lists the job: the last good read. Open or closed is then unknown and no status change is given */
+  board_unchecked_since: string | null;
+  /** Pay, workplace, tax terms and open/closed only; wording changes are left out */
+  changes: PostingChangeOut[];
+  /** When the board last showed the posting (for a closed one: last seen open) */
+  checked_at: string | null;
+  /** False: no posting copy from when you applied */
+  has_copy: boolean;
+}
 
 export type PreferencesInputEmploymentTypesItem = typeof PreferencesInputEmploymentTypesItem[keyof typeof PreferencesInputEmploymentTypesItem];
 
@@ -4562,6 +4678,8 @@ export interface RunOut {
   /** Why it is in this state, in plain words */
   reason: string;
   state: RunOutState;
+  /** Skipped by you: undoAutopilotSkip puts it back */
+  undoable: boolean;
   updated_at: string;
   version: number;
 }
@@ -4889,6 +5007,46 @@ export interface ResumeWarning {
   kind: ResumeWarningKind;
   message: string;
   resume_id: string | null;
+}
+
+/**
+ * profile: your saved answer. needs_you: not saved, or waiting for your 'still true?'; you answer it on the form. Never an AI answer.
+ */
+export type ReviewAnswerOutSource = typeof ReviewAnswerOutSource[keyof typeof ReviewAnswerOutSource];
+
+
+export const ReviewAnswerOutSource = {
+  profile: 'profile',
+  needs_you: 'needs_you',
+} as const;
+
+export interface ReviewAnswerOut {
+  answer: string | null;
+  key: string;
+  /** The question as forms usually ask it */
+  label: string;
+  /** Work status or sponsorship: only ever typed by you */
+  legal: boolean;
+  /** A saved legal answer waiting for your 'still true' (confirmLegalCore) */
+  needs_reconfirm: boolean;
+  /** profile: your saved answer. needs_you: not saved, or waiting for your 'still true?'; you answer it on the form. Never an AI answer. */
+  source: ReviewAnswerOutSource;
+}
+
+export type ReviewResumeOutKind = typeof ReviewResumeOutKind[keyof typeof ReviewResumeOutKind];
+
+
+export const ReviewResumeOutKind = {
+  pinned_version: 'pinned_version',
+  newest_upload: 'newest_upload',
+} as const;
+
+export interface ReviewResumeOut {
+  /** The tailored version's document id, or the upload's resume id */
+  id: string;
+  kind: ReviewResumeOutKind;
+  /** The company it is pinned for, or the upload's file name */
+  name: string;
 }
 
 export type RoundInFormat = typeof RoundInFormat[keyof typeof RoundInFormat] | null;
@@ -5245,6 +5403,15 @@ export interface RunListOut {
   counts: RunCounts;
   items: RunOut[];
   next_cursor: string | null;
+}
+
+export interface RunReviewOut {
+  answers: ReviewAnswerOut[];
+  /** What happens if you do nothing */
+  if_ignored: string;
+  /** null: no resume uploaded yet */
+  resume: ReviewResumeOut | null;
+  run: RunOut;
 }
 
 export type RunUpdateInState = typeof RunUpdateInState[keyof typeof RunUpdateInState];
@@ -5682,6 +5849,60 @@ export interface SourceUpdateIn {
   tier?: SourceUpdateInTier;
 }
 
+export type StartCheckStepOutKey = typeof StartCheckStepOutKey[keyof typeof StartCheckStepOutKey];
+
+
+export const StartCheckStepOutKey = {
+  background_check: 'background_check',
+  work_order: 'work_order',
+  equipment: 'equipment',
+  start_confirmed: 'start_confirmed',
+} as const;
+
+export interface StartCheckStepOut {
+  /** When the person ticked it; null when not done */
+  done_at: string | null;
+  key: StartCheckStepOutKey;
+  /** The screen that does it, an in-app path */
+  path: string;
+  /** Not done, and nothing was ticked on this contract for 5 days since the accept or the last tick */
+  quiet: boolean;
+  title: string;
+  /** One plain line: why this step matters */
+  why: string;
+}
+
+export interface WarmContactOut {
+  /** non_solicitation: the end client; a vendor agreement may forbid going around the vendor to it, so it is always listed last */
+  caution?: 'non_solicitation' | null;
+  firm: string;
+  last_contact: string | null;
+  /** A person, when one is known; null for a firm only */
+  name: string | null;
+  /** For example "RTR signed 3 Mar 2026 for Example Bank" */
+  why: string;
+}
+
+export interface StartCheckOut {
+  /** On, the contract is running, no timesheet is approved yet, the start date is at most 14 days ago and the end date has not passed */
+  active: boolean;
+  contract_id: string;
+  /** The person's switch; off hides the whole check */
+  on: boolean;
+  /** Empty when not active */
+  steps: StartCheckStepOut[];
+  /** At most 3 vendors who answered most recently, not this contract's own vendor or client; empty when not active. Nothing is ever sent to them. */
+  vendors: WarmContactOut[];
+}
+
+export interface StartCheckSwitchIn {
+  on: boolean;
+}
+
+export interface StartCheckSwitchOut {
+  on: boolean;
+}
+
 export type StatusClockKind = typeof StatusClockKind[keyof typeof StatusClockKind];
 
 
@@ -5749,6 +5970,126 @@ export interface StatusOut {
   /** The rules were checked over 90 days ago */
   rules_may_have_changed: boolean;
   unemployment?: UnemploymentOut | null;
+}
+
+export type StoryCheckDifferenceField = typeof StoryCheckDifferenceField[keyof typeof StoryCheckDifferenceField];
+
+
+export const StoryCheckDifferenceField = {
+  rate: 'rate',
+  tax_term: 'tax_term',
+  client: 'client',
+  duration: 'duration',
+  start: 'start',
+  availability: 'availability',
+} as const;
+
+/**
+ * differs: two papers disagree; missing: some papers do not say it
+ */
+export type StoryCheckDifferenceLevel = typeof StoryCheckDifferenceLevel[keyof typeof StoryCheckDifferenceLevel];
+
+
+export const StoryCheckDifferenceLevel = {
+  differs: 'differs',
+  missing: 'missing',
+} as const;
+
+export type StoryCheckDifferenceMissingInItem = typeof StoryCheckDifferenceMissingInItem[keyof typeof StoryCheckDifferenceMissingInItem];
+
+
+export const StoryCheckDifferenceMissingInItem = {
+  vendor_mail: 'vendor_mail',
+  rtr: 'rtr',
+  submit_card: 'submit_card',
+  offer: 'offer',
+  contract: 'contract',
+} as const;
+
+export type StoryCheckValueSource = typeof StoryCheckValueSource[keyof typeof StoryCheckValueSource];
+
+
+export const StoryCheckValueSource = {
+  vendor_mail: 'vendor_mail',
+  rtr: 'rtr',
+  submit_card: 'submit_card',
+  offer: 'offer',
+  contract: 'contract',
+} as const;
+
+export interface StoryCheckValue {
+  /** When the mail came, the RTR was signed, ... */
+  at: string | null;
+  /** The paper's own words, unchanged; for a value the person typed into a form, the form field and its value (Rate per hour: 65.00) */
+  quote: string;
+  source: StoryCheckValueSource;
+  /** The value read, written one way: $70/hr, C2C, 6 months */
+  value: string;
+  /** Who sent or holds this paper, when it names one */
+  vendor: string | null;
+}
+
+export interface StoryCheckDifference {
+  /** A rate on papers with different tax terms */
+  different_tax_terms?: boolean;
+  field: StoryCheckDifferenceField;
+  /** differs: two papers disagree; missing: some papers do not say it */
+  level: StoryCheckDifferenceLevel;
+  /** Papers that do not state it */
+  missing_in: StoryCheckDifferenceMissingInItem[];
+  /** Only values a paper really states */
+  values: StoryCheckValue[];
+}
+
+export type StoryCheckOutFieldsComparedItem = typeof StoryCheckOutFieldsComparedItem[keyof typeof StoryCheckOutFieldsComparedItem];
+
+
+export const StoryCheckOutFieldsComparedItem = {
+  rate: 'rate',
+  tax_term: 'tax_term',
+  client: 'client',
+  duration: 'duration',
+  start: 'start',
+  availability: 'availability',
+} as const;
+
+export type StoryCheckOutNotCheckedItem = typeof StoryCheckOutNotCheckedItem[keyof typeof StoryCheckOutNotCheckedItem];
+
+
+export const StoryCheckOutNotCheckedItem = {
+  rate: 'rate',
+  tax_term: 'tax_term',
+  client: 'client',
+  duration: 'duration',
+  start: 'start',
+  availability: 'availability',
+} as const;
+
+export type StoryCheckOutSourcesReadItem = typeof StoryCheckOutSourcesReadItem[keyof typeof StoryCheckOutSourcesReadItem];
+
+
+export const StoryCheckOutSourcesReadItem = {
+  vendor_mail: 'vendor_mail',
+  rtr: 'rtr',
+  submit_card: 'submit_card',
+  offer: 'offer',
+  contract: 'contract',
+} as const;
+
+/**
+ * A warning only, never a block: the person decides.
+ */
+export interface StoryCheckOut {
+  /** No two papers disagree (gaps do not count) */
+  all_consistent: boolean;
+  application_id: string;
+  differences: StoryCheckDifference[];
+  /** Fields stated on two or more papers, so really compared */
+  fields_compared: StoryCheckOutFieldsComparedItem[];
+  /** Fields CareerOS keeps no value for yet, so they are never compared */
+  not_checked: StoryCheckOutNotCheckedItem[];
+  /** Each kind of paper read, once */
+  sources_read: StoryCheckOutSourcesReadItem[];
 }
 
 export interface SupportReplyIn {
@@ -6298,6 +6639,46 @@ export interface VendorPatch {
   notes?: string | null;
 }
 
+/**
+ * The weakest proof your evidence bank has for those skills; none = not in it
+ */
+export type VendorResumeAddedLineEvidence = typeof VendorResumeAddedLineEvidence[keyof typeof VendorResumeAddedLineEvidence];
+
+
+export const VendorResumeAddedLineEvidence = {
+  proven: 'proven',
+  mentioned: 'mentioned',
+  none: 'none',
+} as const;
+
+export interface VendorResumeAddedLine {
+  /** The weakest proof your evidence bank has for those skills; none = not in it */
+  evidence: VendorResumeAddedLineEvidence;
+  /** Skills the line names */
+  skills: string[];
+  /** The vendor's line as written, at most 300 characters */
+  text: string;
+}
+
+export interface VendorResumeDateChange {
+  employer: string;
+  theirs: string;
+  yours: string;
+}
+
+export interface VendorResumeCheckOut {
+  added: VendorResumeAddedLine[];
+  dates_changed: VendorResumeDateChange[];
+  /** A polite reply asking for the fixes, gaps as "[please fill: ...]"; never sent by CareerOS. None when there is nothing to fix */
+  draft: string | null;
+  /** A copy was too long to check fully: only its start was compared, and jobs left out or added are not said for the side that was cut */
+  partial: boolean;
+  /** Titles changed, jobs left out or added */
+  roles_changed: string[];
+  /** The resume version the copy was compared with */
+  version_id: string;
+}
+
 export type VersionOutPinnedForItem = typeof VersionOutPinnedForItem[keyof typeof VersionOutPinnedForItem];
 
 
@@ -6331,17 +6712,6 @@ export interface VersionOut {
 export interface VersionListOut {
   items: VersionOut[];
   next_cursor: string | null;
-}
-
-export interface WarmContactOut {
-  /** non_solicitation: the end client; a vendor agreement may forbid going around the vendor to it, so it is always listed last */
-  caution?: 'non_solicitation' | null;
-  firm: string;
-  last_contact: string | null;
-  /** A person, when one is known; null for a firm only */
-  name: string | null;
-  /** For example "RTR signed 3 Mar 2026 for Example Bank" */
-  why: string;
 }
 
 export interface WarmContactsOut {
@@ -6613,6 +6983,8 @@ export type SearchJobsParams = {
   hide_ghost?: boolean;
   /** Hide jobs you already applied to */
   hide_applied?: boolean;
+  /** Hide jobs whose posting clearly refuses your work status (open_to_you not_open); needs a saved work status. It only filters within the newest 1,000 matches, so older jobs can still show, and JobSearchOut.hidden_not_open is a lower bound. */
+  hide_not_open?: boolean;
   /** Minimum pay. Hides only jobs whose stated USD pay (its top figure) is below it, compared per hour or per year (2,080 hours a year). A job with no stated pay, another currency or a per-day/week/month figure stays; hidden_below_floor counts the ones hidden. The tax term is not compared: pass the floor you chose. */
   min_rate?: number | string | null;
   /** Whether min_rate is per hour or per year */
@@ -9235,6 +9607,125 @@ export const useAddApplicationEvent = <TError = ErrorOut,
       return useMutation(getAddApplicationEventMutationOptions(options), queryClient);
     }
 
+export const getGetPostingChangesUrl = (applicationId: string,) => {
+
+
+
+
+  return `/api/v1/applications/${applicationId}/posting-changes`
+}
+
+/**
+ * Pay, workplace, tax terms and open/closed: the posting copy from applying against the job
+ * now, each change with both sentences. has_copy is false when no copy was kept then.
+ * @summary Posting Changes
+ */
+export const getPostingChanges = async (applicationId: string, options?: Parameters<typeof apiFetch>[1]): Promise<PostingChangesOut> => {
+
+  return apiFetch<PostingChangesOut>(getGetPostingChangesUrl(applicationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPostingChangesQueryKey = (applicationId: string,) => {
+    return [
+    `/api/v1/applications/${applicationId}/posting-changes`
+    ] as const;
+    }
+
+
+export const getGetPostingChangesQueryOptions = <TData = Awaited<ReturnType<typeof getPostingChanges>>, TError = ErrorOut | HTTPValidationError>(applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPostingChanges>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPostingChangesQueryKey(applicationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPostingChanges>>> = ({ signal }) => getPostingChanges(applicationId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: applicationId !== null && applicationId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPostingChanges>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPostingChangesQueryResult = NonNullable<Awaited<ReturnType<typeof getPostingChanges>>>
+export type GetPostingChangesQueryError = ErrorOut | HTTPValidationError
+
+
+/**
+ * Pay, workplace, tax terms and open/closed: the posting copy from applying against the job
+ * now, each change with both sentences. has_copy is false when no copy was kept then.
+ * @summary Posting Changes
+ */
+export function useGetPostingChanges<TData = Awaited<ReturnType<typeof getPostingChanges>>, TError = ErrorOut | HTTPValidationError>(
+ applicationId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPostingChanges>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPostingChanges>>,
+          TError,
+          Awaited<ReturnType<typeof getPostingChanges>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Pay, workplace, tax terms and open/closed: the posting copy from applying against the job
+ * now, each change with both sentences. has_copy is false when no copy was kept then.
+ * @summary Posting Changes
+ */
+export function useGetPostingChanges<TData = Awaited<ReturnType<typeof getPostingChanges>>, TError = ErrorOut | HTTPValidationError>(
+ applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPostingChanges>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPostingChanges>>,
+          TError,
+          Awaited<ReturnType<typeof getPostingChanges>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Pay, workplace, tax terms and open/closed: the posting copy from applying against the job
+ * now, each change with both sentences. has_copy is false when no copy was kept then.
+ * @summary Posting Changes
+ */
+export function useGetPostingChanges<TData = Awaited<ReturnType<typeof getPostingChanges>>, TError = ErrorOut | HTTPValidationError>(
+ applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPostingChanges>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Pay, workplace, tax terms and open/closed: the posting copy from applying against the job
+ * now, each change with both sentences. has_copy is false when no copy was kept then.
+ * @summary Posting Changes
+ */
+export function useGetPostingChanges<TData = Awaited<ReturnType<typeof getPostingChanges>>, TError = ErrorOut | HTTPValidationError>(
+ applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPostingChanges>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPostingChangesQueryOptions(applicationId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getListReceiptsUrl = (applicationId: string,) => {
 
 
@@ -9950,6 +10441,125 @@ export const useCreateInterviewRound = <TError = ErrorOut,
       return useMutation(getCreateInterviewRoundMutationOptions(options), queryClient);
     }
 
+export const getGetStoryCheckUrl = (applicationId: string,) => {
+
+
+
+
+  return `/api/v1/applications/${applicationId}/story-check`
+}
+
+/**
+ * Do the vendor's mail, the RTR, the offer and the contract say the same rate, tax term,
+ * end client, length and start? Only stated values; a warning, never a block.
+ * @summary Get Story Check
+ */
+export const getStoryCheck = async (applicationId: string, options?: Parameters<typeof apiFetch>[1]): Promise<StoryCheckOut> => {
+
+  return apiFetch<StoryCheckOut>(getGetStoryCheckUrl(applicationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetStoryCheckQueryKey = (applicationId: string,) => {
+    return [
+    `/api/v1/applications/${applicationId}/story-check`
+    ] as const;
+    }
+
+
+export const getGetStoryCheckQueryOptions = <TData = Awaited<ReturnType<typeof getStoryCheck>>, TError = ErrorOut | HTTPValidationError>(applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStoryCheck>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetStoryCheckQueryKey(applicationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStoryCheck>>> = ({ signal }) => getStoryCheck(applicationId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: applicationId !== null && applicationId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStoryCheck>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetStoryCheckQueryResult = NonNullable<Awaited<ReturnType<typeof getStoryCheck>>>
+export type GetStoryCheckQueryError = ErrorOut | HTTPValidationError
+
+
+/**
+ * Do the vendor's mail, the RTR, the offer and the contract say the same rate, tax term,
+ * end client, length and start? Only stated values; a warning, never a block.
+ * @summary Get Story Check
+ */
+export function useGetStoryCheck<TData = Awaited<ReturnType<typeof getStoryCheck>>, TError = ErrorOut | HTTPValidationError>(
+ applicationId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStoryCheck>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStoryCheck>>,
+          TError,
+          Awaited<ReturnType<typeof getStoryCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Do the vendor's mail, the RTR, the offer and the contract say the same rate, tax term,
+ * end client, length and start? Only stated values; a warning, never a block.
+ * @summary Get Story Check
+ */
+export function useGetStoryCheck<TData = Awaited<ReturnType<typeof getStoryCheck>>, TError = ErrorOut | HTTPValidationError>(
+ applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStoryCheck>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStoryCheck>>,
+          TError,
+          Awaited<ReturnType<typeof getStoryCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Do the vendor's mail, the RTR, the offer and the contract say the same rate, tax term,
+ * end client, length and start? Only stated values; a warning, never a block.
+ * @summary Get Story Check
+ */
+export function useGetStoryCheck<TData = Awaited<ReturnType<typeof getStoryCheck>>, TError = ErrorOut | HTTPValidationError>(
+ applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStoryCheck>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Do the vendor's mail, the RTR, the offer and the contract say the same rate, tax term,
+ * end client, length and start? Only stated values; a warning, never a block.
+ * @summary Get Story Check
+ */
+export function useGetStoryCheck<TData = Awaited<ReturnType<typeof getStoryCheck>>, TError = ErrorOut | HTTPValidationError>(
+ applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStoryCheck>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetStoryCheckQueryOptions(applicationId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getGetApplicationTimelineUrl = (applicationId: string,) => {
 
 
@@ -10068,6 +10678,94 @@ export function useGetApplicationTimeline<TData = Awaited<ReturnType<typeof getA
 
 
 
+
+export const getCheckVendorResumeUrl = (applicationId: string,) => {
+
+
+
+
+  return `/api/v1/applications/${applicationId}/vendor-resume-check`
+}
+
+/**
+ * The vendor's copy of your resume (PDF or DOCX up to 10 MB), compared with `version_id`,
+ * else with the newest version you sent or approved for this job: lines they added, dates and
+ * titles they changed, jobs left out. Rules only; the file is read and forgotten, never stored.
+ * 422 when no version is given and none is linked.
+ * @summary Check Vendor Resume
+ */
+export const checkVendorResume = async (applicationId: string,
+    bodyCheckVendorResume: BodyCheckVendorResume, options?: Parameters<typeof apiFetch>[1]): Promise<VendorResumeCheckOut> => {
+    const formData = new FormData();
+formData.append(`file`, bodyCheckVendorResume.file);
+if(bodyCheckVendorResume.version_id !== undefined && bodyCheckVendorResume.version_id !== null) {
+ formData.append(`version_id`, bodyCheckVendorResume.version_id);
+ }
+
+  return apiFetch<VendorResumeCheckOut>(getCheckVendorResumeUrl(applicationId),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getCheckVendorResumeMutationKey = () => ['checkVendorResume'] as const;
+
+export const getCheckVendorResumeMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkVendorResume>>, TError,CheckVendorResumeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkVendorResume>>, TError,CheckVendorResumeMutationVariables, TContext> => {
+
+const mutationKey = getCheckVendorResumeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkVendorResume>>, CheckVendorResumeMutationVariables> = (props) => {
+          const {applicationId,data} = props ?? {};
+
+          return  checkVendorResume(applicationId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckVendorResumeMutationResult = NonNullable<Awaited<ReturnType<typeof checkVendorResume>>>
+    export type CheckVendorResumeMutationBody = BodyCheckVendorResume
+    export type CheckVendorResumeMutationError = ErrorOut
+    export type CheckVendorResumeMutationVariables = {applicationId: string;data: BodyCheckVendorResume}
+
+    /**
+ * The vendor's copy of your resume (PDF or DOCX up to 10 MB), compared with `version_id`,
+ * else with the newest version you sent or approved for this job: lines they added, dates and
+ * titles they changed, jobs left out. Rules only; the file is read and forgotten, never stored.
+ * 422 when no version is given and none is linked.
+ * @summary Check Vendor Resume
+ */
+export const useCheckVendorResume = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkVendorResume>>, TError,CheckVendorResumeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkVendorResume>>,
+        TError,
+        CheckVendorResumeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCheckVendorResumeMutationOptions(options), queryClient);
+    }
 
 export const getGetAuthOptionsUrl = () => {
 
@@ -10550,6 +11248,213 @@ export const useUpdateAutopilotRun = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getUpdateAutopilotRunMutationOptions(options), queryClient);
+    }
+
+export const getGetAutopilotRunReviewUrl = (runId: string,) => {
+
+
+
+
+  return `/api/v1/autopilot/runs/${runId}/review`
+}
+
+/**
+ * What applying would use, for the Careful review queue: the resume (a version pinned for
+ * this company or end client, else your newest upload) and the usual form answers, each from
+ * your saved answers or left for you (needs_you). Never an AI answer; nothing is submitted, and
+ * nothing happens if you do nothing.
+ * @summary Review Run
+ */
+export const getAutopilotRunReview = async (runId: string, options?: Parameters<typeof apiFetch>[1]): Promise<RunReviewOut> => {
+
+  return apiFetch<RunReviewOut>(getGetAutopilotRunReviewUrl(runId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAutopilotRunReviewQueryKey = (runId: string,) => {
+    return [
+    `/api/v1/autopilot/runs/${runId}/review`
+    ] as const;
+    }
+
+
+export const getGetAutopilotRunReviewQueryOptions = <TData = Awaited<ReturnType<typeof getAutopilotRunReview>>, TError = ErrorOut>(runId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotRunReview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAutopilotRunReviewQueryKey(runId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAutopilotRunReview>>> = ({ signal }) => getAutopilotRunReview(runId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: runId !== null && runId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAutopilotRunReview>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAutopilotRunReviewQueryResult = NonNullable<Awaited<ReturnType<typeof getAutopilotRunReview>>>
+export type GetAutopilotRunReviewQueryError = ErrorOut
+
+
+/**
+ * What applying would use, for the Careful review queue: the resume (a version pinned for
+ * this company or end client, else your newest upload) and the usual form answers, each from
+ * your saved answers or left for you (needs_you). Never an AI answer; nothing is submitted, and
+ * nothing happens if you do nothing.
+ * @summary Review Run
+ */
+export function useGetAutopilotRunReview<TData = Awaited<ReturnType<typeof getAutopilotRunReview>>, TError = ErrorOut>(
+ runId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotRunReview>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAutopilotRunReview>>,
+          TError,
+          Awaited<ReturnType<typeof getAutopilotRunReview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What applying would use, for the Careful review queue: the resume (a version pinned for
+ * this company or end client, else your newest upload) and the usual form answers, each from
+ * your saved answers or left for you (needs_you). Never an AI answer; nothing is submitted, and
+ * nothing happens if you do nothing.
+ * @summary Review Run
+ */
+export function useGetAutopilotRunReview<TData = Awaited<ReturnType<typeof getAutopilotRunReview>>, TError = ErrorOut>(
+ runId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotRunReview>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAutopilotRunReview>>,
+          TError,
+          Awaited<ReturnType<typeof getAutopilotRunReview>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What applying would use, for the Careful review queue: the resume (a version pinned for
+ * this company or end client, else your newest upload) and the usual form answers, each from
+ * your saved answers or left for you (needs_you). Never an AI answer; nothing is submitted, and
+ * nothing happens if you do nothing.
+ * @summary Review Run
+ */
+export function useGetAutopilotRunReview<TData = Awaited<ReturnType<typeof getAutopilotRunReview>>, TError = ErrorOut>(
+ runId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotRunReview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What applying would use, for the Careful review queue: the resume (a version pinned for
+ * this company or end client, else your newest upload) and the usual form answers, each from
+ * your saved answers or left for you (needs_you). Never an AI answer; nothing is submitted, and
+ * nothing happens if you do nothing.
+ * @summary Review Run
+ */
+export function useGetAutopilotRunReview<TData = Awaited<ReturnType<typeof getAutopilotRunReview>>, TError = ErrorOut>(
+ runId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotRunReview>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAutopilotRunReviewQueryOptions(runId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUndoAutopilotSkipUrl = (runId: string,) => {
+
+
+
+
+  return `/api/v1/autopilot/runs/${runId}/undo-skip`
+}
+
+/**
+ * Puts a run you skipped back where it was. 409 run_closed for a submitted run or one
+ * autopilot skipped for your safety; 409 conflict for an older ETag or a run not skipped.
+ * @summary Undo Skip
+ */
+export const undoAutopilotSkip = async (runId: string, options?: Parameters<typeof apiFetch>[1]): Promise<RunOut> => {
+
+  return apiFetch<RunOut>(getUndoAutopilotSkipUrl(runId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getUndoAutopilotSkipMutationKey = () => ['undoAutopilotSkip'] as const;
+
+export const getUndoAutopilotSkipMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoAutopilotSkip>>, TError,UndoAutopilotSkipMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof undoAutopilotSkip>>, TError,UndoAutopilotSkipMutationVariables, TContext> => {
+
+const mutationKey = getUndoAutopilotSkipMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof undoAutopilotSkip>>, UndoAutopilotSkipMutationVariables> = (props) => {
+          const {runId} = props ?? {};
+
+          return  undoAutopilotSkip(runId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UndoAutopilotSkipMutationResult = NonNullable<Awaited<ReturnType<typeof undoAutopilotSkip>>>
+
+    export type UndoAutopilotSkipMutationError = ErrorOut
+    export type UndoAutopilotSkipMutationVariables = {runId: string}
+
+    /**
+ * Puts a run you skipped back where it was. 409 run_closed for a submitted run or one
+ * autopilot skipped for your safety; 409 conflict for an older ETag or a run not skipped.
+ * @summary Undo Skip
+ */
+export const useUndoAutopilotSkip = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof undoAutopilotSkip>>, TError,UndoAutopilotSkipMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof undoAutopilotSkip>>,
+        TError,
+        UndoAutopilotSkipMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUndoAutopilotSkipMutationOptions(options), queryClient);
     }
 
 export const getGetAutopilotSettingsUrl = () => {
@@ -12706,6 +13611,84 @@ export function useListContracts<TData = Awaited<ReturnType<typeof listContracts
 
 
 
+export const getPutStartCheckSwitchUrl = () => {
+
+
+
+
+  return `/api/v1/contracts/start-check`
+}
+
+/**
+ * Your one switch for the start check on every contract. On by default; off hides the
+ * checklist, the quiet marks and the vendors to keep warm.
+ * @summary Put Start Check Switch
+ */
+export const putStartCheckSwitch = async (startCheckSwitchIn: StartCheckSwitchIn, options?: Parameters<typeof apiFetch>[1]): Promise<StartCheckSwitchOut> => {
+
+  return apiFetch<StartCheckSwitchOut>(getPutStartCheckSwitchUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(startCheckSwitchIn)
+  }
+);}
+
+
+
+
+
+export const getPutStartCheckSwitchMutationKey = () => ['putStartCheckSwitch'] as const;
+
+export const getPutStartCheckSwitchMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putStartCheckSwitch>>, TError,PutStartCheckSwitchMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putStartCheckSwitch>>, TError,PutStartCheckSwitchMutationVariables, TContext> => {
+
+const mutationKey = getPutStartCheckSwitchMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putStartCheckSwitch>>, PutStartCheckSwitchMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  putStartCheckSwitch(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutStartCheckSwitchMutationResult = NonNullable<Awaited<ReturnType<typeof putStartCheckSwitch>>>
+    export type PutStartCheckSwitchMutationBody = StartCheckSwitchIn
+    export type PutStartCheckSwitchMutationError = ErrorOut
+    export type PutStartCheckSwitchMutationVariables = {data: StartCheckSwitchIn}
+
+    /**
+ * Your one switch for the start check on every contract. On by default; off hides the
+ * checklist, the quiet marks and the vendors to keep warm.
+ * @summary Put Start Check Switch
+ */
+export const usePutStartCheckSwitch = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putStartCheckSwitch>>, TError,PutStartCheckSwitchMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putStartCheckSwitch>>,
+        TError,
+        PutStartCheckSwitchMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPutStartCheckSwitchMutationOptions(options), queryClient);
+    }
+
 export const getGetContractUrl = (contractId: string,) => {
 
 
@@ -13085,6 +14068,287 @@ export function useGetContractRunway<TData = Awaited<ReturnType<typeof getContra
 
 
 
+
+export const getGetContractStartCheckUrl = (contractId: string,) => {
+
+
+
+
+  return `/api/v1/contracts/${contractId}/start-check`
+}
+
+/**
+ * From the accept until the first approved timesheet: 4 start steps (each quiet after 5 days
+ * with no tick on this contract) and at most 3 vendors who answered most recently, to keep warm.
+ * After the first approved timesheet, for an ended contract, or with the switch off, active is
+ * false and both lists are empty. Read only: nothing is sent.
+ * @summary Get Contract Start Check
+ */
+export const getContractStartCheck = async (contractId: string, options?: Parameters<typeof apiFetch>[1]): Promise<StartCheckOut> => {
+
+  return apiFetch<StartCheckOut>(getGetContractStartCheckUrl(contractId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetContractStartCheckQueryKey = (contractId: string,) => {
+    return [
+    `/api/v1/contracts/${contractId}/start-check`
+    ] as const;
+    }
+
+
+export const getGetContractStartCheckQueryOptions = <TData = Awaited<ReturnType<typeof getContractStartCheck>>, TError = ErrorOut>(contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractStartCheck>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetContractStartCheckQueryKey(contractId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getContractStartCheck>>> = ({ signal }) => getContractStartCheck(contractId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: contractId !== null && contractId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getContractStartCheck>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetContractStartCheckQueryResult = NonNullable<Awaited<ReturnType<typeof getContractStartCheck>>>
+export type GetContractStartCheckQueryError = ErrorOut
+
+
+/**
+ * From the accept until the first approved timesheet: 4 start steps (each quiet after 5 days
+ * with no tick on this contract) and at most 3 vendors who answered most recently, to keep warm.
+ * After the first approved timesheet, for an ended contract, or with the switch off, active is
+ * false and both lists are empty. Read only: nothing is sent.
+ * @summary Get Contract Start Check
+ */
+export function useGetContractStartCheck<TData = Awaited<ReturnType<typeof getContractStartCheck>>, TError = ErrorOut>(
+ contractId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractStartCheck>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContractStartCheck>>,
+          TError,
+          Awaited<ReturnType<typeof getContractStartCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * From the accept until the first approved timesheet: 4 start steps (each quiet after 5 days
+ * with no tick on this contract) and at most 3 vendors who answered most recently, to keep warm.
+ * After the first approved timesheet, for an ended contract, or with the switch off, active is
+ * false and both lists are empty. Read only: nothing is sent.
+ * @summary Get Contract Start Check
+ */
+export function useGetContractStartCheck<TData = Awaited<ReturnType<typeof getContractStartCheck>>, TError = ErrorOut>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractStartCheck>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContractStartCheck>>,
+          TError,
+          Awaited<ReturnType<typeof getContractStartCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * From the accept until the first approved timesheet: 4 start steps (each quiet after 5 days
+ * with no tick on this contract) and at most 3 vendors who answered most recently, to keep warm.
+ * After the first approved timesheet, for an ended contract, or with the switch off, active is
+ * false and both lists are empty. Read only: nothing is sent.
+ * @summary Get Contract Start Check
+ */
+export function useGetContractStartCheck<TData = Awaited<ReturnType<typeof getContractStartCheck>>, TError = ErrorOut>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractStartCheck>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * From the accept until the first approved timesheet: 4 start steps (each quiet after 5 days
+ * with no tick on this contract) and at most 3 vendors who answered most recently, to keep warm.
+ * After the first approved timesheet, for an ended contract, or with the switch off, active is
+ * false and both lists are empty. Read only: nothing is sent.
+ * @summary Get Contract Start Check
+ */
+export function useGetContractStartCheck<TData = Awaited<ReturnType<typeof getContractStartCheck>>, TError = ErrorOut>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractStartCheck>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetContractStartCheckQueryOptions(contractId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUntickContractStartStepUrl = (contractId: string,
+    step: 'background_check' | 'work_order' | 'equipment' | 'start_confirmed',) => {
+
+
+
+
+  return `/api/v1/contracts/${contractId}/start-check/${step}`
+}
+
+/**
+ * @summary Untick Contract Start Step
+ */
+export const untickContractStartStep = async (contractId: string,
+    step: 'background_check' | 'work_order' | 'equipment' | 'start_confirmed', options?: Parameters<typeof apiFetch>[1]): Promise<StartCheckOut> => {
+
+  return apiFetch<StartCheckOut>(getUntickContractStartStepUrl(contractId,step),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getUntickContractStartStepMutationKey = () => ['untickContractStartStep'] as const;
+
+export const getUntickContractStartStepMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof untickContractStartStep>>, TError,UntickContractStartStepMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof untickContractStartStep>>, TError,UntickContractStartStepMutationVariables, TContext> => {
+
+const mutationKey = getUntickContractStartStepMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof untickContractStartStep>>, UntickContractStartStepMutationVariables> = (props) => {
+          const {contractId,step} = props ?? {};
+
+          return  untickContractStartStep(contractId,step,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UntickContractStartStepMutationResult = NonNullable<Awaited<ReturnType<typeof untickContractStartStep>>>
+
+    export type UntickContractStartStepMutationError = ErrorOut
+    export type UntickContractStartStepMutationVariables = {contractId: string;step: 'background_check' | 'work_order' | 'equipment' | 'start_confirmed'}
+
+    /** @summary Untick Contract Start Step */
+export const useUntickContractStartStep = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof untickContractStartStep>>, TError,UntickContractStartStepMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof untickContractStartStep>>,
+        TError,
+        UntickContractStartStepMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUntickContractStartStepMutationOptions(options), queryClient);
+    }
+
+export const getTickContractStartStepUrl = (contractId: string,
+    step: 'background_check' | 'work_order' | 'equipment' | 'start_confirmed',) => {
+
+
+
+
+  return `/api/v1/contracts/${contractId}/start-check/${step}`
+}
+
+/**
+ * Tick one step; a second tick keeps the first time.
+ * @summary Tick Contract Start Step
+ */
+export const tickContractStartStep = async (contractId: string,
+    step: 'background_check' | 'work_order' | 'equipment' | 'start_confirmed', options?: Parameters<typeof apiFetch>[1]): Promise<StartCheckOut> => {
+
+  return apiFetch<StartCheckOut>(getTickContractStartStepUrl(contractId,step),
+  {
+    ...options,
+    method: 'PUT'
+
+
+  }
+);}
+
+
+
+
+
+export const getTickContractStartStepMutationKey = () => ['tickContractStartStep'] as const;
+
+export const getTickContractStartStepMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof tickContractStartStep>>, TError,TickContractStartStepMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof tickContractStartStep>>, TError,TickContractStartStepMutationVariables, TContext> => {
+
+const mutationKey = getTickContractStartStepMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof tickContractStartStep>>, TickContractStartStepMutationVariables> = (props) => {
+          const {contractId,step} = props ?? {};
+
+          return  tickContractStartStep(contractId,step,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TickContractStartStepMutationResult = NonNullable<Awaited<ReturnType<typeof tickContractStartStep>>>
+
+    export type TickContractStartStepMutationError = ErrorOut
+    export type TickContractStartStepMutationVariables = {contractId: string;step: 'background_check' | 'work_order' | 'equipment' | 'start_confirmed'}
+
+    /**
+ * Tick one step; a second tick keeps the first time.
+ * @summary Tick Contract Start Step
+ */
+export const useTickContractStartStep = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof tickContractStartStep>>, TError,TickContractStartStepMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof tickContractStartStep>>,
+        TError,
+        TickContractStartStepMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTickContractStartStepMutationOptions(options), queryClient);
+    }
 
 export const getGetContractTermsUrl = (contractId: string,) => {
 
@@ -17399,6 +18663,130 @@ export const useWriteCoverLetter = <TError = ErrorOut,
       > => {
       return useMutation(getWriteCoverLetterMutationOptions(options), queryClient);
     }
+
+export const getGetLikelyFirstCopyUrl = (jobId: string,) => {
+
+
+
+
+  return `/api/v1/jobs/${jobId}/likely-first-copy`
+}
+
+/**
+ * Of the vendor copies of this job's opening, the one likely closest to the client (a guess
+ * from arrival time, the text other copies repeat and the highest rate per tax term), with plain
+ * reasons. Rules only, no AI; null when the signals disagree or are too weak.
+ * @summary Get Likely First Copy
+ */
+export const getLikelyFirstCopy = async (jobId: string, options?: Parameters<typeof apiFetch>[1]): Promise<OpeningOriginOut> => {
+
+  return apiFetch<OpeningOriginOut>(getGetLikelyFirstCopyUrl(jobId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLikelyFirstCopyQueryKey = (jobId: string,) => {
+    return [
+    `/api/v1/jobs/${jobId}/likely-first-copy`
+    ] as const;
+    }
+
+
+export const getGetLikelyFirstCopyQueryOptions = <TData = Awaited<ReturnType<typeof getLikelyFirstCopy>>, TError = ErrorOut | HTTPValidationError>(jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLikelyFirstCopy>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLikelyFirstCopyQueryKey(jobId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLikelyFirstCopy>>> = ({ signal }) => getLikelyFirstCopy(jobId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: jobId !== null && jobId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLikelyFirstCopy>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLikelyFirstCopyQueryResult = NonNullable<Awaited<ReturnType<typeof getLikelyFirstCopy>>>
+export type GetLikelyFirstCopyQueryError = ErrorOut | HTTPValidationError
+
+
+/**
+ * Of the vendor copies of this job's opening, the one likely closest to the client (a guess
+ * from arrival time, the text other copies repeat and the highest rate per tax term), with plain
+ * reasons. Rules only, no AI; null when the signals disagree or are too weak.
+ * @summary Get Likely First Copy
+ */
+export function useGetLikelyFirstCopy<TData = Awaited<ReturnType<typeof getLikelyFirstCopy>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLikelyFirstCopy>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLikelyFirstCopy>>,
+          TError,
+          Awaited<ReturnType<typeof getLikelyFirstCopy>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Of the vendor copies of this job's opening, the one likely closest to the client (a guess
+ * from arrival time, the text other copies repeat and the highest rate per tax term), with plain
+ * reasons. Rules only, no AI; null when the signals disagree or are too weak.
+ * @summary Get Likely First Copy
+ */
+export function useGetLikelyFirstCopy<TData = Awaited<ReturnType<typeof getLikelyFirstCopy>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLikelyFirstCopy>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLikelyFirstCopy>>,
+          TError,
+          Awaited<ReturnType<typeof getLikelyFirstCopy>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Of the vendor copies of this job's opening, the one likely closest to the client (a guess
+ * from arrival time, the text other copies repeat and the highest rate per tax term), with plain
+ * reasons. Rules only, no AI; null when the signals disagree or are too weak.
+ * @summary Get Likely First Copy
+ */
+export function useGetLikelyFirstCopy<TData = Awaited<ReturnType<typeof getLikelyFirstCopy>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLikelyFirstCopy>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Of the vendor copies of this job's opening, the one likely closest to the client (a guess
+ * from arrival time, the text other copies repeat and the highest rate per tax term), with plain
+ * reasons. Rules only, no AI; null when the signals disagree or are too weak.
+ * @summary Get Likely First Copy
+ */
+export function useGetLikelyFirstCopy<TData = Awaited<ReturnType<typeof getLikelyFirstCopy>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLikelyFirstCopy>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLikelyFirstCopyQueryOptions(jobId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getUnpassJobUrl = (jobId: string,) => {
 

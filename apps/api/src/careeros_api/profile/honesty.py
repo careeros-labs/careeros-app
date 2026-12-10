@@ -123,7 +123,7 @@ async def resume_date_checks(
 
 def checked(lines: list[str], today: date) -> ResumeDateChecksOut:
     """Blocking. At most MAX_NOTES notes; the rest is only counted."""
-    found = date_checks(lines[:MAX_DATE_LINES], today)
+    found = sorted(date_checks(lines[:MAX_DATE_LINES], today), key=lambda c: min(c.lines))
     return ResumeDateChecksOut(items=found[:MAX_NOTES], more=max(0, len(found) - MAX_NOTES))
 
 
@@ -231,7 +231,7 @@ def date_checks(lines: list[str], today: date) -> list[ResumeDateCheck]:
             out.append(_check("no_month", [line], f"{name}: only years ({span}). {months}"))
         elif start <= end:
             timed.append((start, end, name, line))
-    timed.sort()
+    timed.sort(key=lambda t: (t[0], t[3]))  # by start, then by line: never by the name's letters
     return out + _overlaps(timed) + _gaps(timed)
 
 

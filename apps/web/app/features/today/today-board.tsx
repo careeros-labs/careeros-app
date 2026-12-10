@@ -1,0 +1,351 @@
+import {
+  type InterviewOut,
+  type MailMessageOut,
+  useGetMailStatus,
+  useListApplications,
+  useListMailMessages,
+} from "@careeros/api-client";
+import { useState } from "react";
+import { Link } from "react-router";
+
+import { ScrollBox } from "../../components/scroll-box";
+import { LoadError } from "../../lib/load-error";
+import { useTrackerToday } from "../applications/waiting-applications";
+import {
+  type BriefAction,
+  type Card,
+  type Column,
+  type Filter,
+  type Tile,
+  buildBrief,
+  buildColumns,
+  matches,
+  metrics,
+} from "./pipeline";
+
+const HUE: Record<Column["hue"], { head: string; col: string; bar: string }> = {
+  saved: { head: "text-stage-saved", col: "bg-stage-saved-bg", bar: "border-t-stage-saved" },
+  applied: {
+    head: "text-stage-applied",
+    col: "bg-stage-applied-bg",
+    bar: "border-t-stage-applied",
+  },
+  screen: { head: "text-stage-screen", col: "bg-stage-screen-bg", bar: "border-t-stage-screen" },
+  interview: {
+    head: "text-stage-interview",
+    col: "bg-stage-interview-bg",
+    bar: "border-t-stage-interview",
+  },
+  offer: { head: "text-stage-offer", col: "bg-stage-offer-bg", bar: "border-t-stage-offer" },
+};
+
+const panel = "rounded-2xl border border-line bg-surface shadow-sm";
+const actionLink =
+  "inline-flex min-h-11 shrink-0 items-center md:min-h-9 rounded-full px-3 text-small font-semibold no-underline";
+const filled = `${actionLink} btn-main`;
+const outlined = `${actionLink} border border-secondary-border bg-secondary-bg text-secondary-fg`;
+
+function useTodayData() {
+  const { off, today } = useTrackerToday();
+  const apps = useListApplications({ limit: 100 }, { query: { enabled: !off } });
+  const connected = useGetMailStatus().data?.connected === true;
+  const mail = useListMailMessages({ limit: 50 }, { query: { enabled: connected } });
+  return { off, today, apps, mail: mail.data?.items ?? [] };
+}
+
+/** One count for "needs you": the Your-move cards, the same list the "Waiting on you" chip counts. */
+function briefHeading(shown: number, yours: number, anyData: boolean, quiet: boolean): string {
+  if (shown > 0)
+    return yours > shown
+      ? `Start with ${shown === 1 ? "this one" : `these ${shown}`}. ${yours} ${yours === 1 ? "application waits" : "applications wait"} on you below.`
+      : `${shown === 1 ? "One thing needs" : `${shown} things need`} you`;
+  if (yours > 0) return `${yours} waiting on you`;
+  if (!anyData) return "Nothing to do yet";
+  return quiet ? "Nothing needs you right now" : "Nothing in your applications needs you";
+}
+
+function Brief({
+  actions,
+  yours,
+  anyData,
+  quiet,
+}: {
+  actions: BriefAction[];
+  yours: number;
+  anyData: boolean;
+  /** Setup, legal answers, debriefs, interviews and new jobs are all empty too. */
+  quiet: boolean;
+}) {
+  return (
+    <section
+      aria-labelledby="brief-heading"
+      className="rounded-2xl border border-line bg-primary-soft p-4"
+    >
+      <p className="text-small font-semibold tracking-wide text-primary uppercase">This week</p>
+      <h2 id="brief-heading" className="text-h2 font-semibold">
+        {briefHeading(actions.length, yours, anyData, quiet)}
+      </h2>
+      <p className="text-small text-muted">Nothing is sent without your click.</p>
+      {actions.length === 0 && yours > 0 && (
+        <p className="mt-1 text-small">Start with the Your move cards below.</p>
+      )}
+      {actions.length > 0 && (
+        <ol className="mt-3 grid gap-2 md:grid-cols-3">
+          {actions.map((a, i) => (
+            <li
+              key={a.id}
+              className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface p-3 md:flex-col md:items-stretch"
+            >
+              <div>
+                <p className="font-semibold">
+                  {i + 1}. {a.title}
+                </p>
+                <p className="hidden text-small text-muted md:block">{a.detail}</p>
+              </div>
+              {a.to.startsWith("#") ? (
+                <a href={a.to} className={filled}>
+                  {a.button}
+                </a>
+              ) : (
+                <Link to={a.to} className={filled}>
+                  {a.button}
+                </Link>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+function Tiles({ tiles }: { tiles: Tile[] }) {
+  if (tiles.length === 0) return null;
+  return (
+    <ul aria-label="Numbers" className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      {tiles.map((t) => (
+        <li key={t.label} className={`${panel} p-3`}>
+          <p className="text-small font-semibold tracking-wide text-muted uppercase">{t.label}</p>
+          <p className="text-h1 font-semibold">{t.value}</p>
+          <p className="text-small text-muted">{t.note}</p>
+          <p className="mt-1 text-small font-semibold">
+            {t.truth} <span className="font-normal text-muted">· {t.source}</span>
+          </p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function CardView({ card }: { card: Card }) {
+  return (
+    <li
+      className="rounded-xl border border-line border-t-4 bg-surface p-3 shadow-sm"
+      data-who={card.who}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <Link
+          to={`/jobs/${card.jobId}`}
+          dir="auto"
+          className="inline-flex min-h-11 items-center font-semibold text-ink no-underline md:min-h-0"
+        >
+          {card.title}
+        </Link>
+        <span
+          className={`shrink-0 rounded-md px-1.5 text-small font-semibold ${card.stale ? "bg-warn-bg text-warn" : "bg-neutral-bg text-neutral"}`}
+        >
+          {card.stale ? "Stale " : ""}
+          {card.days}d
+        </span>
+      </div>
+      <bdi className="block text-small text-muted">{card.company}</bdi>
+      <p className="mt-2 flex items-center gap-2">
+        <span
+          className={`rounded px-1.5 text-small font-bold tracking-wide uppercase ${card.who === "you" ? "bg-primary text-surface" : "border border-line-strong text-ink"}`}
+        >
+          {card.who === "you" ? "Your move" : "Their move"}
+        </span>
+      </p>
+      <p className="mt-1 text-small">{card.step}</p>
+      <div className="mt-2 flex justify-end">
+        <Link to={card.action.to} className={card.who === "you" ? filled : outlined}>
+          {card.action.label}
+        </Link>
+      </div>
+    </li>
+  );
+}
+
+const FILTERS: { id: Filter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "you", label: "Waiting on you" },
+  { id: "them", label: "Waiting on them" },
+  { id: "stale", label: "Stale" },
+];
+
+function Board({ columns }: { columns: Column[] }) {
+  const [filter, setFilter] = useState<Filter>("all");
+  const all = columns.flatMap((c) => c.cards);
+  const count = (f: Filter) => all.filter((c) => matches(c, f)).length;
+  return (
+    <section aria-labelledby="pipeline-heading" className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2
+          id="pipeline-heading"
+          className="mr-2 text-small font-semibold tracking-wide text-muted uppercase"
+        >
+          Pipeline
+        </h2>
+        {FILTERS.map((f) => (
+          <button
+            key={f.id}
+            type="button"
+            aria-pressed={filter === f.id}
+            onClick={() => setFilter(f.id)}
+            className={`inline-flex min-h-11 items-center gap-1 rounded-full border md:min-h-9 px-3 text-small font-semibold ${filter === f.id ? "btn-main" : "border-secondary-border bg-surface text-secondary-fg"}`}
+          >
+            {f.label} <span className="font-normal">{count(f.id)}</span>
+          </button>
+        ))}
+      </div>
+      <ScrollBox label="Pipeline board" className="pb-2">
+        <div className="grid min-w-[1000px] grid-cols-5 gap-3 lg:min-w-0">
+          {columns.map((col) => {
+            const shown = col.cards.filter((c) => matches(c, filter));
+            return (
+              <section
+                key={col.id}
+                aria-label={col.label}
+                className={`rounded-2xl border border-line ${HUE[col.hue].col} p-2`}
+              >
+                <h3 className={`flex justify-between px-1 pb-2 font-semibold ${HUE[col.hue].head}`}>
+                  {col.label}
+                  <span className="rounded-full bg-surface px-2 text-small">{shown.length}</span>
+                </h3>
+                <ul className="flex flex-col gap-2">
+                  {shown.map((c) => (
+                    <CardView key={c.id} card={c} />
+                  ))}
+                </ul>
+                {shown.length === 0 && <p className="px-1 text-small text-muted">Nothing here.</p>}
+              </section>
+            );
+          })}
+        </div>
+      </ScrollBox>
+    </section>
+  );
+}
+
+const when = new Intl.DateTimeFormat("en", {
+  weekday: "short",
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+function VendorReplies({ mail }: { mail: MailMessageOut[] }) {
+  return (
+    <section aria-labelledby="vendor-replies-heading" className={`${panel} p-4`}>
+      <h2
+        id="vendor-replies-heading"
+        className="text-small font-semibold tracking-wide text-muted uppercase"
+      >
+        Recruiter messages to check
+      </h2>
+      <ul className="mt-2 divide-y divide-line">
+        {mail.slice(0, 4).map((m) => (
+          <li key={m.id} className="flex items-center justify-between gap-3 py-2">
+            <div className="min-w-0">
+              <p className="truncate font-medium" dir="auto">
+                {m.subject}
+              </p>
+              <p className="truncate text-small text-muted">{m.from_address}</p>
+            </div>
+            <Link to="/inbox" className={outlined}>
+              Open
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function NextInterview({ round }: { round: InterviewOut }) {
+  return (
+    <section aria-labelledby="next-interview-heading" className={`${panel} p-4`}>
+      <h2
+        id="next-interview-heading"
+        className="text-small font-semibold tracking-wide text-muted uppercase"
+      >
+        Next interview
+      </h2>
+      <p className="mt-1 text-h2 font-semibold">{when.format(new Date(round.starts_at))}</p>
+      <p className="font-medium">
+        {round.job.title} · <bdi>{round.job.company_name}</bdi>
+      </p>
+      <Link to="/applications?tab=interviews" className={`${filled} mt-3`}>
+        Open prep
+      </Link>
+    </section>
+  );
+}
+
+export function TodayBoard({ quiet }: { quiet: boolean }) {
+  const { off, today, apps, mail } = useTodayData();
+  const [now] = useState(() => Date.now());
+  if (off) return null;
+  if (today.isError || apps.isError)
+    return (
+      <section aria-label="Your applications">
+        <LoadError
+          what="Your applications"
+          error={today.error ?? apps.error}
+          onRetry={() => {
+            void today.refetch();
+            void apps.refetch();
+          }}
+        />
+      </section>
+    );
+  if (!today.data || !apps.data) return <p className="text-muted">Loading your applications…</p>;
+  const items = apps.data.items;
+  const waitingMail = mail.filter((m) =>
+    ["recruiter_outreach", "info_request"].includes(m.category),
+  );
+  const next = today.data.interviews_soon[0];
+  const ghosted = today.data.counts.maybe_ghosted;
+  const columns = buildColumns(items, today.data, now);
+  const yours = columns.flatMap((c) => c.cards).filter((c) => matches(c, "you")).length;
+  return (
+    <div data-today-board className="contents">
+      <Brief
+        actions={buildBrief(today.data, mail)}
+        yours={yours}
+        anyData={items.length > 0}
+        quiet={quiet}
+      />
+      <Tiles tiles={metrics(items, today.data, now, apps.data.next_cursor !== null)} />
+      {items.length > 0 && <Board columns={columns} />}
+      {apps.data.next_cursor && (
+        <p className="text-small text-muted">
+          Showing your latest {items.length} applications. All of them are in Applications.
+        </p>
+      )}
+      {ghosted > 0 && (
+        // Counted by the same follow-ups rule as the "Maybe ghosted" items on Applications.
+        <Link to="/applications#follow-ups-heading" className="font-medium text-primary underline">
+          {ghosted === 1
+            ? "1 application looks ghosted — review"
+            : `${ghosted} applications look ghosted — review`}
+        </Link>
+      )}
+      {(waitingMail.length > 0 || next) && (
+        <div className="grid gap-3 md:grid-cols-2">
+          {waitingMail.length > 0 && <VendorReplies mail={waitingMail} />}
+          {next && <NextInterview round={next} />}
+        </div>
+      )}
+    </div>
+  );
+}

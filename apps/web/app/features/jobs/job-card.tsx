@@ -5,7 +5,7 @@ import { Link } from "react-router";
 import { Card, CardFooter, type Tone } from "../../components/card";
 import { rememberJob } from "../../lib/recent-jobs";
 import { SafeLink, safeHref } from "../../lib/safe-link";
-import { FIT_LABELS, honestyLine, payLine, seenText } from "./format";
+import { FIT_LABELS, honestyLine, payLine, seenText, shownFit } from "./format";
 import { FromMailLine } from "./from-mail";
 import {
   CompanyLine,
@@ -75,6 +75,7 @@ type JobCardProps = { job: Job; detailsHref: string; isNew?: boolean };
 export function JobCard({ job, detailsHref, isNew }: JobCardProps) {
   const titleId = useId();
   const [now] = useState(() => new Date());
+  const fit = shownFit(job);
   return (
     <Card tone={toneOf(job)} labelledBy={titleId}>
       <div className="flex flex-1 flex-col gap-3 p-5">
@@ -85,10 +86,10 @@ export function JobCard({ job, detailsHref, isNew }: JobCardProps) {
             <StatusPills job={job} isNew={isNew} />
             <WatchingChip names={job.watching} />
           </div>
-          {job.fit ? (
-            <MatchRing score={job.fit.score} label={FIT_LABELS[job.fit.label]} />
+          {fit ? (
+            <MatchRing score={fit.score} label={FIT_LABELS[fit.label]} />
           ) : (
-            <PreferencesHint />
+            <PreferencesHint job={job} />
           )}
         </div>
         <h2 id={titleId} className="text-h2 font-semibold">

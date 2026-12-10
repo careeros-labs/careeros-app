@@ -11,6 +11,7 @@ from html.parser import HTMLParser
 from urllib.parse import parse_qsl, urlsplit
 
 from careeros_api.jobs.facts import to_facts
+from careeros_api.jobs.pay_text import pay_in_text
 from careeros_api.jobs.schemas import RawJob
 from careeros_api.mailjobs.message import MailJob, Message, arrived, clean, sender_of
 
@@ -63,6 +64,14 @@ BOARDS: dict[str, tuple[tuple[str, ...], str, str, bool]] = {
         ("hiring.cafe",),
         r"hiring\.cafe/viewjob/([a-z0-9]{6,40})/?\?",
         "https://hiring.cafe/viewjob/{}",
+        False,
+    ),
+    # shortcut: built from Monster's public job-page shape ("title-place--uuid"), not checked
+    # against a real alert mail yet; adjust the pattern when the first real one arrives.
+    "monster": (
+        ("monster.com",),
+        rf"(?:www\.)?monster\.com/job-openings/([a-z0-9][a-z0-9-]{{0,159}})--({_UUID})/?\?",
+        "https://www.monster.com/job-openings/{}--{}",
         False,
     ),
 }
@@ -164,17 +173,17 @@ def alert_jobs(msg: Message, board: str) -> list[MailJob]:
         if not link or link in seen:
             continue
         seen.add(link)
-        company, location = _company_and_place(board, tokens, i, link)
+        company, location, pay = _company_place_pay(board, tokens, i, link)
         if company:
-            jobs.append(_job(msg, board, link, title, company, location))
+            jobs.append(_job(msg, board, link, title, company, location, pay))
         if len(jobs) == _MAX_JOBS:
             break
     return jobs
 
 
-def _company_and_place(
+def _company_place_pay(
     board: str, tokens: list[tuple[str | None, str]], i: int, link: str
-) -> tuple[str, str]:
+) -> tuple[str, str, str]:
     fields = []
     for other, text in tokens[i + 1 : i + _LOOK_AHEAD]:
         if other is not None:
@@ -183,24 +192,31 @@ def _company_and_place(
             break
         fields.append(text)
     rest = [f for f in fields if not _POSTED.match(f)]
+    # A line that is only pay ("$60 - $70 Per Hour") is the pay, never the company or place.
+    pay = next((f for f in rest if len(f) <= 120 and f[:1] == "$" and pay_in_text(f)), "")
+    rest = [f for f in rest if f != pay]
     if BOARDS[board][3]:
         company = tokens[i - 1][1] if i and tokens[i - 1][0] is None else ""
-        return company, rest[0] if rest else ""
+        return company, rest[0] if rest else "", pay
     company = rest[0] if rest else ""
     if " \u00b7 " in company:  # LinkedIn: "Company · Place" on one line
         company, _, place = company.partition(" \u00b7 ")
-        return company, place
-    return company, rest[1] if len(rest) > 1 else ""
+        return company, place, pay
+    return company, rest[1] if len(rest) > 1 else "", pay
 
 
-def _job(msg: Message, board: str, link: str, title: str, company: str, place: str) -> MailJob:
+def _job(
+    msg: Message, board: str, link: str, title: str, company: str, place: str, pay: str
+) -> MailJob:
     location = clean(place, 180)
+    pay_text = clean(pay, 120)
     job = RawJob(
         source_job_id=f"{board}:{link}",
         title=clean(title, 180),
         url=link,
         text="",
         locations=(location,) if location else (),
+        pay=pay_in_text(pay_text) if pay_text else None,
     )
     return MailJob(
         kind="job_alert",
@@ -210,4 +226,5 @@ def _job(msg: Message, board: str, link: str, title: str, company: str, place: s
         arrived_at=arrived(msg),
         company=clean(company, 180),
         alert_only=True,
+        pay_text=pay_text or None,
     )

@@ -29,6 +29,8 @@ from careeros_api.applications import (
 )
 from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import RoundIn, add_round
+from careeros_api.jobs.schemas import TextFact
+from careeros_api.jobs.service import pay_out, tax_terms_fact
 from careeros_api.mail import repo, signals
 from careeros_api.mail.reader import (
     Fetched,
@@ -50,6 +52,7 @@ from careeros_api.mail.schemas import (
     MailMessageOut,
     MailMoveOut,
     MailSuggestionOut,
+    MailUnderstoodOut,
 )
 from careeros_api.mailjobs import MailJob
 from careeros_api.mailrules import ITEM_NAMES, InterviewProposal
@@ -555,9 +558,26 @@ async def _outs(
             application=apps.get(r["application_id"]) if r["application_id"] else None,
             suggestions=by_mail.get(r["id"], []),
             moved=MailMoveOut.model_validate(moved[r["id"]]) if r["id"] in moved else None,
+            understood=_understood(r["vendor_facts"]),
         )
         for r in rows
     ]
+
+
+def _understood(facts: dict[str, Any] | None) -> MailUnderstoodOut | None:
+    if not facts:
+        return None
+    client = facts.get("company_as_given")
+    end_client = (
+        TextFact(value=client.get("value"), quote=client.get("quote"))
+        if isinstance(client, dict) and client.get("value")
+        else None
+    )
+    return MailUnderstoodOut(
+        tax_terms=tax_terms_fact(facts.get("tax_terms")),
+        pay=pay_out(facts.get("pay")),
+        end_client=end_client,
+    )
 
 
 def _scope(who: Principal) -> Scope:

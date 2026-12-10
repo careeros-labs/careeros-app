@@ -6,6 +6,7 @@ from careeros_api.mailjobs.message import MailJob, Message
 from careeros_api.mailjobs.page import posting_on, visible_text
 from careeros_api.mailjobs.vendor import (
     HOTLIST,
+    ROLE_NOUN,
     is_hotlist,
     is_marketing,
     job_subject,
@@ -16,6 +17,7 @@ from careeros_api.mailjobs.vendor import (
 __all__ = [
     "BOARD_HOSTS",
     "HOTLIST",
+    "ROLE_NOUN",
     "MailJob",
     "Message",
     "is_hotlist",

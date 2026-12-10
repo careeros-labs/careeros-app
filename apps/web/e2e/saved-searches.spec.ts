@@ -25,10 +25,8 @@ test("Ravi saves a search, opens it, turns its alert off and deletes it", async 
   await search.getByRole("link", { name: "Open C2C" }).click();
   await expect(page).toHaveURL("/jobs?tax_terms=c2c");
   await expect(page.getByText("About 2 jobs")).toBeVisible();
-  await page
-    .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "Saved searches" })
-    .click();
+  // Saved searches now sits under Jobs: a link on the Jobs page, not in the main nav.
+  await page.getByRole("link", { name: "Saved searches", exact: true }).click();
 
   await alert.click();
   await expect(alert).toHaveAttribute("aria-checked", "false");

@@ -153,7 +153,7 @@ describe("Follow-ups on Applications", () => {
         return HttpResponse.json({ items: [] });
       }),
     );
-    renderScreens({ "/applications": ApplicationsPage }, "/applications");
+    renderScreens({ "/applications": ApplicationsPage }, "/applications?view=table");
     expect(
       await screen.findByRole("button", { name: "Timeline for Senior Data Engineer" }),
     ).toBeTruthy();

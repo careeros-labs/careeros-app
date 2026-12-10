@@ -872,3 +872,55 @@ def test_e3_a_non_ascii_digit_version_is_invalid_not_a_crash(tag: str) -> None:
     """str.isdigit() says yes to "²", but int("²") fails: it must be a 422, never a 500."""
     with pytest.raises(InvalidVersionError):
         _version(tag)
+
+
+async def test_co_ing_13_a_vendor_requirement_says_what_was_understood_with_its_quotes(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail
+) -> None:
+    # The vendor reader's own facts (no new rules), each with the words it was read from.
+    gmail.add(requirement("Arjun Rao <arjun@talentbridge.example>", "pipe", rate="$70-75/hr C2C"))
+    gmail.add(CATEGORY_MAILS["offer"])
+    await run_sync(app_pool, gmail, connected)
+    with signed_in_client("ravi@example.com", google_http=fake_google(gmail)) as client:
+        items = inbox(client)
+
+    vendor = next(i for i in items if i["kind"] == "vendor_requirement")
+    offer = next(i for i in items if i["kind"] is None)
+    understood = vendor["understood"]
+    assert understood["tax_terms"]["value"] == ["c2c"]
+    assert "C2C" in understood["tax_terms"]["quote"]
+    pay = understood["pay"]
+    assert (pay["min"]["amount"], pay["max"]["amount"], pay["max"]["period"]) == (
+        "70",
+        "75",
+        "hour",
+    )
+    assert "70-75" in pay["quote"]
+    assert (understood["end_client"]["value"], understood["end_client"]["quote"]) == (
+        "Example Bank",
+        "Example Bank",
+    )
+    assert offer["understood"] is None
+
+
+async def test_co_ing_13_a_mail_with_two_requirements_says_nothing_rather_than_half(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str
+) -> None:
+    # Showing the first requirement's facts under a mail that holds two would hide the second.
+    first = gmail.add(requirement("Arjun Rao <arjun@talentbridge.example>", "pipe"))
+    gmail.add(requirement("Meera Shah <meera@bluepeak.example>", "pipe", title="Python Developer"))
+    await run_sync(app_pool, gmail, connected)
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute(
+            "INSERT INTO mail_job_sources (job_id, provider_id, workspace_id, user_id, kind,"
+            " sender_name, sender_email, arrived_at)"
+            " SELECT o.job_id, %s, o.workspace_id, o.user_id, o.kind, o.sender_name,"
+            " o.sender_email, o.arrived_at FROM mail_job_sources o WHERE o.provider_id <> %s",
+            (first, first),
+        )
+    with signed_in_client("ravi@example.com", google_http=fake_google(gmail)) as client:
+        items = inbox(client)
+
+    by_sender = {i["from_address"]: i["understood"] for i in items}
+    assert by_sender["arjun@talentbridge.example"] is None
+    assert by_sender["meera@bluepeak.example"] is not None

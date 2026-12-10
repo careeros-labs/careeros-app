@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from careeros_api.applications import ApplicationOut, ApplicationStage
+from careeros_api.jobs.schemas import PayOut, TaxTermsFact, TextFact
 from careeros_api.mail.signals import MailCategory, MailDirection
 
 # How long kept job mail stays: until the person deletes it (the default), or a time they chose,
@@ -178,6 +179,15 @@ class MailMoveOut(BaseModel):
     at: datetime
 
 
+class MailUnderstoodOut(BaseModel):
+    """What the vendor-mail reader read from a requirement, each fact with the mail's own words
+    (quote). Read by rules, not AI; the mail stays untrusted text."""
+
+    tax_terms: TaxTermsFact
+    pay: PayOut | None
+    end_client: TextFact | None = Field(description="The client the mail names, if any")
+
+
 class MailMessageOut(BaseModel):
     """One kept job mail. Subject and sender are the mail's own words: plain text."""
 
@@ -203,6 +213,11 @@ class MailMessageOut(BaseModel):
     suggestions: list[MailSuggestionOut] = Field(description="Open suggestions, oldest first")
     moved: MailMoveOut | None = Field(
         description="The stage move this mail made on its own, while it can still be undone"
+    )
+    understood: MailUnderstoodOut | None = Field(
+        default=None,
+        description="A vendor requirement only: its tax terms, pay and client as the reader"
+        " saw them",
     )
 
 

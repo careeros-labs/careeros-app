@@ -45,7 +45,7 @@ _VENDOR_WORDS = re.compile(
     r"\b(?:c2c|corp[ -]to[ -]corp|w-?2|1099|implementation partner|end client|prime vendor)\b",
     re.IGNORECASE,
 )
-_ROLE_NOUN = re.compile(
+ROLE_NOUN = re.compile(
     r"\b(?:engineer|developer|analyst|architect|administrator|admin|scientist|manager|lead"
     r"|consultant|designer|tester|specialist|programmer|devops|sre|qa|master|owner|dba)\b",
     re.IGNORECASE,
@@ -107,7 +107,7 @@ _MARKETING_SENDER = re.compile(
 
 def job_subject(subject: str) -> bool:
     head = subject[:300]
-    return any(p.search(head) for p in (_ROLE_NOUN, _VENDOR_WORDS, _JOB_WORDS)) or (
+    return any(p.search(head) for p in (ROLE_NOUN, _VENDOR_WORDS, _JOB_WORDS)) or (
         requirement_subject(head)
     )
 
@@ -121,7 +121,7 @@ def requirement_subject(subject: str) -> bool:
         _SEPARATOR.search(head)
         and _CONTRACT_SIGN.search(head)
         and (
-            _ROLE_NOUN.search(head)
+            ROLE_NOUN.search(head)
             or _JOB_WORDS.search(head)
             or (_PLACE.search(head) and _WORKPLACE.search(head))
         )
@@ -133,7 +133,7 @@ def is_marketing(sender: str, subject: str, text: str) -> bool:
     """A newsletter or an advert: a marketing mailbox (news@, events@, ...) whose subject and text
     name no job. A marketing word in the subject alone ("tips", "workshop") never decides."""
     names_a_job = any(
-        p.search(part) for p in (_ROLE_NOUN, _VENDOR_WORDS, _JOB_WORDS) for part in (subject, text)
+        p.search(part) for p in (ROLE_NOUN, _VENDOR_WORDS, _JOB_WORDS) for part in (subject, text)
     )
     return bool(_MARKETING_SENDER.match(sender_of(sender)[1])) and not names_a_job
 
@@ -292,7 +292,7 @@ def _subject_title(subject: str) -> str | None:
     split = _SUBJECT_PARTS.split(_SUBJECT_PREFIX.sub("", subject))
     parts = [_LEAD_WORDS.sub("", p.strip()) for p in split]
     for part in parts:
-        ends = [m.end() for m in _ROLE_NOUN.finditer(part)]
+        ends = [m.end() for m in ROLE_NOUN.finditer(part)]
         if ends and _title_ok(part[: ends[-1]]):
             return part[: ends[-1]].strip()
     if requirement_subject(subject):  # "SAP FICO - Dallas, TX (Onsite) - ABCD00123456"

@@ -157,3 +157,11 @@ def test_co_parse_04_date_checks_need_a_session_and_are_the_persons_own(world: W
         client.cookies.clear()
         signed_out = client.get("/api/v1/resumes/date-checks")
     assert signed_out.status_code == 401
+
+
+def test_co_parse_04_notes_follow_the_resume_order() -> None:
+    """Engineer 0..39 all overlap: the first notes pair the first jobs, never "Co 0 & Co 10"."""
+    jobs = [f"Engineer {n}, Example Corp {n}, Jan 2020 - Dec 2021" for n in range(40)]
+    found = checked(["Experience", *jobs], TODAY)
+    firsts = [c.lines for c in found.items[:3]]
+    assert firsts == [[2, 3], [2, 4], [2, 5]]
