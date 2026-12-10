@@ -151,17 +151,21 @@ describe("Prepare chosen jobs, CO-APP-06", () => {
 
   it("f3_a_list_that_changed_since_the_preview_is_checked_again", async () => {
     let previews = 0;
+    let prepares = 0;
     server.use(
       http.post("/api/v1/autopilot/runs/prepare-selected/preview", () => {
         previews += 1;
         return HttpResponse.json(PREVIEW);
       }),
-      http.post("/api/v1/autopilot/runs/prepare-selected", () =>
-        HttpResponse.json(
-          { error: { code: "count_mismatch", message: "", details: { expected: 0 } } },
-          { status: 422 },
-        ),
-      ),
+      http.post("/api/v1/autopilot/runs/prepare-selected", () => {
+        prepares += 1;
+        return prepares === 1
+          ? HttpResponse.json(
+              { error: { code: "count_mismatch", message: "", details: { expected: 0 } } },
+              { status: 422 },
+            )
+          : HttpResponse.json({ items: [], stopped: null, message: "Prepared 1 job for you." });
+      }),
     );
     await pickTwo();
     fireEvent.click(screen.getByRole("button", { name: "Review and prepare" }));
@@ -174,5 +178,10 @@ describe("Prepare chosen jobs, CO-APP-06", () => {
     ).toBeTruthy();
     await waitFor(() => expect(previews).toBe(2));
     expect((within(panel).getByRole("textbox") as HTMLInputElement).value).toBe("");
+    // Checked again and prepared: the old "changed" line goes away.
+    fireEvent.change(within(panel).getByRole("textbox"), { target: { value: "1" } });
+    fireEvent.click(within(panel).getByRole("button", { name: "Prepare 1" }));
+    expect(await within(panel).findByText("Prepared 1 job for you.")).toBeTruthy();
+    expect(within(panel).queryByText(/The list changed/)).toBeNull();
   });
 });

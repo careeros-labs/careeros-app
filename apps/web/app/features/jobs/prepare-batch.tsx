@@ -104,6 +104,8 @@ function PreparePanel({ jobIds }: { jobIds: string[] }) {
   const prepare = usePrepareSelectedRuns({
     request: { headers: { "Idempotency-Key": key } },
     mutation: {
+      // A new try starts clean: an old "list changed" line never outlives it.
+      onMutate: () => setChanged(false),
       onSuccess: setDone,
       // The list changed since the preview (applied elsewhere, the cap filled): check again.
       onError: (error) => {
