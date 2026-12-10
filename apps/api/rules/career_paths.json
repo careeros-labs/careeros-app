@@ -1,0 +1,56 @@
+{
+ "_about": "L5 career-path adviser (ported from careeros rules/career_paths.json, R-415): words that point to each path, counted in the person's confirmed evidence stories and their open tracked jobs. Add or remove words or paths here. National data is linked, never fetched: O*NET OnLine and the BLS Occupational Outlook Handbook.",
+ "paths": {
+  "Backend": [
+   "api",
+   "apis",
+   "backend",
+   "fastapi",
+   "django",
+   "flask",
+   "microservices",
+   "rest",
+   "postgresql",
+   "java",
+   "go",
+   "spring"
+  ],
+  "Data": [
+   "sql",
+   "etl",
+   "data pipeline",
+   "data pipelines",
+   "spark",
+   "airflow",
+   "dbt",
+   "pandas",
+   "warehouse",
+   "analytics",
+   "snowflake",
+   "bigquery"
+  ],
+  "Applied AI": [
+   "llm",
+   "llms",
+   "machine learning",
+   "ml",
+   "pytorch",
+   "tensorflow",
+   "rag",
+   "nlp",
+   "embeddings",
+   "generative ai",
+   "computer vision"
+  ]
+ },
+ "sources": [
+  {
+   "name": "O*NET OnLine: occupation details",
+   "url": "https://www.onetonline.org/"
+  },
+  {
+   "name": "BLS Occupational Outlook Handbook",
+   "url": "https://www.bls.gov/ooh/"
+  }
+ ]
+}

@@ -658,6 +658,20 @@ export const worker = setupWorker(
       history: channelPlan ? [{ shares: channelPlan, approved_at: new Date().toISOString() }] : [],
     }),
   ),
+  http.get("/api/v1/career-paths", () =>
+    HttpResponse.json({
+      paths: [
+        { path: "Data", stories: 2, jobs: 5 },
+        { path: "Backend", stories: 1, jobs: 3 },
+        { path: "Applied AI", stories: 0, jobs: 1 },
+      ],
+      best: "Data",
+      sources: [
+        { name: "O*NET OnLine: occupation details", url: "https://www.onetonline.org/" },
+        { name: "BLS Occupational Outlook Handbook", url: "https://www.bls.gov/ooh/" },
+      ],
+    }),
+  ),
   http.post("/api/v1/insights/channels/plan", async ({ request }) => {
     channelPlan = ((await request.json()) as { shares: Record<string, number> }).shares;
     return HttpResponse.json(
