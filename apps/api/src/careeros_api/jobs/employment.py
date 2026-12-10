@@ -17,9 +17,8 @@ _NOT_CONTRACT_TO = r"(?![- ]to[- ])"
 # "full-time employees", "full-time hours": about people or hours, not this job. "Full-time employee
 # role" is still the job.
 _NOT_PEOPLE = (
-    # "full-time employees" is the team; a lone "Full-time employee, …" is this job's type.
-    r"(?!\s+(?:employees\b|employee\b(?!\s*(?:[,.;:(]|with\b|role\b|position\b|job\b))"
-    r"|hours?\b|hrs\b|schedule\b|availability\b"
+    # "full-time employees" is the team; a singular "employee" is decided by _employee_is_this_job.
+    r"(?!\s+(?:employees\b|hours?\b|hrs\b|schedule\b|availability\b"
     r"|equivalent\b|staff\b|students?\b|workers?\b|team\s+members?\b))"
 )
 _RULES = (
@@ -130,13 +129,21 @@ def _types_in(sentence: str) -> tuple[set[str], re.Match[str]] | None:
     return (found, first) if first else None
 
 
-# "Full-time employee, salary …" opens a sentence about this job; "Benefits for full-time
-# employee …" is about the staff, and "Full-time employee: no." answers no.
+# "Full-time employee" is this job's type when it opens a sentence ("Full-time employee, salary …"),
+# follows a label ("Position: Full-time employee") or follows "hiring a", "as a", "is a". Anywhere
+# else it is about the staff ("Benefits for full-time employee …"), and ": no" answers no.
 _EMPLOYEE_AFTER = re.compile(r"\s+employee\b(?P<no>\s*:\s*(?:no|none|n/?a)\b)?", re.IGNORECASE)
+_THIS_JOB_BEFORE = re.compile(
+    r"(?:\b(?:position|job\s+type|type|employment)\s*:|\b(?:hiring|as|is)\s+an?)\s*$",
+    re.IGNORECASE,
+)
 
 
 def _employee_is_this_job(sentence: str, m: re.Match[str]) -> bool:
     after = _EMPLOYEE_AFTER.match(sentence, m.end())
     if after is None:
         return True
-    return not sentence[: m.start()].strip() and not after["no"]
+    if after["no"]:
+        return False
+    before = sentence[: m.start()]
+    return not before.strip() or bool(_THIS_JOB_BEFORE.search(before))
