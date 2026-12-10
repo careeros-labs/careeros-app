@@ -28,8 +28,9 @@ _COLUMNS = sql.SQL(
     "   'category', e.data->>'category', 'from_address', m.from_address,"
     "   'received_at', m.received_at) END"
     "  FROM application_events e LEFT JOIN mail_messages m"
-    "  ON m.workspace_id = e.workspace_id AND m.id = CASE"
-    "   WHEN e.data->>'mail_id' ~ '^[0-9a-f-]{36}$' THEN (e.data->>'mail_id')::uuid END"
+    "  ON m.workspace_id = e.workspace_id AND m.id = CASE WHEN e.data->>'mail_id'"
+    "   ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'"
+    "   THEN (e.data->>'mail_id')::uuid END"
     "  WHERE e.workspace_id = a.workspace_id AND e.application_id = a.id"
     "  AND e.to_stage = a.stage AND a.stage IN ('accepted', 'rejected', 'withdrawn', 'ghosted')"
     "  ORDER BY e.at DESC, e.id DESC LIMIT 1) AS closed_by_mail"
@@ -381,7 +382,8 @@ async def timeline(
             "SELECT e.id, e.type, e.at, e.actor, e.from_stage, e.to_stage, e.note_enc, e.data,"
             " m.from_address AS mail_from, m.received_at AS mail_at FROM application_events e"
             " LEFT JOIN mail_messages m ON e.actor = 'system' AND m.workspace_id = e.workspace_id"
-            " AND m.id = CASE WHEN e.data->>'mail_id' ~ '^[0-9a-f-]{36}$'"
+            " AND m.id = CASE WHEN e.data->>'mail_id'"
+            " ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'"
             " THEN (e.data->>'mail_id')::uuid END"
             " WHERE e.workspace_id = %s AND e.application_id = %s ORDER BY e.at DESC, e.id DESC",
             (workspace_id, application_id),

@@ -128,7 +128,8 @@ async def test_f3_a_bad_mail_id_in_an_event_never_breaks_the_list(
                 " from_stage, to_stage, data, at) SELECT workspace_id, id, 'system',"
                 " 'stage_changed', 'rejected', 'rejected', %s, now() + interval '1 second'"
                 " FROM applications WHERE id = %s",
-                (Jsonb({"mail_id": "not-a-uuid", "category": "rejection"}), closed["id"]),
+                # 36 dashes: the size of a uuid, but not one.
+                (Jsonb({"mail_id": "-" * 36, "category": "rejection"}), closed["id"]),
             )
         listed = client.get("/api/v1/applications?stage=rejected")
     assert listed.status_code == 200, listed.text
