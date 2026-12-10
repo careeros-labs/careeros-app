@@ -14,6 +14,7 @@ import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { LoadError } from "../../lib/load-error";
 import { PageHeader } from "../../shell/page-header";
 import { serverReason } from "../../lib/server-reason";
+import { Briefs } from "./briefs";
 import { CaseStudies } from "./case-studies";
 import { Interview } from "./interview";
 
@@ -248,6 +249,7 @@ export function EvidencePage() {
           )}
         </section>
         <Interview />
+        <Briefs />
         <AddStory />
         <CaseStudies stories={stories} />
       </>
