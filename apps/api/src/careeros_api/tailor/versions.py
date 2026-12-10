@@ -21,6 +21,7 @@ from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import ConflictError, NotFoundError
 from careeros_api.platform.pagination import read_cursor, write_cursor
+from careeros_api.profile.resume_text import without_controls
 from careeros_api.tailor import repo, service
 from careeros_api.tailor.schemas import PinnedFor, PinOut, VersionListOut, VersionOut
 
@@ -51,15 +52,21 @@ async def word_file(
     async with _tx(pool, who) as conn:
         found = await _mine(conn, who, document_id)
     document = await service.get_document(pool, kek, who, document_id)
+    words = f"{found['company'] or ''} {found['job_title']} {document.kind.replace('_', ' ')}"
+    name = "-".join(re.findall(r"[A-Za-z0-9]+", words))[:120] + ".docx"
+    return name, as_docx([line.text for line in document.lines])
+
+
+def as_docx(lines: list[str]) -> bytes:
     file = docx.Document()
     # Word shows these in File > Info, and a recruiter may too.
     file.core_properties.author = file.core_properties.comments = file.core_properties.title = ""
-    for line in document.lines:
-        file.add_paragraph(line.text)
+    for line in lines:
+        # Resumes stored before uploads dropped control characters may still hold some.
+        file.add_paragraph(without_controls(line))
     out = io.BytesIO()
     file.save(out)
-    words = f"{found['company'] or ''} {found['job_title']} {document.kind.replace('_', ' ')}"
-    return "-".join(re.findall(r"[A-Za-z0-9]+", words))[:120] + ".docx", out.getvalue()
+    return out.getvalue()
 
 
 async def pin(

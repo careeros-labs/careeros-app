@@ -13,9 +13,12 @@ from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.platform.db import scoped_tx
+from careeros_api.tailor import repo, versions
 from tests.conftest import World
 from tests.support.client import signed_in_client
-from tests.tailor.test_tailoring import GOOD, KEY, Setup, fake, setup, start, work
+from tests.support.files import pdf_with_lines
+from tests.support.jobs import seed
+from tests.tailor.test_tailoring import GOOD, KEY, RESUME, Setup, fake, setup, start, work
 
 pytestmark = pytest.mark.anyio
 
@@ -226,3 +229,44 @@ def test_co_tlr_14_pins_need_sign_in_and_the_csrf_token(world: World) -> None:
         "csrf_failed",
     ]
     assert [a.status_code for a in signed_out] == [401, 401, 401]
+
+
+async def test_co_tlr_09_control_characters_from_a_pdf_never_break_the_word_file(
+    pools: Pools, world: World
+) -> None:
+    # Some PDFs carry terminal colour codes or a bell in their text layer.
+    noisy = (f"{RESUME[0]}\x07", f"{RESUME[1]} \x1b[0m", *RESUME[2:])
+    with signed_in_client("ravi@example.com", **KEY) as client:
+        marker = await seed(pools[0], java_text=f"Airflow. End client: {client_name()}.")
+        found = client.get("/api/v1/jobs/search", params={"q": f"Java Developer {marker}"})
+        pdf = pdf_with_lines(*noisy)
+        resume = client.post("/api/v1/resumes", files={"file": ("r.pdf", pdf, "application/pdf")})
+        s = Setup(found.json()["items"][0]["id"], resume.json()["id"])
+        version = await approved(client, pools, s)
+        answer = client.get(f"/api/v1/documents/{version['id']}/docx")
+    assert answer.status_code == 200, answer.text
+    texts = [p.text for p in docx.Document(io.BytesIO(answer.content)).paragraphs]
+    assert texts[:2] == [RESUME[0], f"{RESUME[1]} [0m"]
+
+
+def test_co_tlr_09_word_file_drops_control_characters_already_stored() -> None:
+    content = versions.as_docx(["Ravi Kumar\x07", "Built \x1b[0mpipelines\x7f", "tab\tkept"])
+    texts = [p.text for p in docx.Document(io.BytesIO(content)).paragraphs]
+    assert texts == ["Ravi Kumar", "Built [0mpipelines", "tab\tkept"]
+
+
+async def test_co_tlr_14_a_later_status_keeps_the_approval_date(
+    pools: Pools, world: World, admin_db: str
+) -> None:
+    with signed_in_client("ravi@example.com", **KEY) as client:
+        version = await approved(client, pools, await job(client, pools, client_name()))
+    query = "SELECT status, approved_at FROM documents WHERE id = %s"
+    # As the owner: the app role may not mark a document sent yet (nothing sends one).
+    async with await psycopg.AsyncConnection.connect(admin_db) as conn:
+        before = await (await conn.execute(query, (version["id"],))).fetchone()
+        await repo.set_document(conn, version["id"], "sent")
+        after = await (await conn.execute(query, (version["id"],))).fetchone()
+        await conn.rollback()
+    assert before is not None
+    assert before[1] is not None
+    assert after == ("sent", before[1])

@@ -4,6 +4,7 @@ A scanned PDF (only images) gives no lines; the user is told so instead of getti
 """
 
 import io
+import re
 import zipfile
 
 import docx
@@ -16,6 +17,9 @@ from careeros_api.platform.errors import (
     UnsupportedMediaTypeError,
 )
 
+# Control characters a PDF's text layer may carry (a bell, a colour code); Word files and XML refuse
+# them. Tab, line feed and carriage return stay.
+_CONTROLS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 MAX_UPLOAD = 10_000_000
 MAX_UNPACKED = 50_000_000  # a small DOCX that unpacks to gigabytes is refused (a "zip bomb")
 MAX_PAGES = 20  # resumes are short; a hostile PDF with thousands of pages cannot stall a worker
@@ -42,8 +46,12 @@ def text_lines(body: bytes, kind: str) -> list[str]:
         raise
     except Exception as exc:  # untrusted file: any parser failure is "unreadable", never a crash
         raise UnsupportedMediaTypeError(reason="unreadable file") from exc
-    lines = (" ".join(line.split()) for line in raw.replace("\x00", "").splitlines())
+    lines = (" ".join(line.split()) for line in without_controls(raw).splitlines())
     return [line for line in lines if line]
+
+
+def without_controls(text: str) -> str:
+    return _CONTROLS.sub("", text)
 
 
 def _is_docx(body: bytes) -> bool:
