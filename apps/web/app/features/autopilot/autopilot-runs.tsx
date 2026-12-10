@@ -15,6 +15,7 @@ import { Link, useSearchParams } from "react-router";
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { Chip } from "../../components/chip";
 import { LoadError } from "../../lib/load-error";
+import { pauseUntilForSevenDays } from "../../lib/pause-until";
 import { RunRow } from "./run-row";
 import { SettingsForm } from "./settings-form";
 
@@ -29,7 +30,6 @@ const TABS: [State, string, string][] = [
   ["skipped", "Skipped", "No skipped runs."],
 ];
 const DEFAULT_TAB: State = "needs_you";
-const WEEK = 7 * 86_400_000;
 const day = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 const placeholder = <div aria-hidden="true" className="h-24 rounded-card bg-soft" />;
 
@@ -42,7 +42,7 @@ function PauseControl({ settings }: { settings: AutopilotSettingsOut }) {
   });
   if (!settings.paused || !settings.pause_until) {
     const pauseAWeek = () => {
-      const until = new Date(Date.now() + WEEK).toISOString().slice(0, 10);
+      const until = pauseUntilForSevenDays();
       pause.mutate({ data: { until } });
     };
     return (
@@ -149,7 +149,7 @@ function RunTabs() {
       <fieldset className="flex flex-wrap gap-1.5">
         <legend className="sr-only">Runs to show</legend>
         {TABS.map(([state, label]) => (
-          <Chip key={state} selected={state === tab[0]} onClick={() => choose(state)}>
+          <Chip kind="choice" key={state} selected={state === tab[0]} onClick={() => choose(state)}>
             {label} {runs.data?.counts[state] ?? ""}
           </Chip>
         ))}

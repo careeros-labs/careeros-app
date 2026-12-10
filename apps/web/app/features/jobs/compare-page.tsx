@@ -14,8 +14,8 @@ import {
 import { STAGE_LABELS } from "../../lib/stages";
 import { PageHeader } from "../../shell/page-header";
 import { MIN_COMPARE, readPicked, writePicked } from "./compare";
-import { fitText, payLine, seenText } from "./format";
-import { CompanyLine, placeLine } from "./job-facts";
+import { fitText, payLine, seenText, shownFit } from "./format";
+import { CompanyLine, PreferencesHint, placeLine } from "./job-facts";
 
 const KEY = "ids";
 
@@ -80,21 +80,25 @@ function rows(now: Date): [string, (job: JobDetail) => ReactNode][] {
     ["Posted", (job) => seenText(job, now)],
     [
       "Fit",
-      (job) =>
-        job.fit ? (
+      (job) => {
+        const fit = shownFit(job);
+        return fit ? (
           <>
-            <span className="font-medium">{fitText(job.fit)}</span>
+            <span className="font-medium">{fitText(fit)}</span>
             <ul className="mt-1 text-small">
-              {job.fit.reasons.map((r) => (
+              {fit.reasons.map((r) => (
                 <li key={r.fact + r.text}>{r.text}</li>
               ))}
             </ul>
           </>
+        ) : job.open_to_you?.state === "not_open" ? (
+          <PreferencesHint job={job} />
         ) : (
           <Link to="/me" className="text-primary underline">
             Set your preferences to see fit
           </Link>
-        ),
+        );
+      },
     ],
     ["Work authorization", (job) => <WorkAuthorizationCell job={job} />],
     [

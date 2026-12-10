@@ -44,7 +44,8 @@ async def test_j4_counts_the_extra_strong_matches_each_looser_preference_would_b
         },
     )
     with signed_in_client(fresh_email()) as client:
-        wants_zebra_jobs(client, marker)
+        # A known work status, so a job one preference away is strong under fit-4.
+        wants_zebra_jobs(client, marker, work_status="citizen", work_status_consent=True)
         prefs_before = client.get("/api/v1/profiles").json()
         fits = {
             item["title"].split()[-1]: item["fit"]
@@ -56,15 +57,19 @@ async def test_j4_counts_the_extra_strong_matches_each_looser_preference_would_b
         prefs_after = client.get("/api/v1/profiles").json()
     assert body.status_code == 200, body.text
     assert prefs_after == prefs_before  # nothing was saved
-    assert (fits["both"]["label"], fits["fulltime"]["label"]) == ("fair", "low")
+    # One hard conflict each (workplace, job type, tax term) caps hybrid, fulltime and w2 at Low;
+    # "both" has two, so no single looser preference lifts it.
+    labels = {name: fits[name]["label"] for name in ("hybrid", "fulltime", "w2", "both")}
+    assert labels == {"hybrid": "low", "fulltime": "low", "w2": "low", "both": "low"}
     answer = body.json()
-    # best, hybrid and w2 are strong already; "old" is 8 days old, outside the week.
-    assert (answer["days"], answer["matches"]) == (7, 3)
+    # Only best is strong already; "old" is 8 days old, outside the week.
+    assert (answer["days"], answer["matches"]) == (7, 1)
     more = {c["key"]: c["more"] for c in answer["changes"]}
     assert more == {"hybrid": 1, "any_job_type": 1, "any_tax_term": 1, "any_level": 0}
     examples = {c["key"]: c["examples"] for c in answer["changes"]}
     assert [t.split()[-1] for t in examples["any_job_type"]] == ["fulltime"]
-    assert [t.split()[-1] for t in examples["hybrid"]] == ["both"]
+    assert [t.split()[-1] for t in examples["any_tax_term"]] == ["w2"]
+    assert [t.split()[-1] for t in examples["hybrid"]] == ["hybrid"]
 
 
 def test_j4_no_profile_means_no_matches_and_no_changes(world: World) -> None:

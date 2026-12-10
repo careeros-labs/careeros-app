@@ -8,7 +8,7 @@ import type { GlossaryWord } from "../../lib/glossary";
 import { SafeLink, safeHref } from "../../lib/safe-link";
 import { EMPLOYMENT_LABELS, TAX_TERM_LABELS, type TaxTerm } from "../../lib/job-labels";
 import { NoAccess, isForbidden } from "../../lib/no-access";
-import { earliestCopy, formatPay, seenText } from "./format";
+import { earliestCopy, formatPay, seenText, shownFit } from "./format";
 import {
   CompanyKindProof,
   CompanyLine,
@@ -30,6 +30,7 @@ import { SameOpening } from "./same-opening";
 import { SaveButton } from "./save-button";
 import { Skeleton } from "./skeleton";
 import { TailorSection } from "./tailor-section";
+import { SponsorHistory } from "./sponsor-history";
 import { WorkAuthorization } from "./work-authorization";
 
 const TAX_TERM_WORDS: Record<TaxTerm, GlossaryWord> = {
@@ -140,6 +141,7 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
   }
 
   const apply = safeHref(job.apply_url);
+  const fit = shownFit(job);
   return (
     <article aria-labelledby="job-title" className="flex flex-col gap-4">
       <header className="flex flex-col gap-1">
@@ -183,7 +185,7 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
       <TailorSection key={job.id} jobId={job.id} />
       <WarningList flags={job.quality_flags} />
       <JobFacts job={job} />
-      {job.fit ? <WhyThisJob fit={job.fit} /> : <PreferencesHint />}
+      {fit ? <WhyThisJob fit={fit} /> : <PreferencesHint job={job} />}
       <SkillCoverage job={job} />
       <JobRubric key={job.id} jobId={job.id} />
       <ContractFacts job={job} />
@@ -192,6 +194,7 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
         <LikelyFirstCopy jobId={job.id} />
       )}
       <WorkAuthorization facts={job.work_authorization} />
+      <SponsorHistory history={job.sponsor_history} />
       <section aria-labelledby="job-description">
         <h3 id="job-description" className="mb-2 font-semibold">
           Description

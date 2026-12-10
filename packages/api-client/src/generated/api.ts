@@ -921,6 +921,26 @@ export interface MyApplication {
   stage: MyApplicationStage;
 }
 
+export type OpenToYouOutState = typeof OpenToYouOutState[keyof typeof OpenToYouOutState];
+
+
+export const OpenToYouOutState = {
+  open: 'open',
+  check: 'check',
+  not_open: 'not_open',
+} as const;
+
+/**
+ * Can YOU take this job, from your saved work status and the posting's own words (the same
+ * rules as the fit's eligibility part; general information, never legal advice). Absent when you
+ * have not saved a work status.
+ */
+export interface OpenToYouOut {
+  quote: string | null;
+  reason: string;
+  state: OpenToYouOutState;
+}
+
 export type PassedOutReason = typeof PassedOutReason[keyof typeof PassedOutReason] | null;
 
 
@@ -1091,6 +1111,7 @@ export interface JobCard {
   level: LevelFact;
   locations: string[];
   my_application: MyApplication | null;
+  open_to_you?: OpenToYouOut | null;
   passed?: PassedOut | null;
   pay: PayOut | null;
   posted_at: string | null;
@@ -1796,6 +1817,17 @@ export interface DataCountsOut {
   items: DataCount[];
 }
 
+export type DateCheckKind = typeof DateCheckKind[keyof typeof DateCheckKind];
+
+
+export const DateCheckKind = {
+  end_before_start: 'end_before_start',
+  future: 'future',
+  no_month: 'no_month',
+  overlap: 'overlap',
+  gap: 'gap',
+} as const;
+
 /**
  * Your daily time budget
  */
@@ -1944,6 +1976,14 @@ export interface DocumentOut {
   sent_to: string | null;
   status: DocumentOutStatus;
   version: number;
+}
+
+export interface DraftRtrHolder {
+  end_client: string | null;
+  signed_at: string;
+  /** True: the same job or opening; false: it only looks the same */
+  sure: boolean;
+  vendor: string;
 }
 
 export interface EmailStartIn {
@@ -2494,6 +2534,24 @@ export interface FormQuestion {
   text: string;
 }
 
+/**
+ * H-1B grace period after work ends (8 CFR 214.1(l)(2)), worked out on read. An estimate.
+ */
+export interface H1bGraceOut {
+  days_left: number;
+  days_used: number;
+  /** Today is after the end date */
+  ended: boolean;
+  /** The earlier of last work day + 60 days and the I-94 end */
+  ends_on: string;
+  i94_end: string | null;
+  last_work_day: string;
+  note: string;
+  source: string;
+  /** 60, or fewer when the I-94 ends sooner */
+  total_days: number;
+}
+
 export type ValidationErrorCtx = { [key: string]: unknown };
 
 export interface ValidationError {
@@ -2999,6 +3057,31 @@ export interface SourceOut {
   url: string;
 }
 
+export interface SponsorYearOut {
+  certified: number;
+  /** H-1B LCAs decided that fiscal year */
+  filings: number;
+  fiscal_year: number;
+  /** Positions requested for workers new to this employer, on certified filings (requested, not people hired) */
+  new_positions: number;
+}
+
+/**
+ * The employer's H-1B wage filings, newest fiscal year first. Information with its source
+ * and date; never a grade and never a promise.
+ */
+export interface SponsorHistoryOut {
+  /** The newest decision in those files */
+  as_of: string;
+  /** The newest year's quarter files */
+  files: string;
+  /** The employer's name as filed, matched to the job by name */
+  legal_name: string;
+  note: string;
+  source: string;
+  years: SponsorYearOut[];
+}
+
 export type SponsorshipFactSource = typeof SponsorshipFactSource[keyof typeof SponsorshipFactSource] | null;
 
 
@@ -3054,6 +3137,7 @@ export interface JobDetail {
   level: LevelFact;
   locations: string[];
   my_application: MyApplication | null;
+  open_to_you?: OpenToYouOut | null;
   passed?: PassedOut | null;
   pay: PayOut | null;
   posted_at: string | null;
@@ -3064,6 +3148,8 @@ export interface JobDetail {
   same_opening?: OpeningCopyOut[];
   skills: JobSkillsOut;
   source: SourceOut;
+  /** The employer's H-1B filings (DOL LCA data) in the 3 newest loaded fiscal years, 0 for a loaded year without filings; null when none were found. Sent to everyone; the web shows it only to people whose work status needs sponsorship. */
+  sponsor_history?: SponsorHistoryOut | null;
   tax_terms: TaxTermsFact;
   title: string;
   /** Your watched companies and skills this job matches (search and job detail) */
@@ -3177,6 +3263,10 @@ export interface JobRubricOut {
 export interface JobSearchOut {
   /** Jobs that match, counted up to 1,000: 1,000 means that many or more. */
   approx_total: number;
+  /** With min_rate: jobs the other filters keep that min_rate hides because their stated pay is below it, counted among the newest 1,000 jobs that match (a lower bound when approx_total is that large). 0 without min_rate. */
+  hidden_below_floor?: number;
+  /** With hide_not_open: jobs left out because they are not open to your work status, found among the newest 1,000 matches only (a lower bound). 0 otherwise. */
+  hidden_not_open?: number;
   items: JobCard[];
   next_cursor: string | null;
 }
@@ -3326,6 +3416,8 @@ export interface MailDraftIn {
 export interface MailDraftOut {
   /** Shown next to the draft to help fill a gap, e.g. the rate floor for the job's tax term; the draft never states the floor */
   hints: MailDraftHint[];
+  /** Active RTRs the person gave for this job or one that looks the same; the mail may come from one of these vendors, so the person decides */
+  rtr_holders?: DraftRtrHolder[];
   /** Gaps the person must fill read "[please fill: ...]"; nothing is guessed */
   text: string;
   /** What was filled in from the person's data, in plain words */
@@ -4197,6 +4289,8 @@ export interface RateFloorInput {
 export interface PreferencesInput {
   /** @maxItems 6 */
   employment_types?: PreferencesInputEmploymentTypesItem[];
+  h1b_i94_end?: string | null;
+  h1b_last_work_day?: string | null;
   level_ceiling?: PreferencesInputLevelCeiling;
   level_floor?: PreferencesInputLevelFloor;
   /**
@@ -4302,6 +4396,8 @@ export const PreferencesOutputWorkplace = {
 export interface PreferencesOutput {
   /** @maxItems 6 */
   employment_types?: PreferencesOutputEmploymentTypesItem[];
+  h1b_i94_end?: string | null;
+  h1b_last_work_day?: string | null;
   level_ceiling?: PreferencesOutputLevelCeiling;
   level_floor?: PreferencesOutputLevelFloor;
   /**
@@ -4683,6 +4779,23 @@ export interface ReminderOut {
 
 export interface ReminderListOut {
   items: ReminderOut[];
+}
+
+/**
+ * A job date on the newest resume worth a second look (CO-PARSE-04). Read by code from the
+ * dates as written; nothing is changed. Overlaps and gaps are often right, so they are notes.
+ */
+export interface ResumeDateCheck {
+  kind: DateCheckKind;
+  lines: number[];
+  message: string;
+}
+
+export interface ResumeDateChecksOut {
+  /** At most 20, in resume order then pairs */
+  items: ResumeDateCheck[];
+  /** Notes left out after the first 20 */
+  more: number;
 }
 
 /**
@@ -5594,10 +5707,132 @@ export interface StatusOut {
   checked: string;
   /** Soonest end first */
   clocks: StatusClock[];
+  /** Only for an H-1B work status with a last work day saved */
+  h1b_grace?: H1bGraceOut | null;
   note: string;
   /** The rules were checked over 90 days ago */
   rules_may_have_changed: boolean;
   unemployment?: UnemploymentOut | null;
+}
+
+export type StoryCheckDifferenceField = typeof StoryCheckDifferenceField[keyof typeof StoryCheckDifferenceField];
+
+
+export const StoryCheckDifferenceField = {
+  rate: 'rate',
+  tax_term: 'tax_term',
+  client: 'client',
+  duration: 'duration',
+  start: 'start',
+  availability: 'availability',
+} as const;
+
+/**
+ * differs: two papers disagree; missing: some papers do not say it
+ */
+export type StoryCheckDifferenceLevel = typeof StoryCheckDifferenceLevel[keyof typeof StoryCheckDifferenceLevel];
+
+
+export const StoryCheckDifferenceLevel = {
+  differs: 'differs',
+  missing: 'missing',
+} as const;
+
+export type StoryCheckDifferenceMissingInItem = typeof StoryCheckDifferenceMissingInItem[keyof typeof StoryCheckDifferenceMissingInItem];
+
+
+export const StoryCheckDifferenceMissingInItem = {
+  vendor_mail: 'vendor_mail',
+  rtr: 'rtr',
+  submit_card: 'submit_card',
+  offer: 'offer',
+  contract: 'contract',
+} as const;
+
+export type StoryCheckValueSource = typeof StoryCheckValueSource[keyof typeof StoryCheckValueSource];
+
+
+export const StoryCheckValueSource = {
+  vendor_mail: 'vendor_mail',
+  rtr: 'rtr',
+  submit_card: 'submit_card',
+  offer: 'offer',
+  contract: 'contract',
+} as const;
+
+export interface StoryCheckValue {
+  /** When the mail came, the RTR was signed, ... */
+  at: string | null;
+  /** The paper's own words, unchanged; for a value the person typed into a form, the form field and its value (Rate per hour: 65.00) */
+  quote: string;
+  source: StoryCheckValueSource;
+  /** The value read, written one way: $70/hr, C2C, 6 months */
+  value: string;
+  /** Who sent or holds this paper, when it names one */
+  vendor: string | null;
+}
+
+export interface StoryCheckDifference {
+  /** A rate on papers with different tax terms */
+  different_tax_terms?: boolean;
+  field: StoryCheckDifferenceField;
+  /** differs: two papers disagree; missing: some papers do not say it */
+  level: StoryCheckDifferenceLevel;
+  /** Papers that do not state it */
+  missing_in: StoryCheckDifferenceMissingInItem[];
+  /** Only values a paper really states */
+  values: StoryCheckValue[];
+}
+
+export type StoryCheckOutFieldsComparedItem = typeof StoryCheckOutFieldsComparedItem[keyof typeof StoryCheckOutFieldsComparedItem];
+
+
+export const StoryCheckOutFieldsComparedItem = {
+  rate: 'rate',
+  tax_term: 'tax_term',
+  client: 'client',
+  duration: 'duration',
+  start: 'start',
+  availability: 'availability',
+} as const;
+
+export type StoryCheckOutNotCheckedItem = typeof StoryCheckOutNotCheckedItem[keyof typeof StoryCheckOutNotCheckedItem];
+
+
+export const StoryCheckOutNotCheckedItem = {
+  rate: 'rate',
+  tax_term: 'tax_term',
+  client: 'client',
+  duration: 'duration',
+  start: 'start',
+  availability: 'availability',
+} as const;
+
+export type StoryCheckOutSourcesReadItem = typeof StoryCheckOutSourcesReadItem[keyof typeof StoryCheckOutSourcesReadItem];
+
+
+export const StoryCheckOutSourcesReadItem = {
+  vendor_mail: 'vendor_mail',
+  rtr: 'rtr',
+  submit_card: 'submit_card',
+  offer: 'offer',
+  contract: 'contract',
+} as const;
+
+/**
+ * A warning only, never a block: the person decides.
+ */
+export interface StoryCheckOut {
+  /** No two papers disagree (gaps do not count) */
+  all_consistent: boolean;
+  application_id: string;
+  differences: StoryCheckDifference[];
+  /** Fields stated on two or more papers, so really compared */
+  fields_compared: StoryCheckOutFieldsComparedItem[];
+  /** Fields CareerOS keeps no value for yet, so they are never compared */
+  not_checked: StoryCheckOutNotCheckedItem[];
+  /** Each kind of paper read, once */
+  sources_read: StoryCheckOutSourcesReadItem[];
 }
 
 export interface SupportReplyIn {
@@ -6462,6 +6697,12 @@ export type SearchJobsParams = {
   hide_ghost?: boolean;
   /** Hide jobs you already applied to */
   hide_applied?: boolean;
+  /** Hide jobs whose posting clearly refuses your work status (open_to_you not_open); needs a saved work status. It only filters within the newest 1,000 matches, so older jobs can still show, and JobSearchOut.hidden_not_open is a lower bound. */
+  hide_not_open?: boolean;
+  /** Minimum pay. Hides only jobs whose stated USD pay (its top figure) is below it, compared per hour or per year (2,080 hours a year). A job with no stated pay, another currency or a per-day/week/month figure stays; hidden_below_floor counts the ones hidden. The tax term is not compared: pass the floor you chose. */
+  min_rate?: number | string | null;
+  /** Whether min_rate is per hour or per year */
+  min_rate_unit?: SearchJobsMinRateUnit;
   /** last_visit: only jobs first seen after you last looked at the jobs list before this visit (the `since` of visitJobs); none on a first visit. */
   since?: 'last_visit' | null;
   /** newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match; a page link from one sort does not work in the other. */
@@ -6473,6 +6714,14 @@ export type SearchJobsParams = {
   limit?: number;
   cursor?: string | null;
 };
+
+export type SearchJobsMinRateUnit = typeof SearchJobsMinRateUnit[keyof typeof SearchJobsMinRateUnit];
+
+
+export const SearchJobsMinRateUnit = {
+  hour: 'hour',
+  year: 'year',
+} as const;
 
 export type SearchJobsSort = typeof SearchJobsSort[keyof typeof SearchJobsSort];
 
@@ -7462,8 +7711,8 @@ export const getListSourceSuggestionsUrl = () => {
 
 /**
  * Boards we do not read yet that public jobs' links point at; people's saves add to the
- * count only when 10 or more people saved there, give or take 2 of noise. Nothing is fetched;
- * add one with addSource.
+ * count only when 10 or more other people saved there, give or take 2 of noise (the same each
+ * time). Nothing is fetched; add one with addSource.
  * @summary List Source Suggestions
  */
 export const listSourceSuggestions = async ( options?: Parameters<typeof apiFetch>[1]): Promise<SourceSuggestion[]> => {
@@ -7512,8 +7761,8 @@ export type ListSourceSuggestionsQueryError = ErrorOut
 
 /**
  * Boards we do not read yet that public jobs' links point at; people's saves add to the
- * count only when 10 or more people saved there, give or take 2 of noise. Nothing is fetched;
- * add one with addSource.
+ * count only when 10 or more other people saved there, give or take 2 of noise (the same each
+ * time). Nothing is fetched; add one with addSource.
  * @summary List Source Suggestions
  */
 export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listSourceSuggestions>>, TError = ErrorOut>(
@@ -7528,8 +7777,8 @@ export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listS
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * Boards we do not read yet that public jobs' links point at; people's saves add to the
- * count only when 10 or more people saved there, give or take 2 of noise. Nothing is fetched;
- * add one with addSource.
+ * count only when 10 or more other people saved there, give or take 2 of noise (the same each
+ * time). Nothing is fetched; add one with addSource.
  * @summary List Source Suggestions
  */
 export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listSourceSuggestions>>, TError = ErrorOut>(
@@ -7544,8 +7793,8 @@ export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listS
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * Boards we do not read yet that public jobs' links point at; people's saves add to the
- * count only when 10 or more people saved there, give or take 2 of noise. Nothing is fetched;
- * add one with addSource.
+ * count only when 10 or more other people saved there, give or take 2 of noise (the same each
+ * time). Nothing is fetched; add one with addSource.
  * @summary List Source Suggestions
  */
 export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listSourceSuggestions>>, TError = ErrorOut>(
@@ -7554,8 +7803,8 @@ export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listS
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * Boards we do not read yet that public jobs' links point at; people's saves add to the
- * count only when 10 or more people saved there, give or take 2 of noise. Nothing is fetched;
- * add one with addSource.
+ * count only when 10 or more other people saved there, give or take 2 of noise (the same each
+ * time). Nothing is fetched; add one with addSource.
  * @summary List Source Suggestions
  */
 export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listSourceSuggestions>>, TError = ErrorOut>(
@@ -8735,6 +8984,86 @@ export const useDeleteApplicationView = <TError = ErrorOut,
       return useMutation(getDeleteApplicationViewMutationOptions(options), queryClient);
     }
 
+export const getDeleteApplicationUrl = (applicationId: string,) => {
+
+
+
+
+  return `/api/v1/applications/${applicationId}`
+}
+
+/**
+ * Unsave a job: removes an application that is only saved and has nothing else yet (no step,
+ * note, interview, offer, contract, receipt or mail). 409 application_has_history otherwise, 404
+ * for anyone else's.
+ * @summary Delete Application
+ */
+export const deleteApplication = async (applicationId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteApplicationUrl(applicationId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteApplicationMutationKey = () => ['deleteApplication'] as const;
+
+export const getDeleteApplicationMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteApplication>>, TError,DeleteApplicationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteApplication>>, TError,DeleteApplicationMutationVariables, TContext> => {
+
+const mutationKey = getDeleteApplicationMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteApplication>>, DeleteApplicationMutationVariables> = (props) => {
+          const {applicationId} = props ?? {};
+
+          return  deleteApplication(applicationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteApplicationMutationResult = NonNullable<Awaited<ReturnType<typeof deleteApplication>>>
+
+    export type DeleteApplicationMutationError = ErrorOut
+    export type DeleteApplicationMutationVariables = {applicationId: string}
+
+    /**
+ * Unsave a job: removes an application that is only saved and has nothing else yet (no step,
+ * note, interview, offer, contract, receipt or mail). 409 application_has_history otherwise, 404
+ * for anyone else's.
+ * @summary Delete Application
+ */
+export const useDeleteApplication = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteApplication>>, TError,DeleteApplicationMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteApplication>>,
+        TError,
+        DeleteApplicationMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteApplicationMutationOptions(options), queryClient);
+    }
+
 export const getGetApplicationUrl = (applicationId: string,) => {
 
 
@@ -9706,6 +10035,125 @@ export const useCreateInterviewRound = <TError = ErrorOut,
       > => {
       return useMutation(getCreateInterviewRoundMutationOptions(options), queryClient);
     }
+
+export const getGetStoryCheckUrl = (applicationId: string,) => {
+
+
+
+
+  return `/api/v1/applications/${applicationId}/story-check`
+}
+
+/**
+ * Do the vendor's mail, the RTR, the offer and the contract say the same rate, tax term,
+ * end client, length and start? Only stated values; a warning, never a block.
+ * @summary Get Story Check
+ */
+export const getStoryCheck = async (applicationId: string, options?: Parameters<typeof apiFetch>[1]): Promise<StoryCheckOut> => {
+
+  return apiFetch<StoryCheckOut>(getGetStoryCheckUrl(applicationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetStoryCheckQueryKey = (applicationId: string,) => {
+    return [
+    `/api/v1/applications/${applicationId}/story-check`
+    ] as const;
+    }
+
+
+export const getGetStoryCheckQueryOptions = <TData = Awaited<ReturnType<typeof getStoryCheck>>, TError = ErrorOut | HTTPValidationError>(applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStoryCheck>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetStoryCheckQueryKey(applicationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStoryCheck>>> = ({ signal }) => getStoryCheck(applicationId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: applicationId !== null && applicationId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStoryCheck>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetStoryCheckQueryResult = NonNullable<Awaited<ReturnType<typeof getStoryCheck>>>
+export type GetStoryCheckQueryError = ErrorOut | HTTPValidationError
+
+
+/**
+ * Do the vendor's mail, the RTR, the offer and the contract say the same rate, tax term,
+ * end client, length and start? Only stated values; a warning, never a block.
+ * @summary Get Story Check
+ */
+export function useGetStoryCheck<TData = Awaited<ReturnType<typeof getStoryCheck>>, TError = ErrorOut | HTTPValidationError>(
+ applicationId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStoryCheck>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStoryCheck>>,
+          TError,
+          Awaited<ReturnType<typeof getStoryCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Do the vendor's mail, the RTR, the offer and the contract say the same rate, tax term,
+ * end client, length and start? Only stated values; a warning, never a block.
+ * @summary Get Story Check
+ */
+export function useGetStoryCheck<TData = Awaited<ReturnType<typeof getStoryCheck>>, TError = ErrorOut | HTTPValidationError>(
+ applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStoryCheck>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getStoryCheck>>,
+          TError,
+          Awaited<ReturnType<typeof getStoryCheck>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Do the vendor's mail, the RTR, the offer and the contract say the same rate, tax term,
+ * end client, length and start? Only stated values; a warning, never a block.
+ * @summary Get Story Check
+ */
+export function useGetStoryCheck<TData = Awaited<ReturnType<typeof getStoryCheck>>, TError = ErrorOut | HTTPValidationError>(
+ applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStoryCheck>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Do the vendor's mail, the RTR, the offer and the contract say the same rate, tax term,
+ * end client, length and start? Only stated values; a warning, never a block.
+ * @summary Get Story Check
+ */
+export function useGetStoryCheck<TData = Awaited<ReturnType<typeof getStoryCheck>>, TError = ErrorOut | HTTPValidationError>(
+ applicationId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getStoryCheck>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetStoryCheckQueryOptions(applicationId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetApplicationTimelineUrl = (applicationId: string,) => {
 
@@ -25539,6 +25987,130 @@ export const useUploadResume = <TError = ErrorOut,
       > => {
       return useMutation(getUploadResumeMutationOptions(options), queryClient);
     }
+
+export const getListResumeDateChecksUrl = () => {
+
+
+
+
+  return `/api/v1/resumes/date-checks`
+}
+
+/**
+ * Job dates on the newest upload worth a second look: an end before its start, a date after
+ * this month, years with no month, jobs that overlap, and long breaks. Read by code from the
+ * dates as written; only notes for the person, nothing is changed or sent.
+ * @summary List Resume Date Checks
+ */
+export const listResumeDateChecks = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ResumeDateChecksOut> => {
+
+  return apiFetch<ResumeDateChecksOut>(getListResumeDateChecksUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListResumeDateChecksQueryKey = () => {
+    return [
+    `/api/v1/resumes/date-checks`
+    ] as const;
+    }
+
+
+export const getListResumeDateChecksQueryOptions = <TData = Awaited<ReturnType<typeof listResumeDateChecks>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumeDateChecks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListResumeDateChecksQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listResumeDateChecks>>> = ({ signal }) => listResumeDateChecks({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listResumeDateChecks>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListResumeDateChecksQueryResult = NonNullable<Awaited<ReturnType<typeof listResumeDateChecks>>>
+export type ListResumeDateChecksQueryError = ErrorOut
+
+
+/**
+ * Job dates on the newest upload worth a second look: an end before its start, a date after
+ * this month, years with no month, jobs that overlap, and long breaks. Read by code from the
+ * dates as written; only notes for the person, nothing is changed or sent.
+ * @summary List Resume Date Checks
+ */
+export function useListResumeDateChecks<TData = Awaited<ReturnType<typeof listResumeDateChecks>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumeDateChecks>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listResumeDateChecks>>,
+          TError,
+          Awaited<ReturnType<typeof listResumeDateChecks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Job dates on the newest upload worth a second look: an end before its start, a date after
+ * this month, years with no month, jobs that overlap, and long breaks. Read by code from the
+ * dates as written; only notes for the person, nothing is changed or sent.
+ * @summary List Resume Date Checks
+ */
+export function useListResumeDateChecks<TData = Awaited<ReturnType<typeof listResumeDateChecks>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumeDateChecks>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listResumeDateChecks>>,
+          TError,
+          Awaited<ReturnType<typeof listResumeDateChecks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Job dates on the newest upload worth a second look: an end before its start, a date after
+ * this month, years with no month, jobs that overlap, and long breaks. Read by code from the
+ * dates as written; only notes for the person, nothing is changed or sent.
+ * @summary List Resume Date Checks
+ */
+export function useListResumeDateChecks<TData = Awaited<ReturnType<typeof listResumeDateChecks>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumeDateChecks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Job dates on the newest upload worth a second look: an end before its start, a date after
+ * this month, years with no month, jobs that overlap, and long breaks. Read by code from the
+ * dates as written; only notes for the person, nothing is changed or sent.
+ * @summary List Resume Date Checks
+ */
+export function useListResumeDateChecks<TData = Awaited<ReturnType<typeof listResumeDateChecks>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listResumeDateChecks>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListResumeDateChecksQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListResumeWarningsUrl = () => {
 

@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
@@ -76,6 +76,9 @@ class Preferences(BaseModel):
     # request, and never sent to an AI step.
     work_status: WorkStatus | None = None
     work_status_consent: bool = False
+    # H-1B grace period inputs (sealed like the work status); used by the clock in /me/status.
+    h1b_last_work_day: date | None = None
+    h1b_i94_end: date | None = None
     # Level range on the ladder (internship .. principal); either end may stay open.
     level_floor: LadderLevel | None = None
     level_ceiling: LadderLevel | None = None
@@ -116,6 +119,23 @@ class ResumeWarning(BaseModel):
     kind: Literal["hidden_text", "dates_differ"]
     resume_id: UUID | None  # the upload it is about; null when it compares two files
     message: str
+
+
+type DateCheckKind = Literal["end_before_start", "future", "no_month", "overlap", "gap"]
+
+
+class ResumeDateCheck(BaseModel):
+    """A job date on the newest resume worth a second look (CO-PARSE-04). Read by code from the
+    dates as written; nothing is changed. Overlaps and gaps are often right, so they are notes."""
+
+    kind: DateCheckKind
+    lines: list[int]  # the resume lines of the job or jobs it is about, 1 = the first line
+    message: str
+
+
+class ResumeDateChecksOut(BaseModel):
+    items: list[ResumeDateCheck] = Field(description="At most 20, in resume order then pairs")
+    more: int = Field(description="Notes left out after the first 20")
 
 
 class ResumeLine(BaseModel):

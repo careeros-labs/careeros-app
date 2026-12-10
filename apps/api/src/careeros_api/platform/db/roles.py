@@ -39,6 +39,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
                 "boards",
                 "requisitions",
                 "award_signals",
+                "employer_lca_years",
+                "lca_loads",
             )
         },
         # Private jobs only: row-level security limits inserts to the request's own workspace,
@@ -46,7 +48,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "jobs": frozenset({"SELECT", "INSERT", "DELETE"}),
         "job_facts": frozenset({"SELECT", "INSERT"}),
         "sessions": frozenset({"SELECT", "INSERT"}),
-        "applications": frozenset({"SELECT", "INSERT"}),
+        # DELETE only for unsaving: a restrictive policy allows it in the "saved" stage only.
+        "applications": frozenset({"SELECT", "INSERT", "DELETE"}),
         "application_events": frozenset({"SELECT", "INSERT"}),
         # UPDATE is a column grant (not listed here): the round's fields, never its owner.
         "interview_rounds": frozenset({"SELECT", "INSERT", "DELETE"}),
@@ -144,6 +147,9 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         },
         # Read and moved on only; its one row comes with the migration.
         "signal_sources": frozenset({"SELECT", "UPDATE"}),
+        # Loading a fiscal year again deletes it and inserts it whole, so no UPDATE.
+        "employer_lca_years": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "lca_loads": frozenset({"SELECT", "INSERT", "DELETE"}),
     },
     # Only through the admin_* functions it owns; no one logs in as it.
     "careeros_admin": {

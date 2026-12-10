@@ -14,6 +14,7 @@ from careeros_api.sources.readers.sitemaps import (
     parse_sitemap,
     unpack,
 )
+from tests.support.timing import best_cpu_seconds
 
 SITE = "https://careers.example-bank.com"
 
@@ -94,9 +95,8 @@ def test_c2_a_huge_or_junk_sitemap_is_capped_or_empty() -> None:
 def test_c2_a_hostile_sitemap_is_read_in_linear_time() -> None:
     # Tags with no <loc> once made each match scan to the end of the file: hours for 5 MB.
     body = b"<urlset>" + b"<url>x</url>" * 50_000 + b"</urlset>"
-    started = time.process_time()
+    assert best_cpu_seconds(lambda: parse_sitemap(body, SITE)) < 0.5
     assert parse_sitemap(body, SITE) == ((), ())
-    assert time.process_time() - started < 0.5
 
 
 def test_c2_the_root_element_decides_pages_or_child_sitemaps() -> None:
@@ -156,6 +156,5 @@ def test_c2_lastmod_of_a_sitemap_index_or_junk_is_nothing() -> None:
 
 def test_c2_lastmod_is_read_in_linear_time() -> None:
     body = b"<urlset>" + b"<lastmod>2027-01-05</lastmod><url>" * 50_000 + b"</urlset>"
-    started = time.process_time()
+    assert best_cpu_seconds(lambda: parse_lastmods(body, SITE)) < 0.5
     assert parse_lastmods(body, SITE) == {}
-    assert time.process_time() - started < 0.5

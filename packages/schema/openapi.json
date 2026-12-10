@@ -3797,6 +3797,16 @@
         "title": "DataCountsOut",
         "type": "object"
       },
+      "DateCheckKind": {
+        "enum": [
+          "end_before_start",
+          "future",
+          "no_month",
+          "overlap",
+          "gap"
+        ],
+        "type": "string"
+      },
       "DatedWindow": {
         "additionalProperties": false,
         "description": "Only on this date.",
@@ -4187,6 +4197,43 @@
           "created_at"
         ],
         "title": "DocumentOut",
+        "type": "object"
+      },
+      "DraftRtrHolder": {
+        "properties": {
+          "end_client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Client"
+          },
+          "signed_at": {
+            "format": "date-time",
+            "title": "Signed At",
+            "type": "string"
+          },
+          "sure": {
+            "description": "True: the same job or opening; false: it only looks the same",
+            "title": "Sure",
+            "type": "boolean"
+          },
+          "vendor": {
+            "title": "Vendor",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendor",
+          "end_client",
+          "signed_at",
+          "sure"
+        ],
+        "title": "DraftRtrHolder",
         "type": "object"
       },
       "EmailStartIn": {
@@ -6048,6 +6095,73 @@
         "title": "FromMailOut",
         "type": "object"
       },
+      "H1bGraceOut": {
+        "description": "H-1B grace period after work ends (8 CFR 214.1(l)(2)), worked out on read. An estimate.",
+        "properties": {
+          "days_left": {
+            "title": "Days Left",
+            "type": "integer"
+          },
+          "days_used": {
+            "title": "Days Used",
+            "type": "integer"
+          },
+          "ended": {
+            "description": "Today is after the end date",
+            "title": "Ended",
+            "type": "boolean"
+          },
+          "ends_on": {
+            "description": "The earlier of last work day + 60 days and the I-94 end",
+            "format": "date",
+            "title": "Ends On",
+            "type": "string"
+          },
+          "i94_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "I94 End"
+          },
+          "last_work_day": {
+            "format": "date",
+            "title": "Last Work Day",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "total_days": {
+            "description": "60, or fewer when the I-94 ends sooner",
+            "title": "Total Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "last_work_day",
+          "i94_end",
+          "ends_on",
+          "total_days",
+          "days_used",
+          "days_left",
+          "ended",
+          "note",
+          "source"
+        ],
+        "title": "H1bGraceOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -7536,6 +7650,16 @@
               }
             ]
           },
+          "open_to_you": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpenToYouOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "passed": {
             "anyOf": [
               {
@@ -7767,6 +7891,16 @@
               }
             ]
           },
+          "open_to_you": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpenToYouOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "passed": {
             "anyOf": [
               {
@@ -7840,6 +7974,17 @@
           },
           "source": {
             "$ref": "#/components/schemas/SourceOut"
+          },
+          "sponsor_history": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SponsorHistoryOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The employer's H-1B filings (DOL LCA data) in the 3 newest loaded fiscal years, 0 for a loaded year without filings; null when none were found. Sent to everyone; the web shows it only to people whose work status needs sponsorship."
           },
           "tax_terms": {
             "$ref": "#/components/schemas/TaxTermsFact"
@@ -8059,6 +8204,18 @@
           "approx_total": {
             "description": "Jobs that match, counted up to 1,000: 1,000 means that many or more.",
             "title": "Approx Total",
+            "type": "integer"
+          },
+          "hidden_below_floor": {
+            "default": 0,
+            "description": "With min_rate: jobs the other filters keep that min_rate hides because their stated pay is below it, counted among the newest 1,000 jobs that match (a lower bound when approx_total is that large). 0 without min_rate.",
+            "title": "Hidden Below Floor",
+            "type": "integer"
+          },
+          "hidden_not_open": {
+            "default": 0,
+            "description": "With hide_not_open: jobs left out because they are not open to your work status, found among the newest 1,000 matches only (a lower bound). 0 otherwise.",
+            "title": "Hidden Not Open",
             "type": "integer"
           },
           "items": {
@@ -8565,6 +8722,14 @@
               "$ref": "#/components/schemas/MailDraftHint"
             },
             "title": "Hints",
+            "type": "array"
+          },
+          "rtr_holders": {
+            "description": "Active RTRs the person gave for this job or one that looks the same; the mail may come from one of these vendors, so the person decides",
+            "items": {
+              "$ref": "#/components/schemas/DraftRtrHolder"
+            },
+            "title": "Rtr Holders",
             "type": "array"
           },
           "text": {
@@ -10249,6 +10414,42 @@
         "title": "OfferValue",
         "type": "object"
       },
+      "OpenToYouOut": {
+        "description": "Can YOU take this job, from your saved work status and the posting's own words (the same\nrules as the fit's eligibility part; general information, never legal advice). Absent when you\nhave not saved a work status.",
+        "properties": {
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "check",
+              "not_open"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "reason",
+          "quote"
+        ],
+        "title": "OpenToYouOut",
+        "type": "object"
+      },
       "OpeningCopyOut": {
         "description": "Another copy of the same opening that you may see, with what it states. Unknown is null.",
         "properties": {
@@ -11337,6 +11538,30 @@
             "title": "Employment Types",
             "type": "array"
           },
+          "h1b_i94_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "H1B I94 End"
+          },
+          "h1b_last_work_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "H1B Last Work Day"
+          },
           "level_ceiling": {
             "anyOf": [
               {
@@ -11501,6 +11726,30 @@
             "maxItems": 6,
             "title": "Employment Types",
             "type": "array"
+          },
+          "h1b_i94_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "H1B I94 End"
+          },
+          "h1b_last_work_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "H1B Last Work Day"
           },
           "level_ceiling": {
             "anyOf": [
@@ -13282,6 +13531,55 @@
           "repost_count"
         ],
         "title": "RequisitionOut",
+        "type": "object"
+      },
+      "ResumeDateCheck": {
+        "description": "A job date on the newest resume worth a second look (CO-PARSE-04). Read by code from the\ndates as written; nothing is changed. Overlaps and gaps are often right, so they are notes.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/DateCheckKind"
+          },
+          "lines": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "lines",
+          "message"
+        ],
+        "title": "ResumeDateCheck",
+        "type": "object"
+      },
+      "ResumeDateChecksOut": {
+        "properties": {
+          "items": {
+            "description": "At most 20, in resume order then pairs",
+            "items": {
+              "$ref": "#/components/schemas/ResumeDateCheck"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "more": {
+            "description": "Notes left out after the first 20",
+            "title": "More",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "more"
+        ],
+        "title": "ResumeDateChecksOut",
         "type": "object"
       },
       "ResumeEngagementOut": {
@@ -15914,6 +16212,82 @@
         "title": "SourceUpdateIn",
         "type": "object"
       },
+      "SponsorHistoryOut": {
+        "description": "The employer's H-1B wage filings, newest fiscal year first. Information with its source\nand date; never a grade and never a promise.",
+        "properties": {
+          "as_of": {
+            "description": "The newest decision in those files",
+            "format": "date",
+            "title": "As Of",
+            "type": "string"
+          },
+          "files": {
+            "description": "The newest year's quarter files",
+            "title": "Files",
+            "type": "string"
+          },
+          "legal_name": {
+            "description": "The employer's name as filed, matched to the job by name",
+            "title": "Legal Name",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "years": {
+            "items": {
+              "$ref": "#/components/schemas/SponsorYearOut"
+            },
+            "title": "Years",
+            "type": "array"
+          }
+        },
+        "required": [
+          "legal_name",
+          "years",
+          "source",
+          "files",
+          "as_of",
+          "note"
+        ],
+        "title": "SponsorHistoryOut",
+        "type": "object"
+      },
+      "SponsorYearOut": {
+        "properties": {
+          "certified": {
+            "title": "Certified",
+            "type": "integer"
+          },
+          "filings": {
+            "description": "H-1B LCAs decided that fiscal year",
+            "title": "Filings",
+            "type": "integer"
+          },
+          "fiscal_year": {
+            "title": "Fiscal Year",
+            "type": "integer"
+          },
+          "new_positions": {
+            "description": "Positions requested for workers new to this employer, on certified filings (requested, not people hired)",
+            "title": "New Positions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fiscal_year",
+          "filings",
+          "certified",
+          "new_positions"
+        ],
+        "title": "SponsorYearOut",
+        "type": "object"
+      },
       "SponsorshipFact": {
         "properties": {
           "confidence": {
@@ -16121,6 +16495,17 @@
             "title": "Clocks",
             "type": "array"
           },
+          "h1b_grace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/H1bGraceOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for an H-1B work status with a last work day saved"
+          },
           "note": {
             "title": "Note",
             "type": "string"
@@ -16148,6 +16533,206 @@
           "note"
         ],
         "title": "StatusOut",
+        "type": "object"
+      },
+      "StoryCheckDifference": {
+        "properties": {
+          "different_tax_terms": {
+            "default": false,
+            "description": "A rate on papers with different tax terms",
+            "title": "Different Tax Terms",
+            "type": "boolean"
+          },
+          "field": {
+            "enum": [
+              "rate",
+              "tax_term",
+              "client",
+              "duration",
+              "start",
+              "availability"
+            ],
+            "title": "Field",
+            "type": "string"
+          },
+          "level": {
+            "description": "differs: two papers disagree; missing: some papers do not say it",
+            "enum": [
+              "differs",
+              "missing"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "missing_in": {
+            "description": "Papers that do not state it",
+            "items": {
+              "enum": [
+                "vendor_mail",
+                "rtr",
+                "submit_card",
+                "offer",
+                "contract"
+              ],
+              "type": "string"
+            },
+            "title": "Missing In",
+            "type": "array"
+          },
+          "values": {
+            "description": "Only values a paper really states",
+            "items": {
+              "$ref": "#/components/schemas/StoryCheckValue"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "field",
+          "level",
+          "values",
+          "missing_in"
+        ],
+        "title": "StoryCheckDifference",
+        "type": "object"
+      },
+      "StoryCheckOut": {
+        "description": "A warning only, never a block: the person decides.",
+        "properties": {
+          "all_consistent": {
+            "description": "No two papers disagree (gaps do not count)",
+            "title": "All Consistent",
+            "type": "boolean"
+          },
+          "application_id": {
+            "format": "uuid",
+            "title": "Application Id",
+            "type": "string"
+          },
+          "differences": {
+            "items": {
+              "$ref": "#/components/schemas/StoryCheckDifference"
+            },
+            "title": "Differences",
+            "type": "array"
+          },
+          "fields_compared": {
+            "description": "Fields stated on two or more papers, so really compared",
+            "items": {
+              "enum": [
+                "rate",
+                "tax_term",
+                "client",
+                "duration",
+                "start",
+                "availability"
+              ],
+              "type": "string"
+            },
+            "title": "Fields Compared",
+            "type": "array"
+          },
+          "not_checked": {
+            "description": "Fields CareerOS keeps no value for yet, so they are never compared",
+            "items": {
+              "enum": [
+                "rate",
+                "tax_term",
+                "client",
+                "duration",
+                "start",
+                "availability"
+              ],
+              "type": "string"
+            },
+            "title": "Not Checked",
+            "type": "array"
+          },
+          "sources_read": {
+            "description": "Each kind of paper read, once",
+            "items": {
+              "enum": [
+                "vendor_mail",
+                "rtr",
+                "submit_card",
+                "offer",
+                "contract"
+              ],
+              "type": "string"
+            },
+            "title": "Sources Read",
+            "type": "array"
+          }
+        },
+        "required": [
+          "application_id",
+          "all_consistent",
+          "differences",
+          "sources_read",
+          "fields_compared",
+          "not_checked"
+        ],
+        "title": "StoryCheckOut",
+        "type": "object"
+      },
+      "StoryCheckValue": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the mail came, the RTR was signed, ...",
+            "title": "At"
+          },
+          "quote": {
+            "description": "The paper's own words, unchanged; for a value the person typed into a form, the form field and its value (Rate per hour: 65.00)",
+            "title": "Quote",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "vendor_mail",
+              "rtr",
+              "submit_card",
+              "offer",
+              "contract"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "description": "The value read, written one way: $70/hr, C2C, 6 months",
+            "title": "Value",
+            "type": "string"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who sent or holds this paper, when it names one",
+            "title": "Vendor"
+          }
+        },
+        "required": [
+          "source",
+          "vendor",
+          "value",
+          "quote",
+          "at"
+        ],
+        "title": "StoryCheckValue",
         "type": "object"
       },
       "SupportReplyIn": {
@@ -19169,7 +19754,7 @@
     },
     "/api/v1/admin/sources/suggestions": {
       "get": {
-        "description": "Boards we do not read yet that public jobs' links point at; people's saves add to the\ncount only when 10 or more people saved there, give or take 2 of noise. Nothing is fetched;\nadd one with addSource.",
+        "description": "Boards we do not read yet that public jobs' links point at; people's saves add to the\ncount only when 10 or more other people saved there, give or take 2 of noise (the same each\ntime). Nothing is fetched; add one with addSource.",
         "operationId": "listSourceSuggestions",
         "responses": {
           "200": {
@@ -20592,6 +21177,99 @@
       }
     },
     "/api/v1/applications/{application_id}": {
+      "delete": {
+        "description": "Unsave a job: removes an application that is only saved and has nothing else yet (no step,\nnote, interview, offer, contract, receipt or mail). 409 application_has_history otherwise, 404\nfor anyone else's.",
+        "operationId": "deleteApplication",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Delete Application",
+        "tags": [
+          "applications"
+        ]
+      },
       "get": {
         "operationId": "getApplication",
         "parameters": [
@@ -21846,6 +22524,98 @@
         "summary": "Create Round",
         "tags": [
           "interviews"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/story-check": {
+      "get": {
+        "description": "Do the vendor's mail, the RTR, the offer and the contract say the same rate, tax term,\nend client, length and start? Only stated values; a warning, never a block.",
+        "operationId": "getStoryCheck",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoryCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Story Check",
+        "tags": [
+          "story-check"
         ]
       }
     },
@@ -29237,6 +30007,57 @@
               "description": "Hide jobs you already applied to",
               "title": "Hide Applied",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "Hide jobs whose posting clearly refuses your work status (open_to_you not_open); needs a saved work status. It only filters within the newest 1,000 matches, so older jobs can still show, and JobSearchOut.hidden_not_open is a lower bound.",
+            "in": "query",
+            "name": "hide_not_open",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Hide jobs whose posting clearly refuses your work status (open_to_you not_open); needs a saved work status. It only filters within the newest 1,000 matches, so older jobs can still show, and JobSearchOut.hidden_not_open is a lower bound.",
+              "title": "Hide Not Open",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Minimum pay. Hides only jobs whose stated USD pay (its top figure) is below it, compared per hour or per year (2,080 hours a year). A job with no stated pay, another currency or a per-day/week/month figure stays; hidden_below_floor counts the ones hidden. The tax term is not compared: pass the floor you chose.",
+            "in": "query",
+            "name": "min_rate",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMaximum": 10000000.0,
+                  "exclusiveMinimum": 0.0,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Minimum pay. Hides only jobs whose stated USD pay (its top figure) is below it, compared per hour or per year (2,080 hours a year). A job with no stated pay, another currency or a per-day/week/month figure stays; hidden_below_floor counts the ones hidden. The tax term is not compared: pass the floor you chose.",
+              "title": "Min Rate"
+            }
+          },
+          {
+            "description": "Whether min_rate is per hour or per year",
+            "in": "query",
+            "name": "min_rate_unit",
+            "required": false,
+            "schema": {
+              "default": "hour",
+              "description": "Whether min_rate is per hour or per year",
+              "enum": [
+                "hour",
+                "year"
+              ],
+              "title": "Min Rate Unit",
+              "type": "string"
             }
           },
           {
@@ -38364,6 +39185,106 @@
           }
         },
         "summary": "Upload Resume",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/api/v1/resumes/date-checks": {
+      "get": {
+        "description": "Job dates on the newest upload worth a second look: an end before its start, a date after\nthis month, years with no month, jobs that overlap, and long breaks. Read by code from the\ndates as written; only notes for the person, nothing is changed or sent.",
+        "operationId": "listResumeDateChecks",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeDateChecksOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List Resume Date Checks",
         "tags": [
           "profile"
         ]

@@ -5,6 +5,8 @@ import { recentJobs } from "../lib/recent-jobs";
 import { PLACES } from "./places";
 import { SHORTCUT_LIST } from "./shortcuts";
 
+const PAGE_UNDER: Record<string, string> = { "saved-searches": "Jobs", autopilot: "Settings" };
+
 type Item = { key: string; label: string; hint?: string; to: string };
 
 function itemsFor(query: string): Item[] {
@@ -19,11 +21,16 @@ function itemsFor(query: string): Item[] {
         },
       ]
     : [];
-  const places = PLACES.filter((p) => matches(p.label)).map((p) => ({
-    key: p.id,
-    label: p.label,
-    to: p.path,
-  }));
+  // Saved searches and Autopilot are pages under a place, listed after the places.
+  const places = [...PLACES]
+    .sort((a, b) => Number(a.id in PAGE_UNDER) - Number(b.id in PAGE_UNDER))
+    .filter((p) => matches(p.label))
+    .map((p) => ({
+      key: p.id,
+      label: p.label,
+      hint: PAGE_UNDER[p.id] && `page in ${PAGE_UNDER[p.id]}`,
+      to: p.path,
+    }));
   const recent = recentJobs()
     .filter((job) => matches(job.title))
     .map((job) => ({

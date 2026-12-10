@@ -108,6 +108,16 @@ def alike(held: dict[str, Any], want: RtrCheckIn, seen: dict[UUID, Opening]) -> 
     return "warn" if score is not None and score >= SUGGEST_AT else None
 
 
+class NotByAPersonError(RuntimeError):
+    """CO-RTR-06: an RTR is made or changed only by the person in the app, never by a task."""
+
+
+def _by_a_person(who: Principal) -> None:
+    # A caller built by a background task carries no session (account/tasks.py, workers).
+    if not who.session_hash:
+        raise NotByAPersonError("An RTR is only made or changed by the person, in the app.")
+
+
 class Opener:
     """Opens sealed RTR fields, reading each owner's data key once."""
 
@@ -158,6 +168,21 @@ async def _holders(
     return sorted([(r, how) for r, how in found if how], key=lambda pair: pair[1] != "block")
 
 
+async def holders_for_job(
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    job_id: UUID,
+    title: str | None,
+    end_client: str | None,
+) -> list[tuple[dict[str, Any], str]]:
+    """Active RTRs given for this job or one that looks the same, as (row, 'block' | 'warn').
+    No vendor is named (a mail names a person, not always its company), so none is skipped."""
+    want = RtrCheckIn.model_construct(
+        vendor="", title=title or "", end_client=end_client, job_id=job_id
+    )
+    return await _holders(conn, workspace_id, want)
+
+
 async def check(
     pool: AsyncConnectionPool, kek: Kek, who: Principal, want: RtrCheckIn
 ) -> RtrCheckOut:
@@ -179,6 +204,7 @@ async def check(
 async def create_rtr(
     pool: AsyncConnectionPool, kek: Kek, who: Principal, want: RtrIn, key: UUID
 ) -> RtrOut:
+    _by_a_person(who)
     signed_at = want.signed_at or datetime.now(UTC)
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         opener = Opener(conn, kek)
@@ -268,6 +294,7 @@ async def get_rtr(pool: AsyncConnectionPool, kek: Kek, who: Principal, rtr_id: U
 async def update_rtr(
     pool: AsyncConnectionPool, kek: Kek, who: Principal, rtr_id: UUID, change: RtrPatch
 ) -> RtrOut:
+    _by_a_person(who)
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         row = await repo.get(conn, who.workspace_id, rtr_id)
         if row is None:
