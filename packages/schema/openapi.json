@@ -9249,6 +9249,139 @@
         "title": "OpeningCopyOut",
         "type": "object"
       },
+      "ParserViewFields": {
+        "properties": {
+          "dates": {
+            "title": "Dates",
+            "type": "integer"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "links": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "sections": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "phone",
+          "links",
+          "sections",
+          "dates"
+        ],
+        "title": "ParserViewFields",
+        "type": "object"
+      },
+      "ParserViewOut": {
+        "description": "CO-ATS-03: what a parser reads back from the exported Word file. A parse check only: it\nnever says the resume passes an ATS.",
+        "properties": {
+          "columns": {
+            "title": "Columns",
+            "type": "integer"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/ParserViewFields"
+          },
+          "label": {
+            "description": "Good, Fair or Check; or why there is no score",
+            "title": "Label",
+            "type": "string"
+          },
+          "lines": {
+            "description": "The text read back, in reading order",
+            "items": {
+              "type": "string"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "over_size_limit": {
+            "description": "Over 2.5 MB: Greenhouse cannot parse it",
+            "title": "Over Size Limit",
+            "type": "boolean"
+          },
+          "readable": {
+            "title": "Readable",
+            "type": "boolean"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0-100 for the fields and order that survived; null when it cannot be read",
+            "title": "Score"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "unreadable_lines": {
+            "description": "Lines of the document not found in the read-back",
+            "title": "Unreadable Lines",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "readable",
+          "score",
+          "label",
+          "lines",
+          "fields",
+          "columns",
+          "unreadable_lines",
+          "size_bytes",
+          "over_size_limit"
+        ],
+        "title": "ParserViewOut",
+        "type": "object"
+      },
       "PassIn": {
         "additionalProperties": false,
         "properties": {
@@ -20397,6 +20530,118 @@
           }
         },
         "summary": "Download Document Docx",
+        "tags": [
+          "tailor"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/parser-view": {
+      "get": {
+        "description": "CO-ATS-03 \"What an ATS reads\": the document exported as a plain Word file and read back by\nour parser, with the fields and order that survived. A parse check, never a pass or fail.",
+        "operationId": "getDocumentParserView",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParserViewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Document Parser View",
         "tags": [
           "tailor"
         ]

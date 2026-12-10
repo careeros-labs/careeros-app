@@ -148,3 +148,29 @@ class UsageOut(BaseModel):
 class AiPauseIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     ai_paused: bool
+
+
+class ParserViewFields(BaseModel):
+    name: str | None
+    email: str | None
+    phone: str | None
+    links: list[str]
+    sections: list[str]  # section headings, in order
+    dates: int  # years found
+
+
+class ParserViewOut(BaseModel):
+    """CO-ATS-03: what a parser reads back from the exported Word file. A parse check only: it
+    never says the resume passes an ATS."""
+
+    readable: bool
+    score: int | None = Field(
+        description="0-100 for the fields and order that survived; null when it cannot be read"
+    )
+    label: str = Field(description="Good, Fair or Check; or why there is no score")
+    lines: list[str] = Field(description="The text read back, in reading order")
+    fields: ParserViewFields
+    columns: int
+    unreadable_lines: int = Field(description="Lines of the document not found in the read-back")
+    size_bytes: int
+    over_size_limit: bool = Field(description="Over 2.5 MB: Greenhouse cannot parse it")

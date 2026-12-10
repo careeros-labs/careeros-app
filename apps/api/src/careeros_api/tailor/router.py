@@ -21,6 +21,7 @@ from careeros_api.tailor.schemas import (
     ChangeUpdateIn,
     CoverLetterIn,
     DocumentOut,
+    ParserViewOut,
     PinIn,
     PinnedFor,
     PinOut,
@@ -181,6 +182,14 @@ async def download_document_docx(
             "Cache-Control": "no-store",
         },
     )
+
+
+@router.get("/documents/{document_id}/parser-view", operation_id="getDocumentParserView")
+async def document_parser_view(document_id: UUID, who: Reader, request: Request) -> ParserViewOut:
+    """CO-ATS-03 "What an ATS reads": the document exported as a plain Word file and read back by
+    our parser, with the fields and order that survived. A parse check, never a pass or fail."""
+    state = request.app.state
+    return await versions.parser_view(state.pool, state.kek, who, document_id)
 
 
 @router.put("/documents/{document_id}/pin", operation_id="pinResumeVersion")

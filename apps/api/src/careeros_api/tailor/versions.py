@@ -11,6 +11,7 @@ from contextlib import AbstractAsyncContextManager
 from typing import Any, Literal
 from uuid import UUID
 
+import anyio
 import docx
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
@@ -27,7 +28,14 @@ from careeros_api.profile.resume_text import without_controls
 from careeros_api.profile.schemas import Preferences
 from careeros_api.profile.service import confirmed_clients, default_preferences, fill_snapshot
 from careeros_api.tailor import consultant, repo, service
-from careeros_api.tailor.schemas import PinnedFor, PinOut, VersionListOut, VersionOut
+from careeros_api.tailor.parser_view import read_back
+from careeros_api.tailor.schemas import (
+    ParserViewOut,
+    PinnedFor,
+    PinOut,
+    VersionListOut,
+    VersionOut,
+)
 
 Layout = Literal["plain", "consultant"]
 DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -75,6 +83,16 @@ async def word_file(
     role = "".join(re.findall(r"[A-Za-z0-9]+", found["job_title"]))
     name = "_".join([*person, role]) if person else name
     return name[:120] + ".docx", content
+
+
+async def parser_view(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, document_id: UUID
+) -> ParserViewOut:
+    """CO-ATS-03: the person's own document (a draft too) exported as the plain Word file and read
+    back by our parser, in a worker thread."""
+    document = await service.get_document(pool, kek, who, document_id)
+    lines = [line.text for line in document.lines]
+    return await anyio.to_thread.run_sync(read_back, lines, as_docx(lines))
 
 
 def as_docx(lines: list[str], bold: Collection[int] = ()) -> bytes:

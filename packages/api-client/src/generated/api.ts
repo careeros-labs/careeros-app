@@ -3343,6 +3343,36 @@ export interface OfferPatch {
   vendor_chain?: string[] | null;
 }
 
+export interface ParserViewFields {
+  dates: number;
+  email: string | null;
+  links: string[];
+  name: string | null;
+  phone: string | null;
+  sections: string[];
+}
+
+/**
+ * CO-ATS-03: what a parser reads back from the exported Word file. A parse check only: it
+ * never says the resume passes an ATS.
+ */
+export interface ParserViewOut {
+  columns: number;
+  fields: ParserViewFields;
+  /** Good, Fair or Check; or why there is no score */
+  label: string;
+  /** The text read back, in reading order */
+  lines: string[];
+  /** Over 2.5 MB: Greenhouse cannot parse it */
+  over_size_limit: boolean;
+  readable: boolean;
+  /** 0-100 for the fields and order that survived; null when it cannot be read */
+  score: number | null;
+  size_bytes: number;
+  /** Lines of the document not found in the read-back */
+  unreadable_lines: number;
+}
+
 export type PassInReason = typeof PassInReason[keyof typeof PassInReason] | null;
 
 
@@ -10171,6 +10201,125 @@ export function useDownloadDocumentDocx<TData = Awaited<ReturnType<typeof downlo
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getDownloadDocumentDocxQueryOptions(documentId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetDocumentParserViewUrl = (documentId: string,) => {
+
+
+
+
+  return `/api/v1/documents/${documentId}/parser-view`
+}
+
+/**
+ * CO-ATS-03 "What an ATS reads": the document exported as a plain Word file and read back by
+ * our parser, with the fields and order that survived. A parse check, never a pass or fail.
+ * @summary Document Parser View
+ */
+export const getDocumentParserView = async (documentId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ParserViewOut> => {
+
+  return apiFetch<ParserViewOut>(getGetDocumentParserViewUrl(documentId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDocumentParserViewQueryKey = (documentId: string,) => {
+    return [
+    `/api/v1/documents/${documentId}/parser-view`
+    ] as const;
+    }
+
+
+export const getGetDocumentParserViewQueryOptions = <TData = Awaited<ReturnType<typeof getDocumentParserView>>, TError = ErrorOut>(documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentParserView>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDocumentParserViewQueryKey(documentId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDocumentParserView>>> = ({ signal }) => getDocumentParserView(documentId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: documentId !== null && documentId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDocumentParserView>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDocumentParserViewQueryResult = NonNullable<Awaited<ReturnType<typeof getDocumentParserView>>>
+export type GetDocumentParserViewQueryError = ErrorOut
+
+
+/**
+ * CO-ATS-03 "What an ATS reads": the document exported as a plain Word file and read back by
+ * our parser, with the fields and order that survived. A parse check, never a pass or fail.
+ * @summary Document Parser View
+ */
+export function useGetDocumentParserView<TData = Awaited<ReturnType<typeof getDocumentParserView>>, TError = ErrorOut>(
+ documentId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentParserView>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDocumentParserView>>,
+          TError,
+          Awaited<ReturnType<typeof getDocumentParserView>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-ATS-03 "What an ATS reads": the document exported as a plain Word file and read back by
+ * our parser, with the fields and order that survived. A parse check, never a pass or fail.
+ * @summary Document Parser View
+ */
+export function useGetDocumentParserView<TData = Awaited<ReturnType<typeof getDocumentParserView>>, TError = ErrorOut>(
+ documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentParserView>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDocumentParserView>>,
+          TError,
+          Awaited<ReturnType<typeof getDocumentParserView>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-ATS-03 "What an ATS reads": the document exported as a plain Word file and read back by
+ * our parser, with the fields and order that survived. A parse check, never a pass or fail.
+ * @summary Document Parser View
+ */
+export function useGetDocumentParserView<TData = Awaited<ReturnType<typeof getDocumentParserView>>, TError = ErrorOut>(
+ documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentParserView>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-ATS-03 "What an ATS reads": the document exported as a plain Word file and read back by
+ * our parser, with the fields and order that survived. A parse check, never a pass or fail.
+ * @summary Document Parser View
+ */
+export function useGetDocumentParserView<TData = Awaited<ReturnType<typeof getDocumentParserView>>, TError = ErrorOut>(
+ documentId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDocumentParserView>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDocumentParserViewQueryOptions(documentId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
