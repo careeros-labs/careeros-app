@@ -166,7 +166,12 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
           <span className="text-muted">No apply link we can open safely.</span>
         )}
         {job.my_application && job.my_application.stage !== "saved" ? (
-          <span>You already have an application for this job.</span>
+          <span>
+            You already have an application for this job.{" "}
+            <Link to="/applications" className="font-medium text-primary underline">
+              Open in Applications
+            </Link>
+          </span>
         ) : (
           <>
             <SaveButton job={job} />
