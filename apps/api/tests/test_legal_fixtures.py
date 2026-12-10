@@ -40,6 +40,8 @@ def test_co_ans_03_the_answer_bank_gives_the_true_answer_or_asks(
     )
     item = _match(question, LEGAL["people"][person]["answer_bank"])
     allowed = {None, field["answer"]} if field["expect"] == "answer" else {None}
+    if "answer_bank" in field.get("must_fill", []):
+        allowed = {field["answer"]}
     assert item.value in allowed
     assert (item.status == "filled") == (item.value is not None)
 

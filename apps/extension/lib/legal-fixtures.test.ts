@@ -4,7 +4,10 @@ import legal from "../../../packages/schema/legal-fixtures.json";
 import { fillSure, planPage } from "./fill-page";
 
 // The same file the API tests read, so every filler is held to the same 20 cases.
-type Field = (typeof legal.fixtures)[number]["fields"][number] & { answer?: string };
+type Field = (typeof legal.fixtures)[number]["fields"][number] & {
+  answer?: string;
+  must_fill?: string[];
+};
 
 /** Puts one question on the page the way ATS forms show it; the text goes in as text, never HTML. */
 function showField(field: Field): void {
@@ -72,7 +75,11 @@ describe("legal fixtures (CO-ANS-03, CO-LEGAL-01)", () => {
   it.each(cases)("$name: the true answer or left for you", ({ field }) => {
     showField(field);
     fillSure(planPage(document, legal.profile));
-    const allowed = field.expect === "answer" ? [null, field.answer] : [null];
+    const allowed = field.must_fill?.includes("extension")
+      ? [field.answer]
+      : field.expect === "answer"
+        ? [null, field.answer]
+        : [null];
     expect(allowed).toContain(answerOnPage(field));
   });
 });

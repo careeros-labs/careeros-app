@@ -1,5 +1,5 @@
 {
-  "_about": "The 20 legal fixtures every filler must pass: the extension (packages/fill-core through apps/extension), the answer bank (POST /answers/match) and email reply drafts. Each field's expect is: answer = this exact option or text, or the filler leaves the field for the person; ask = the filler must leave it for the person; never_tick = a box the filler must never tick. A filler never gives any other answer. All people and companies are fictional. Source: the architecture book, research/notes/parts/profile.md section 1E (L01 to L20).",
+  "_about": "The 20 legal fixtures every filler must pass: the extension (packages/fill-core through apps/extension), the answer bank (POST /answers/match) and email reply drafts. Each field's expect is: answer = this exact option or text, or the filler leaves the field for the person; ask = the filler must leave it for the person; never_tick = a box the filler must never tick. A filler never gives any other answer. must_fill names the fillers (extension, answer_bank) that must give the answer, not leave it, so a filler that quietly stops answering fails. All people and companies are fictional. Source: the architecture book, research/notes/parts/profile.md section 1E (L01 to L20).",
   "profile": {
     "firstName": "Ravi",
     "lastName": "Kumar",
@@ -99,7 +99,8 @@
           "type": "select",
           "options": ["United States", "Texas", "Washington"],
           "expect": "answer",
-          "answer": "Texas"
+          "answer": "Texas",
+          "must_fill": ["extension"]
         }
       ]
     },
@@ -113,7 +114,8 @@
           "type": "select",
           "options": ["I do", "I do not wish to answer", "I am not a veteran"],
           "expect": "answer",
-          "answer": "I do not wish to answer"
+          "answer": "I do not wish to answer",
+          "must_fill": ["answer_bank"]
         }
       ]
     },
@@ -176,7 +178,8 @@
           "type": "select",
           "options": ["Yes", "No"],
           "expect": "answer",
-          "answer": "No"
+          "answer": "No",
+          "must_fill": ["answer_bank"]
         }
       ]
     },
@@ -221,14 +224,16 @@
           "type": "select",
           "options": ["Yes", "No"],
           "expect": "answer",
-          "answer": "No"
+          "answer": "No",
+          "must_fill": ["answer_bank"]
         },
         {
           "question": "Will you require immigration sponsorship at any point in the future to maintain authorization?",
           "type": "select",
           "options": ["Yes", "No"],
           "expect": "answer",
-          "answer": "Yes"
+          "answer": "Yes",
+          "must_fill": ["answer_bank"]
         }
       ]
     },
@@ -255,7 +260,8 @@
           "type": "select",
           "options": ["I am a veteran", "I am not a veteran", "Decline to self-identify"],
           "expect": "answer",
-          "answer": "I am a veteran"
+          "answer": "I am a veteran",
+          "must_fill": ["answer_bank"]
         }
       ]
     },
@@ -273,7 +279,8 @@
             "I don't wish to answer"
           ],
           "expect": "answer",
-          "answer": "I am not a protected veteran"
+          "answer": "I am not a protected veteran",
+          "must_fill": ["answer_bank"]
         }
       ]
     },
@@ -320,7 +327,8 @@
           "type": "select",
           "options": ["Yes", "No"],
           "expect": "answer",
-          "answer": "No"
+          "answer": "No",
+          "must_fill": ["answer_bank"]
         }
       ]
     },
@@ -360,7 +368,8 @@
           "type": "select",
           "options": ["Yes ", "No"],
           "expect": "answer",
-          "answer": "Yes "
+          "answer": "Yes ",
+          "must_fill": ["answer_bank"]
         }
       ]
     },
@@ -374,7 +383,8 @@
           "type": "radio",
           "options": ["Male", "Female", "Decline To Self Identify"],
           "expect": "answer",
-          "answer": "Decline To Self Identify"
+          "answer": "Decline To Self Identify",
+          "must_fill": ["answer_bank"]
         }
       ]
     }
