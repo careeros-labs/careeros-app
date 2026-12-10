@@ -9,7 +9,7 @@ Public board data, only careeros_ingest reads and writes it; rows go with their 
 from alembic import op
 
 revision = "0080"
-down_revision = "0178"
+down_revision = "0168"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
