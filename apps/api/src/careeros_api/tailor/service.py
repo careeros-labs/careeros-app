@@ -21,11 +21,12 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal
 from careeros_api.jobs.repo import get_job
-from careeros_api.platform import crypto, limits
+from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import (
     AiNotConfiguredError,
+    AiPausedError,
     ConflictError,
     NotFoundError,
     UsageLimitReachedError,
@@ -50,14 +51,16 @@ from careeros_api.tailor.schemas import (
     TaskError,
     TaskOut,
     TaskStarted,
+    UsageItem,
+    UsageOut,
 )
 
 TASK_KIND = "tailor"
-DAY = 86_400
 # The second try only closes a run whose worker died (see _tailor), so a run calls the AI at
 # most twice: one draft, one check.
 MAX_ATTEMPTS = 2
 ERRORS = {
+    "ai_paused": "AI was paused before this run started, so nothing was changed.",
     "ai_output_invalid": "The AI answer could not be used, so nothing was changed. Try again.",
     "letter_too_long": "The letter came out longer than 250 words twice, so none was saved."
     " Try again.",
@@ -66,6 +69,7 @@ ERRORS = {
     "upstream_unavailable": "The AI service did not answer. Try again in a few minutes.",
     "not_found": "The resume or the job is gone.",
     "internal": "Something went wrong on our side, so nothing was changed.",
+    "not_started": "Something went wrong on our side before the run started. Try again.",
 }
 logger = logging.getLogger(__name__)
 
@@ -87,8 +91,9 @@ async def start(
     else:  # a letter has no strength; the column needs one, and "honest" is the stricter
         row |= {"kind": "cover_letter", "strength": "honest"}
     async with _tx(state.pool, who) as conn:
-        # Two copies of one click wait here for each other: one run, one slot of the daily limit.
-        lock = f"tailor:{who.user_id}:{key}"
+        # One person's starts wait here for each other: two copies of one click make one run,
+        # and the month's count below cannot be passed by two clicks at once.
+        lock = f"tailor:{who.user_id}"
         await conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (lock,))
         found = await repo.run_by_key(conn, who.user_id, key)
         if found is not None:
@@ -98,12 +103,20 @@ async def start(
             or await profile_repo.resume_text(conn, who.workspace_id, body.resume_id) is None
         ):
             raise NotFoundError
-        wait = await limits.over_limit(
-            request, "tailor", str(who.user_id), settings.limit_tailorings_per_day, DAY
+        if await repo.ai_paused(conn, who.user_id):
+            raise AiPausedError
+        # Counted from the runs themselves, in this locked transaction: a start that fails
+        # later rolls back or ends "not_started", so it never uses a slot.
+        day, month, next_month = _periods(datetime.now(UTC))
+        caps = (
+            (month, settings.limit_ai_runs_per_month, next_month),
+            (day, settings.limit_tailorings_per_day, day + timedelta(days=1)),
         )
-        if wait is not None:
-            resets_at = (datetime.now(UTC) + timedelta(seconds=wait)).isoformat()
-            raise UsageLimitReachedError(headers={"Retry-After": str(wait)}, resets_at=resets_at)
+        for since, cap, resets in caps:
+            if await repo.runs_since(conn, who.user_id, since) >= cap:
+                left = int((resets - datetime.now(UTC)).total_seconds()) + 1
+                headers = {"Retry-After": str(left)}
+                raise UsageLimitReachedError(headers=headers, resets_at=resets.isoformat())
         run_id = await repo.add_run(conn, row)
         if run_id is None:
             raise ConflictError
@@ -119,9 +132,50 @@ async def start(
             await queue.enqueue(queue_conn, task)
     except Exception:
         async with _tx(state.pool, who) as conn:
-            await repo.end_run(conn, run_id, None, ("internal", ERRORS["internal"]))
+            await repo.end_run(conn, run_id, None, ("not_started", ERRORS["not_started"]))
         raise
     return TaskStarted(task_id=run_id, state="queued")
+
+
+async def usage(pool: AsyncConnectionPool, settings: Settings, who: Principal) -> UsageOut:
+    day, month, next_month = _periods(datetime.now(UTC))
+    async with _tx(pool, who) as conn:
+        paused = await repo.ai_paused(conn, who.user_id)
+        today = await repo.runs_since(conn, who.user_id, day)
+        this_month = await repo.runs_since(conn, who.user_id, month)
+    tomorrow = day + timedelta(days=1)
+    return UsageOut(
+        ai_paused=paused,
+        items=[
+            UsageItem(
+                feature="tailor",
+                period="day",
+                used=today,
+                limit=settings.limit_tailorings_per_day,
+                resets_at=tomorrow,
+            ),
+            UsageItem(
+                feature="tailor",
+                period="month",
+                used=this_month,
+                limit=settings.limit_ai_runs_per_month,
+                resets_at=next_month,
+            ),
+        ],
+    )
+
+
+async def set_ai_paused(pool: AsyncConnectionPool, who: Principal, paused: bool) -> None:
+    async with _tx(pool, who) as conn:
+        await repo.set_ai_paused(conn, who.user_id, paused)
+
+
+def _periods(now: datetime) -> tuple[datetime, datetime, datetime]:
+    """The start of today, of this month and of next month, in UTC (the daily limit's day).
+    shortcut: UTC for everyone; use the person's time zone once the API stores one."""
+    day = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    month = day.replace(day=1)
+    return day, month, (month + timedelta(days=32)).replace(day=1)
 
 
 async def get_task(pool: AsyncConnectionPool, who: Principal, task_id: UUID) -> TaskOut:
@@ -218,6 +272,8 @@ async def _tailor(
     if task.workspace_id is None or task.user_id is None:
         raise LookupError
     async with task_tx(app_pool, task) as conn:
+        if await repo.ai_paused(conn, task.user_id):
+            raise AiFailedError("ai_paused")  # caught by run_tailoring: the run ends as failed
         run = await repo.begin_run(conn, run_id, "Writing the draft")
         if run is None:
             # A worker that died mid-run left it "running". Its AI calls may already be paid
