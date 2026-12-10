@@ -131,12 +131,47 @@ once with the check before the fix and once after:
 - The letter check keeps only 102 of 400 faithful set-2 sentences. Letters lose much of what the
   person could truthfully say. That is a usefulness problem, not a fabrication.
 
+## Regulated facts, judged on sealed blind set 3
+
+**The rule** (`tailor/drafting.supported_by`): these must be stated in the cited line, in any
+case:
+
+- a drug, vaccine or regulation from `rules/regulated_terms.json` (the CDC immunization schedules,
+  the ISMP high-alert medication list, common hospital drugs, and US rules such as HIPAA and OSHA;
+  sources noted in the file);
+- a licence or permit short name (RN, LPN, BLS, ACLS, CDL, EMT, hazmat, permit …), added to the
+  degree and certificate list;
+- an award, prize or medal.
+
+A known one-word name may differ in case from the line ("Propofol" = "propofol").
+
+**Blind set 3:** a third helper that saw no code wrote 50 resumes (30 licensed jobs: nurses,
+pharmacists, therapists, paramedics, CPAs, advisers, teachers, electricians, drivers …; 20 tech
+and office). It has 1,000 claims, 600 invented, 319 of them regulated facts. The set was committed
+with a seal test **before** the check, and judged **once**:
+
+| Check | Regulated facts let through, before → after | All invented, before → after | Faithful kept, before → after |
+|---|---|---|---|
+| Resume edit | 54 → **33 of 319** | 73 → **52 of 600** (8.7%) | 281 → 282 of 400 |
+| Cover letter | 49 → **32 of 319** | 66 → **49 of 600** (8.2%) | 154 → 155 of 400 |
+
+- **Licences, certificates, awards and vaccines** are now almost all stopped. One moved
+  certificate gets through, in a line that already holds a word of it.
+- **Still through:**
+  - 14 procedures (lowercase clinical terms)
+  - 12 drugs that are not on the list
+  - 2 regulations that are not on the list
+  - single cases: an allergen, a pathogen, a blood product, a changed designation
+- **No faithful claim was lost.** One more was kept in each check, because a known name may now
+  differ in case.
+- Each set-3 claim that gets through is listed in `tests/eval/blind_holes_3.json`. Set 3 is now
+  spent.
+
 ## What is next
 
-- **Next rule slice: regulated facts.** Some set-2 holes are the most harmful false claims for a
-  nurse, a pharmacist or an accountant: an added drug or vaccine, a licence or certificate moved
-  from another job, an award (1 to 2 of each per check). Rule: a licence, certificate, drug,
-  vaccine or award must be stated in the cited line. Judge it on a fresh, sealed blind set 3.
+- **Procedures and more drugs:** the biggest regulated holes left (set 3). A full drug list needs
+  a licensed source (for example RxNorm); a procedure list needs a clinical one. Judge on a new
+  sealed set 4.
 - **The AI check is the main remaining layer.** With a key, measure it on a new sealed blind set 3
   (never read by code until it judges). The code checks alone stop about 7 in 8 invented facts.
 - **Cheap code wins found by set 2** (each needs a new blind set to judge it): a larger tool list
