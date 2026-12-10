@@ -23,10 +23,14 @@ class TrustScoreInputOut(BaseModel):
 
 
 class TrustScoreOut(BaseModel):
-    """A 0-100 trust score for a job and its sender, with every input shown. Rules only. It starts
-    at 50 and each known input adds or removes points; an input we do not have adds nothing.
-    null when no input is known. A hint to check, never a verdict."""
+    """The inputs behind a rough 0-100 estimate for a job and its sender, each with its value,
+    source and effect. Rules only. It starts at 50; a warning sign removes points, only your own
+    history with the vendor adds points, and an input we do not have adds nothing. Finding no
+    warning sign is not proof. A hint to check, never a verdict."""
 
-    score: int | None = Field(ge=0, le=100)
+    rough_estimate: int | None = Field(
+        ge=0, le=100, description="Never a headline: our weights are not set yet; null if unknown"
+    )
+    weights_set: bool = Field(description="False until the owner has chosen the weights")
     note: str
     inputs: list[TrustScoreInputOut]

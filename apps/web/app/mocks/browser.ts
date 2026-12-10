@@ -529,16 +529,17 @@ export const worker = setupWorker(
   http.get("/api/v1/jobs/:jobId/likely-first-copy", () => HttpResponse.json(LIKELY_FIRST_COPY)),
   http.get("/api/v1/jobs/:jobId/trust", () =>
     HttpResponse.json({
-      score: 60,
+      rough_estimate: 50,
+      weights_set: false,
       note: "Starts at 50. Each input we know adds or removes points; an input marked not known adds nothing. A hint to check, never a verdict.",
       inputs: [
         {
           code: "posting_signs",
           label: "Warning signs in the posting",
           known: true,
-          value: "none seen",
+          value: "no warning sign found (this is not proof)",
           source: "Our rules on the words of the posting.",
-          points: 10,
+          points: 0,
         },
         {
           code: "domain_age",

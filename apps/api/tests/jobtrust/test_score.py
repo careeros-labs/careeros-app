@@ -17,7 +17,7 @@ def inputs(facts: Facts) -> dict[str, tuple[bool, int]]:
 
 def test_co_trust_01_a_job_with_nothing_known_has_no_score() -> None:
     got = score(NOTHING)
-    assert got.score is None
+    assert got.rough_estimate is None
     assert all(not i.known and i.value == "not known" and i.points == 0 for i in got.inputs)
     assert {i.code for i in got.inputs} == {
         "posting_signs",
@@ -32,8 +32,8 @@ def test_co_trust_01_a_job_with_nothing_known_has_no_score() -> None:
 
 def test_co_trust_01_unknown_inputs_do_not_lower_the_score() -> None:
     clean = replace(NOTHING, posting_levels=[])
-    assert score(clean).score == 60  # 50 to start + 10 for no sign seen
-    assert score(replace(clean, h1b_filings=0, h1b_source="x")).score == 60  # 0 filings: unknown
+    assert score(clean).rough_estimate == 50  # no warning sign found adds nothing
+    assert score(replace(clean, h1b_filings=0, h1b_source="x")).rough_estimate == 50
 
 
 def test_co_trust_01_each_input_adds_its_own_points() -> None:
@@ -46,28 +46,28 @@ def test_co_trust_01_each_input_adds_its_own_points() -> None:
         h1b_source="US Department of Labor, LCA disclosure data, FY2025",
     )
     assert inputs(full) == {
-        "posting_signs": (True, 10),
-        "sender_checks": (True, 10),
+        "posting_signs": (True, 0),
+        "sender_checks": (True, 0),
         "sender_login_checks": (False, 0),
         "your_history": (True, 15),
-        "h1b_filings": (True, 5),
+        "h1b_filings": (True, 0),
         "domain_age": (False, 0),
         "e_verify": (False, 0),
     }
-    assert score(full).score == 90
+    assert score(full).rough_estimate == 65  # only your own history raises it
 
 
 def test_co_trust_01_scam_signs_lower_it_high_more_than_check() -> None:
-    high = score(replace(NOTHING, posting_levels=["high"])).score
-    check = score(replace(NOTHING, posting_levels=["check"])).score
+    high = score(replace(NOTHING, posting_levels=["high"])).rough_estimate
+    check = score(replace(NOTHING, posting_levels=["check"])).rough_estimate
     assert (high, check) == (25, 45)
-    many = score(replace(NOTHING, posting_levels=["high"] * 9)).score
+    many = score(replace(NOTHING, posting_levels=["high"] * 9)).rough_estimate
     assert many == 0  # never below 0
 
 
 def test_co_trust_01_a_strong_sender_flag_lowers_it_more_than_a_weak_one() -> None:
     def with_flags(*flags: str) -> int | None:
-        return score(replace(NOTHING, mails=[Mail(arrived_at=DEC3, flags=flags)])).score
+        return score(replace(NOTHING, mails=[Mail(arrived_at=DEC3, flags=flags)])).rough_estimate
 
     assert with_flags("lookalike_domain") == 30
     assert with_flags("reply_to_differs") == 42
@@ -113,3 +113,17 @@ def test_co_trust_01_many_flags_are_fast() -> None:
         mails=[Mail(DEC3, ("lookalike_domain",) * 10)] * 5_000,
     )
     assert best_cpu_seconds(lambda: score(hostile), limit=1) < 1
+
+
+def test_co_trust_01_a_clean_job_never_shows_more_than_50_and_is_only_an_estimate() -> None:
+    clean_public = replace(NOTHING, posting_levels=[], h1b_filings=40, h1b_source="DOL")
+    clean_mail = replace(clean_public, mails=[Mail(DEC3, ())])
+    for facts in (clean_public, clean_mail):
+        got = score(facts)
+        assert got.rough_estimate == 50
+        assert got.weights_set is False
+        assert "estimate" in got.note
+        assert {i.value for i in got.inputs if i.known} <= {
+            "no warning sign found (this is not proof)",
+            "40 filings in the newest year",
+        }

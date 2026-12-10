@@ -18719,7 +18719,7 @@
         "type": "object"
       },
       "TrustScoreOut": {
-        "description": "A 0-100 trust score for a job and its sender, with every input shown. Rules only. It starts\nat 50 and each known input adds or removes points; an input we do not have adds nothing.\nnull when no input is known. A hint to check, never a verdict.",
+        "description": "The inputs behind a rough 0-100 estimate for a job and its sender, each with its value,\nsource and effect. Rules only. It starts at 50; a warning sign removes points, only your own\nhistory with the vendor adds points, and an input we do not have adds nothing. Finding no\nwarning sign is not proof. A hint to check, never a verdict.",
         "properties": {
           "inputs": {
             "items": {
@@ -18732,7 +18732,7 @@
             "title": "Note",
             "type": "string"
           },
-          "score": {
+          "rough_estimate": {
             "anyOf": [
               {
                 "maximum": 100.0,
@@ -18743,11 +18743,18 @@
                 "type": "null"
               }
             ],
-            "title": "Score"
+            "description": "Never a headline: our weights are not set yet; null if unknown",
+            "title": "Rough Estimate"
+          },
+          "weights_set": {
+            "description": "False until the owner has chosen the weights",
+            "title": "Weights Set",
+            "type": "boolean"
           }
         },
         "required": [
-          "score",
+          "rough_estimate",
+          "weights_set",
           "note",
           "inputs"
         ],

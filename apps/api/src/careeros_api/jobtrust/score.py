@@ -12,12 +12,9 @@ START = 50
 # Points per input (one place; the owner has not set the weights yet).
 POSTING_HIGH, POSTING_HIGH_MAX = -25, -50
 POSTING_CHECK, POSTING_CHECK_MAX = -5, -15
-POSTING_NONE = 10
 SENDER_STRONG, SENDER_STRONG_MAX = -20, -40
 SENDER_WEAK, SENDER_WEAK_MAX = -8, -16
-SENDER_NONE = 10
 KNOWN_VENDOR = 15
-H1B_FILED = 5
 # Only the Reply-To check is weak: staffing vendors often reply from another address. A code
 # this version does not know counts as weak too.
 STRONG_SENDER_FLAGS = frozenset(
@@ -31,9 +28,11 @@ STRONG_SENDER_FLAGS = frozenset(
     }
 )
 NOT_KNOWN = "not known"
+NO_SIGN = "no warning sign found (this is not proof)"
 NOTE = (
-    "Starts at 50. Each input we know adds or removes points; an input marked not known adds"
-    " nothing. A hint to check, never a verdict."
+    "Rough estimate: our weights are not set yet. It starts at 50; a warning sign removes points,"
+    " only your own history with the vendor adds points, and an input marked not known adds"
+    " nothing. Finding no warning sign is not proof. A hint to check, never a verdict."
 )
 
 
@@ -64,7 +63,7 @@ def _unknown(code: TrustScoreCode, label: str, why: str) -> TrustScoreInputOut:
 
 def _counts(strong: int, strong_word: str, weak: int, weak_word: str) -> str:
     parts = [_n(n, w) for n, w in ((strong, strong_word), (weak, weak_word)) if n]
-    return ", ".join(parts) or "none seen"
+    return ", ".join(parts) or NO_SIGN
 
 
 def _posting(levels: list[str] | None) -> TrustScoreInputOut:
@@ -81,7 +80,7 @@ def _posting(levels: list[str] | None) -> TrustScoreInputOut:
         known=True,
         value=_counts(high, "strong sign", check, "sign to check"),
         source="Our rules on the words of the posting.",
-        points=points or POSTING_NONE,
+        points=points,
     )
 
 
@@ -111,7 +110,7 @@ def _sender(mails: list[Mail]) -> TrustScoreInputOut:
         known=True,
         value=_counts(strong, "strong sign", weak, "weaker sign"),
         source=f"Our checks on {mail}.",
-        points=points or SENDER_NONE,
+        points=points,
     )
 
 
@@ -129,7 +128,7 @@ def _history(vendor: tuple[int, int] | None) -> TrustScoreInputOut:
         label=label,
         known=True,
         value=f"{_n(rtrs, 'RTR')} given, {_n(answers, 'answered submission')}",
-        source="Your own RTRs and submissions in CareerOS.",
+        source="Your own RTRs and submissions with the vendor named like the sender's domain.",
         points=KNOWN_VENDOR,
     )
 
@@ -147,7 +146,7 @@ def _h1b(filings: int | None, source: str | None) -> TrustScoreInputOut:
         known=True,
         value=_n(filings, "filing") + " in the newest year",
         source=source,
-        points=H1B_FILED,
+        points=0,  # about the employer, not about this posting or sender
     )
 
 
@@ -172,4 +171,4 @@ def score(facts: Facts) -> TrustScoreOut:
     total = None
     if any(i.known for i in inputs):
         total = max(0, min(100, START + sum(i.points for i in inputs)))
-    return TrustScoreOut(score=total, note=NOTE, inputs=inputs)
+    return TrustScoreOut(rough_estimate=total, weights_set=False, note=NOTE, inputs=inputs)

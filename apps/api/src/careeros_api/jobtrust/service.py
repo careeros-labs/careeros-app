@@ -8,16 +8,17 @@ from careeros_api import sponsors
 from careeros_api.identity import Principal
 from careeros_api.jobs import repo as jobs_repo
 from careeros_api.jobs.requisitions import norm_company
-from careeros_api.jobs.service import _quality_flags
+from careeros_api.jobs.service import stored_quality_flags
 from careeros_api.jobtrust.schemas import TrustScoreOut
 from careeros_api.jobtrust.score import Facts, Mail, score
 from careeros_api.network import repo as vendors
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotFoundError
+from careeros_api.trust.repo import own_domain
 
 # The person's own job mail behind this job; mail_job_sources and mail_messages are row-secured.
 _MAILS = """
-SELECT s.sender_name, s.arrived_at, coalesce(m.sender_flags, '{}') AS flags
+SELECT s.sender_email, s.arrived_at, coalesce(m.sender_flags, '{}') AS flags
 FROM mail_job_sources s
 LEFT JOIN mail_messages m ON m.workspace_id = s.workspace_id AND m.provider_id = s.provider_id
   AND m.user_id = s.user_id
@@ -35,15 +36,19 @@ async def job_trust(pool: AsyncConnectionPool, who: Principal, job_id: UUID) -> 
             await cur.execute(_MAILS, (job_id, who.workspace_id, who.user_id))
             mails: list[dict[str, Any]] = await cur.fetchall()
         rtrs = answers = 0
-        for name in {norm_company(m["sender_name"]) for m in mails} - {""}:
-            for vendor in await vendors.select(conn, who.workspace_id, vendor_key=name, limit=1):
+        # A sender's display name may be a person; the email domain says the company.
+        domains = {str(m["sender_email"] or "").rpartition("@")[2].lower() for m in mails} - {""}
+        for vendor in await vendors.select(conn, who.workspace_id) if domains else []:
+            if any(own_domain(d, norm_company(vendor["name"])) for d in domains):
                 rtrs, answers = rtrs + vendor["rtrs"], answers + vendor["replies"]
         sponsor = await sponsors.history(conn, row["company_name"])
     stored = (row["facts"] or {}).get("quality_flags")
     newest = sponsor["years"][0] if sponsor else None
     return score(
         Facts(
-            posting_levels=None if stored is None else [f.level for f in _quality_flags(stored)],
+            posting_levels=None
+            if stored is None
+            else [f.level for f in stored_quality_flags(stored)],
             mails=[Mail(m["arrived_at"], tuple(m["flags"])) for m in mails],
             vendor=(rtrs, answers) if mails else None,
             h1b_filings=newest["filings"] if newest else None,

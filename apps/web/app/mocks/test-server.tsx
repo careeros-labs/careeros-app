@@ -154,7 +154,7 @@ export const server = setupServer(
   ),
   // Nothing known about the job's trust, unless a test says otherwise.
   http.get("/api/v1/jobs/:jobId/trust", () =>
-    HttpResponse.json({ score: null, note: "", inputs: [] }),
+    HttpResponse.json({ rough_estimate: null, weights_set: false, note: "", inputs: [] }),
   ),
   // No project briefs yet, unless a test says otherwise.
   http.get("/api/v1/projects/briefs", () => HttpResponse.json({ items: [] })),

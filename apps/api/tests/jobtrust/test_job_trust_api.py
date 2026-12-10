@@ -18,25 +18,32 @@ from tests.trust.test_vendor_trust_api import fresh
 pytestmark = pytest.mark.anyio
 
 
-def mail_for(admin_db: str, who: Person, job_id: str, sender: str, flags: list[str]) -> None:
+def mail_for(admin_db: str, who: Person, job_id: str, email: str, flags: list[str]) -> None:
     provider = uuid7().hex
     with psycopg.connect(admin_db, autocommit=True) as conn:
         conn.execute(
             "INSERT INTO mail_messages (workspace_id, user_id, provider_id, from_address, subject,"
-            " received_at, sender_flags) VALUES (%s, %s, %s, 'x@vendor.example', 'Java role',"
-            " %s, %s)",
-            (who.workspace_id, who.user_id, provider, datetime(2026, 12, 3, tzinfo=UTC), flags),
+            " received_at, sender_flags) VALUES (%s, %s, %s, %s, 'Java role', %s, %s)",
+            (
+                who.workspace_id,
+                who.user_id,
+                provider,
+                email,
+                datetime(2026, 12, 3, tzinfo=UTC),
+                flags,
+            ),
         )
         conn.execute(
             "INSERT INTO mail_job_sources (job_id, provider_id, workspace_id, user_id, kind,"
             " sender_name, sender_email, arrived_at) VALUES (%s, %s, %s, %s, 'vendor_requirement',"
-            " %s, 'x@vendor.example', %s)",
+            " %s, %s, %s)",
             (
                 job_id,
                 provider,
                 who.workspace_id,
                 who.user_id,
-                sender,
+                "Priya Sharma",  # a person's name: the vendor is found by the email domain
+                email,
                 datetime(2026, 12, 3, tzinfo=UTC),
             ),
         )
@@ -53,7 +60,13 @@ async def test_co_trust_01_a_mail_job_shows_every_input_with_its_source(
         with signed_in_client(email) as client:
             found = client.get("/api/v1/jobs/search", params={"q": marker}).json()["items"]
             job = next(j for j in found if j["title"].startswith("Java"))
-            mail_for(admin_db, ravi, job["id"], vendor, ["lookalike_domain", "reply_to_differs"])
+            mail_for(
+                admin_db,
+                ravi,
+                job["id"],
+                f"priya@{vendor.lower().replace(' ', '')}.example",
+                ["lookalike_domain", "reply_to_differs"],
+            )
             log_rtr(client, vendor=vendor, title="Java Developer", job_id=job["id"])
             got = client.get(f"/api/v1/jobs/{job['id']}/trust")
     finally:
@@ -76,14 +89,15 @@ async def test_co_trust_01_a_mail_job_shows_every_input_with_its_source(
     assert by["your_history"]["points"] == 15
     assert (by["h1b_filings"]["value"], by["h1b_filings"]["points"]) == (
         "42 filings in the newest year",
-        5,
+        0,
     )
     assert by["h1b_filings"]["source"].startswith(
         "US Department of Labor, LCA disclosure data, FY2025"
     )
     for code in ("sender_login_checks", "domain_age", "e_verify"):
         assert (by[code]["known"], by[code]["value"], by[code]["points"]) == (False, "not known", 0)
-    assert body["score"] == 50 + sum(i["points"] for i in body["inputs"])
+    assert body["rough_estimate"] == 50 + sum(i["points"] for i in body["inputs"])
+    assert body["weights_set"] is False
 
 
 async def test_co_trust_01_a_public_job_has_no_sender_inputs(
@@ -95,7 +109,7 @@ async def test_co_trust_01_a_public_job_has_no_sender_inputs(
         body = client.get(f"/api/v1/jobs/{job['id']}/trust").json()
     by = {i["code"]: i for i in body["inputs"]}
     assert (by["sender_checks"]["known"], by["your_history"]["known"]) == (False, False)
-    assert body["score"] is not None  # the posting's own signs are known
+    assert body["rough_estimate"] <= 50  # the posting's own signs are known
 
 
 async def test_h7_another_persons_private_job_is_a_404(

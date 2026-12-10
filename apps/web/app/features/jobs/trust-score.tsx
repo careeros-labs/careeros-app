@@ -4,8 +4,9 @@ import { LoadError } from "../../lib/load-error";
 
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : "0");
 
-/** The 0-100 trust score of a job and its sender: every input with its value and source, and
- *  "not known" where we do not have it. A hint to check, never a verdict. */
+/** What we checked about a job and its sender: every input with its value and source, and
+ *  "not known" where we do not have it, and only a small rough estimate while the weights are not
+ * set. A hint to check, never a verdict. */
 export function TrustScore({ jobId }: { jobId: string }) {
   const { data, error, refetch } = useGetJobTrust(jobId);
   if (error) return <LoadError what="Trust" error={error} onRetry={() => void refetch()} />;
@@ -13,12 +14,8 @@ export function TrustScore({ jobId }: { jobId: string }) {
   return (
     <section aria-labelledby="job-trust" className="rounded-card border border-line p-4">
       <h3 id="job-trust" className="font-semibold">
-        Trust
+        What we checked about this sender and posting
       </h3>
-      <p>
-        <span className="text-2xl font-semibold">{data.score ?? "Not enough known"}</span>
-        {data.score !== null && <span className="text-muted"> of 100</span>}
-      </p>
       <ul className="my-2 space-y-2">
         {data.inputs.map((i) => (
           <li key={i.code}>
@@ -30,6 +27,11 @@ export function TrustScore({ jobId }: { jobId: string }) {
           </li>
         ))}
       </ul>
+      {data.rough_estimate !== null && (
+        <p className="text-small text-muted">
+          Rough estimate (our weights are not set yet): {data.rough_estimate}
+        </p>
+      )}
       <p className="text-small text-muted">{data.note}</p>
     </section>
   );

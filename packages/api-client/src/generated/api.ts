@@ -6425,14 +6425,18 @@ export interface TrustScoreInputOut {
 }
 
 /**
- * A 0-100 trust score for a job and its sender, with every input shown. Rules only. It starts
- * at 50 and each known input adds or removes points; an input we do not have adds nothing.
- * null when no input is known. A hint to check, never a verdict.
+ * The inputs behind a rough 0-100 estimate for a job and its sender, each with its value,
+ * source and effect. Rules only. It starts at 50; a warning sign removes points, only your own
+ * history with the vendor adds points, and an input we do not have adds nothing. Finding no
+ * warning sign is not proof. A hint to check, never a verdict.
  */
 export interface TrustScoreOut {
   inputs: TrustScoreInputOut[];
   note: string;
-  score: number | null;
+  /** Never a headline: our weights are not set yet; null if unknown */
+  rough_estimate: number | null;
+  /** False until the owner has chosen the weights */
+  weights_set: boolean;
 }
 
 export interface UnemploymentIn {
