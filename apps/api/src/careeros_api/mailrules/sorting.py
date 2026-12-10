@@ -146,6 +146,7 @@ _BOUNCE = _rule(
 )
 # An if-clause only says what may happen: "If selected, we will schedule a phone screen."
 _IF = _rule(r"\b(?:if|should|once|whether|unless|might)\b")
+_NOT_BEFORE = _rule(r"(?:\bnot|\bnever|n[\u2019']t)(?:\s+\w+){0,2}\s*$")
 # A new clause ends the if-clause: "Should you apply again, ... but we have decided ...".
 _NEW_CLAUSE = _rule(r"[;:]|\b(?:but|however|although)\b")
 # A reply or forward keeps the old subject; only the new text decides what it says.
@@ -159,6 +160,11 @@ _ALERT = _rule(
 )
 
 _INVITES = "Invites you to an interview or changes its time."
+_SCHEDULING = _rule(
+    r"\b(?:invit\w* you|(?:re)?schedul\w*|availability|slots?|(?:is|has been) (?:confirmed"
+    r"|scheduled|booked|set) for|new time|(?:move|push) (?:our|the|your) (?:call|interview"
+    r"|meeting|chat))"
+)
 # Order matters; the document check sits between these (after an offer, before the rest).
 _BEFORE_DOCUMENTS: tuple[tuple[Category, str, re.Pattern[str]], ...] = (
     ("rejection", "Says the application will not move forward.", _REJECTION),
@@ -186,9 +192,9 @@ def classify(message: Message) -> Sorted:
     deciding = "" if _ANSWER.match(subject) else subject
     for category, reason, pattern in _BEFORE_DOCUMENTS:
         if evidence := _stated(pattern, deciding, body):
-            # An interview in the same mail wins over a no: the safe side ("we regret ... we
-            # need to reschedule your interview").
-            if category == "rejection" and (moved := _stated(_INTERVIEW, deciding, body)):
+            # Arranging an interview in the same mail wins over a no ("we regret ... we need to
+            # reschedule your interview"); a mention of a past interview does not.
+            if category == "rejection" and (moved := _stated(_SCHEDULING, deciding, body, True)):
                 return Sorted("interview", _INVITES, moved)
             return Sorted(category, reason, evidence)
     if asks := find_document_requests(message):
@@ -294,8 +300,11 @@ def _find(pattern: re.Pattern[str], subject: str, body: str) -> Evidence | None:
     return None
 
 
-def _stated(pattern: re.Pattern[str], subject: str, body: str) -> Evidence | None:
-    """The first match that is not inside an if-clause of its own clause."""
+def _stated(
+    pattern: re.Pattern[str], subject: str, body: str, said_not: bool = False
+) -> Evidence | None:
+    """The first match that is not inside an if-clause of its own clause; with said_not, also
+    not right after a "not" ("decided not to invite you")."""
     places: tuple[tuple[Literal["subject", "body"], str], ...] = (
         ("subject", subject),
         ("body", body),
@@ -305,6 +314,8 @@ def _stated(pattern: re.Pattern[str], subject: str, body: str) -> Evidence | Non
             start = max(text.rfind(end, 0, m.start()) for end in ".!?\n") + 1
             for clause in _NEW_CLAUSE.finditer(text, start, m.start()):
                 start = clause.end()
+            if said_not and _NOT_BEFORE.search(text[max(start, m.start() - 40) : m.start()]):
+                continue
             if not _IF.search(text, start, m.start()):
                 return Evidence(where, quote(text, m.start(), m.end()))
     return None

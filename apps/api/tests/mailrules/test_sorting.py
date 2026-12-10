@@ -220,6 +220,30 @@ def test_e2_job_mail_with_marketing_words_keeps_its_category(
             " decided to move forward with other candidates.",
             "rejection",
         ),
+        (
+            "Your application",
+            "Thank you for your time at the final interview last week. Unfortunately, we have"
+            " decided not to move forward with your application.",
+            "rejection",
+        ),
+        (
+            "Your application",
+            "Thanks for meeting the team for the onsite interview. After careful thought, we"
+            " have decided to move forward with other candidates.",
+            "rejection",
+        ),
+        (
+            "Your application",
+            "Thank you for taking the time for the phone interview. We regret to inform you that"
+            " we will not be proceeding with your application.",
+            "rejection",
+        ),
+        (
+            "Your application",
+            "We have reviewed your case study and decided not to invite you to the next"
+            " interview round.",
+            "rejection",
+        ),
     ],
     ids=[
         "regret then reschedule",
@@ -228,6 +252,10 @@ def test_e2_job_mail_with_marketing_words_keeps_its_category(
         "task list and a call",
         "blog case study",
         "should then a rejection",
+        "after the final interview",
+        "after the onsite interview",
+        "after the phone interview",
+        "not invited to the next stage",
     ],
 )
 def test_e2_ordinary_mail_with_loose_words_keeps_its_category(
