@@ -46,6 +46,7 @@ from careeros_api.profile import (
     resume_lines,
 )
 from careeros_api.receipts.service import export_receipts
+from careeros_api.roles.briefs import export_briefs
 from careeros_api.status import clocks as work_permits
 from careeros_api.tailor.export import export_tailoring
 
@@ -81,6 +82,7 @@ EXPORTED = {
     "channel_plans": "channel_plans",
     "evidence": "evidence",
     "case_studies": "case_studies",
+    "project_briefs": "project_briefs",
     "mail_accounts": "mail.mailbox",
     "mail_messages": "mail.messages",
     "mail_job_sources": "mail.job_sources",
@@ -197,6 +199,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "channel_plans": await export_plans(pool, who),
         "evidence": await export_evidence(pool, kek, who),
         "case_studies": await export_case_studies(pool, kek, who),
+        "project_briefs": await export_briefs(pool, who),
         "mail": await export_mail(pool, kek, who),
     }
     return json.dumps(data, ensure_ascii=False, indent=2, default=_plain).encode()

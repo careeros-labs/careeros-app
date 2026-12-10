@@ -125,6 +125,11 @@ let channelPlan: Record<string, number> | null = null;
 type DemoEvidence = { id: string; verified: boolean; version: number } & Record<string, unknown>;
 let evidence: DemoEvidence[] = [];
 let caseStudies: { id: string }[] = [];
+type DemoBrief = { id: string; skill: string; status: string; version: number } & Record<
+  string,
+  unknown
+>;
+let briefs: DemoBrief[] = [];
 function evidenceItem(over: Record<string, unknown>): DemoEvidence {
   const now = new Date().toISOString();
   return {
@@ -787,6 +792,62 @@ export const worker = setupWorker(
     });
     evidence.push(made);
     return HttpResponse.json(made, { status: 201 });
+  }),
+  // Project briefs: kept in this page only; one fixed template, like the API's data family.
+  http.get("/api/v1/projects/briefs", () => HttpResponse.json({ items: briefs })),
+  http.post("/api/v1/projects/briefs", async ({ request }) => {
+    const { skill } = (await request.json()) as { skill: string };
+    const now = new Date().toISOString();
+    const made: DemoBrief = {
+      id: crypto.randomUUID(),
+      skill,
+      status: "planned",
+      goal: `Build a small data pipeline with ${skill} that loads a public data set and answers one question.`,
+      steps: [
+        "Pick a free public data set and write down the one question it should answer.",
+        `Load the raw files with ${skill}, keeping the raw copy unchanged.`,
+        "Write a short README: how to run it and one number it produced.",
+      ],
+      show: "A public repository with the pipeline and the README.",
+      hours: 12,
+      evidence_id: null,
+      version: 1,
+      created_at: now,
+      updated_at: now,
+    };
+    briefs = [made, ...briefs];
+    return HttpResponse.json(made, { status: 201 });
+  }),
+  http.patch("/api/v1/projects/briefs/:id", async ({ request, params }) => {
+    const body = (await request.json()) as { status: string };
+    briefs = briefs.map((b) =>
+      b.id === params.id ? { ...b, status: body.status, version: b.version + 1 } : b,
+    );
+    return HttpResponse.json(briefs.find((b) => b.id === params.id));
+  }),
+  http.delete("/api/v1/projects/briefs/:id", ({ params }) => {
+    briefs = briefs.filter((b) => b.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post("/api/v1/projects/briefs/:id/done", async ({ request, params }) => {
+    const body = (await request.json()) as Record<string, string>;
+    const brief = briefs.find((b) => b.id === params.id);
+    if (!brief) return new HttpResponse(null, { status: 404 });
+    const story = evidenceItem({
+      verified: false,
+      from_interview: true,
+      built: body.built,
+      tools: [{ tool: brief.skill, how_used: body.tools_how }],
+      result: body.result,
+      skills: [brief.skill],
+    });
+    evidence.push(story);
+    briefs = briefs.map((b) =>
+      b.id === brief.id
+        ? { ...b, status: "done", evidence_id: story.id, version: b.version + 1 }
+        : b,
+    );
+    return HttpResponse.json(briefs.find((b) => b.id === brief.id));
   }),
   http.patch("/api/v1/evidence/:id", async ({ request, params }) => {
     const body = (await request.json()) as Record<string, unknown>;

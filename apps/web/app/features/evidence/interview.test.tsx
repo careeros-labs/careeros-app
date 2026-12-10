@@ -90,6 +90,26 @@ describe("Guided interview", () => {
     expect(sent).toEqual([]);
   });
 
+  it("plans a small project instead when the person has not done it", async () => {
+    fake(ASKED);
+    const planned: unknown[] = [];
+    server.use(
+      http.post("/api/v1/projects/briefs", async ({ request }) => {
+        planned.push(await request.json());
+        return HttpResponse.json({}, { status: 201 });
+      }),
+    );
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Answer questions about Spark" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "I have not done this: plan a small project" }),
+    );
+    await waitFor(() => expect(planned).toEqual([{ skill: "Spark" }]));
+    expect(
+      await screen.findByText("Planned a small project for Spark; see it below."),
+    ).toBeTruthy();
+  });
+
   it("says so when no skill needs proof", async () => {
     fake({ ...ASKED, skills: [] });
     open();
