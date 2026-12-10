@@ -126,4 +126,33 @@ describe("Jobs table, v3", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Select Platform Engineer" }));
     expect(onSelect).toHaveBeenCalledWith(scored.id, true);
   });
+
+  it("v3_keys_j_k_move_the_open_row_x_selects_it_and_e_expands_it", () => {
+    const onOpen = vi.fn<(id: string) => void>();
+    const onSelect = vi.fn<(id: string, on: boolean) => void>();
+    render(
+      <MemoryRouter>
+        <JobsTable
+          jobs={[acme, lakeside, scored]}
+          selected={new Set()}
+          onSelect={onSelect}
+          now={NOW}
+          current={lakeside.id}
+          onOpen={onOpen}
+        />
+      </MemoryRouter>,
+    );
+    fireEvent.keyDown(document.body, { key: "j" });
+    expect(onOpen).toHaveBeenLastCalledWith(scored.id);
+    fireEvent.keyDown(document.body, { key: "k" });
+    expect(onOpen).toHaveBeenLastCalledWith(acme.id);
+    fireEvent.keyDown(document.body, { key: "x" });
+    expect(onSelect).toHaveBeenCalledWith(lakeside.id, true);
+    fireEvent.keyDown(document.body, { key: "e" });
+    expect(
+      screen
+        .getByRole("button", { name: `Details for ${lakeside.title}` })
+        .getAttribute("aria-expanded"),
+    ).toBe("true");
+  });
 });

@@ -1,5 +1,5 @@
 import type { JobCard } from "@careeros/api-client";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 
 import { FIT_LABELS, formatPay, honestyLine, kindLabel, shownFit } from "./format";
 
@@ -88,6 +88,28 @@ export function JobsTable({ jobs, selected, onSelect, now, current = null, onOpe
   const [sort, setSort] = useState<Sort>(null);
   const [open, setOpen] = useState<string | null>(null);
   const shown = sortBy(jobs, sort, now);
+  // Keys as in the design: j / k move the open row in the order shown, x picks it, e expands it.
+  // On window like the shell's list keys; typing in a field never moves anything.
+  useEffect(() => {
+    if (!onOpen) return;
+    const keys = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
+      const at = shown.findIndex((job) => job.id === current);
+      if (event.key === "j" || event.key === "k") {
+        const step = event.key === "j" ? 1 : -1;
+        const next = shown[at < 0 ? 0 : Math.min(shown.length - 1, Math.max(0, at + step))];
+        if (next) onOpen(next.id);
+      } else if (event.key === "x" && current) {
+        onSelect(current, !selected.has(current));
+      } else if (event.key === "e" && current) {
+        setOpen((was) => (was === current ? null : current));
+      }
+    };
+    window.addEventListener("keydown", keys);
+    return () => window.removeEventListener("keydown", keys);
+  }, [shown, current, onOpen, onSelect, selected]);
   return (
     <div className="overflow-x-auto rounded-card border border-line bg-surface">
       <table className="w-full text-left text-small tabular-nums">
