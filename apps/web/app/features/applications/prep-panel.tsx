@@ -139,7 +139,12 @@ export function PrepPanel({ round }: { round: RoundOut }) {
         <fieldset className="flex flex-wrap gap-1.5">
           <legend className="mb-1">How much time do you have?</legend>
           {LENGTHS.map(([value, label]) => (
-            <Chip key={value} selected={minutes === value} onClick={() => setMinutes(value)}>
+            <Chip
+              kind="choice"
+              key={value}
+              selected={minutes === value}
+              onClick={() => setMinutes(value)}
+            >
               {label}
             </Chip>
           ))}

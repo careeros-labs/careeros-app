@@ -2,10 +2,13 @@ import type { ReactNode } from "react";
 
 export function Chip({
   selected,
+  kind = "filter",
   onClick,
   children,
 }: {
   selected: boolean;
+  /** "filter": pressing a selected chip removes it (shows ×). "choice": pick one of several, nothing to remove. */
+  kind?: "filter" | "choice";
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -19,7 +22,7 @@ export function Chip({
       }`}
     >
       {children}
-      {selected && <span aria-hidden="true">×</span>}
+      {selected && kind === "filter" && <span aria-hidden="true">×</span>}
     </button>
   );
 }
