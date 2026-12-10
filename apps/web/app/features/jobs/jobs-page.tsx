@@ -18,6 +18,7 @@ import { JobDetail } from "./job-detail";
 import { JobResults } from "./job-results";
 import { useSaveJob } from "./save-button";
 import { SaveSearch } from "./save-search";
+import { SavedViewTabs } from "./saved-view-tabs";
 import { SearchTips } from "./search-tips";
 import { useWideScreen } from "./use-wide-screen";
 
@@ -45,7 +46,9 @@ export function JobsPage() {
   const prefs = useDefaultProfile().preferences.data;
   const student =
     prefs?.work_status === "opt" || (prefs?.employment_types ?? []).includes("internship");
-  const view = url.get("view") === "cards" ? "cards" : "list";
+  const asked = url.get("view");
+  const view = asked === "cards" || asked === "table" ? asked : "list";
+  const compact = url.get("density") === "compact";
   const selected = url.get("job");
   const split = view === "list" && wide;
 
@@ -128,7 +131,33 @@ export function JobsPage() {
           >
             Cards
           </Chip>
+          <Chip
+            kind="choice"
+            selected={view === "table"}
+            onClick={() => setUrl(withParam("view", "table"))}
+          >
+            Table
+          </Chip>
         </fieldset>
+        {view === "table" && (
+          <fieldset className="flex gap-1.5">
+            <legend className="sr-only">Density</legend>
+            <Chip
+              kind="choice"
+              selected={!compact}
+              onClick={() => setUrl(withParam("density", null))}
+            >
+              Roomy
+            </Chip>
+            <Chip
+              kind="choice"
+              selected={compact}
+              onClick={() => setUrl(withParam("density", "compact"))}
+            >
+              Compact
+            </Chip>
+          </fieldset>
+        )}
       </div>
       <SaveSearch filters={filters} />
     </>
@@ -142,6 +171,13 @@ export function JobsPage() {
       </div>
       {wide && <p className="-mt-3 mb-4">{savedSearches}</p>}
       <div className="flex flex-col gap-3">
+        {/* Jobs v3: saved views as tabs with real counts; on a phone they stay in Saved searches. */}
+        {wide && (
+          <SavedViewTabs
+            current={filters}
+            onPick={(picked) => setUrl(writeFilters({ ...picked, sort: filters.sort }, url))}
+          />
+        )}
         <SearchBar
           label="Search jobs"
           placeholder="Job title, skill or company"
@@ -169,11 +205,14 @@ export function JobsPage() {
           filters={filters}
           onlyNew={onlyNew}
           newSince={visit.isPending ? undefined : (visit.data?.since ?? null)}
-          view={view}
+          // A wide table does not fit a phone (design v3): the same jobs as cards there.
+          view={view === "table" && !wide ? "cards" : view}
           selected={split ? selected : null}
           jobHref={jobHref}
           onPick={() => (focusRef.current = true)}
           onShowBelow={() => change({ min_rate: undefined, min_rate_unit: undefined })}
+          floors={prefs?.rate_floors ?? []}
+          compact={compact}
           onClear={() => setUrl(writeFilters({ sort: filters.sort }, url))}
           more={
             !wide && (
