@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     migrate_database_url: str = "postgresql://careeros_migrator@localhost:5433/careeros"
     queue_database_url: str = "postgresql://careeros_queue@localhost:5433/careeros"
     ingest_database_url: str = "postgresql://careeros_ingest@localhost:5433/careeros"
+    relay_database_url: str = "postgresql://careeros_relay@localhost:5433/careeros"
     # The built web app (apps/web/build/client), served at /. Unset in dev, where Vite serves it.
     web_dir: Path | None = None
     # Signs CSRF tokens. Required outside dev; dev falls back to a random key per process.
