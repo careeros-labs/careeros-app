@@ -11,8 +11,19 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
 
-from tests.autopilot.test_runs import GOOD, careful, fresh_email, post_jobs, wants
+from tests.autopilot.test_runs import GOOD, careful, fresh_email, wants
+from tests.autopilot.test_runs import post_jobs as post_new_jobs
 from tests.support.client import signed_in_client
+
+
+async def post_jobs(
+    ingest_pool: AsyncConnectionPool, marker: str, company: str, texts: dict[str, str]
+) -> None:
+    """A hand-picked batch ignores a job's age, so these are posted a month ago: they never push
+    other tests' recent jobs out of a "newest N" list (bridge work reads the newest 500)."""
+    month_ago = datetime.now(UTC) - timedelta(days=30)
+    await post_new_jobs(ingest_pool, marker, company, texts, posted_at=month_ago)
+
 
 pytestmark = pytest.mark.anyio
 
