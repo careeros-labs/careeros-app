@@ -58,6 +58,7 @@ from careeros_api.referrals.router import router as referrals_router
 from careeros_api.roles.router import router as briefs_router
 from careeros_api.roles.router import rubric_router
 from careeros_api.rtr.router import router as rtr_router
+from careeros_api.rtr.scope_router import router as rtr_scope_router
 from careeros_api.security_headers import SecurityHeaders
 from careeros_api.settings import Settings, get_settings
 from careeros_api.signals.router import router as signals_router
@@ -192,6 +193,7 @@ def create_app(
     app.include_router(account_router, responses=errors.COUNTED)
     app.include_router(mail_router, responses=errors.COUNTED)
     app.include_router(rtr_router, responses=errors.COUNTED)
+    app.include_router(rtr_scope_router, responses=errors.COUNTED)
     app.include_router(vendors_router, responses=errors.COUNTED)
     app.include_router(rates_router, responses=errors.COUNTED)
     app.include_router(offers_router, responses=errors.COUNTED)

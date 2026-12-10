@@ -14462,6 +14462,222 @@
         "title": "RtrPatch",
         "type": "object"
       },
+      "RtrScopeCheckIn": {
+        "additionalProperties": false,
+        "description": "The RTR text the person was asked to sign, and what they know about the job.",
+        "properties": {
+          "end_client": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Client"
+          },
+          "rate_per_hour": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Per Hour"
+          },
+          "tax_term": {
+            "anyOf": [
+              {
+                "enum": [
+                  "c2c",
+                  "w2",
+                  "1099"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Term"
+          },
+          "text": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "RtrScopeCheckIn",
+        "type": "object"
+      },
+      "RtrScopeCheckOut": {
+        "properties": {
+          "suggested_wording": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Narrower wording to copy, when there is a warning. Unknown values are '[please fill: ...]' gaps.",
+            "title": "Suggested Wording"
+          },
+          "warnings": {
+            "description": "A warning, never a block",
+            "items": {
+              "$ref": "#/components/schemas/RtrScopeWarning"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "warnings",
+          "suggested_wording"
+        ],
+        "title": "RtrScopeCheckOut",
+        "type": "object"
+      },
+      "RtrScopeConfirmIn": {
+        "additionalProperties": false,
+        "properties": {
+          "mail_message_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The mail that confirms it",
+            "title": "Mail Message Id"
+          }
+        },
+        "title": "RtrScopeConfirmIn",
+        "type": "object"
+      },
+      "RtrScopeOut": {
+        "properties": {
+          "check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RtrScopeCheckOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when no RTR text was saved"
+          },
+          "confirmation_draft": {
+            "description": "A reply the person copies; CareerOS never sends",
+            "title": "Confirmation Draft",
+            "type": "string"
+          },
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null while waiting for the vendor",
+            "title": "Confirmed At"
+          },
+          "mail_message_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mail Message Id"
+          },
+          "vendor_confirmed": {
+            "description": "This vendor's confirmed RTRs",
+            "title": "Vendor Confirmed",
+            "type": "integer"
+          },
+          "vendor_rtrs": {
+            "description": "This vendor's RTRs: '2 of 5 confirmed'",
+            "title": "Vendor Rtrs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "check",
+          "confirmation_draft",
+          "confirmed_at",
+          "mail_message_id",
+          "vendor_confirmed",
+          "vendor_rtrs"
+        ],
+        "title": "RtrScopeOut",
+        "type": "object"
+      },
+      "RtrScopeWarning": {
+        "properties": {
+          "code": {
+            "enum": [
+              "client",
+              "many_clients",
+              "req",
+              "rate",
+              "time",
+              "any_position"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "text"
+        ],
+        "title": "RtrScopeWarning",
+        "type": "object"
+      },
       "RunCounts": {
         "properties": {
           "failed": {
@@ -39246,6 +39462,96 @@
         ]
       }
     },
+    "/api/v1/rtr/scope-check": {
+      "post": {
+        "description": "Before signing: is the pasted RTR open-ended, and narrower wording to ask for. Code only,\nno AI; nothing is stored.",
+        "operationId": "checkRtrScope",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RtrScopeCheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RtrScopeCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Check Scope",
+        "tags": [
+          "rtr"
+        ]
+      }
+    },
     "/api/v1/rtr/{rtr_id}": {
       "get": {
         "operationId": "getRtr",
@@ -39472,6 +39778,290 @@
           }
         },
         "summary": "Update Rtr",
+        "tags": [
+          "rtr"
+        ]
+      }
+    },
+    "/api/v1/rtr/{rtr_id}/confirmation": {
+      "delete": {
+        "description": "Back to waiting.",
+        "operationId": "unconfirmRtrSubmission",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rtr_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rtr Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RtrScopeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Unconfirm",
+        "tags": [
+          "rtr"
+        ]
+      },
+      "put": {
+        "description": "The vendor confirmed it submitted you. Again keeps the first date.",
+        "operationId": "confirmRtrSubmission",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rtr_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rtr Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RtrScopeConfirmIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RtrScopeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm",
+        "tags": [
+          "rtr"
+        ]
+      }
+    },
+    "/api/v1/rtr/{rtr_id}/scope": {
+      "get": {
+        "description": "The saved RTR's scope check, a reply asking the vendor to confirm the submission, and\nwhether it did, with this vendor's \"2 of 5 confirmed\".",
+        "operationId": "getRtrScope",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rtr_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rtr Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RtrScopeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Scope",
         "tags": [
           "rtr"
         ]

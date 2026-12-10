@@ -64,6 +64,7 @@ from careeros_api.profile import (
 from careeros_api.receipts.service import export_receipts
 from careeros_api.referrals import every_referral
 from careeros_api.roles.briefs import export_briefs
+from careeros_api.rtr.scope import export_confirmations
 from careeros_api.signals.service import export_signals
 from careeros_api.status import clocks as work_permits
 from careeros_api.support_tickets.service import export_tickets
@@ -90,6 +91,7 @@ EXPORTED = {
     "jobs": "captured_jobs",
     "follow_up_settings": "follow_up_settings",
     "rtr_records": "money.rtrs",
+    "rtr_confirmations": "rtr_confirmations",
     "vendor_records": "money.vendors",
     "offers": "money.offers",
     "contracts": "money.contracts",
@@ -241,6 +243,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "passed_jobs": passed,
         "tailoring": await export_tailoring(pool, kek, who),
         "money": await export_money(pool, kek, who),
+        "rtr_confirmations": await export_confirmations(pool, who),
         "work_permits": (await work_permits.status(pool, kek, who)).model_dump(mode="json"),
         "receipts": await export_receipts(pool, kek, who),
         "channel_plans": await export_plans(pool, who),

@@ -97,6 +97,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "mail_job_sources": frozenset({"SELECT", "INSERT", "DELETE"}),
         # No DELETE: the ledger is proof. UPDATE (column grant) only for notes and withdrawing.
         "rtr_records": frozenset({"SELECT", "INSERT"}),
+        # No UPDATE: confirming inserts a row, undoing deletes it.
+        "rtr_confirmations": frozenset({"SELECT", "INSERT", "DELETE"}),
         "vendor_records": frozenset({"SELECT", "INSERT"}),
         "offers": frozenset({"SELECT", "INSERT", "DELETE"}),
         # DELETE only for the 30-minute undo of an accept.

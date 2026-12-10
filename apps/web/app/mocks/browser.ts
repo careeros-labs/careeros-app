@@ -52,6 +52,7 @@ import { referralsApi } from "./referrals";
 import { INSIGHTS } from "./insights";
 import { makeContract, moneyApi } from "./money";
 import { networkApi } from "./network";
+import { rtrScopeApi } from "./rtr-scope";
 import { planApi } from "./plan";
 import { PROFILE, makeResume } from "./profile";
 import { roundsApi } from "./rounds";
@@ -1428,6 +1429,7 @@ export const worker = setupWorker(
   }),
   ...rounds.handlers,
   ...networkApi().handlers,
+  ...rtrScopeApi().handlers,
   // One contract to open, so its page can be checked without accepting an offer first.
   ...moneyApi([], [makeContract()]).handlers,
   ...people.handlers,

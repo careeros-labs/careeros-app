@@ -3,6 +3,7 @@ import { useId } from "react";
 
 import { SecondaryButton } from "../../components/button";
 import { focusOnOpen, useAskFirst } from "../../lib/focus-later";
+import { RtrScope } from "./rtr-scope";
 import { STATUS_LABELS, TAX_LABELS, dateText, rateText, useReloadNetwork } from "./words";
 
 const pill = "rounded-full bg-soft px-2 text-small font-medium";
@@ -93,6 +94,7 @@ export function RtrCard({ rtr }: { rtr: RtrOut }) {
           <p className="mt-1 whitespace-pre-wrap">{rtr.rtr_text}</p>
         </details>
       )}
+      <RtrScope rtr={rtr} />
       {rtr.status === "active" && <WithdrawButton rtr={rtr} headingId={id} />}
     </article>
   );

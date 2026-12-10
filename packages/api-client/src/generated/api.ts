@@ -5006,6 +5006,73 @@ export interface RtrPatch {
   status?: 'withdrawn' | null;
 }
 
+export type RtrScopeCheckInTaxTerm = typeof RtrScopeCheckInTaxTerm[keyof typeof RtrScopeCheckInTaxTerm] | null;
+
+
+export const RtrScopeCheckInTaxTerm = {
+  c2c: 'c2c',
+  w2: 'w2',
+  NUMBER_1099: '1099',
+} as const;
+
+/**
+ * The RTR text the person was asked to sign, and what they know about the job.
+ */
+export interface RtrScopeCheckIn {
+  end_client?: string | null;
+  rate_per_hour?: number | string | null;
+  tax_term?: RtrScopeCheckInTaxTerm;
+  /**
+     * @minLength 1
+     * @maxLength 20000
+     */
+  text: string;
+  vendor?: string | null;
+}
+
+export type RtrScopeWarningCode = typeof RtrScopeWarningCode[keyof typeof RtrScopeWarningCode];
+
+
+export const RtrScopeWarningCode = {
+  client: 'client',
+  many_clients: 'many_clients',
+  req: 'req',
+  rate: 'rate',
+  time: 'time',
+  any_position: 'any_position',
+} as const;
+
+export interface RtrScopeWarning {
+  code: RtrScopeWarningCode;
+  text: string;
+}
+
+export interface RtrScopeCheckOut {
+  /** Narrower wording to copy, when there is a warning. Unknown values are '[please fill: ...]' gaps. */
+  suggested_wording: string | null;
+  /** A warning, never a block */
+  warnings: RtrScopeWarning[];
+}
+
+export interface RtrScopeConfirmIn {
+  /** The mail that confirms it */
+  mail_message_id?: string | null;
+}
+
+export interface RtrScopeOut {
+  /** Null when no RTR text was saved */
+  check: RtrScopeCheckOut | null;
+  /** A reply the person copies; CareerOS never sends */
+  confirmation_draft: string;
+  /** Null while waiting for the vendor */
+  confirmed_at: string | null;
+  mail_message_id: string | null;
+  /** This vendor's confirmed RTRs */
+  vendor_confirmed: number;
+  /** This vendor's RTRs: '2 of 5 confirmed' */
+  vendor_rtrs: number;
+}
+
 export interface RunCounts {
   failed: number;
   needs_you: number;
@@ -26279,6 +26346,84 @@ export function useExportRtrs<TData = Awaited<ReturnType<typeof exportRtrs>>, TE
 
 
 
+export const getCheckRtrScopeUrl = () => {
+
+
+
+
+  return `/api/v1/rtr/scope-check`
+}
+
+/**
+ * Before signing: is the pasted RTR open-ended, and narrower wording to ask for. Code only,
+ * no AI; nothing is stored.
+ * @summary Check Scope
+ */
+export const checkRtrScope = async (rtrScopeCheckIn: RtrScopeCheckIn, options?: Parameters<typeof apiFetch>[1]): Promise<RtrScopeCheckOut> => {
+
+  return apiFetch<RtrScopeCheckOut>(getCheckRtrScopeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(rtrScopeCheckIn)
+  }
+);}
+
+
+
+
+
+export const getCheckRtrScopeMutationKey = () => ['checkRtrScope'] as const;
+
+export const getCheckRtrScopeMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkRtrScope>>, TError,CheckRtrScopeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkRtrScope>>, TError,CheckRtrScopeMutationVariables, TContext> => {
+
+const mutationKey = getCheckRtrScopeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkRtrScope>>, CheckRtrScopeMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  checkRtrScope(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckRtrScopeMutationResult = NonNullable<Awaited<ReturnType<typeof checkRtrScope>>>
+    export type CheckRtrScopeMutationBody = RtrScopeCheckIn
+    export type CheckRtrScopeMutationError = ErrorOut
+    export type CheckRtrScopeMutationVariables = {data: RtrScopeCheckIn}
+
+    /**
+ * Before signing: is the pasted RTR open-ended, and narrower wording to ask for. Code only,
+ * no AI; nothing is stored.
+ * @summary Check Scope
+ */
+export const useCheckRtrScope = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkRtrScope>>, TError,CheckRtrScopeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkRtrScope>>,
+        TError,
+        CheckRtrScopeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCheckRtrScopeMutationOptions(options), queryClient);
+    }
+
 export const getGetRtrUrl = (rtrId: string,) => {
 
 
@@ -26456,6 +26601,278 @@ export const useUpdateRtr = <TError = ErrorOut,
       > => {
       return useMutation(getUpdateRtrMutationOptions(options), queryClient);
     }
+
+export const getUnconfirmRtrSubmissionUrl = (rtrId: string,) => {
+
+
+
+
+  return `/api/v1/rtr/${rtrId}/confirmation`
+}
+
+/**
+ * Back to waiting.
+ * @summary Unconfirm
+ */
+export const unconfirmRtrSubmission = async (rtrId: string, options?: Parameters<typeof apiFetch>[1]): Promise<RtrScopeOut> => {
+
+  return apiFetch<RtrScopeOut>(getUnconfirmRtrSubmissionUrl(rtrId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getUnconfirmRtrSubmissionMutationKey = () => ['unconfirmRtrSubmission'] as const;
+
+export const getUnconfirmRtrSubmissionMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unconfirmRtrSubmission>>, TError,UnconfirmRtrSubmissionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unconfirmRtrSubmission>>, TError,UnconfirmRtrSubmissionMutationVariables, TContext> => {
+
+const mutationKey = getUnconfirmRtrSubmissionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unconfirmRtrSubmission>>, UnconfirmRtrSubmissionMutationVariables> = (props) => {
+          const {rtrId} = props ?? {};
+
+          return  unconfirmRtrSubmission(rtrId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnconfirmRtrSubmissionMutationResult = NonNullable<Awaited<ReturnType<typeof unconfirmRtrSubmission>>>
+
+    export type UnconfirmRtrSubmissionMutationError = ErrorOut
+    export type UnconfirmRtrSubmissionMutationVariables = {rtrId: string}
+
+    /**
+ * Back to waiting.
+ * @summary Unconfirm
+ */
+export const useUnconfirmRtrSubmission = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unconfirmRtrSubmission>>, TError,UnconfirmRtrSubmissionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unconfirmRtrSubmission>>,
+        TError,
+        UnconfirmRtrSubmissionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUnconfirmRtrSubmissionMutationOptions(options), queryClient);
+    }
+
+export const getConfirmRtrSubmissionUrl = (rtrId: string,) => {
+
+
+
+
+  return `/api/v1/rtr/${rtrId}/confirmation`
+}
+
+/**
+ * The vendor confirmed it submitted you. Again keeps the first date.
+ * @summary Confirm
+ */
+export const confirmRtrSubmission = async (rtrId: string,
+    rtrScopeConfirmIn: RtrScopeConfirmIn, options?: Parameters<typeof apiFetch>[1]): Promise<RtrScopeOut> => {
+
+  return apiFetch<RtrScopeOut>(getConfirmRtrSubmissionUrl(rtrId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(rtrScopeConfirmIn)
+  }
+);}
+
+
+
+
+
+export const getConfirmRtrSubmissionMutationKey = () => ['confirmRtrSubmission'] as const;
+
+export const getConfirmRtrSubmissionMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmRtrSubmission>>, TError,ConfirmRtrSubmissionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmRtrSubmission>>, TError,ConfirmRtrSubmissionMutationVariables, TContext> => {
+
+const mutationKey = getConfirmRtrSubmissionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmRtrSubmission>>, ConfirmRtrSubmissionMutationVariables> = (props) => {
+          const {rtrId,data} = props ?? {};
+
+          return  confirmRtrSubmission(rtrId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmRtrSubmissionMutationResult = NonNullable<Awaited<ReturnType<typeof confirmRtrSubmission>>>
+    export type ConfirmRtrSubmissionMutationBody = RtrScopeConfirmIn
+    export type ConfirmRtrSubmissionMutationError = ErrorOut
+    export type ConfirmRtrSubmissionMutationVariables = {rtrId: string;data: RtrScopeConfirmIn}
+
+    /**
+ * The vendor confirmed it submitted you. Again keeps the first date.
+ * @summary Confirm
+ */
+export const useConfirmRtrSubmission = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmRtrSubmission>>, TError,ConfirmRtrSubmissionMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmRtrSubmission>>,
+        TError,
+        ConfirmRtrSubmissionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConfirmRtrSubmissionMutationOptions(options), queryClient);
+    }
+
+export const getGetRtrScopeUrl = (rtrId: string,) => {
+
+
+
+
+  return `/api/v1/rtr/${rtrId}/scope`
+}
+
+/**
+ * The saved RTR's scope check, a reply asking the vendor to confirm the submission, and
+ * whether it did, with this vendor's "2 of 5 confirmed".
+ * @summary Get Scope
+ */
+export const getRtrScope = async (rtrId: string, options?: Parameters<typeof apiFetch>[1]): Promise<RtrScopeOut> => {
+
+  return apiFetch<RtrScopeOut>(getGetRtrScopeUrl(rtrId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetRtrScopeQueryKey = (rtrId: string,) => {
+    return [
+    `/api/v1/rtr/${rtrId}/scope`
+    ] as const;
+    }
+
+
+export const getGetRtrScopeQueryOptions = <TData = Awaited<ReturnType<typeof getRtrScope>>, TError = ErrorOut>(rtrId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRtrScope>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRtrScopeQueryKey(rtrId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRtrScope>>> = ({ signal }) => getRtrScope(rtrId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: rtrId !== null && rtrId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRtrScope>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetRtrScopeQueryResult = NonNullable<Awaited<ReturnType<typeof getRtrScope>>>
+export type GetRtrScopeQueryError = ErrorOut
+
+
+/**
+ * The saved RTR's scope check, a reply asking the vendor to confirm the submission, and
+ * whether it did, with this vendor's "2 of 5 confirmed".
+ * @summary Get Scope
+ */
+export function useGetRtrScope<TData = Awaited<ReturnType<typeof getRtrScope>>, TError = ErrorOut>(
+ rtrId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRtrScope>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRtrScope>>,
+          TError,
+          Awaited<ReturnType<typeof getRtrScope>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The saved RTR's scope check, a reply asking the vendor to confirm the submission, and
+ * whether it did, with this vendor's "2 of 5 confirmed".
+ * @summary Get Scope
+ */
+export function useGetRtrScope<TData = Awaited<ReturnType<typeof getRtrScope>>, TError = ErrorOut>(
+ rtrId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRtrScope>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRtrScope>>,
+          TError,
+          Awaited<ReturnType<typeof getRtrScope>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The saved RTR's scope check, a reply asking the vendor to confirm the submission, and
+ * whether it did, with this vendor's "2 of 5 confirmed".
+ * @summary Get Scope
+ */
+export function useGetRtrScope<TData = Awaited<ReturnType<typeof getRtrScope>>, TError = ErrorOut>(
+ rtrId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRtrScope>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The saved RTR's scope check, a reply asking the vendor to confirm the submission, and
+ * whether it did, with this vendor's "2 of 5 confirmed".
+ * @summary Get Scope
+ */
+export function useGetRtrScope<TData = Awaited<ReturnType<typeof getRtrScope>>, TError = ErrorOut>(
+ rtrId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRtrScope>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetRtrScopeQueryOptions(rtrId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListSavedSearchesUrl = () => {
 
