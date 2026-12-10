@@ -76,7 +76,7 @@ describe("Autopilot runs", () => {
     const row = await screen.findByRole("listitem", { name: /Java Developer/ });
     expect(
       within(row)
-        .getByRole("link", { name: /Open the apply link/ })
+        .getByRole("link", { name: /Open to apply myself/ })
         .getAttribute("href"),
     ).toBe("https://jobs.example.com/java/apply");
     fireEvent.click(within(row).getByRole("button", { name: "I applied to Java Developer" }));
@@ -178,5 +178,32 @@ describe("Autopilot runs", () => {
 
     expect(await screen.findByText(/Your runs could not be loaded/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+
+  it("links to the settings when autopilot is off", async () => {
+    server.use(...autopilotApi().handlers);
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: "Prepare today's list" }));
+    const link = await screen.findByRole("link", { name: "Go to the autopilot settings" });
+    expect(link.getAttribute("href")).toBe("#autopilot-settings-heading");
+  });
+
+  it("walks the demo: review what was prepared, skip, then undo", async () => {
+    const api = autopilotApi({ settings: { ...SETTINGS, mode: "careful" }, runs: PREPARED });
+    server.use(...api.handlers);
+    open("/autopilot?tab=runs&state=ready_for_you");
+    const row = await screen.findByRole("listitem", { name: /Java Developer/ });
+    fireEvent.click(within(row).getByRole("button", { name: "Review what we prepared" }));
+    expect(await within(row).findByText("If you do nothing, we will not apply.")).toBeTruthy();
+    const confirm = within(row).getByRole("link", {
+      name: "Confirm your work status is still true",
+    });
+    expect(confirm.getAttribute("href")).toBe("/#legal-reconfirm");
+    fireEvent.click(within(row).getByRole("button", { name: "Skip Java Developer" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Skip this job" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Skipped 2$/ }));
+    const skipped = await screen.findByRole("listitem", { name: /Java Developer/ });
+    fireEvent.click(within(skipped).getByRole("button", { name: /Undo skip/ }));
+    expect(await screen.findByRole("button", { name: /^Skipped 1$/ })).toBeTruthy();
   });
 });

@@ -19,6 +19,7 @@ from careeros_api.identity import email_of
 from careeros_api.jobs.repo import JobFilters, search_jobs
 from careeros_api.jobs.saved import repo
 from careeros_api.jobs.saved.schemas import SearchFilters
+from careeros_api.notify.messages import render
 from careeros_api.platform import legal_log
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.mail import Email, Mailer
@@ -114,14 +115,17 @@ def digest_email(
         if section.more:
             lines.append(f"  and {section.more} more in CareerOS")
         lines.append("")
-    lines += [
-        "You get this email because alerts are on for these saved searches.",
-        f"Stop these emails: {public_url}/unsubscribe#token={token}",
-    ]
+    text = render(
+        "ALERT_DIGEST",
+        count=count,
+        jobs="job" if count == 1 else "jobs",
+        sections="\n".join(lines) + "\n",
+        stop_link=f"{public_url}/unsubscribe#token={token}",
+    )
     return Email(
         to=to,
-        subject=f"{count} new job{'s' if count != 1 else ''} for your saved searches",
-        body="\n".join(lines),
+        subject=text.subject,
+        body=text.body,
         headers=(
             ("List-Unsubscribe", f"<{api_url}/api/v1/notifications/unsubscribe?token={token}>"),
             ("List-Unsubscribe-Post", "List-Unsubscribe=One-Click"),

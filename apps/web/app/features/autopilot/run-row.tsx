@@ -2,6 +2,7 @@ import {
   ApiError,
   type RunOut,
   getListAutopilotRunsQueryKey,
+  useUndoAutopilotSkip,
   useUpdateAutopilotRun,
 } from "@careeros/api-client";
 import { useQueryClient } from "@tanstack/react-query";
@@ -11,6 +12,7 @@ import { Link } from "react-router";
 import { AutomaticItemCard } from "../../components/automatic-item-card";
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { SafeLink } from "../../lib/safe-link";
+import { RunReview } from "./run-review";
 
 const OPEN: RunOut["state"][] = ["queued", "needs_you", "ready_for_you", "failed"];
 const WHAT: Record<RunOut["state"], string> = {
@@ -21,20 +23,25 @@ const WHAT: Record<RunOut["state"], string> = {
   failed: "Could not get ready",
   skipped: "You skipped it",
 };
+const day = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 
 /** One run as CO-UX-16's six fields, with the user's own moves (I applied, Skip). */
 export function RunRow({ run }: { run: RunOut }) {
   const queryClient = useQueryClient();
   const [skipping, setSkipping] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const [reason, setReason] = useState("");
-  const update = useUpdateAutopilotRun({
-    // The server only changes the version we loaded; an older one gets 409.
-    request: { headers: { "If-Match": `"${run.version}"` } },
-    mutation: {
-      onSettled: () => queryClient.invalidateQueries({ queryKey: getListAutopilotRunsQueryKey() }),
-    },
+  const [message, setMessage] = useState("");
+  // The server only changes the version we loaded; an older one gets 409.
+  const loaded = { headers: { "If-Match": `"${run.version}"` } };
+  const reload = () => queryClient.invalidateQueries({ queryKey: getListAutopilotRunsQueryKey() });
+  const update = useUpdateAutopilotRun({ request: loaded, mutation: { onSettled: reload } });
+  const undo = useUndoAutopilotSkip({
+    request: loaded,
+    mutation: { onSuccess: () => setMessage("Back in your list."), onSettled: reload },
   });
-  const conflict = update.error instanceof ApiError && update.error.code === "conflict";
+  const failed = update.error ?? undo.error;
+  const conflict = failed instanceof ApiError && failed.code === "conflict";
 
   const open = OPEN.includes(run.state);
   return (
@@ -51,7 +58,8 @@ export function RunRow({ run }: { run: RunOut }) {
             {run.job.apply_url && (
               <>
                 {" · "}
-                <SafeLink href={run.job.apply_url}>Open the apply link</SafeLink>
+                <SafeLink href={run.job.apply_url}>Open to apply myself</SafeLink>
+                <span className="text-muted"> We never submit for you.</span>
               </>
             )}
           </>
@@ -63,9 +71,43 @@ export function RunRow({ run }: { run: RunOut }) {
             ? "Nothing is sent: CareerOS never applies for you. It stays here until you apply or skip it."
             : "Nothing changes."
         }
-        undo={{ cannot: "once you mark it applied or skipped, it stays that way" }}
+        undo={
+          run.undoable
+            ? undefined
+            : { cannot: "once you mark it applied or skipped, it stays that way" }
+        }
         actions={
           <>
+            {run.state === "submitted" && (
+              <p className="text-small">
+                You marked this applied on {day.format(new Date(run.updated_at))}.
+              </p>
+            )}
+            {open && (
+              <div>
+                <button
+                  type="button"
+                  aria-expanded={reviewing}
+                  onClick={() => setReviewing(!reviewing)}
+                  className="text-small font-medium underline"
+                >
+                  Review what we prepared
+                </button>
+              </div>
+            )}
+            {reviewing && open && <RunReview runId={run.id} />}
+            {run.undoable && (
+              <div>
+                <SecondaryButton
+                  aria-label={`Undo skip of ${run.job.title}`}
+                  busy={undo.isPending}
+                  onClick={() => undo.mutate({ runId: run.id })}
+                >
+                  Undo skip
+                </SecondaryButton>
+              </div>
+            )}
+            <output className="text-small">{message}</output>
             {open && !skipping && (
               <div className="flex flex-wrap gap-2">
                 <PrimaryButton
@@ -109,7 +151,7 @@ export function RunRow({ run }: { run: RunOut }) {
                 <SecondaryButton onClick={() => setSkipping(false)}>Cancel</SecondaryButton>
               </form>
             )}
-            {update.isError && (
+            {(update.isError || undo.isError) && (
               <p role="alert" className="text-small text-danger">
                 {conflict
                   ? "This changed in another tab or device. Reload to see the latest."

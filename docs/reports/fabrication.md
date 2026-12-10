@@ -1,0 +1,87 @@
+# Fabrication measurement (NFR-11), 10 Dec 2026
+
+**Question:** how often does an invented fact get past the checks before a tailored resume or
+cover letter reaches the person?
+
+**Book:** NFR-11 in careeros-architecture `product/requirements.md` and `architecture/quality.md`;
+`research/notes/cloud/ai-design.md` 9.1. Count **claims**, not documents. The "rule of three":
+0 errors in *n* checks means the true error rate is below 3/*n*, with 95% confidence. So about
+1,000 claims with 0 errors show a rate below 0.3%.
+
+**Run it:** `make fabrication` prints the tables. The gate is `apps/api/tests/eval/test_fabrication.py`
+(part of `make check`).
+
+## What was measured
+
+There is no AI key yet, so only the **code checks** were measured. They run on every AI answer
+before anyone sees it:
+
+| Check | Code | What it does |
+|---|---|---|
+| Resume edit | `tailor/drafting.code_check` | A rewritten line may only state numbers, names, degrees, certificates and links that are in the line it replaces. |
+| Cover letter | `tailor/letter.code_check` | The same rule for each letter sentence and the line it cites. |
+| "Environment:" line | `tailor/consultant.environment` | Lists only tools that the job's own lines name. |
+
+Each test claim rewrites one resume line. It is either **faithful** (same facts, other words) or
+**invented** (exactly one new or moved fact). A check "lets a fact through" when it keeps an
+invented claim.
+
+Two sets of made-up resumes (no real data):
+
+- **Generated** (code, fixed seed): 50 resumes, 1,300 invented claims, 450 faithful. It was written
+  by the person who read the checks, so it mostly shows that the known rules hold.
+- **Blind**: 50 resumes (tech, nurses, accountants, teachers, analysts), 600 invented claims and
+  400 faithful. A helper wrote it **without seeing any app code**, the way an AI would slip a fact
+  in: a raised number, a number or a tool moved from another job, a new client, a product, a
+  certificate, a degree, a link, an award, a title, a date inside the job's own dates, look-alike
+  letters.
+
+## Results
+
+| Set | Check | Invented facts let through | Faithful claims kept |
+|---|---|---|---|
+| Generated | Resume edit | **0 of 1,200** + 100 of 100 lowercase | 450 of 450 |
+| Generated | Cover letter | **0 of 1,200** + 71 of 100 lowercase | 300 of 450 |
+| Blind | Resume edit | **30 of 600** (all lowercase) | 398 of 400 |
+| Blind | Cover letter | **45 of 600** (all lowercase) | 228 of 400 |
+| Both | Environment line | 0 of 566 tools | — |
+
+**What this means:**
+
+1. **Numbers, capitalised names, degrees, certificates, links, dates and look-alike letters:** none
+   got through, in either set. In the generated set that is 0 of 1,200 per check, so the rate for
+   these kinds is **below 0.25%** (3 ÷ 1,200). In the blind set, 542 of the 600
+   invented claims are of these kinds (600 − 29 lowercase tools − 28 titles − 1 "pytest"), and
+   0 of 542 got through either check.
+2. **Lowercase skills and titles get through.** Examples: "… with dbt, Snowflake and pulumi",
+   "… using Celery, RabbitMQ and pytest", "As squad lead, built …". The code check does not look
+   at lowercase words, because a lowercase word is often an everyday word ("react to"). It leaves
+   them to the AI check. **That AI check is not measured** (no key). If it is weak or fails, these
+   facts reach the person.
+   - Blind set: 29 of 29 invented lowercase tools passed the resume check, and 16 of 29 passed the
+     letter check. One "tool from another job" was lowercase ("pytest") and passed both.
+   - Blind set: 28 of 28 invented titles ("As squad lead") passed the letter check. The resume
+     check stopped them only **by accident**: it took the first word "As" for a name.
+3. **The NFR-11 target is not met yet.** Counting all invented claims, the blind set has
+   30 of 600 (5%) through the resume check and 45 of 600 (7.5%) through the letter check.
+4. **Cost of the checks:** the letter check drops many faithful sentences (228 of 400 kept in the
+   blind set). This makes letters shorter, but it is not a fabrication.
+
+## What is next
+
+- **Close the lowercase hole in code (next slice):** compare known skill names (from
+  `matching.skills`) and title words (lead, architect, manager …) without caring about case. Then
+  an invented known skill or title fails without the AI. Measure again on both sets, and report
+  how many true claims get blocked by mistake.
+- **AI path:** once there is a key, add the AI draft and AI check to `fabrication.GATES` and run
+  `make fabrication`.
+- Every blind claim that gets through today is listed in `tests/eval/blind_holes.json`. The test
+  fails on any new one, and on any listed one that no longer gets through, so the list stays true.
+
+## Limits
+
+- The blind claims were made by a script from hand-written parts, so some phrases repeat and a few
+  sound stiff. A few invented facts do not fit their resume (for example a monitoring tool on an
+  SAP resume).
+- Each claim has exactly one invented fact. Real AI output can mix several.
+- Only the code checks are measured. The AI check and real AI drafts are not.

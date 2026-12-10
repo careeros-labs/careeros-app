@@ -63,7 +63,7 @@ import { SOURCES, SUGGESTIONS, SYSTEM_HEALTH } from "./sources";
 import { makeDocument, tailorApi } from "./tailor";
 import { makeSavedSearch } from "./saved-searches";
 import { makeEvent, timelineApi } from "./timeline";
-import { makeToday, makeTodayApplication } from "./today";
+import { demoLegal, makeToday, makeTodayApplication } from "./today";
 import { watchesApi } from "./watches";
 import {
   CONTRACT_JOB,
@@ -674,8 +674,13 @@ export const worker = setupWorker(
           const job = [...saved.values()].find((a) => a.id === r.application_id)?.job;
           return job ? [{ ...r, job }] : [];
         }),
+        legal_reconfirm: demoLegal.stale ? { items: [demoLegal.question] } : null,
       }),
     );
+  }),
+  http.post("/api/v1/me/legal/confirm", () => {
+    demoLegal.stale = false;
+    return HttpResponse.json({ items: [] });
   }),
   http.get("/api/v1/plan", () => HttpResponse.json(plan.get())),
   http.put("/api/v1/plan", async ({ request }) =>
@@ -797,6 +802,24 @@ export const worker = setupWorker(
     );
     return new HttpResponse(null, { status: 204 });
   }),
+  // Posting changes since applying: one fixed fictional change.
+  http.get("/api/v1/applications/:id/posting-changes", () =>
+    HttpResponse.json({
+      has_copy: true,
+      applied_at: "2026-12-03T15:00:00Z",
+      checked_at: "2026-12-09T08:00:00Z",
+      board_unchecked_since: null,
+      changes: [
+        {
+          field: "pay",
+          before: "$75/hr",
+          after: "$70/hr",
+          before_quote: "Rate: $75/hr C2C.",
+          after_quote: "Rate: $70/hr C2C.",
+        },
+      ],
+    }),
+  ),
   // LinkedIn check: a fixed demo answer; the real API compares with the newest resume.
   http.post("/api/v1/linkedin-check", () =>
     HttpResponse.json({
