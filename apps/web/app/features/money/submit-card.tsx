@@ -422,7 +422,7 @@ export function SubmitCard() {
                   onChange={(event) =>
                     setTyped((now) => ({ ...now, [floor.tax_term]: event.target.value.trim() }))
                   }
-                  className="min-h-9 w-40 rounded-full border border-line-strong bg-surface px-3"
+                  className="min-h-11 w-40 rounded-full border border-line-strong bg-surface px-3"
                 />
                 {bad && (
                   <p id={`${id}-error`} className="text-danger">
@@ -482,7 +482,7 @@ export function SubmitCard() {
           value={grantee}
           maxLength={200}
           onChange={(e) => setGrantee(e.target.value)}
-          className="min-h-9 rounded-full border border-line-strong bg-surface px-3"
+          className="min-h-11 rounded-full border border-line-strong bg-surface px-3"
         />
       </label>
       <div className="flex flex-wrap items-center gap-3 print:hidden">

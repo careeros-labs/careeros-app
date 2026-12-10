@@ -14,7 +14,7 @@ import { SecondaryButton } from "../../components/button";
 import { LoadError } from "../../lib/load-error";
 
 const KIND_LABELS: Record<WatchInKind, string> = { company: "Company", skill: "Skill" };
-const field = "min-h-9 rounded-full border border-line-strong bg-surface px-3 font-normal";
+const field = "min-h-11 rounded-full border border-line-strong bg-surface px-3 font-normal";
 
 /** Companies and skills you watch: matching jobs say "Watching" and can be the only ones shown. */
 export function Watchlist() {
