@@ -41,6 +41,15 @@ def test_built_files_are_served(client: TestClient) -> None:
     assert client.get("/assets/app.js").text == "console.log(1)"
 
 
+def test_install_files_are_served_with_their_types(client: TestClient, tmp_path: Path) -> None:
+    (tmp_path / "manifest.webmanifest").write_text('{"name": "CareerOS"}')
+    (tmp_path / "sw.js").write_text("self.addEventListener('fetch', () => {});")
+    assert client.get("/manifest.webmanifest").headers["content-type"] == (
+        "application/manifest+json"
+    )
+    assert client.get("/sw.js").headers["content-type"].startswith("text/javascript")
+
+
 def test_unknown_api_and_auth_paths_and_missing_files_stay_404(client: TestClient) -> None:
     for path in ("/api/v1/nope", "/auth/nope", "/assets/missing.js", *DOUBLE_SLASH):
         response = client.get(path)

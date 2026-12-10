@@ -2,10 +2,14 @@ import { StrictMode, startTransition } from "react";
 import { hydrateRoot } from "react-dom/client";
 import { HydratedRouter } from "react-router/dom";
 
+import { registerServiceWorker } from "./lib/service-worker";
 import { applyStoredTheme } from "./lib/theme";
 
 // Before the first paint, so a dark choice never flashes light.
 applyStoredTheme();
+
+// Production only: in dev the mock API's own worker owns the same scope.
+if (import.meta.env.PROD) void registerServiceWorker();
 
 // Mocks only in dev and only when asked; the DEV check removes this code from production builds.
 async function startMocks() {
