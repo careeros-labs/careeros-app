@@ -120,6 +120,17 @@ REQUIRED = ("round_type", "starts_at", "other_tz", "outcome")
 PRIVATE = ("with_whom", "location", "meeting_link", "notes", "debrief", "checklist")
 
 
+class ClashOut(BaseModel):
+    """Another of the person's rounds that overlaps this one or leaves under 30 minutes between."""
+
+    round_id: UUID
+    job_title: str | None
+    starts_at: datetime
+    ends_at: datetime | None
+    other_tz: str
+    kind: Literal["overlap", "too_close"]
+
+
 class RoundOut(BaseModel):
     id: UUID
     application_id: UUID
@@ -139,6 +150,9 @@ class RoundOut(BaseModel):
     created_at: datetime
     updated_at: datetime
     version: int
+    clashes: list[ClashOut] = Field(
+        default=[], description="The person's other rounds this one clashes with; a warning only"
+    )
 
 
 class RoundListOut(BaseModel):

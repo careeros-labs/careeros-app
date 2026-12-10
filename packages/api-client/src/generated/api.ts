@@ -692,6 +692,26 @@ export interface CitizenshipFact {
   value?: CitizenshipFactValue;
 }
 
+export type ClashOutKind = typeof ClashOutKind[keyof typeof ClashOutKind];
+
+
+export const ClashOutKind = {
+  overlap: 'overlap',
+  too_close: 'too_close',
+} as const;
+
+/**
+ * Another of the person's rounds that overlaps this one or leaves under 30 minutes between.
+ */
+export interface ClashOut {
+  ends_at: string | null;
+  job_title: string | null;
+  kind: ClashOutKind;
+  other_tz: string;
+  round_id: string;
+  starts_at: string;
+}
+
 export type ClearanceFactSource = typeof ClearanceFactSource[keyof typeof ClearanceFactSource] | null;
 
 
@@ -1570,6 +1590,8 @@ export const InterviewOutRoundType = {
 export interface InterviewOut {
   application_id: string;
   checklist?: InterviewOutChecklistItem[];
+  /** The person's other rounds this one clashes with; a warning only */
+  clashes?: ClashOut[];
   created_at: string;
   debrief?: Debrief | null;
   ends_at: string | null;
@@ -3240,6 +3262,8 @@ export const RoundOutRoundType = {
 export interface RoundOut {
   application_id: string;
   checklist?: RoundOutChecklistItem[];
+  /** The person's other rounds this one clashes with; a warning only */
+  clashes?: ClashOut[];
   created_at: string;
   debrief?: Debrief | null;
   ends_at: string | null;

@@ -11,16 +11,24 @@ from uuid import UUID, uuid7
 
 from psycopg import AsyncConnection
 from psycopg.errors import UniqueViolation
+from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api.applications import application_owner, jobs_of, round_added, timeline
+from careeros_api.applications import (
+    ApplicationJobOut,
+    application_owner,
+    jobs_of,
+    round_added,
+    timeline,
+)
 from careeros_api.evidence.case_studies import list_case_studies
 from careeros_api.evidence.service import list_evidence
 from careeros_api.identity import Principal
-from careeros_api.interviews import prep, repo
+from careeros_api.interviews import clash, prep, repo
 from careeros_api.interviews.schemas import (
     PRIVATE,
     REQUIRED,
+    ClashOut,
     InterviewListOut,
     InterviewOut,
     PrepOut,
@@ -99,7 +107,10 @@ async def for_application(
         if await application_owner(conn, who.workspace_id, application_id) is None:
             raise NotFoundError
         rows = await repo.for_application(conn, who.workspace_id, application_id)
-        return RoundListOut(items=[await _opened(conn, kek, who.workspace_id, r) for r in rows])
+        mine: Mine = {}
+        return RoundListOut(
+            items=[await _opened(conn, kek, who.workspace_id, r, mine) for r in rows]
+        )
 
 
 async def change(
@@ -157,8 +168,9 @@ async def interviews(
         rows = await repo.by_time(conn, who.workspace_id, upcoming, limit)
         jobs = await jobs_of(conn, who.workspace_id, list({r["application_id"] for r in rows}))
         items = []
+        mine: Mine = {}
         for row in rows:
-            opened = await _opened(conn, kek, who.workspace_id, row)
+            opened = await _opened(conn, kek, who.workspace_id, row, mine)
             items.append(InterviewOut(**opened.model_dump(), job=jobs[row["application_id"]]))
     return InterviewListOut(items=items)
 
@@ -185,14 +197,67 @@ def _seal(dek: bytes, where: tuple[UUID, UUID, UUID], values: dict[str, Any]) ->
     return crypto.seal(dek, private, _ad(*where))
 
 
+Mine = dict[UUID, tuple[list[dict[str, Any]], dict[UUID, ApplicationJobOut]]]
+
+
+async def _rounds_of(
+    conn: AsyncConnection, workspace_id: UUID, owner: UUID, mine: Mine
+) -> tuple[list[dict[str, Any]], dict[UUID, ApplicationJobOut]]:
+    """Every round of this person, with each one's job, read once per request."""
+    if owner not in mine:
+        async with conn.cursor(row_factory=dict_row) as cur:
+            await cur.execute(
+                "SELECT id, application_id, starts_at, ends_at, other_tz FROM interview_rounds"
+                " WHERE workspace_id = %s AND user_id = %s",
+                (workspace_id, owner),
+            )
+            rounds = await cur.fetchall()
+        jobs = await jobs_of(conn, workspace_id, list({r["application_id"] for r in rounds}))
+        mine[owner] = (rounds, jobs)
+    return mine[owner]
+
+
+async def _clashes(
+    conn: AsyncConnection, workspace_id: UUID, row: dict[str, Any], mine: Mine
+) -> list[ClashOut]:
+    rounds, jobs = await _rounds_of(conn, workspace_id, row["user_id"], mine)
+    found = []
+    for other in rounds:
+        if other["id"] == row["id"]:
+            continue
+        how = clash.kind((row["starts_at"], row["ends_at"]), (other["starts_at"], other["ends_at"]))
+        if how is not None:
+            job = jobs.get(other["application_id"])
+            found.append(
+                ClashOut(
+                    round_id=other["id"],
+                    job_title=job.title if job else None,
+                    starts_at=other["starts_at"],
+                    ends_at=other["ends_at"],
+                    other_tz=other["other_tz"],
+                    kind=how,
+                )
+            )
+    return sorted(found, key=lambda c: c.starts_at)
+
+
 async def _opened(
-    conn: AsyncConnection, kek: Kek, workspace_id: UUID, row: dict[str, Any]
+    conn: AsyncConnection,
+    kek: Kek,
+    workspace_id: UUID,
+    row: dict[str, Any],
+    mine: Mine | None = None,
 ) -> RoundOut:
     # shortcut: one data-key read per row; fine for a page of rounds, cache it if lists grow.
     dek = await crypto.data_key(conn, kek, row["user_id"])
     ad = _ad(workspace_id, row["user_id"], row["id"])
     private = json.loads(crypto.unseal(dek, row["private_enc"], ad))
-    return RoundOut(**{k: v for k, v in row.items() if k in RoundOut.model_fields}, **private)
+    clashes = await _clashes(conn, workspace_id, row, {} if mine is None else mine)
+    return RoundOut(
+        **{k: v for k, v in row.items() if k in RoundOut.model_fields},
+        **private,
+        clashes=clashes,
+    )
 
 
 def _ad(workspace_id: UUID, owner: UUID, round_id: UUID) -> bytes:

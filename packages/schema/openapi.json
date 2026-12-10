@@ -1791,6 +1791,66 @@
         "title": "CitizenshipFact",
         "type": "object"
       },
+      "ClashOut": {
+        "description": "Another of the person's rounds that overlaps this one or leaves under 30 minutes between.",
+        "properties": {
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "job_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Title"
+          },
+          "kind": {
+            "enum": [
+              "overlap",
+              "too_close"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "other_tz": {
+            "title": "Other Tz",
+            "type": "string"
+          },
+          "round_id": {
+            "format": "uuid",
+            "title": "Round Id",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "round_id",
+          "job_title",
+          "starts_at",
+          "ends_at",
+          "other_tz",
+          "kind"
+        ],
+        "title": "ClashOut",
+        "type": "object"
+      },
       "ClearanceFact": {
         "properties": {
           "confidence": {
@@ -4257,6 +4317,15 @@
               "type": "string"
             },
             "title": "Checklist",
+            "type": "array"
+          },
+          "clashes": {
+            "default": [],
+            "description": "The person's other rounds this one clashes with; a warning only",
+            "items": {
+              "$ref": "#/components/schemas/ClashOut"
+            },
+            "title": "Clashes",
             "type": "array"
           },
           "created_at": {
@@ -9188,6 +9257,15 @@
               "type": "string"
             },
             "title": "Checklist",
+            "type": "array"
+          },
+          "clashes": {
+            "default": [],
+            "description": "The person's other rounds this one clashes with; a warning only",
+            "items": {
+              "$ref": "#/components/schemas/ClashOut"
+            },
+            "title": "Clashes",
             "type": "array"
           },
           "created_at": {
