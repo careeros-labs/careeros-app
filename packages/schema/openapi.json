@@ -29553,7 +29553,7 @@
     },
     "/api/v1/resumes/warnings": {
       "get": {
-        "description": "Hidden text in an upload, and dates that differ between the person's own files. Only\nwarnings: nothing is changed or blocked.",
+        "description": "Hidden text in the person's newest upload, and dates in it that differ from their approved\nversions. Only warnings: nothing is changed or blocked; a fixed upload clears them.",
         "operationId": "listResumeWarnings",
         "responses": {
           "200": {

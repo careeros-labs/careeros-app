@@ -19577,8 +19577,8 @@ export const getListResumeWarningsUrl = () => {
 }
 
 /**
- * Hidden text in an upload, and dates that differ between the person's own files. Only
- * warnings: nothing is changed or blocked.
+ * Hidden text in the person's newest upload, and dates in it that differ from their approved
+ * versions. Only warnings: nothing is changed or blocked; a fixed upload clears them.
  * @summary List Resume Warnings
  */
 export const listResumeWarnings = async ( options?: Parameters<typeof apiFetch>[1]): Promise<ResumeWarning[]> => {
@@ -19626,8 +19626,8 @@ export type ListResumeWarningsQueryError = ErrorOut
 
 
 /**
- * Hidden text in an upload, and dates that differ between the person's own files. Only
- * warnings: nothing is changed or blocked.
+ * Hidden text in the person's newest upload, and dates in it that differ from their approved
+ * versions. Only warnings: nothing is changed or blocked; a fixed upload clears them.
  * @summary List Resume Warnings
  */
 export function useListResumeWarnings<TData = Awaited<ReturnType<typeof listResumeWarnings>>, TError = ErrorOut>(
@@ -19641,8 +19641,8 @@ export function useListResumeWarnings<TData = Awaited<ReturnType<typeof listResu
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Hidden text in an upload, and dates that differ between the person's own files. Only
- * warnings: nothing is changed or blocked.
+ * Hidden text in the person's newest upload, and dates in it that differ from their approved
+ * versions. Only warnings: nothing is changed or blocked; a fixed upload clears them.
  * @summary List Resume Warnings
  */
 export function useListResumeWarnings<TData = Awaited<ReturnType<typeof listResumeWarnings>>, TError = ErrorOut>(
@@ -19656,8 +19656,8 @@ export function useListResumeWarnings<TData = Awaited<ReturnType<typeof listResu
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Hidden text in an upload, and dates that differ between the person's own files. Only
- * warnings: nothing is changed or blocked.
+ * Hidden text in the person's newest upload, and dates in it that differ from their approved
+ * versions. Only warnings: nothing is changed or blocked; a fixed upload clears them.
  * @summary List Resume Warnings
  */
 export function useListResumeWarnings<TData = Awaited<ReturnType<typeof listResumeWarnings>>, TError = ErrorOut>(
@@ -19665,8 +19665,8 @@ export function useListResumeWarnings<TData = Awaited<ReturnType<typeof listResu
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Hidden text in an upload, and dates that differ between the person's own files. Only
- * warnings: nothing is changed or blocked.
+ * Hidden text in the person's newest upload, and dates in it that differ from their approved
+ * versions. Only warnings: nothing is changed or blocked; a fixed upload clears them.
  * @summary List Resume Warnings
  */
 export function useListResumeWarnings<TData = Awaited<ReturnType<typeof listResumeWarnings>>, TError = ErrorOut>(

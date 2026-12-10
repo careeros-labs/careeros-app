@@ -2,7 +2,9 @@
 
 Hidden text (white, tiny or hidden words) is a red flag to recruiters and screening tools, and
 dates that differ between two versions of the same job look like a lie when both reach a vendor.
-Computed when asked, from the stored files, so nothing new is stored.
+Computed when asked, from the stored files, so nothing new is stored. Only the newest upload is
+checked (older ones cannot be deleted yet, and a fixed file must clear the warning), and its
+dates are compared with the approved versions, the files that may already be with recruiters.
 """
 
 import io
@@ -32,8 +34,8 @@ from careeros_api.tailor.drafting import clean, role_lines, sections
 
 SAMPLE = 60
 TINY_PT = 4
-# shortcut: only the newest approved versions are read on each call; keep a stored summary if
-# people approve many more.
+# shortcut: only the newest approved versions are compared; keep a stored summary if people
+# approve many more.
 MAX_VERSIONS = 20
 # A background that makes white words readable: any fill or highlight other than white or none.
 _NO_FILL = {"", "auto", "none", "ffffff", "white"}
@@ -48,15 +50,24 @@ _DATE = re.compile(
     r"|\b(?:present|current|now|today)\b",
     re.IGNORECASE,
 )
+_MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+# One end of a range: an optional month (a word or "06/") and a year, or "present".
+_END = re.compile(
+    r"(?:\b([a-z]{3})[a-z]*\.?\s*|\b(\d{1,2})/)?((?:19[5-9]|20\d)\d)\b"
+    r"|\b(?:present|current|now|today)\b",
+    re.IGNORECASE,
+)
+type End = tuple[int, int | None] | str
 
 
 async def resume_warnings(
     pool: AsyncConnectionPool, kek: Kek, who: Principal
 ) -> list[ResumeWarning]:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        rows = await repo.own_resumes(conn, who.workspace_id, who.user_id)
-        # A read never makes a data key for someone who has no files yet.
-        dek = await crypto.data_key(conn, kek, who.user_id) if rows else b""
+        newest = await repo.newest_resume(conn, who.workspace_id, who.user_id)
+        if newest is None:  # nothing to check, and a read never makes a data key
+            return []
+        dek = await crypto.data_key(conn, kek, who.user_id)
         versions = await tailor_repo.versions(conn, who.user_id, None, MAX_VERSIONS)
 
     def opened(column: str, row_id: UUID, sealed: bytes | None, plain: bytes) -> bytes:
@@ -65,13 +76,14 @@ async def resume_warnings(
         ad = crypto.bound_to("resumes", column, who.workspace_id, who.user_id, row_id)
         return crypto.unseal(dek, sealed, ad)
 
-    out, docs = [], []
-    for r in rows:
-        body = opened("body", r["id"], r["body_enc"], r["body"] or b"")
-        for message in await anyio.to_thread.run_sync(hidden_text, body, r["content_type"]):
-            out.append(ResumeWarning(kind="hidden_text", resume_id=r["id"], message=message))
-        text = opened("text", r["id"], r["text_enc"], (r["text"] or "").encode()).decode()
-        docs.append((f"'{r['filename']}'", text.split("\n")))
+    r = newest
+    body = opened("body", r["id"], r["body_enc"], r["body"] or b"")
+    out = [
+        ResumeWarning(kind="hidden_text", resume_id=r["id"], message=message)
+        for message in await anyio.to_thread.run_sync(hidden_text, body, r["content_type"])
+    ]
+    text = opened("text", r["id"], r["text_enc"], (r["text"] or "").encode()).decode()
+    docs = [(f"'{r['filename']}'", text.split("\n"))]
     for v in versions:
         document = await tailor_service.get_document(pool, kek, who, v["id"])
         name = f"the version for {v['job_title']}" + (f" at {v['company']}" if v["company"] else "")
@@ -92,19 +104,38 @@ def hidden_text(body: bytes, kind: str) -> list[str]:
 
 def date_warnings(docs: list[tuple[str, list[str]]]) -> list[str]:
     """One warning per job line whose dates differ between two files. Jobs match only when the
-    line without its dates is the same after norm_company; nothing is guessed."""
-    seen: dict[str, dict[str, tuple[str, str, str]]] = {}
+    line without its dates is the same after norm_company; nothing is guessed. Dates are
+    compared as dates: "Jan 2019", "January 2019" and "01/2019" agree, and so does "2019"."""
+    seen: dict[str, list[tuple[list[End], str, str, str]]] = {}
+    out, warned = [], set()
     for label, lines in docs:
         for key, (name, span) in _roles(lines).items():
-            same = re.sub(r"\s*[-\u2013\u2014]\s*|\s+to\s+", "-", span.casefold())
-            same = re.sub(r"\b(?:current|now|today)\b", "present", " ".join(same.split()))
-            seen.setdefault(key, {}).setdefault(same, (name, span, label))
-    out = []
-    for ranges in seen.values():
-        if len(ranges) > 1:
-            (name, first, a), (_, second, b) = list(ranges.values())[:2]
-            out.append(f"{name}: {first} in {a}, {second} in {b}.")
+            ends, earlier = _ends(span), seen.setdefault(key, [])
+            clash = next((e for e in earlier if not _agree(e[0], ends)), None)
+            if clash and key not in warned:
+                warned.add(key)
+                out.append(f"{clash[1]}: {clash[2]} in {clash[3]}, {span} in {label}.")
+            earlier.append((ends, name, span, label))
     return out
+
+
+def _ends(span: str) -> list[End]:
+    """'Jan 2019 - Present' -> [(2019, 1), 'present']; a month left out is None."""
+    out: list[End] = []
+    for m in _END.finditer(span):
+        word, number, year = (m[1] or "").casefold(), m[2], m[3]
+        month = _MONTHS.index(word) + 1 if word in _MONTHS else int(number) if number else None
+        out.append((int(year), month) if year else "present")
+    return out
+
+
+def _agree(a: list[End], b: list[End]) -> bool:
+    def same(x: End, y: End) -> bool:
+        if isinstance(x, str) or isinstance(y, str):
+            return x == y
+        return x[0] == y[0] and (x[1] == y[1] or None in (x[1], y[1]))
+
+    return len(a) == len(b) and all(same(x, y) for x, y in zip(a, b, strict=True))
 
 
 def _roles(lines: list[str]) -> dict[str, tuple[str, str]]:

@@ -177,8 +177,8 @@ async def list_resumes(request: Request, who: Reader) -> list[ResumeOut]:
 
 @router.get("/resumes/warnings", operation_id="listResumeWarnings")
 async def list_resume_warnings(request: Request, who: Reader) -> list[ResumeWarning]:
-    """Hidden text in an upload, and dates that differ between the person's own files. Only
-    warnings: nothing is changed or blocked."""
+    """Hidden text in the person's newest upload, and dates in it that differ from their approved
+    versions. Only warnings: nothing is changed or blocked; a fixed upload clears them."""
     return await honesty.resume_warnings(request.app.state.pool, request.app.state.kek, who)
 
 
