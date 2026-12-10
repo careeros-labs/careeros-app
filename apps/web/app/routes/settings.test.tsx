@@ -400,14 +400,19 @@ describe("Mail", () => {
   it("says how many rejections the person still confirms before they move on their own", async () => {
     server.use(
       http.get("/api/v1/mail/status", () =>
-        HttpResponse.json({ ...CONNECTED, auto_move: true, rejections_to_confirm: 3 }),
+        HttpResponse.json({
+          ...CONNECTED,
+          auto_move: true,
+          rejections_to_confirm: 3,
+          rejections_warmup_total: 12,
+        }),
       ),
     );
     open();
     const section = await screen.findByRole("region", { name: "Mail" });
     expect(
       await within(section).findByText(
-        "Rejections still ask you until you have confirmed 10 (3 to go).",
+        "Rejections still ask you until you have confirmed 12 (3 to go).",
       ),
     ).toBeTruthy();
   });

@@ -53,8 +53,10 @@ def turn_on(client: TestClient) -> None:
     assert answer.json()["auto_move"] is True
 
 
-def confirmed_rejections(admin_db: str, who: Person, application_id: str, count: int) -> None:
-    """Rejection suggestions the person already said yes to, on mail of a month ago."""
+def confirmed_rejections(
+    admin_db: str, who: Person, application_id: str, count: int, status: str = "confirmed"
+) -> None:
+    """Rejection suggestions the person already said yes (or no) to, on mail of a month ago."""
     with psycopg.connect(admin_db, autocommit=True) as conn:
         for _ in range(count):
             row = conn.execute(
@@ -67,13 +69,15 @@ def confirmed_rejections(admin_db: str, who: Person, application_id: str, count:
             conn.execute(
                 "INSERT INTO mail_suggestions (workspace_id, user_id, mail_id, application_id,"
                 " kind, proposed_stage, status, decided_at)"
-                " VALUES (%s, %s, %s, %s, 'stage', 'rejected', 'confirmed', now())",
-                (who.workspace_id, who.user_id, row[0], application_id),
+                " VALUES (%s, %s, %s, %s, 'stage', 'rejected', %s, now())",
+                (who.workspace_id, who.user_id, row[0], application_id, status),
             )
 
 
 def to_confirm(client: TestClient) -> int:
-    count: int = client.get("/api/v1/mail/status").json()["rejections_to_confirm"]
+    status = client.get("/api/v1/mail/status").json()
+    assert status["rejections_warmup_total"] == 10
+    count: int = status["rejections_to_confirm"]
     return count
 
 
@@ -577,3 +581,28 @@ async def test_co_mail_04_receipts_interviews_and_offers_need_no_warm_up(
 
         assert to_confirm(client) == 10
         assert [stage(client, a)["stage"] for a in apps] == ["applied", "interview", "offer"]
+
+
+async def test_co_mail_04_a_dismissed_rejection_starts_the_count_again(
+    app_pool: AsyncConnectionPool,
+    ingest_pool: AsyncConnectionPool,
+    connected: Person,  # noqa: F811
+    gmail: FakeGmail,  # noqa: F811
+    admin_db: str,
+    auto_off_after: None,
+) -> None:
+    name = company()
+    with signed_in_client("ravi@example.com") as client:
+        turn_on(client)
+        app = apply_to(client, await posting(ingest_pool, "Platform Engineer", name))
+        confirmed_rejections(admin_db, connected, app["id"], 10)
+        assert to_confirm(client) == 0
+        # "Not a rejection": the reader was wrong for this person, so trust starts again.
+        confirmed_rejections(admin_db, connected, app["id"], 1, status="dismissed")
+        assert to_confirm(client) == 10
+        thread(gmail, name, rejection(name), "t-dismissed")
+
+        await run_sync(app_pool, gmail, connected)
+
+        assert stage(client, app)["stage"] == "saved"
+        assert [s["proposed_stage"] for s in inbox(client)[0]["suggestions"]] == ["rejected"]
