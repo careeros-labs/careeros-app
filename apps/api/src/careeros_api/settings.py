@@ -69,6 +69,8 @@ class Settings(BaseSettings):
     limit_job_capture_per_user: PositiveInt = 30
     # Tailored resumes a person may start per day (UTC). Each one costs AI money.
     limit_tailorings_per_day: PositiveInt = 5
+    # AI runs (tailorings) a person may start per calendar month (UTC).
+    limit_ai_runs_per_month: PositiveInt = 100
     # Tailoring with Claude. Unset = tailoring answers 503 not_configured. Never logged.
     anthropic_api_key: SecretStr | None = None
     # The writer, and a different, cheaper checker: a model should not judge its own text.

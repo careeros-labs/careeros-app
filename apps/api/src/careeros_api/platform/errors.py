@@ -231,11 +231,19 @@ class RateLimitedError(AppError):
 
 
 class UsageLimitReachedError(AppError):
-    """A daily count limit is used up; details.resets_at says when it starts again."""
+    """A daily or monthly count limit is used up; details.resets_at says when it starts again."""
 
     status = 429
     code = "usage_limit_reached"
-    message = "You have used today's limit for this. It starts again tomorrow."
+    message = "You have used your limit for this. Settings shows when it starts again."
+
+
+class AiPausedError(AppError):
+    """The person paused AI; nothing calls the AI until they turn it back on."""
+
+    status = 409
+    code = "ai_paused"
+    message = "AI is paused. Turn it back on in Settings first."
 
 
 class AiNotConfiguredError(NotConfiguredError):

@@ -76,6 +76,20 @@
         "title": "ActivityOut",
         "type": "object"
       },
+      "AiPauseIn": {
+        "additionalProperties": false,
+        "properties": {
+          "ai_paused": {
+            "title": "Ai Paused",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ai_paused"
+        ],
+        "title": "AiPauseIn",
+        "type": "object"
+      },
       "AnswerIn": {
         "additionalProperties": false,
         "description": "The person's own answer. The key decides its kind: yes_no takes true/false, number a\nnumber from 0 to 60, text 1 to 2,000 characters. A legal or work-status answer (`legal` on\nAnswerOut) needs consent: true in the same request.",
@@ -12810,6 +12824,67 @@
         "title": "UnemploymentOut",
         "type": "object"
       },
+      "UsageItem": {
+        "properties": {
+          "feature": {
+            "const": "tailor",
+            "title": "Feature",
+            "type": "string"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "period": {
+            "enum": [
+              "day",
+              "month"
+            ],
+            "title": "Period",
+            "type": "string"
+          },
+          "resets_at": {
+            "format": "date-time",
+            "title": "Resets At",
+            "type": "string"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "feature",
+          "period",
+          "used",
+          "limit",
+          "resets_at"
+        ],
+        "title": "UsageItem",
+        "type": "object"
+      },
+      "UsageOut": {
+        "description": "Counts and dates only: never credits, money or tokens.",
+        "properties": {
+          "ai_paused": {
+            "title": "Ai Paused",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UsageItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ai_paused",
+          "items"
+        ],
+        "title": "UsageOut",
+        "type": "object"
+      },
       "ValidationError": {
         "properties": {
           "ctx": {
@@ -20679,7 +20754,7 @@
                 }
               }
             },
-            "description": "Too many requests (rate_limited), or today's tailorings are used up (usage_limit_reached, details.resets_at)",
+            "description": "Too many requests (rate_limited), or today's or this month's tailorings are used up (usage_limit_reached, details.resets_at)",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait first",
@@ -20866,7 +20941,7 @@
     },
     "/api/v1/jobs/{job_id}/tailor": {
       "post": {
-        "description": "Starts a tailored resume draft; follow it with getTask.",
+        "description": "Starts a tailored resume draft; follow it with getTask. 409 ai_paused while the person\nhas paused AI.",
         "operationId": "tailorResume",
         "parameters": [
           {
@@ -20986,7 +21061,7 @@
                 }
               }
             },
-            "description": "Too many requests (rate_limited), or today's tailorings are used up (usage_limit_reached, details.resets_at)",
+            "description": "Too many requests (rate_limited), or today's or this month's tailorings are used up (usage_limit_reached, details.resets_at)",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait first",
@@ -29190,6 +29265,214 @@
         "summary": "Get Today",
         "tags": [
           "today"
+        ]
+      }
+    },
+    "/api/v1/usage": {
+      "get": {
+        "description": "AI runs today and this month against their limits, when each starts again, and whether\nAI is paused. Counts and dates only.",
+        "operationId": "getUsage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Usage",
+        "tags": [
+          "tailor"
+        ]
+      },
+      "patch": {
+        "description": "Pause or resume AI (cookie + CSRF). Paused: tailoring answers 409 ai_paused and waiting\nruns end without calling the AI.",
+        "operationId": "updateUsage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiPauseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Update Usage",
+        "tags": [
+          "tailor"
         ]
       }
     },
