@@ -8,14 +8,18 @@ from fastapi import APIRouter, Depends, Request, Response
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.platform.errors import ErrorOut
 from careeros_api.platform.versions import IfMatch, wanted_version
-from careeros_api.roles import briefs, rubric
+from careeros_api.roles import briefs, gaps, rubric
 from careeros_api.roles.schemas import (
     BriefDoneIn,
     BriefIn,
     BriefListOut,
     BriefOut,
     BriefPatch,
+    GapActionIn,
+    GapActionListOut,
+    GapActionOut,
     JobRubricOut,
+    TopGapsOut,
 )
 
 router = APIRouter(
@@ -93,3 +97,24 @@ async def get_job_rubric(job_id: UUID, request: Request, who: Reader) -> JobRubr
     """What this job asks for, with the posting's words, and what recruiters check for your
     target role; each with your proof from the evidence bank. Rules only, no AI."""
     return await rubric.job_rubric(request.app.state.pool, request.app.state.kek, who, job_id)
+
+
+@rubric_router.post("/api/v1/jobs/{job_id}/gaps/actions", operation_id="actOnGap", status_code=201)
+async def act_on_gap(
+    job_id: UUID, body: GapActionIn, request: Request, who: Writer
+) -> GapActionOut:
+    """Say "learn later" or "not for me" about one priority of this job. Kept in your own
+    append-only log; nothing is written to your resume or evidence."""
+    return await gaps.act(request.app.state.pool, who, job_id, body)
+
+
+@rubric_router.get("/api/v1/jobs/{job_id}/gaps/actions", operation_id="listGapActions")
+async def list_gap_actions(job_id: UUID, request: Request, who: Reader) -> GapActionListOut:
+    """Your newest choice per priority of this job."""
+    return await gaps.choices(request.app.state.pool, who, job_id)
+
+
+@rubric_router.get("/api/v1/gaps/top", operation_id="getTopGaps")
+async def get_top_gaps(request: Request, who: Reader) -> TopGapsOut:
+    """The must-haves most of your saved and applied jobs ask for that you cannot prove yet."""
+    return await gaps.top(request.app.state.pool, request.app.state.kek, who)

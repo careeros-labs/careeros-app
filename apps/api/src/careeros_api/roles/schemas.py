@@ -92,3 +92,35 @@ class JobRubricOut(BaseModel):
         description="Work authorization first, then must, listed and nice"
     )
     note: str
+
+
+GapAction = Literal["learn_later", "not_for_me"]
+
+
+class GapActionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=200, description="The priority's name, as shown")
+    action: GapAction
+
+
+class GapActionOut(BaseModel):
+    name: str
+    action: GapAction
+    at: datetime
+
+
+class GapActionListOut(BaseModel):
+    items: list[GapActionOut] = Field(description="The newest choice per priority of this job")
+
+
+class TopGapOut(BaseModel):
+    name: str
+    jobs: int = Field(description="Of your jobs checked, how many ask for it as a must-have")
+
+
+class TopGapsOut(BaseModel):
+    items: list[TopGapOut] = Field(
+        description="At most 5 must-haves you have no proof of, most jobs first; none you said"
+        " are not for you"
+    )
+    jobs_checked: int = Field(description="Your newest saved and applied jobs, at most 100")
