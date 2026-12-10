@@ -7424,8 +7424,8 @@ export const getListSourceSuggestionsUrl = () => {
 
 /**
  * Boards we do not read yet that public jobs' links point at; people's saves add to the
- * count only when 10 or more people saved there, give or take 2 of noise. Nothing is fetched;
- * add one with addSource.
+ * count only when 10 or more other people saved there, give or take 2 of noise (the same each
+ * time). Nothing is fetched; add one with addSource.
  * @summary List Source Suggestions
  */
 export const listSourceSuggestions = async ( options?: Parameters<typeof apiFetch>[1]): Promise<SourceSuggestion[]> => {
@@ -7474,8 +7474,8 @@ export type ListSourceSuggestionsQueryError = ErrorOut
 
 /**
  * Boards we do not read yet that public jobs' links point at; people's saves add to the
- * count only when 10 or more people saved there, give or take 2 of noise. Nothing is fetched;
- * add one with addSource.
+ * count only when 10 or more other people saved there, give or take 2 of noise (the same each
+ * time). Nothing is fetched; add one with addSource.
  * @summary List Source Suggestions
  */
 export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listSourceSuggestions>>, TError = ErrorOut>(
@@ -7490,8 +7490,8 @@ export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listS
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * Boards we do not read yet that public jobs' links point at; people's saves add to the
- * count only when 10 or more people saved there, give or take 2 of noise. Nothing is fetched;
- * add one with addSource.
+ * count only when 10 or more other people saved there, give or take 2 of noise (the same each
+ * time). Nothing is fetched; add one with addSource.
  * @summary List Source Suggestions
  */
 export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listSourceSuggestions>>, TError = ErrorOut>(
@@ -7506,8 +7506,8 @@ export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listS
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * Boards we do not read yet that public jobs' links point at; people's saves add to the
- * count only when 10 or more people saved there, give or take 2 of noise. Nothing is fetched;
- * add one with addSource.
+ * count only when 10 or more other people saved there, give or take 2 of noise (the same each
+ * time). Nothing is fetched; add one with addSource.
  * @summary List Source Suggestions
  */
 export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listSourceSuggestions>>, TError = ErrorOut>(
@@ -7516,8 +7516,8 @@ export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listS
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * Boards we do not read yet that public jobs' links point at; people's saves add to the
- * count only when 10 or more people saved there, give or take 2 of noise. Nothing is fetched;
- * add one with addSource.
+ * count only when 10 or more other people saved there, give or take 2 of noise (the same each
+ * time). Nothing is fetched; add one with addSource.
  * @summary List Source Suggestions
  */
 export function useListSourceSuggestions<TData = Awaited<ReturnType<typeof listSourceSuggestions>>, TError = ErrorOut>(
