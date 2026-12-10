@@ -18,10 +18,12 @@ from careeros_api.jobs.schemas import (
     JobCard,
     JobDetail,
     JobSearchOut,
+    JobsVisitOut,
     Level,
     PassedJobsOut,
     PassIn,
     PostedWithin,
+    Since,
     TaxTerm,
     Workplace,
 )
@@ -68,6 +70,28 @@ async def search_jobs(
     include_passed: Annotated[
         bool, Query(description="Also jobs you passed (said are not for you)")
     ] = False,
+    sponsors_visa: Annotated[bool, Query(description="The job says it sponsors visas")] = False,
+    no_citizenship_required: Annotated[
+        bool,
+        Query(
+            description="Leave out jobs that say US citizens only (citizen-or-green-card and"
+            " US-person jobs stay)"
+        ),
+    ] = False,
+    hide_staffing: Annotated[
+        bool, Query(description="Hide jobs posted by staffing agencies and vendors")
+    ] = False,
+    hide_ghost: Annotated[
+        bool, Query(description="Hide likely ghost jobs (talent pools, general applications)")
+    ] = False,
+    hide_applied: Annotated[bool, Query(description="Hide jobs you already applied to")] = False,
+    since: Annotated[
+        Since | None,
+        Query(
+            description="last_visit: only jobs first seen after you last looked at the jobs list"
+            " before this visit (the `since` of visitJobs); none on a first visit."
+        ),
+    ] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
     cursor: Annotated[str | None, Query(max_length=300)] = None,
 ) -> JobSearchOut:
@@ -80,8 +104,23 @@ async def search_jobs(
         level=tuple(level or ()),
         posted_within_days=int(posted_within) if posted_within else None,
         include_passed=include_passed,
+        sponsors_visa=sponsors_visa,
+        no_citizenship_required=no_citizenship_required,
+        hide_staffing=hide_staffing,
+        hide_ghost=hide_ghost,
+        hide_applied=hide_applied,
     )
-    return await service.search(_pool(request), request.app.state.kek, who, filters, cursor, limit)
+    return await service.search(
+        _pool(request), request.app.state.kek, who, filters, cursor, limit, since == "last_visit"
+    )
+
+
+@router.post("/visit", operation_id="visitJobs")
+async def visit_jobs(request: Request, who: Writer) -> JobsVisitOut:
+    """Call when the person opens the jobs list. Opening it again within 30 minutes is the same
+    visit, so `since` stays the same and the "New" marks stay. A job is new when its
+    first_seen_at is later than `since`; searchJobs with since=last_visit lists only those."""
+    return await service.visit(_pool(request), who)
 
 
 @router.post(

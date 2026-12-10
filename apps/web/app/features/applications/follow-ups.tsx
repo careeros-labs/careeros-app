@@ -56,7 +56,7 @@ function MoveToNoReply({ item, onMoved }: { item: FollowUpOut; onMoved: OnMoved 
     <div className="flex flex-wrap items-center gap-2">
       <SecondaryButton
         aria-label={`Move to No reply: ${item.job.title}`}
-        disabled={move.isPending}
+        busy={move.isPending}
         onClick={() => move.mutate()}
       >
         Move to No reply

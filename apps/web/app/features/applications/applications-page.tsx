@@ -192,7 +192,7 @@ export function ApplicationsPage() {
       {!interviews && pages.hasNextPage && (
         <div className="mt-4">
           <SecondaryButton
-            disabled={pages.isFetchingNextPage}
+            busy={pages.isFetchingNextPage}
             onClick={() => void pages.fetchNextPage()}
           >
             Show more

@@ -25,6 +25,21 @@ _PAST = sql.SQL(
 ).format(_SELECT)
 
 
+async def others_of_owner(
+    conn: AsyncConnection, workspace_id: UUID, round_id: UUID
+) -> list[dict[str, Any]]:
+    """Every other round of the person who owns this round, newest first."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            sql.SQL(
+                "{} AND user_id = (SELECT user_id FROM interview_rounds WHERE id = %s)"
+                " AND id <> %s ORDER BY starts_at DESC, id DESC"
+            ).format(_SELECT),
+            (workspace_id, round_id, round_id),
+        )
+        return await cur.fetchall()
+
+
 async def insert(conn: AsyncConnection, values: dict[str, Any]) -> bool:
     """False when the application already has this type of round at this moment (a double click)."""
     cur = await conn.execute(
@@ -102,3 +117,49 @@ async def delete(conn: AsyncConnection, workspace_id: UUID, round_id: UUID, vers
     if cur.rowcount == 1:
         return "deleted"
     return "stale" if await get(conn, workspace_id, round_id) else "missing"
+
+
+# A round without an end counts as one hour here too. Touching rounds (one ends at 11:00, the
+# next starts at 11:00) do not clash.
+_CLASHES = (
+    "SELECT a.id AS round_id, b.id, b.application_id, b.round_type, b.starts_at, b.ends_at"
+    " FROM interview_rounds a JOIN interview_rounds b"
+    " ON b.workspace_id = a.workspace_id AND b.user_id = a.user_id AND b.id <> a.id"
+    " AND b.starts_at < coalesce(a.ends_at, a.starts_at + interval '1 hour')"
+    " AND a.starts_at < coalesce(b.ends_at, b.starts_at + interval '1 hour')"
+    " WHERE a.workspace_id = %s AND a.id = ANY(%s) ORDER BY b.starts_at, b.id"
+)
+
+
+async def clashes(
+    conn: AsyncConnection, workspace_id: UUID, round_ids: list[UUID]
+) -> list[dict[str, Any]]:
+    """For each given round: the other rounds of the same person whose times overlap it."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(_CLASHES, (workspace_id, round_ids))
+        return await cur.fetchall()
+
+
+# Rounds that do not overlap but leave under 30 minutes between them (no time to move from one
+# call to the next). Touching rounds count here; exactly 30 minutes apart is fine.
+_TOO_CLOSE = (
+    "SELECT a.id AS round_id, b.id, b.application_id, b.round_type, b.starts_at, b.ends_at"
+    " FROM interview_rounds a JOIN interview_rounds b"
+    " ON b.workspace_id = a.workspace_id AND b.user_id = a.user_id AND b.id <> a.id"
+    " AND b.starts_at"
+    " < coalesce(a.ends_at, a.starts_at + interval '1 hour') + interval '30 minutes'"
+    " AND a.starts_at"
+    " < coalesce(b.ends_at, b.starts_at + interval '1 hour') + interval '30 minutes'"
+    " AND NOT (b.starts_at < coalesce(a.ends_at, a.starts_at + interval '1 hour')"
+    " AND a.starts_at < coalesce(b.ends_at, b.starts_at + interval '1 hour'))"
+    " WHERE a.workspace_id = %s AND a.id = ANY(%s) ORDER BY b.starts_at, b.id"
+)
+
+
+async def too_close(
+    conn: AsyncConnection, workspace_id: UUID, round_ids: list[UUID]
+) -> list[dict[str, Any]]:
+    """For each given round: the person's other rounds less than 30 minutes before or after it."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(_TOO_CLOSE, (workspace_id, round_ids))
+        return await cur.fetchall()

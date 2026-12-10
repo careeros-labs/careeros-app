@@ -113,18 +113,14 @@ export function PassButton({ job }: { job: Pick<JobCard, "id" | "title" | "passe
         {REASONS.map(([reason, label]) => (
           <SecondaryButton
             key={reason}
-            disabled={pass.isPending}
+            busy={pass.isPending}
             onKeyDown={onKeyDown}
             onClick={() => choose(reason)}
           >
             {label}
           </SecondaryButton>
         ))}
-        <SecondaryButton
-          disabled={pass.isPending}
-          onKeyDown={onKeyDown}
-          onClick={() => choose(null)}
-        >
+        <SecondaryButton busy={pass.isPending} onKeyDown={onKeyDown} onClick={() => choose(null)}>
           Just pass
         </SecondaryButton>
         <button

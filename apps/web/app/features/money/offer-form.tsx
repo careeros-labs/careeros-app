@@ -208,7 +208,7 @@ export function OfferForm({ onDone }: { onDone: () => void }) {
         </p>
       )}
       <div className="flex gap-2">
-        <PrimaryButton type="submit" disabled={create.isPending}>
+        <PrimaryButton type="submit" busy={create.isPending}>
           Save offer
         </PrimaryButton>
         <SecondaryButton onClick={onDone}>Cancel</SecondaryButton>

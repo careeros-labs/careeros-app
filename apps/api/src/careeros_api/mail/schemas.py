@@ -109,6 +109,13 @@ class MailMessageOut(BaseModel):
     suggestions: list[MailSuggestionOut] = Field(description="Open suggestions, oldest first")
 
 
+class MailLinkIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    application_id: UUID | None = Field(
+        description="One of the person's own applications; null removes the link"
+    )
+
+
 class MailMessageListOut(BaseModel):
     items: list[MailMessageOut]
     next_cursor: str | None

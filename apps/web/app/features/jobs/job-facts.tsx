@@ -24,9 +24,12 @@ export function TaxTags({ terms }: { terms: JobCard["tax_terms"] }) {
 }
 
 /** Grey pills for a closed job and for the job's stage in Applications. Grey, never red. */
-export function StatusPills({ job }: { job: Pick<JobCard, "closed" | "my_application"> }) {
+type StatusPillsProps = { job: Pick<JobCard, "closed" | "my_application">; isNew?: boolean };
+
+export function StatusPills({ job, isNew = false }: StatusPillsProps) {
   return (
     <>
+      {isNew && <span className={`${pill} bg-primary-soft text-ink`}>New</span>}
       {job.closed && <span className={`${pill} bg-soft text-muted`}>Closed</span>}
       {job.my_application && (
         <span className={`${pill} bg-ok-bg text-ok`}>{STAGE_LABELS[job.my_application.stage]}</span>

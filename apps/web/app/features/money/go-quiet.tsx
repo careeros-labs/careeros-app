@@ -89,7 +89,7 @@ export function GoQuiet({
             </>
           )}
         </output>
-        <SecondaryButton disabled={busy} onClick={() => backOn(state)}>
+        <SecondaryButton busy={busy} onClick={() => backOn(state)}>
           Turn alerts back on
         </SecondaryButton>
         {problem && <p role="alert">The alerts could not be turned back on. Try again.</p>}
@@ -104,7 +104,7 @@ export function GoQuiet({
         You have a job now. Go quiet? Email alerts for your {searches(loud.length)} turn off; you
         can still look any time.
       </p>
-      <SecondaryButton disabled={busy} onClick={() => goQuiet(loud)}>
+      <SecondaryButton busy={busy} onClick={() => goQuiet(loud)}>
         Go quiet
       </SecondaryButton>
       {problem && <p role="alert">The alerts could not be turned off. Try again.</p>}

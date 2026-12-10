@@ -121,5 +121,10 @@ test("Ravi fills in a rate on his profile, then copies his submit card", async (
   await expect(card).toContainText("/hr W2 (estimate from my C2C rate)");
   await expect(page.getByRole("button", { name: "Copy card" })).toBeEnabled();
   await expect(page.getByRole("button", { name: "Download .txt" })).toBeEnabled();
+  await page.getByLabel("Who is this card for? (vendor or recruiter)").fill("Apex Staffing");
+  await page.getByRole("button", { name: "Copy card" }).click();
+  const shared = page.getByRole("region", { name: "Shared with" });
+  await expect(shared).toContainText("Apex Staffing");
+  await expect(shared).toContainText("copied");
   await expectNoSeriousAccessibilityProblems(page);
 });
