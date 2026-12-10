@@ -1158,6 +1158,30 @@
             ],
             "title": "Available From"
           },
+          "current_client": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The client of the one job the person confirmed whose line says Present (CO-PARSE-02); never guessed",
+            "title": "Current Client"
+          },
+          "employer_of_record": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who pays the person on that job, as they confirmed it",
+            "title": "Employer Of Record"
+          },
           "highlights": {
             "description": "At most 3, from case studies with confirmed sources",
             "items": {
@@ -1232,6 +1256,18 @@
             },
             "title": "Skills",
             "type": "array"
+          },
+          "tax_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "W2, C2C or 1099 on that job",
+            "title": "Tax Type"
           },
           "title": {
             "anyOf": [
@@ -3545,6 +3581,192 @@
           }
         },
         "title": "EmploymentFact",
+        "type": "object"
+      },
+      "EngagementConfirmedOut": {
+        "additionalProperties": false,
+        "properties": {
+          "client": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "confirmed_at": {
+            "format": "date-time",
+            "title": "Confirmed At",
+            "type": "string"
+          },
+          "employer_of_record": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employer Of Record"
+          },
+          "environment_tools": {
+            "default": [],
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Environment Tools",
+            "type": "array"
+          },
+          "implementation_partner": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Implementation Partner"
+          },
+          "tax_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "w2",
+                  "c2c",
+                  "1099"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Type"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version",
+          "confirmed_at"
+        ],
+        "title": "EngagementConfirmedOut",
+        "type": "object"
+      },
+      "EngagementIn": {
+        "additionalProperties": false,
+        "description": "What the person confirms for one experience entry; null = they leave it out.",
+        "properties": {
+          "client": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client"
+          },
+          "employer_of_record": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employer Of Record"
+          },
+          "environment_tools": {
+            "default": [],
+            "items": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Environment Tools",
+            "type": "array"
+          },
+          "implementation_partner": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Implementation Partner"
+          },
+          "tax_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "w2",
+                  "c2c",
+                  "1099"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Type"
+          },
+          "vendor": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vendor"
+          }
+        },
+        "title": "EngagementIn",
         "type": "object"
       },
       "EngagementTaxType": {
@@ -6738,6 +6960,85 @@
         "title": "JobDetail",
         "type": "object"
       },
+      "JobPriority": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "skill",
+              "years",
+              "domain",
+              "work_authorization",
+              "hidden"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "need": {
+            "description": "must or nice from the posting sentence's own words; listed when the sentence does not say",
+            "enum": [
+              "must",
+              "nice",
+              "listed"
+            ],
+            "title": "Need",
+            "type": "string"
+          },
+          "proof": {
+            "anyOf": [
+              {
+                "enum": [
+                  "proven",
+                  "mentioned",
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your proof; null when stories cannot prove it (work status, years)",
+            "title": "Proof"
+          },
+          "quote": {
+            "description": "The posting's own words it came from",
+            "title": "Quote",
+            "type": "string"
+          },
+          "stories": {
+            "description": "Your confirmed stories that show it",
+            "title": "Stories",
+            "type": "integer"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a hidden priority: what the phrase points to",
+            "title": "Why"
+          }
+        },
+        "required": [
+          "kind",
+          "name",
+          "need",
+          "quote",
+          "why",
+          "proof",
+          "stories"
+        ],
+        "title": "JobPriority",
+        "type": "object"
+      },
       "JobQualityOut": {
         "description": "Rules only, computed on read (CO-ING-06). The score is for ranking, not for showing.",
         "properties": {
@@ -6760,6 +7061,40 @@
           "parts"
         ],
         "title": "JobQualityOut",
+        "type": "object"
+      },
+      "JobRubricOut": {
+        "properties": {
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "priorities": {
+            "description": "Work authorization first, then must, listed and nice",
+            "items": {
+              "$ref": "#/components/schemas/JobPriority"
+            },
+            "title": "Priorities",
+            "type": "array"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoleRubricOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when no role family fits"
+          }
+        },
+        "required": [
+          "role",
+          "priorities",
+          "note"
+        ],
+        "title": "JobRubricOut",
         "type": "object"
       },
       "JobSearchOut": {
@@ -6958,6 +7293,79 @@
           "text"
         ],
         "title": "LinkedInIn",
+        "type": "object"
+      },
+      "MailAccuracyOut": {
+        "description": "How the mail rules did on labelled made-up test mail written without reading the rules.",
+        "properties": {
+          "categories": {
+            "description": "The categories that can move a stage on their own: receipt, interview, offer, rejection",
+            "items": {
+              "$ref": "#/components/schemas/MailCategoryAccuracy"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "mails": {
+            "description": "Made-up test mails in all, written without reading the rules",
+            "title": "Mails",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mails",
+          "categories"
+        ],
+        "title": "MailAccuracyOut",
+        "type": "object"
+      },
+      "MailCategoryAccuracy": {
+        "properties": {
+          "category": {
+            "enum": [
+              "confirmation",
+              "recruiter_outreach",
+              "interview",
+              "assessment",
+              "info_request",
+              "rejection",
+              "offer",
+              "otp",
+              "follow_up",
+              "unknown"
+            ],
+            "title": "Category",
+            "type": "string"
+          },
+          "caught": {
+            "description": "Of those, how many the rules named rightly",
+            "title": "Caught",
+            "type": "integer"
+          },
+          "mails": {
+            "description": "Test mails of this category",
+            "title": "Mails",
+            "type": "integer"
+          },
+          "moves_on_its_own": {
+            "description": "Enough proof to move a stage on its own: the Wilson 95% lower bound of named right / named reaches 0.90 for rejection, 0.80 for the others",
+            "title": "Moves On Its Own",
+            "type": "boolean"
+          },
+          "wrong": {
+            "description": "Other test mails the rules wrongly named this category",
+            "title": "Wrong",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category",
+          "mails",
+          "caught",
+          "wrong",
+          "moves_on_its_own"
+        ],
+        "title": "MailCategoryAccuracy",
         "type": "object"
       },
       "MailCategoryCount": {
@@ -7579,6 +7987,9 @@
       },
       "MailStatusOut": {
         "properties": {
+          "accuracy": {
+            "$ref": "#/components/schemas/MailAccuracyOut"
+          },
           "address": {
             "anyOf": [
               {
@@ -7592,7 +8003,7 @@
             "title": "Address"
           },
           "auto_move": {
-            "description": "Move stages automatically when sure (off by default): a receipt, interview, offer or rejection in a thread already linked to an application, from a sender with no warnings, moves it forward with an Undo; anything else stays a suggestion",
+            "description": "Move stages automatically when sure (off by default): a receipt, interview, offer or rejection in a thread already linked to an application, from a sender with no warnings, moves it forward with an Undo; anything else stays a suggestion. Only categories whose accuracy.categories[].moves_on_its_own is true move",
             "title": "Auto Move",
             "type": "boolean"
           },
@@ -7713,7 +8124,8 @@
           "rejections_warmup_total",
           "last_run",
           "counts",
-          "unknown_share"
+          "unknown_share",
+          "accuracy"
         ],
         "title": "MailStatusOut",
         "type": "object"
@@ -10806,6 +11218,16 @@
               }
             ]
           },
+          "confirmed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EngagementConfirmedOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "employer_of_record": {
             "anyOf": [
               {
@@ -11004,6 +11426,94 @@
           "message"
         ],
         "title": "ResumeWarning",
+        "type": "object"
+      },
+      "RolePriority": {
+        "properties": {
+          "good_proof": {
+            "description": "What convincing proof looks like",
+            "title": "Good Proof",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "proof": {
+            "description": "Your proof: proven, mentioned or none",
+            "enum": [
+              "proven",
+              "mentioned",
+              "none"
+            ],
+            "title": "Proof",
+            "type": "string"
+          },
+          "stories": {
+            "description": "Your confirmed stories that show it",
+            "title": "Stories",
+            "type": "integer"
+          },
+          "weight": {
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ],
+            "title": "Weight",
+            "type": "string"
+          },
+          "why": {
+            "description": "Why recruiters check it",
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "weight",
+          "why",
+          "good_proof",
+          "proof",
+          "stories"
+        ],
+        "title": "RolePriority",
+        "type": "object"
+      },
+      "RoleRubricOut": {
+        "properties": {
+          "priorities": {
+            "description": "8 to 15, from a fixed list per role",
+            "items": {
+              "$ref": "#/components/schemas/RolePriority"
+            },
+            "title": "Priorities",
+            "type": "array"
+          },
+          "role": {
+            "description": "The role family, for example Data Engineer",
+            "title": "Role",
+            "type": "string"
+          },
+          "target_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your target title it came from; null when this job's title named the role",
+            "title": "Target Title"
+          }
+        },
+        "required": [
+          "role",
+          "target_title",
+          "priorities"
+        ],
+        "title": "RoleRubricOut",
         "type": "object"
       },
       "RoundClashOut": {
@@ -12560,6 +13070,12 @@
             ],
             "title": "How",
             "type": "string"
+          },
+          "shows_current_job": {
+            "default": false,
+            "description": "The card also names the current client, employer of record and tax type (CO-PARSE-02); off unless the person ticks it, as many must not name their client",
+            "title": "Shows Current Job",
+            "type": "boolean"
           }
         },
         "required": [
@@ -12636,6 +13152,11 @@
             "format": "date-time",
             "title": "Shared At",
             "type": "string"
+          },
+          "shows_current_job": {
+            "default": false,
+            "title": "Shows Current Job",
+            "type": "boolean"
           },
           "withdrawn_at": {
             "anyOf": [
@@ -23761,6 +24282,98 @@
         ]
       }
     },
+    "/api/v1/jobs/{job_id}/rubric": {
+      "get": {
+        "description": "What this job asks for, with the posting's words, and what recruiters check for your\ntarget role; each with your proof from the evidence bank. Rules only, no AI.",
+        "operationId": "getJobRubric",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobRubricOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Job Rubric",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
     "/api/v1/jobs/{job_id}/tailor": {
       "post": {
         "description": "Starts a tailored resume draft; follow it with getTask. 409 ai_paused while the person\nhas paused AI.",
@@ -31085,6 +31698,167 @@
           }
         },
         "summary": "Get Resume Engagements",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/api/v1/resumes/{resume_id}/engagements/{line}": {
+      "put": {
+        "description": "Confirms or fixes one entry's contractor fields (the entry that starts at `line`). Typed\nvalues are the person's own; a value holding a sensitive number is refused. If-Match (the\nconfirmed version you loaded) gives 409 when it is old, so two tabs never overwrite.",
+        "operationId": "confirmResumeEngagement",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "resume_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Resume Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "minimum": 1,
+              "title": "Line",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EngagementIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumeEngagementOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirm Resume Engagement",
         "tags": [
           "profile"
         ]

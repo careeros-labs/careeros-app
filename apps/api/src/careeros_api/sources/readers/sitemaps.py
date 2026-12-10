@@ -7,17 +7,26 @@ entities, no external files, nothing for a hostile file to expand.
 
 import html
 import re
+import zlib
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from urllib.parse import urlsplit
 from urllib.robotparser import RobotFileParser
 
 from careeros_api.platform.net.fetch import USER_AGENT
 
 MAX_LOCATIONS = 5_000  # per sitemap file; a careers site with more is read over several days
+# A gzipped sitemap unpacked, at most; 5 000 links take about 1 MB, so more is padding or a bomb.
+MAX_UNPACKED = 5_000_000
+_GZIP = b"\x1f\x8b"
 MAX_ROBOTS_LINES = 2_000
 # Each pattern looks at one tag at a time, so a file is read in linear time.
 _ROOT = re.compile(rb"<(urlset|sitemapindex)\b", re.I)
 _LOC = re.compile(rb"<loc>\s*([^<]{1,2000}?)\s*</loc>", re.I)
+# One page's entry in order: its address, its last change, the end of the entry.
+_ENTRY = re.compile(
+    rb"<loc>\s*([^<]{1,2000}?)\s*</loc>|<lastmod>\s*([^<]{1,40}?)\s*</lastmod>|</url>", re.I
+)
 
 
 @dataclass(frozen=True)
@@ -53,6 +62,18 @@ def parse_robots(body: bytes, site: str) -> Robots:
     return Robots(parser, tuple(dict.fromkeys(u for u in listed if _on_site(u, site))))
 
 
+def unpack(body: bytes) -> tuple[bytes, bool]:
+    """A sitemap as XML, and whether all of it is there. A gzipped one (sitemap.xml.gz) is unpacked
+    up to MAX_UNPACKED and no further; a broken one is junk. Anything else is returned as it is."""
+    if not body.startswith(_GZIP):
+        return body, True
+    try:
+        xml = zlib.decompressobj(16 + zlib.MAX_WBITS).decompress(body, MAX_UNPACKED + 1)
+    except zlib.error:
+        return b"", True
+    return xml[:MAX_UNPACKED], len(xml) <= MAX_UNPACKED
+
+
 def parse_sitemap(body: bytes, site: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """(page addresses, child sitemap addresses), each on the site itself and https only. The root
     element says which: a <urlset> lists pages, a <sitemapindex> lists sitemaps. A file with
@@ -69,6 +90,37 @@ def parse_sitemap(body: bytes, site: str) -> tuple[tuple[str, ...], tuple[str, .
             found.append(url)
     unique = tuple(dict.fromkeys(found))
     return ((), unique) if roots == {b"sitemapindex"} else (unique, ())
+
+
+def parse_lastmods(body: bytes, site: str) -> dict[str, datetime]:
+    """When each page last changed, as the site says (<lastmod>), for pages on the site. A page
+    without one, or with one that is not a W3C date, is left out; a date alone is midnight UTC."""
+    roots = {found[1].lower() for found in _ROOT.finditer(body)}
+    if roots != {b"urlset"}:
+        return {}
+    found: dict[str, datetime] = {}
+    page: str | None = None
+    for entry in _ENTRY.finditer(body):
+        if len(found) >= MAX_LOCATIONS:
+            break
+        if entry[1] is not None:
+            url = html.unescape(entry[1].decode("utf-8", errors="replace")).strip()
+            page = url if _on_site(url, site) else None
+        elif entry[2] is not None and page is not None:
+            when = _moment(entry[2])
+            if when is not None:
+                found[page] = when
+        else:
+            page = None
+    return found
+
+
+def _moment(text: bytes) -> datetime | None:
+    try:
+        when = datetime.fromisoformat(text.decode("ascii"))
+    except UnicodeDecodeError, ValueError:
+        return None
+    return when.replace(tzinfo=UTC) if when.tzinfo is None else when.astimezone(UTC)
 
 
 def _on_site(url: str, site: str) -> bool:

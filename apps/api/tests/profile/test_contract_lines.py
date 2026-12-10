@@ -242,6 +242,7 @@ def test_co_parse_02_the_api_lists_the_drafts_with_their_lines(world: World) -> 
                 {"value": "Python", "line": 6},
                 {"value": "Airflow", "line": 6},
             ],
+            "confirmed": None,
         }
     ]
     assert missing.status_code == 404

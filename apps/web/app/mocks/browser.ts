@@ -41,7 +41,7 @@ import { makeDocument, tailorApi } from "./tailor";
 import { makeSavedSearch } from "./saved-searches";
 import { makeEvent, timelineApi } from "./timeline";
 import { makeToday } from "./today";
-import { CONTRACT_JOB, JOBS as TEST_JOBS, searchPage, toCard } from "./jobs";
+import { CONTRACT_JOB, JOB_RUBRIC, JOBS as TEST_JOBS, searchPage, toCard } from "./jobs";
 
 const JOBS = [...TEST_JOBS, CONTRACT_JOB];
 
@@ -311,6 +311,8 @@ export const worker = setupWorker(
     passes.delete(String(params.jobId));
     return new HttpResponse(null, { status: 204 });
   }),
+  // shortcut: every job shows the same fictional data-job rubric.
+  http.get("/api/v1/jobs/:jobId/rubric", () => HttpResponse.json(JOB_RUBRIC)),
   http.get("/api/v1/jobs/:jobId", ({ params }) => {
     const job = JOBS.find((j) => j.id === params.jobId);
     return job
@@ -1098,6 +1100,23 @@ export const worker = setupWorker(
   http.get("/api/v1/resumes", () => HttpResponse.json([makeResume()])),
   http.get("/api/v1/resumes/warnings", () => HttpResponse.json([])),
   http.get("/api/v1/resumes/:id/lines", () => HttpResponse.json({ lines: makeDocument().lines })),
+  // A fictional contractor entry read from the demo resume, waiting for the person to confirm.
+  http.get("/api/v1/resumes/:id/engagements", () =>
+    HttpResponse.json({
+      items: [
+        {
+          line: 4,
+          employer_of_record: null,
+          client: { value: "Client A Bank", line: 4 },
+          vendor: { value: "Vendor Y Staffing", line: 4 },
+          implementation_partner: null,
+          tax_type: null,
+          environment_tools: [{ value: "Python", line: 6 }],
+          confirmed: null,
+        },
+      ],
+    }),
+  ),
   ...tailorApi().handlers,
   http.get("/api/v1/profiles/:id/answers", () =>
     HttpResponse.json({ items: [...answers.values()].sort((a, b) => a.key.localeCompare(b.key)) }),

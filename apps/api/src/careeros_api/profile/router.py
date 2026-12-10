@@ -11,6 +11,7 @@ from careeros_api.identity import (
     signed_in_write_or_token,
 )
 from careeros_api.platform.errors import ErrorOut, PayloadTooLargeError
+from careeros_api.platform.versions import IfMatch, wanted_version
 from careeros_api.profile import honesty, service
 from careeros_api.profile.resume_text import MAX_UPLOAD
 from careeros_api.profile.schemas import (
@@ -18,6 +19,7 @@ from careeros_api.profile.schemas import (
     AnswerListOut,
     AnswerOut,
     ContactDetails,
+    EngagementIn,
     FillSnapshot,
     LegalReconfirmOut,
     MatchIn,
@@ -25,6 +27,7 @@ from careeros_api.profile.schemas import (
     Preferences,
     ProfileIn,
     ProfileOut,
+    ResumeEngagementOut,
     ResumeEngagementsOut,
     ResumeLinesOut,
     ResumeOut,
@@ -205,3 +208,25 @@ async def get_resume_engagements(
     partner, tax type, Environment tools), each cited by line; drafts for the person to confirm."""
     state = request.app.state
     return await service.resume_engagements(state.pool, state.kek, who, resume_id)
+
+
+@router.put(
+    "/resumes/{resume_id}/engagements/{line}",
+    operation_id="confirmResumeEngagement",
+    responses={409: {"model": ErrorOut}},
+)
+async def confirm_resume_engagement(
+    request: Request,
+    who: Writer,
+    resume_id: UUID,
+    line: Annotated[int, Path(ge=1)],
+    body: EngagementIn,
+    if_match: IfMatch = None,
+) -> ResumeEngagementOut:
+    """Confirms or fixes one entry's contractor fields (the entry that starts at `line`). Typed
+    values are the person's own; a value holding a sensitive number is refused. If-Match (the
+    confirmed version you loaded) gives 409 when it is old, so two tabs never overwrite."""
+    state = request.app.state
+    return await service.confirm_engagement(
+        state.pool, state.kek, who, resume_id, line, body, wanted_version(if_match)
+    )
