@@ -7,8 +7,8 @@
    "employment_types": ["contract", "contract_to_hire"],
    "tax_terms": ["c2c", "w2"],
    "rate_floors": [
-    {"tax_term": "c2c", "amount": "75", "currency": "USD"},
-    {"tax_term": "w2", "amount": "62", "currency": "USD"}
+    {"tax_term": "c2c", "amount": "75", "currency": "USD", "period": "hour"},
+    {"tax_term": "w2", "amount": "62", "currency": "USD", "period": "hour"}
    ],
    "workplace": "remote_preferred",
    "work_status": "green_card",
@@ -22,8 +22,8 @@
    "employment_types": ["contract", "full_time"],
    "tax_terms": ["c2c", "w2"],
    "rate_floors": [
-    {"tax_term": "c2c", "amount": "70", "currency": "USD"},
-    {"tax_term": "w2", "amount": "58", "currency": "USD"}
+    {"tax_term": "c2c", "amount": "70", "currency": "USD", "period": "hour"},
+    {"tax_term": "w2", "amount": "58", "currency": "USD", "period": "hour"}
    ],
    "workplace": "onsite_or_remote",
    "work_status": "h1b",
@@ -36,7 +36,7 @@
    "skills": ["Python", "SQL", "Tableau", "Pandas"],
    "employment_types": ["full_time", "internship"],
    "tax_terms": ["w2"],
-   "rate_floors": [{"tax_term": "full_time", "amount": "70000", "currency": "USD"}],
+   "rate_floors": [{"tax_term": "full_time", "amount": "70000", "currency": "USD", "period": "year"}],
    "workplace": "onsite_or_remote",
    "work_status": "opt",
    "work_status_consent": true,
@@ -48,7 +48,7 @@
    "skills": ["Terraform", "AWS", "Kubernetes", "Python", "Linux"],
    "employment_types": ["full_time"],
    "tax_terms": ["w2"],
-   "rate_floors": [{"tax_term": "full_time", "amount": "150000", "currency": "USD"}],
+   "rate_floors": [{"tax_term": "full_time", "amount": "150000", "currency": "USD", "period": "year"}],
    "workplace": "remote_only",
    "work_status": "citizen",
    "work_status_consent": true,
@@ -61,8 +61,8 @@
    "employment_types": ["contract", "full_time"],
    "tax_terms": ["w2", "1099"],
    "rate_floors": [
-    {"tax_term": "w2", "amount": "50", "currency": "USD"},
-    {"tax_term": "1099", "amount": "55", "currency": "USD"}
+    {"tax_term": "w2", "amount": "50", "currency": "USD", "period": "hour"},
+    {"tax_term": "1099", "amount": "55", "currency": "USD", "period": "hour"}
    ],
    "workplace": "onsite_or_remote",
    "work_status": "h4_ead",
@@ -75,7 +75,7 @@
    "skills": ["Selenium", "Python", "Manual testing", "SQL"],
    "employment_types": ["full_time", "contract"],
    "tax_terms": ["w2"],
-   "rate_floors": [{"tax_term": "w2", "amount": "35", "currency": "USD"}],
+   "rate_floors": [{"tax_term": "w2", "amount": "35", "currency": "USD", "period": "hour"}],
    "workplace": "onsite_or_remote",
    "work_status": "citizen",
    "work_status_consent": true,

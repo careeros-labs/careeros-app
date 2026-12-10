@@ -1,0 +1,76 @@
+{
+ "pairs": 60,
+ "agreed": 30,
+ "agreement": 0.5,
+ "traps": 14,
+ "traps_above_low": [
+  "arjun-07",
+  "sam-06",
+  "meera-06",
+  "ravi-06",
+  "ravi-07"
+ ],
+ "band_order_holds": true,
+ "labels": {
+  "excellent": {
+   "pairs": 12,
+   "agreed": 10,
+   "called": 26,
+   "near": 2,
+   "mean_score": 93.2
+  },
+  "good": {
+   "pairs": 14,
+   "agreed": 4,
+   "called": 15,
+   "near": 10,
+   "mean_score": 86.3
+  },
+  "fair": {
+   "pairs": 13,
+   "agreed": 3,
+   "called": 6,
+   "near": 5,
+   "mean_score": 78.5
+  },
+  "low": {
+   "pairs": 21,
+   "agreed": 13,
+   "called": 13,
+   "near": 3,
+   "mean_score": 55.1
+  }
+ },
+ "misses": [
+  "lina-04: want good, got excellent (94)",
+  "lina-05: want fair, got excellent (90)",
+  "lina-06: want fair, got good (83)",
+  "lina-07: want fair, got good (77)",
+  "lina-10: want low, got fair (58)",
+  "arjun-02: want excellent, got good (81)",
+  "arjun-03: want good, got excellent (85)",
+  "arjun-05: want fair, got good (79)",
+  "arjun-07: want low, got good (77)",
+  "arjun-10: want fair, got excellent (85)",
+  "priya-02: want good, got excellent (85)",
+  "priya-03: want good, got excellent (92)",
+  "priya-04: want fair, got good (73)",
+  "priya-05: want fair, got excellent (88)",
+  "sam-03: want good, got excellent (90)",
+  "sam-04: want good, got excellent (96)",
+  "sam-05: want fair, got excellent (85)",
+  "sam-06: want low, got good (83)",
+  "sam-08: want low, got fair (69)",
+  "meera-03: want good, got excellent (85)",
+  "meera-04: want good, got excellent (90)",
+  "meera-05: want fair, got good (83)",
+  "meera-06: want low, got good (81)",
+  "meera-10: want low, got fair (58)",
+  "ravi-02: want good, got excellent (96)",
+  "ravi-03: want good, got excellent (85)",
+  "ravi-04: want fair, got excellent (92)",
+  "ravi-06: want low, got good (81)",
+  "ravi-07: want low, got excellent (100)",
+  "ravi-10: want excellent, got good (71)"
+ ]
+}
