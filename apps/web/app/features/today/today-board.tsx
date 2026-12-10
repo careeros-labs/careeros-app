@@ -21,6 +21,7 @@ import {
   buildColumns,
   matches,
   metrics,
+  pipelineIsEmpty,
 } from "./pipeline";
 
 const HUE: Record<Column["hue"], { head: string; col: string; bar: string }> = {
@@ -48,6 +49,13 @@ const EMPTY_HINT: Record<string, string> = {
   offer: "Offers and talks about pay show here.",
 };
 
+const GLYPH: Record<string, string> = {
+  legal: "✓",
+  interview: "◷",
+  replies: "✉",
+  "follow-up": "↻",
+};
+
 const panel = "rounded-2xl border border-line bg-surface shadow-sm";
 const actionLink =
   "inline-flex min-h-11 shrink-0 items-center md:min-h-9 rounded-full px-3 text-small font-semibold no-underline";
@@ -73,24 +81,86 @@ function briefHeading(shown: number, yours: number, anyData: boolean, quiet: boo
   return quiet ? "Nothing needs you right now" : "Nothing in your applications needs you";
 }
 
+function ActionRow({ a, n }: { a: BriefAction; n: number }) {
+  const [lead, rest] =
+    a.id === "replies"
+      ? [a.title.split(", ")[0], a.title.split(", ").slice(1).join(", ")]
+      : [a.title, ""];
+  return (
+    <div className="flex items-center gap-3">
+      <span
+        aria-hidden="true"
+        className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-soft text-primary"
+      >
+        {GLYPH[a.id] ?? "•"}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold">
+          {n}. <span>{lead}</span>
+          {rest && <span>, {rest}</span>}
+        </p>
+        <p className="hidden text-small text-muted md:block">{a.detail}</p>
+      </div>
+      {a.to.startsWith("#") ? (
+        <a href={a.to} className={filled}>
+          {a.button}
+        </a>
+      ) : (
+        <Link to={a.to} className={filled}>
+          {a.button}
+        </Link>
+      )}
+    </div>
+  );
+}
+
+/** The newest recruiter mail, as small rows under the one "recruiter messages" action. */
+function MailSubRows({ mail, tracked }: { mail: MailMessageOut[]; tracked: boolean }) {
+  return (
+    <section
+      aria-label={
+        tracked ? "Recruiter messages to check" : "Recruiter messages without an application"
+      }
+      className="mt-2 ml-11 divide-y divide-line border-t border-line"
+    >
+      {mail.slice(0, 4).map((m) => (
+        <div key={m.id} className="flex items-baseline gap-2 py-1.5 text-small">
+          <bdi className="max-w-[30%] shrink-0 truncate text-muted">{m.from_address}</bdi>
+          <span className="min-w-0 flex-1 truncate font-medium" dir="auto">
+            {m.subject}
+          </span>
+          <time dateTime={m.received_at} className="shrink-0 text-muted">
+            {when.format(new Date(m.received_at))}
+          </time>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 function Brief({
   actions,
   yours,
   anyData,
   quiet,
+  mail,
 }: {
   actions: BriefAction[];
   yours: number;
   anyData: boolean;
   /** Setup, legal answers, debriefs, interviews and new jobs are all empty too. */
   quiet: boolean;
+  /** Recruiter mail that waits for an answer, newest first. */
+  mail: MailMessageOut[];
 }) {
   return (
     <section
       aria-labelledby="brief-heading"
       className="rounded-2xl border border-line bg-primary-soft p-4"
     >
-      <p className="text-small font-semibold tracking-wide text-primary uppercase">This week</p>
+      <p className="text-small font-semibold tracking-wide text-primary uppercase">
+        Needs you · This week
+      </p>
       <h2 id="brief-heading" className="text-h2 font-semibold">
         {briefHeading(actions.length, yours, anyData, quiet)}
       </h2>
@@ -99,27 +169,22 @@ function Brief({
         <p className="mt-1 text-small">Start with the Your move cards below.</p>
       )}
       {actions.length > 0 && (
-        <ol className="mt-3 grid gap-2 md:grid-cols-3">
+        <ol className="mt-3 flex flex-col gap-2">
           {actions.map((a, i) => (
-            <li
-              key={a.id}
-              className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface p-3 md:flex-col md:items-stretch"
-            >
-              <div>
-                <p className="font-semibold">
-                  {i + 1}. {a.title}
-                </p>
-                <p className="hidden text-small text-muted md:block">{a.detail}</p>
-              </div>
-              {a.to.startsWith("#") ? (
-                <a href={a.to} className={filled}>
-                  {a.button}
-                </a>
-              ) : (
-                <Link to={a.to} className={filled}>
-                  {a.button}
-                </Link>
-              )}
+            <li key={a.id} className="rounded-xl border border-line bg-surface p-3">
+              <ActionRow
+                a={
+                  a.id === "replies" && !anyData
+                    ? {
+                        ...a,
+                        detail:
+                          "Turn the ones you are working on into tracked applications. Nothing is added unless you do it.",
+                      }
+                    : a
+                }
+                n={i + 1}
+              />
+              {a.id === "replies" && <MailSubRows mail={mail} tracked={anyData} />}
             </li>
           ))}
         </ol>
@@ -196,6 +261,29 @@ function Board({ columns }: { columns: Column[] }) {
   const [filter, setFilter] = useState<Filter>("all");
   const all = columns.flatMap((c) => c.cards);
   const count = (f: Filter) => all.filter((c) => matches(c, f)).length;
+  if (pipelineIsEmpty(columns))
+    return (
+      <section
+        aria-labelledby="pipeline-heading"
+        className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-line bg-surface p-3"
+      >
+        <h2
+          id="pipeline-heading"
+          className="text-small font-semibold tracking-wide text-muted uppercase"
+        >
+          Pipeline
+        </h2>
+        <p className="min-w-0 flex-1 text-small">
+          No applications yet. Save a job or track one from a recruiter mail.
+        </p>
+        <Link to="/jobs" className={filled}>
+          Find jobs
+        </Link>
+        <Link to="/inbox" className={outlined}>
+          Open Inbox
+        </Link>
+      </section>
+    );
   return (
     <section aria-labelledby="pipeline-heading" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -256,61 +344,7 @@ const when = new Intl.DateTimeFormat("en", {
   minute: "2-digit",
 });
 
-function VendorReplies({ mail }: { mail: MailMessageOut[] }) {
-  return (
-    <section aria-labelledby="vendor-replies-heading" className={`${panel} p-4`}>
-      <h2
-        id="vendor-replies-heading"
-        className="text-small font-semibold tracking-wide text-muted uppercase"
-      >
-        Recruiter messages to check
-      </h2>
-      <ul className="mt-2 divide-y divide-line">
-        {mail.slice(0, 4).map((m) => (
-          <li key={m.id} className="flex items-center justify-between gap-3 py-2">
-            <div className="min-w-0">
-              <p className="truncate font-medium" dir="auto">
-                {m.subject}
-              </p>
-              <p className="truncate text-small text-muted">{m.from_address}</p>
-            </div>
-            <Link to="/inbox" className={outlined}>
-              Open
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/** The owner's real case: recruiters wrote, nothing is tracked yet. Never creates anything by itself. */
-function UntrackedMail({ count }: { count: number }) {
-  return (
-    <section
-      aria-labelledby="untracked-heading"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-4 shadow-sm"
-    >
-      <div>
-        <h2 id="untracked-heading" className="sr-only">
-          Recruiter messages without an application
-        </h2>
-        <p className="font-semibold">
-          {count} recruiter {count === 1 ? "message" : "messages"}
-        </p>
-        <p className="text-small text-muted">
-          Turn the ones you are working on into tracked applications. Nothing is added unless you do
-          it.
-        </p>
-      </div>
-      <Link to="/inbox" className={filled}>
-        Open Inbox
-      </Link>
-    </section>
-  );
-}
-
-function NextInterview({ round }: { round: InterviewOut }) {
+function NextInterviewCard({ round }: { round: InterviewOut }) {
   return (
     <section aria-labelledby="next-interview-heading" className={`${panel} p-4`}>
       <h2
@@ -328,6 +362,13 @@ function NextInterview({ round }: { round: InterviewOut }) {
       </Link>
     </section>
   );
+}
+
+/** The next interview, for the right-hand column. Same Today answer as the board, so no extra request. */
+export function NextInterview() {
+  const { off, today } = useTrackerToday();
+  const round = today.data?.interviews_soon[0];
+  return off || !round ? null : <NextInterviewCard round={round} />;
 }
 
 export function TodayBoard({ quiet }: { quiet: boolean }) {
@@ -352,7 +393,6 @@ export function TodayBoard({ quiet }: { quiet: boolean }) {
   const waitingMail = mail.filter((m) =>
     ["recruiter_outreach", "info_request"].includes(m.category),
   );
-  const next = today.data.interviews_soon[0];
   const ghosted = today.data.counts.maybe_ghosted;
   const columns = buildColumns(items, today.data, now);
   const yours = columns.flatMap((c) => c.cards).filter((c) => matches(c, "you")).length;
@@ -363,8 +403,8 @@ export function TodayBoard({ quiet }: { quiet: boolean }) {
         yours={yours}
         anyData={items.length > 0}
         quiet={quiet}
+        mail={waitingMail}
       />
-      {items.length === 0 && waitingMail.length > 0 && <UntrackedMail count={waitingMail.length} />}
       <Tiles tiles={metrics(items, today.data, now, apps.data.next_cursor !== null)} />
       <Board columns={columns} />
       {apps.data.next_cursor && (
@@ -379,12 +419,6 @@ export function TodayBoard({ quiet }: { quiet: boolean }) {
             ? "1 application looks ghosted — review"
             : `${ghosted} applications look ghosted — review`}
         </Link>
-      )}
-      {(waitingMail.length > 0 || next) && (
-        <div className="grid gap-3 md:grid-cols-2">
-          {waitingMail.length > 0 && <VendorReplies mail={waitingMail} />}
-          {next && <NextInterview round={next} />}
-        </div>
       )}
     </div>
   );

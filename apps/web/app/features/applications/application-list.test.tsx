@@ -80,7 +80,13 @@ function list(items: ApplicationOut[], followUps: FollowUpOut[] = []) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <ApplicationsList items={items} followUps={followUps} onMoved={() => {}} now={NOW} />
+        <ApplicationsList
+          items={items}
+          openHref={(id) => `?open=${id}`}
+          followUps={followUps}
+          onMoved={() => {}}
+          now={NOW}
+        />
       </MemoryRouter>
     </QueryClientProvider>,
   );

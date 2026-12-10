@@ -3,7 +3,7 @@ import { defineBackground } from "wxt/utils/define-background";
 import { authReply, createAuth } from "../lib/auth";
 import { indexedDbKeys } from "../lib/dpop";
 import { findFrame, frameKey, frameReply } from "../lib/fill-frames";
-import { fillReply } from "../lib/fill-snapshot";
+import { confirmReply, fillReply } from "../lib/fill-snapshot";
 import { launchWithoutWindow } from "../lib/launch-without-window";
 import { saveReply } from "../lib/save-job";
 import { SAMPLE_LABEL, SAMPLE_PROFILE } from "../lib/sample-profile";
@@ -53,6 +53,7 @@ export default defineBackground(() => {
       (await authReply(message, sender, ownPages, auth)) ??
       (await saveReply(message, sender, ownPages, auth)) ??
       (await fillReply(message, sender, ownPages, auth, fill)) ??
+      (await confirmReply(message, sender, browser.runtime.id, auth)) ??
       frameReply(message, sender, browser.runtime.id, frames),
   );
   browser.tabs.onRemoved.addListener((tabId) => void frames.remove(frameKey(tabId)));

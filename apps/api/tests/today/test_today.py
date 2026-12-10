@@ -288,6 +288,25 @@ async def test_s08_at_most_5_new_matches(
     assert body["counts"]["new_matches"] == 6
 
 
+async def test_co_eval_03_today_logs_the_matches_it_shows_with_positions(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    marker = f"zq{uuid7().hex[-10:]}"
+    await post_jobs(ingest_pool, marker, {f"e{n}": (EXCELLENT, n + 1) for n in range(6)})
+    with signed_in_client(fresh_email()) as client:
+        wants_zebra_jobs(client, marker)
+        user_id = client.get("/api/v1/me").json()["id"]
+        shown = [item["id"] for item in client.get(TODAY).json()["new_matches"]]
+    with psycopg.connect(admin_db) as conn:
+        rows = conn.execute(
+            "SELECT job_id::text, data FROM action_events"
+            " WHERE user_id = %s AND type = 'job.impression' ORDER BY id",
+            (user_id,),
+        ).fetchall()
+    assert len(shown) == 5  # the sixth match is counted, not shown, so not logged
+    assert rows == [(job, {"list": "today", "position": n + 1}) for n, job in enumerate(shown)]
+
+
 async def test_co_int_01_interviews_of_the_coming_week_soonest_first(
     ingest_pool: AsyncConnectionPool, world: World, admin_db: str
 ) -> None:

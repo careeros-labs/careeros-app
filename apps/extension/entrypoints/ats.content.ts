@@ -1,3 +1,4 @@
+import { atsOf, questionParts, type FillStep } from "@careeros/fill-core";
 import { browser } from "wxt/browser";
 import { defineContentScript } from "wxt/utils/define-content-script";
 import { ATS_HOSTS } from "../lib/ats-hosts";
@@ -52,7 +53,21 @@ async function fill(request: FillMessage) {
     confirmed: new Map(request.questions),
     shared: new Map(request.shared),
   });
-  showPanel(document, plan, request.profile, request.label);
+  const ats = atsOf(document.URL);
+  // The worker takes the ATS from the browser's address; we send only the question and a key.
+  const confirm = async (step: FillStep) => {
+    if (!ats || !step.key) return false;
+    const { fieldPath, questionHash } = questionParts(step.field);
+    const message = {
+      type: "fill-confirm",
+      field_path: fieldPath,
+      question_hash: questionHash,
+      answer_key: step.key,
+    };
+    const answer: unknown = await browser.runtime.sendMessage(message).catch(() => null);
+    return typeof answer === "object" && answer !== null && "ok" in answer && answer.ok === true;
+  };
+  showPanel(document, plan, request.profile, request.label, ats ? confirm : undefined);
   return { fields: plan.length };
 }
 

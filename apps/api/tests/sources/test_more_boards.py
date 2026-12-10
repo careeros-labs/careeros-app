@@ -17,7 +17,14 @@ from careeros_api.jobs.facts import to_facts
 from careeros_api.jobs.text import MAX_TEXT
 from careeros_api.platform.worker.queue import Task
 from careeros_api.sources import service
-from careeros_api.sources.readers import READERS, BadExtractionError, board_url, parse_board_url
+from careeros_api.sources.readers import (
+    CHOSEN_READERS,
+    READERS,
+    BadExtractionError,
+    board_url,
+    parse_board_url,
+    reader_for_board,
+)
 from careeros_api.sources.readers.common import BoardRead, BoardReadError, ReadBudgetSpentError
 from careeros_api.sources.readers.smartrecruiters import MAX_PAGES, PAGE_SIZE, detail_url
 
@@ -316,7 +323,7 @@ async def test_smartrecruiters_a_page_larger_than_asked_for_is_refused() -> None
 async def test_smartrecruiters_a_spent_budget_keeps_what_was_read() -> None:
     pages = [{"totalFound": 300, "content": [sr_row(f"{p}-{n}") for n in range(100)]} for p in "ab"]
     got = await sr_read(FakeSmartRecruiters(pages, budget=1))
-    assert (len(got.postings), got.complete) == (100, False)
+    assert (len(got.postings), got.complete, got.waiting) == (100, False, False)
 
 
 async def test_smartrecruiters_an_empty_board_is_complete() -> None:
@@ -412,6 +419,7 @@ async def test_smartrecruiters_a_budget_spent_on_details_keeps_the_list() -> Non
     assert len(board.detail_sent) == 2
     assert [job.text for job in got.postings] == ["Job 0", "Job 1", "", ""]
     assert got.complete  # the whole list was read; only some texts are missing
+    assert got.waiting  # jobs 2 and 3 get their text soon
 
 
 async def test_smartrecruiters_details_go_newest_first_and_undated_last() -> None:
@@ -858,5 +866,14 @@ async def test_co_src_05_a_smartrecruiters_board_is_read_page_by_page(
 def test_the_seed_list_has_no_unreadable_board() -> None:
     rows = json.loads((Path(__file__).parents[4] / "infra/seed/boards.json").read_text())
     for row in rows:
-        parse_board_url(row["url"])
-    assert len(rows) == 263
+        if "reader" in row:
+            # A careers site cannot be told from its link: the row names its reader.
+            assert row["reader"] in CHOSEN_READERS
+            reader, slug = reader_for_board(row["reader"], row["url"])
+            assert board_url(reader.name, slug) == row["url"]
+        else:
+            parse_board_url(row["url"])
+    assert len(rows) == 264
+    # One board per company: a second list of the same jobs would only make copies.
+    companies = [row["company"] for row in rows]
+    assert len(set(companies)) == len(companies)
