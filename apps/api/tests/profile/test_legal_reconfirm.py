@@ -112,3 +112,34 @@ def test_co_ans_09_a_new_work_status_puts_the_older_legal_answers_on_hold(
 def test_co_ans_09_confirming_without_a_profile_is_404(world: World) -> None:
     with person(fresh_email()) as client:
         assert client.post(CONFIRM).status_code == 404
+
+
+def test_co_ans_09_saving_the_same_work_status_again_puts_nothing_on_hold(
+    world: World, admin_db: str
+) -> None:
+    with person(fresh_email()) as client:
+        profile_id = new_profile(client)
+        url = f"/api/v1/profiles/{profile_id}/preferences"
+        prefs = {"work_status": "green_card", "work_status_consent": True}
+        client.put(url, json=prefs)
+        save(client, profile_id, "us_citizen", False)
+        age(admin_db, profile_id, 1)
+        client.put(url, json=prefs | {"titles": ["Data Engineer"]})  # same status, new titles
+        assert matched(client)[0] == ("filled", "No", False)
+        assert client.get("/api/v1/today").json()["legal_reconfirm"] is None
+
+
+def test_co_ans_09_bridge_work_says_the_status_waits_instead_of_asking_to_set_it(
+    world: World, admin_db: str
+) -> None:
+    with person(fresh_email()) as client:
+        profile_id = new_profile(client)
+        prefs = {"work_status": "green_card", "work_status_consent": True}
+        client.put(f"/api/v1/profiles/{profile_id}/preferences", json=prefs)
+        age(admin_db, profile_id, 91)
+        waiting = client.get("/api/v1/bridge-work").json()
+    assert (waiting["work_status_set"], waiting["legal_reconfirm_due"], waiting["items"]) == (
+        True,
+        True,
+        [],
+    )

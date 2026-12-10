@@ -44,7 +44,7 @@ export function LegalReconfirm() {
       </h2>
       <p className="text-small text-muted">
         It has been 90 days, or your work status changed. Until you confirm, CareerOS does not use
-        these in job forms or on your card.
+        these in job forms, on your card or when it checks which jobs fit you.
       </p>
       <ul className="list-disc pl-5">
         {items.map((item) => (

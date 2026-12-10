@@ -967,6 +967,8 @@ export interface BridgeJob {
 export interface BridgeWorkOut {
   /** Newest first, at most 50 */
   items: BridgeJob[];
+  /** The work status is saved but waits for 'still true' (CO-ANS-09); nothing shows until the person confirms it on Today */
+  legal_reconfirm_due?: boolean;
   /** Based on what the person told us; not legal advice */
   note: string;
   /** False: nothing shows until the person adds their own work status */
@@ -3524,6 +3526,8 @@ export interface RunOut {
 export interface PrepareOut {
   /** The runs this request made (or made before) */
   items: RunOut[];
+  /** Stopped as paused until the person confirms their legal answers are still true (CO-ANS-09, confirmLegalCore) */
+  legal_reconfirm_due?: boolean;
   message: string;
   /** Stopped as paused until 'still looking?' is answered */
   still_looking_due?: boolean;

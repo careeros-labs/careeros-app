@@ -231,6 +231,14 @@ def _fresh_status(prefs: dict[str, Any], stale: list[str]) -> dict[str, Any]:
     return prefs
 
 
+async def work_status_waiting(conn: AsyncConnection, workspace_id: UUID) -> bool:
+    """The default profile's work status is saved but waits for "still true" (CO-ANS-09)."""
+    found = await repo.default_profile(conn, workspace_id)
+    return found is not None and legal_core.WORK_STATUS in await _stale_core(
+        conn, workspace_id, found[0]
+    )
+
+
 async def legal_reconfirm(conn: AsyncConnection, workspace_id: UUID) -> LegalReconfirmOut | None:
     """For Today: the default profile's legal facts waiting for "still true", or None."""
     found = await repo.default_profile(conn, workspace_id)

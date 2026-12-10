@@ -8,6 +8,7 @@ from careeros_api.profile.service import (
     list_profiles,
     list_resumes,
     resume_lines,
+    work_status_waiting,
 )
 
 __all__ = [
@@ -18,4 +19,5 @@ __all__ = [
     "list_profiles",
     "list_resumes",
     "resume_lines",
+    "work_status_waiting",
 ]

@@ -1502,6 +1502,12 @@
             "title": "Items",
             "type": "array"
           },
+          "legal_reconfirm_due": {
+            "default": false,
+            "description": "The work status is saved but waits for 'still true' (CO-ANS-09); nothing shows until the person confirms it on Today",
+            "title": "Legal Reconfirm Due",
+            "type": "boolean"
+          },
           "note": {
             "description": "Based on what the person told us; not legal advice",
             "title": "Note",
@@ -9549,6 +9555,12 @@
             },
             "title": "Items",
             "type": "array"
+          },
+          "legal_reconfirm_due": {
+            "default": false,
+            "description": "Stopped as paused until the person confirms their legal answers are still true (CO-ANS-09, confirmLegalCore)",
+            "title": "Legal Reconfirm Due",
+            "type": "boolean"
           },
           "message": {
             "title": "Message",
