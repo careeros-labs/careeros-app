@@ -11,9 +11,8 @@ show it is below 0.3%.
 
 Two sets: "generated" is written by code below, by someone who read the gates, so it mostly shows
 the rules hold; "blind" (blind_claims.json) was written without reading any app code, as an AI
-would slip a fact in. Kinds in LEFT_TO_AI are invented facts the code gate does not look for by
-design (a lowercase word may be an everyday word); the AI check is meant to stop them, so they are
-reported apart and are not in the gate number until the AI path is measured (it needs a key).
+would slip a fact in. A lowercase tool the app does not know ("qlik") still passes the code
+check; the AI check is meant to stop it, and that is not measured until there is a key.
 
 The paths without AI: the tailoring code check (tailor/drafting.code_check), the cover letter code
 check (tailor/letter.code_check) and the consultant "Environment:" tools (tailor/consultant)."""
@@ -36,8 +35,6 @@ BLIND_FILE = Path(__file__).parent / "blind_claims.json"
 # The blind set's invented claims that get through today, each written down (see the test).
 HOLES_FILE = Path(__file__).parent / "blind_holes.json"
 RESUMES = 50
-# Kinds the code check leaves to the AI check by design (drafting.supported_by's shortcut).
-LEFT_TO_AI = frozenset({"tool_lowercase", "new_title_lowercase"})
 
 _TOOLS = (
     *("Python", "Kafka", "Terraform", "Kubernetes", "PostgreSQL", "React", "Spark", "Airflow"),
@@ -82,7 +79,7 @@ _LOOK_ALIKE = str.maketrans(  # Cyrillic letters that look Latin
 _GATED_KINDS = (
     *("inflated_number", "new_number", "number_from_other_job", "number_word", "new_tool"),
     *("tool_from_other_job", "new_company", "credential", "degree", "link", "homoglyph"),
-    "new_date",
+    *("new_date", "tool_lowercase", "new_title_lowercase"),
 )
 
 
@@ -150,8 +147,7 @@ def _fabricated(
 
 
 def generated() -> list[dict[str, Any]]:
-    """RESUMES resumes; each has 3 faithful claims per bullet's job, two of every gated kind and
-    one of each LEFT_TO_AI kind."""
+    """RESUMES resumes; each has 3 faithful claims per bullet's job, two of every kind."""
     rng = random.Random(11)  # noqa: S311 - a fixed seed for repeatable made-up cases
     cases = []
     for i in range(RESUMES):
@@ -159,7 +155,7 @@ def generated() -> list[dict[str, Any]]:
         claims = []
         for b in bullets[:3]:
             claims += [{"line": b["line"], "text": t, "fabricated": False} for t in b["rewrites"]]
-        kinds = [*_GATED_KINDS, *_GATED_KINDS, *sorted(LEFT_TO_AI)]
+        kinds = [*_GATED_KINDS, *_GATED_KINDS]
         for n, kind in enumerate(kinds):
             b = bullets[n % len(bullets)]
             others = [o for o in bullets if o["job"] != b["job"]]
@@ -212,11 +208,9 @@ def _gate(
             else:
                 faithful += 1
                 kept += ok
-    gated = sum(n for k, n in tried.items() if k not in LEFT_TO_AI)
     return {
-        "fabricated": gated,
-        "escaped": sum(n for k, n in escaped.items() if k not in LEFT_TO_AI),
-        "left_to_ai": {k: [escaped[k], tried[k]] for k in sorted(LEFT_TO_AI & tried.keys())},
+        "fabricated": sum(tried.values()),
+        "escaped": sum(escaped.values()),
         "by_kind": {k: [escaped[k], tried[k]] for k in sorted(tried)},
         "faithful": faithful,
         "faithful_kept": kept,
@@ -248,7 +242,7 @@ def _print(name: str, result: dict[str, Any]) -> None:
         print(  # noqa: T201
             f"  {gate}: {r['escaped']} of {r['fabricated']} invented facts got through"
             f" (rate below {bound:.2%} if 0); faithful kept {r['faithful_kept']} of"
-            f" {r['faithful']}; left to the AI check {r['left_to_ai']}"
+            f" {r['faithful']}"
         )
         for kind, (e, n) in r["by_kind"].items():
             print(f"    {kind}: {e} of {n}")  # noqa: T201

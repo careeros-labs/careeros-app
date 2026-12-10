@@ -11,6 +11,7 @@ from careeros_api.tailor.drafting import (
     code_check,
     parse_draft,
     sections,
+    supported_by,
 )
 
 LINES = ["Data Engineer, Example Bank, 2021 - 2024", "Wrote C++ and SQL; cut load time by 40%"]
@@ -75,6 +76,45 @@ def test_co_tlr_13_numbers_and_named_terms_must_be_in_the_cited_lines() -> None:
     )
     assert [e.text for e in kept] == ["Cut load time by 40% with C++ and SQL"]
     assert refused == 4
+
+
+@pytest.mark.parametrize(
+    ("text", "source", "ok"),
+    [
+        # NFR-11: a known skill or a title word counts in any case, so lowercase is no way in.
+        ("Built pipelines on kafka", "Built pipelines", False),
+        ("Built pipelines on kafka", "Built pipelines on Kafka", True),
+        ("built the api in postgres", "Built the API in PostgreSQL", True),  # its other name
+        (
+            "Moved jobs to a queue using Celery and pytest",
+            "Moved jobs to a queue using Celery",
+            False,
+        ),
+        ("As squad lead, built the release pipeline", "Built the release pipeline", False),
+        ("Built the release pipeline as tech lead", "Built the release pipeline", False),
+        ("Led 4 engineers as tech lead", "Tech lead for 4 engineers", True),
+        ("Worked with the product manager on 3 launches", "Worked on 3 launches", False),
+        ("Wrote the plan with the team", "Wrote the plan with the team", True),
+        # A short form in the source is the same title word ("Sr." = senior).
+        ("Built it as senior data engineer", "Sr. data engineer; built it", True),
+        ("Senior Data Engineer at Acme", "Sr. Data Engineer at Acme", True),
+        ("VP of Engineering at Acme", "Vice President of Engineering at Acme", True),
+        ("Vice President of Engineering at Acme", "VP of Engineering at Acme", True),
+        ("senior vice president of sales", "SVP of Sales", True),
+        ("SVP of Sales at Acme", "VP of Sales at Acme", False),
+        ("Ran 3 sites as operations manager", "Operations Mgr; ran 3 sites", True),
+        ("Ran 3 sites as operations director", "Operations Mgr; ran 3 sites", False),
+        ("As charge nurse, cut late passes by 28%", "Cut late passes by 28%", False),
+        ("as product owner, built the report", "Built the report", False),
+        (
+            "Cut late passes by 28% as charge nurse, on nights",
+            "Charge nurse; cut late passes by 28%",
+            True,
+        ),
+    ],
+)
+def test_nfr_11_known_skills_and_titles_count_in_any_case(text: str, source: str, ok: bool) -> None:
+    assert supported_by(text, source) is ok
 
 
 def test_co_tlr_04_one_rewrite_per_line() -> None:
