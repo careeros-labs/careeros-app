@@ -5,7 +5,7 @@ import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { TagInput } from "../../components/tag-input";
 import { type PersonErrors, type PersonFields, ROLE_LABELS, readPersonForm } from "./person-form";
 
-const box = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
+const box = "min-h-11 rounded-xl border border-line-strong bg-surface px-3";
 type TextKey = Exclude<keyof PersonFields, "tags">;
 
 type PersonFormProps = {
