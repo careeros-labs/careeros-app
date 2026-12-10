@@ -15,6 +15,7 @@ from careeros_api.jobs import capture, excludes, repo
 from careeros_api.jobs.quality_score import opened_at, quality_score
 from careeros_api.jobs.repo import JobFilters
 from careeros_api.jobs.schemas import (
+    COUNT_CAP,
     SAME_OPENING_CAP,
     ActivityOut,
     Citizenship,
@@ -92,6 +93,13 @@ async def search(
                 return JobSearchOut(items=[], next_cursor=None, approx_total=0)
             filters = replace(filters, seen_after=seen)
         rows, total = await repo.search_jobs(conn, filters, after, limit + 1, sort)
+        hidden = None
+        if filters.hide_applied and after is None:
+            # The same search without the filter, counted only: the difference is what it hid.
+            _, everything = await repo.search_jobs(
+                conn, replace(filters, hide_applied=False), None, 0, sort
+            )
+            hidden = everything - total if everything < COUNT_CAP else None
         page = rows[:limit]
         if after is None and page:
             await activity.jobs_shown(conn, "search", [row["id"] for row in page])
@@ -102,6 +110,7 @@ async def search(
         items=[job_card(row, mine.get(row["id"]), prefs) for row in page],
         next_cursor=_next_cursor(page) if more else None,
         approx_total=total,
+        hidden_applied=hidden,
     )
 
 

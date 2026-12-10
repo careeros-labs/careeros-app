@@ -3179,6 +3179,8 @@ export interface JobRubricOut {
 export interface JobSearchOut {
   /** Jobs that match, counted up to 1,000: 1,000 means that many or more. */
   approx_total: number;
+  /** With hide_applied, on the first page: how many matching jobs it hid (you applied, or were not selected). Null otherwise, or when the count passes 1,000. */
+  hidden_applied?: number | null;
   items: JobCard[];
   next_cursor: string | null;
 }

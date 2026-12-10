@@ -385,6 +385,11 @@ class JobSearchOut(BaseModel):
         description=f"Jobs that match, counted up to {COUNT_CAP:,}: {COUNT_CAP:,} means that many"
         " or more."
     )
+    hidden_applied: int | None = Field(
+        default=None,
+        description="With hide_applied, on the first page: how many matching jobs it hid (you"
+        f" applied, or were not selected). Null otherwise, or when the count passes {COUNT_CAP:,}.",
+    )
 
 
 class PassedJobsOut(BaseModel):

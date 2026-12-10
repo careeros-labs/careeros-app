@@ -8085,6 +8085,18 @@
             "title": "Approx Total",
             "type": "integer"
           },
+          "hidden_applied": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With hide_applied, on the first page: how many matching jobs it hid (you applied, or were not selected). Null otherwise, or when the count passes 1,000.",
+            "title": "Hidden Applied"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/JobCard"
