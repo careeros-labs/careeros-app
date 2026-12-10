@@ -37,8 +37,10 @@ class _Scripts(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         kind = (dict(attrs).get("type") or "").split(";")[0].strip().lower()
+        # A script past the cap is not read at all, so its text never joins the last kept one.
         self._inside = tag == "script" and kind == "application/ld+json"
-        if self._inside and len(self._pieces) < MAX_SCRIPTS:
+        self._inside = self._inside and len(self._pieces) < MAX_SCRIPTS
+        if self._inside:
             self._pieces.append([])
 
     def handle_endtag(self, tag: str) -> None:

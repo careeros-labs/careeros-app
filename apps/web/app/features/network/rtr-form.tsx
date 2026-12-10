@@ -31,6 +31,7 @@ type Notice = {
   avoided: boolean;
   avoidReason: string | null;
   clientUnknown: boolean;
+  risky: string | null; // the vendor's trust line, only when it shows a warning
 };
 
 const DEFAULT_DAYS = 90;
@@ -81,13 +82,15 @@ function bodyOf(f: Fields, blanket: boolean): RtrIn {
 }
 
 function fromCheck(out: RtrCheckOut): Notice | null {
-  if (out.conflicts.length === 0 && !out.vendor_avoided) return null;
+  const risky = out.vendor_trust.level === "risky" ? out.vendor_trust.summary : null;
+  if (out.conflicts.length === 0 && !out.vendor_avoided && !risky) return null;
   return {
     holders: out.conflicts,
     canOverride: !out.blocked,
     avoided: out.vendor_avoided ?? false,
     avoidReason: out.avoid_reason ?? null,
     clientUnknown: out.client_unknown,
+    risky,
   };
 }
 
@@ -101,6 +104,7 @@ function fromConflict(error: unknown): Notice | null {
     avoided: false,
     avoidReason: null,
     clientUnknown: false,
+    risky: null,
   };
 }
 
@@ -132,7 +136,9 @@ function ConflictNotice({
 }: NoticeProps) {
   const id = useId();
   const [holder] = notice.holders;
-  const title = holder ? "Another vendor holds this job" : "You marked this vendor avoid";
+  let title = "Check this vendor first";
+  if (holder) title = "Another vendor holds this job";
+  else if (notice.avoided) title = "You marked this vendor avoid";
   return (
     <dialog
       role="alertdialog"
@@ -184,6 +190,7 @@ function ConflictNotice({
               .
             </p>
           )}
+          {notice.risky && <p className="text-warn">{notice.risky}</p>}
           {notice.clientUnknown && (
             <p className="text-small">
               The end client is not named, so this vendor could submit you anywhere.

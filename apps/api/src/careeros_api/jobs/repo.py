@@ -28,7 +28,8 @@ INSERT INTO jobs (board_id, company_id, source, source_job_id, url, apply_url, t
 VALUES (%(board)s, %(company)s, %(source)s, %(id)s, %(url)s, %(apply)s, %(title)s, %(text)s,
         %(raw)s, %(hash)s, %(posted)s, %(seen)s, %(seen)s)
 ON CONFLICT (source, source_job_id) WHERE owner_workspace_id IS NULL DO UPDATE
-SET url = EXCLUDED.url, apply_url = EXCLUDED.apply_url, title = EXCLUDED.title,
+SET company_id = EXCLUDED.company_id, url = EXCLUDED.url, apply_url = EXCLUDED.apply_url,
+    title = EXCLUDED.title,
     raw_text = EXCLUDED.raw_text, raw_json = EXCLUDED.raw_json,
     content_hash = EXCLUDED.content_hash,
     posted_at = EXCLUDED.posted_at, last_seen_at = EXCLUDED.last_seen_at, status = 'active'
@@ -76,18 +77,24 @@ async def upsert_postings(
     board_id, company_id, source = board
     cur = await conn.execute("SELECT name FROM companies WHERE id = %s", (company_id,))
     found = await cur.fetchone()
-    company: str | None = found[0] if found else None
+    board_company: str | None = found[0] if found else None
+    employers: dict[str, UUID] = {}
     ids = [job.source_job_id for job in postings]
     # First, so a closed job that is back counts as a repost before its copies are linked.
     await _seen(conn, source, ids, seen_at)
     new = changed = 0
     touched: list[UUID] = []
     for job in postings:
+        company, job_company_id = board_company, company_id
+        if job.company:
+            if job.company not in employers:
+                employers[job.company] = await ensure_company(conn, job.company)
+            company, job_company_id = job.company, employers[job.company]
         cur = await conn.execute(
             _UPSERT,
             {
                 "board": board_id,
-                "company": company_id,
+                "company": job_company_id,
                 "source": source,
                 "id": job.source_job_id,
                 "url": job.url,
@@ -120,9 +127,11 @@ async def _write_facts(
 # Oldest facts first. A job another transaction holds (a board read, a second re-enrich) is
 # skipped, never waited for, so two runs at once never write one job twice or deadlock.
 _STALE = """
-SELECT j.id, j.source_job_id, j.title, j.url, j.apply_url, j.raw_text, c.name, f.facts
+SELECT j.id, j.source_job_id, j.title, j.url, j.apply_url, j.raw_text, c.name, f.facts,
+       j.company_id IS DISTINCT FROM b.company_id AS own_employer
 FROM jobs j
 LEFT JOIN companies c ON c.id = j.company_id
+LEFT JOIN boards b ON b.id = j.board_id
 LEFT JOIN job_facts f ON f.job_id = j.id
 WHERE j.owner_workspace_id IS NULL
   AND (f.job_id IS NULL OR f.rules_version <> %s OR f.schema_version <> %s)
@@ -137,9 +146,11 @@ async def re_enrich(conn: AsyncConnection, limit: int, at: datetime) -> int:
     rules, from what is stored: no board is read again. Returns how many were written."""
     cur = await conn.execute(_STALE, (RULES_VERSION, SCHEMA_VERSION, limit))
     rows = await cur.fetchall()
-    for job_id, key, title, url, apply_url, text, company, old in rows:
+    for job_id, key, title, url, apply_url, text, company, old, own_employer in rows:
         fields = board_fields(old or {})
-        job = RawJob(key, title, url, text, apply_url, **fields)
+        # A feed job keeps its own employer, so it is never taken as that employer's own board.
+        employer = company if own_employer and company else None
+        job = RawJob(key, title, url, text, apply_url, **fields, company=employer)
         await _write_facts(conn, job_id, job, company, at)
     return len(rows)
 
@@ -251,14 +262,15 @@ async def _has_others(conn: AsyncConnection, req_id: UUID, job_id: UUID) -> bool
 
 
 async def board_job_ids(
-    conn: AsyncConnection, board_id: UUID, with_text: bool = False
+    conn: AsyncConnection, board_id: UUID, with_text: bool = False, open_only: bool = False
 ) -> frozenset[str]:
     """The jobs already stored for a board, so a paged reader re-reads only new ones.
-    with_text: only jobs that have text, so a job stored without text is read again."""
+    with_text: only jobs that have text, so a job stored without text is read again.
+    open_only: only jobs still active."""
     cur = await conn.execute(
         "SELECT source_job_id FROM jobs WHERE board_id = %s AND owner_workspace_id IS NULL"
-        " AND (NOT %s OR raw_text <> '')",
-        (board_id, with_text),
+        " AND (NOT %s OR raw_text <> '') AND (NOT %s OR status = 'active')",
+        (board_id, with_text, open_only),
     )
     return frozenset(row[0] for row in await cur.fetchall())
 
@@ -455,6 +467,31 @@ async def fresh_jobs(
                 " ORDER BY j.title ILIKE ANY(%s) DESC, j.first_seen_at DESC, j.id DESC LIMIT %s"
             ).format(cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM)),
             (seen_after, workspace_id, workspace_id, [_contains(w) for w in title_words], limit),
+        )
+        return await cur.fetchall()
+
+
+async def short_term_jobs(
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    employment_types: list[str],
+    tax_terms: list[str],
+    limit: int,
+) -> list[dict[str, Any]]:
+    """Open jobs whose facts name one of `employment_types` or `tax_terms` and that the person has
+    not passed, newest first (as in search)."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            sql.SQL(
+                "SELECT {cols} {frm} WHERE j.status = 'active'"
+                " AND (j.owner_workspace_id IS NULL OR j.owner_workspace_id = %s)"
+                " AND p.job_id IS NULL"
+                " AND (f.facts->'employment_type'->'value' ?| %s"
+                "  OR (jsonb_typeof(f.facts->'tax_terms'->'value') = 'array'"
+                "   AND f.facts->'tax_terms'->'value' ?| %s))"
+                " ORDER BY coalesce(j.posted_at, j.first_seen_at) DESC, j.id DESC LIMIT %s"
+            ).format(cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM)),
+            (workspace_id, employment_types, tax_terms, limit),
         )
         return await cur.fetchall()
 

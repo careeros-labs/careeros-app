@@ -15,6 +15,9 @@ from starlette.types import Scope
 from careeros_api.account.router import router as account_router
 from careeros_api.applications.router import router as applications_router
 from careeros_api.autopilot.router import router as autopilot_router
+from careeros_api.bench.router import router as bench_router
+from careeros_api.bridge_work.router import router as bridge_work_router
+from careeros_api.career_paths.router import router as career_paths_router
 from careeros_api.channels.router import router as channels_router
 from careeros_api.evidence.case_studies_router import router as case_studies_router
 from careeros_api.evidence.router import router as evidence_router
@@ -34,12 +37,14 @@ from careeros_api.offers.invoice_router import router as invoices_router
 from careeros_api.offers.router import contracts_router, offers_router, reminders_router
 from careeros_api.offers.router import router as rates_router
 from careeros_api.offers.timesheet_router import router as timesheets_router
+from careeros_api.paste.router import router as paste_router
 from careeros_api.platform import crypto, errors, legal_log
 from careeros_api.platform.db import make_pool
 from careeros_api.platform.logs import drop_query_strings
 from careeros_api.platform.mail import Mailer, mailer_for
 from careeros_api.profile.router import router as profile_router
 from careeros_api.receipts.router import router as receipts_router
+from careeros_api.roles.router import router as briefs_router
 from careeros_api.rtr.router import router as rtr_router
 from careeros_api.security_headers import SecurityHeaders
 from careeros_api.settings import Settings, get_settings
@@ -166,11 +171,16 @@ def create_app(
     app.include_router(reminders_router, responses=errors.COUNTED)
     app.include_router(invoices_router, responses=errors.COUNTED)
     app.include_router(timesheets_router, responses=errors.COUNTED)
+    app.include_router(paste_router, responses=errors.COUNTED)
     app.include_router(evidence_router, responses=errors.COUNTED)
     app.include_router(case_studies_router, responses=errors.COUNTED)
     app.include_router(status_router, responses=errors.COUNTED)
     app.include_router(receipts_router, responses=errors.COUNTED)
     app.include_router(channels_router, responses=errors.COUNTED)
+    app.include_router(bench_router, responses=errors.COUNTED)
+    app.include_router(briefs_router, responses=errors.COUNTED)
+    app.include_router(career_paths_router, responses=errors.COUNTED)
+    app.include_router(bridge_work_router, responses=errors.COUNTED)
     app.include_router(linkedin_router, responses=errors.COUNTED)
     app.add_middleware(SecurityHeaders, env=settings.env, web_dir=settings.web_dir)
     if settings.web_dir is not None:

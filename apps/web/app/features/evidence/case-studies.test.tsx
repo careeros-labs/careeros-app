@@ -1,7 +1,7 @@
 import type { CaseStudyOut, EvidenceOut } from "@careeros/api-client";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { renderScreens, server } from "../../mocks/test-server";
 import { CaseStudies } from "./case-studies";
@@ -112,4 +112,27 @@ describe("Case studies", () => {
       "1 story it was built from was deleted or is no longer confirmed. Check this case study.",
     );
   });
+
+  it("offers a 30-second, 1-minute and 2-minute version to copy", async () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve());
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    fake([study]);
+    open();
+    const card = await screen.findByRole("article", { name: "Faster nightly loads" });
+    const spoken = within(card).getByRole("list", { name: "Say it out loud" });
+    expect(
+      within(spoken)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent?.split(":")[0]),
+    ).toEqual(["30 seconds", "1 minute", "2 minutes"]);
+    fireEvent.click(within(spoken).getAllByRole("button", { name: /Copy/ })[0]!);
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith(
+        "Nightly loads took 6 hours. Rewrote the joins in Spark. Loads finish in 40 minutes.",
+      ),
+    );
+    expect(await within(spoken).findByText("Copied.")).toBeTruthy();
+  });
 });
+
+afterEach(() => vi.unstubAllGlobals());

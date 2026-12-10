@@ -76,6 +76,20 @@
         "title": "ActivityOut",
         "type": "object"
       },
+      "AiPauseIn": {
+        "additionalProperties": false,
+        "properties": {
+          "ai_paused": {
+            "title": "Ai Paused",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ai_paused"
+        ],
+        "title": "AiPauseIn",
+        "type": "object"
+      },
       "AnswerIn": {
         "additionalProperties": false,
         "description": "The person's own answer. The key decides its kind: yes_no takes true/false, number a\nnumber from 0 to 60, text 1 to 2,000 characters. A legal or work-status answer (`legal` on\nAnswerOut) needs consent: true in the same request.",
@@ -225,6 +239,336 @@
           "job_id"
         ],
         "title": "ApplicationCreateIn",
+        "type": "object"
+      },
+      "ApplicationImportIn": {
+        "additionalProperties": false,
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ApplicationImportRowIn"
+            },
+            "maxItems": 2000,
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "title": "ApplicationImportIn",
+        "type": "object"
+      },
+      "ApplicationImportMapping": {
+        "description": "The file's column header used for each field; null when no column is used.",
+        "properties": {
+          "applied_on": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied On"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "company",
+          "title",
+          "link",
+          "stage",
+          "applied_on",
+          "notes"
+        ],
+        "title": "ApplicationImportMapping",
+        "type": "object"
+      },
+      "ApplicationImportOut": {
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "integer"
+          },
+          "skipped": {
+            "title": "Skipped",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "created",
+          "skipped"
+        ],
+        "title": "ApplicationImportOut",
+        "type": "object"
+      },
+      "ApplicationImportPreviewOut": {
+        "properties": {
+          "headers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Headers",
+            "type": "array"
+          },
+          "mapping": {
+            "$ref": "#/components/schemas/ApplicationImportMapping"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ApplicationImportRowOut"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "headers",
+          "mapping",
+          "rows"
+        ],
+        "title": "ApplicationImportPreviewOut",
+        "type": "object"
+      },
+      "ApplicationImportRowIn": {
+        "additionalProperties": false,
+        "description": "One row you confirmed from the preview. It is checked again before anything is saved.",
+        "properties": {
+          "applied_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied On"
+          },
+          "company": {
+            "maxLength": 300,
+            "title": "Company",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "stage": {
+            "default": "applied",
+            "enum": [
+              "saved",
+              "applied",
+              "submitted_by_vendor",
+              "screening",
+              "assessment",
+              "interview",
+              "offer",
+              "negotiating",
+              "accepted",
+              "rejected",
+              "withdrawn",
+              "ghosted"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "title": {
+            "maxLength": 300,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "company",
+          "title"
+        ],
+        "title": "ApplicationImportRowIn",
+        "type": "object"
+      },
+      "ApplicationImportRowOut": {
+        "description": "line: the row number in the file (the header is line 1). reason is set only for a skip.",
+        "properties": {
+          "action": {
+            "enum": [
+              "create",
+              "skip"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "applied_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied On"
+          },
+          "company": {
+            "title": "Company",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no_company_or_title",
+                  "bad_date",
+                  "bad_link",
+                  "already_tracked",
+                  "repeated_in_file"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "stage": {
+            "enum": [
+              "saved",
+              "applied",
+              "submitted_by_vendor",
+              "screening",
+              "assessment",
+              "interview",
+              "offer",
+              "negotiating",
+              "accepted",
+              "rejected",
+              "withdrawn",
+              "ghosted"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line",
+          "action",
+          "reason",
+          "company",
+          "title",
+          "link",
+          "stage",
+          "applied_on",
+          "notes"
+        ],
+        "title": "ApplicationImportRowOut",
         "type": "object"
       },
       "ApplicationJobOut": {
@@ -721,6 +1065,159 @@
         "title": "AutopilotSettingsOut",
         "type": "object"
       },
+      "BenchCardOut": {
+        "description": "What a vendor needs to submit the person, from their own records only. Never an SSN, birth\ndate, visa number or ID copy. Nothing is sent: the person prints, copies or downloads it.",
+        "properties": {
+          "available_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available From"
+          },
+          "highlights": {
+            "description": "At most 3, from case studies with confirmed sources",
+            "items": {
+              "type": "string"
+            },
+            "title": "Highlights",
+            "type": "array"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/CardLink"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "missing": {
+            "description": "What the person can still fill in; never on the card",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice"
+          },
+          "relocate": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relocate"
+          },
+          "skills": {
+            "description": "Proven first, at most 8",
+            "items": {
+              "$ref": "#/components/schemas/SkillProof"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "work_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only as the person stored it, with their OK",
+            "title": "Work Status"
+          },
+          "workplace": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workplace"
+          },
+          "years_experience": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Years Experience"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "work_status",
+          "years_experience",
+          "available_from",
+          "notice",
+          "location",
+          "workplace",
+          "relocate",
+          "skills",
+          "highlights",
+          "links",
+          "missing"
+        ],
+        "title": "BenchCardOut",
+        "type": "object"
+      },
       "BenchCase": {
         "properties": {
           "bench_weeks": {
@@ -770,6 +1267,93 @@
         "title": "Body_addFileReceipt",
         "type": "object"
       },
+      "Body_previewApplicationImport": {
+        "properties": {
+          "applied_on": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied On"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_previewApplicationImport",
+        "type": "object"
+      },
       "Body_uploadResume": {
         "properties": {
           "file": {
@@ -809,6 +1393,247 @@
           "applied_to_interview"
         ],
         "title": "Breakdown",
+        "type": "object"
+      },
+      "BridgeJob": {
+        "properties": {
+          "job": {
+            "$ref": "#/components/schemas/JobCard"
+          },
+          "why": {
+            "description": "One plain line: why this job passed every gate",
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job",
+          "why"
+        ],
+        "title": "BridgeJob",
+        "type": "object"
+      },
+      "BridgeWorkOut": {
+        "properties": {
+          "items": {
+            "description": "Newest first, at most 50",
+            "items": {
+              "$ref": "#/components/schemas/BridgeJob"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "note": {
+            "description": "Based on what the person told us; not legal advice",
+            "title": "Note",
+            "type": "string"
+          },
+          "work_status_set": {
+            "description": "False: nothing shows until the person adds their own work status",
+            "title": "Work Status Set",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "work_status_set",
+          "note"
+        ],
+        "title": "BridgeWorkOut",
+        "type": "object"
+      },
+      "BriefDoneIn": {
+        "additionalProperties": false,
+        "description": "The same questions as the guided interview: three required, two optional.",
+        "properties": {
+          "built": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Built",
+            "type": "string"
+          },
+          "challenge": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Challenge"
+          },
+          "collaboration": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collaboration"
+          },
+          "result": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Result",
+            "type": "string"
+          },
+          "tools_how": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Tools How",
+            "type": "string"
+          }
+        },
+        "required": [
+          "built",
+          "tools_how",
+          "result"
+        ],
+        "title": "BriefDoneIn",
+        "type": "object"
+      },
+      "BriefIn": {
+        "additionalProperties": false,
+        "properties": {
+          "skill": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Skill",
+            "type": "string"
+          }
+        },
+        "required": [
+          "skill"
+        ],
+        "title": "BriefIn",
+        "type": "object"
+      },
+      "BriefListOut": {
+        "properties": {
+          "items": {
+            "description": "Newest first",
+            "items": {
+              "$ref": "#/components/schemas/BriefOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "BriefListOut",
+        "type": "object"
+      },
+      "BriefOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "evidence_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The draft story made when it was done",
+            "title": "Evidence Id"
+          },
+          "goal": {
+            "title": "Goal",
+            "type": "string"
+          },
+          "hours": {
+            "description": "A rough guess of the hours it takes",
+            "title": "Hours",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "show": {
+            "description": "What to show at the end",
+            "title": "Show",
+            "type": "string"
+          },
+          "skill": {
+            "title": "Skill",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "planned",
+              "in_progress",
+              "done"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "skill",
+          "status",
+          "goal",
+          "steps",
+          "show",
+          "hours",
+          "evidence_id",
+          "version",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "BriefOut",
+        "type": "object"
+      },
+      "BriefPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "description": "Done only with a result, through POST .../done",
+            "enum": [
+              "planned",
+              "in_progress"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "BriefPatch",
         "type": "object"
       },
       "CapturedPostingIn": {
@@ -914,6 +1739,63 @@
           }
         },
         "title": "CapturedPostingIn",
+        "type": "object"
+      },
+      "CardLink": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "url"
+        ],
+        "title": "CardLink",
+        "type": "object"
+      },
+      "CareerPathsOut": {
+        "properties": {
+          "best": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first path, only when a story and a job both point there",
+            "title": "Best"
+          },
+          "paths": {
+            "description": "Paths with a story first, then by jobs",
+            "items": {
+              "$ref": "#/components/schemas/PathCount"
+            },
+            "title": "Paths",
+            "type": "array"
+          },
+          "sources": {
+            "description": "National pay and growth data, linked, never fetched",
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "title": "Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "paths",
+          "best",
+          "sources"
+        ],
+        "title": "CareerPathsOut",
         "type": "object"
       },
       "CaseStudyIn": {
@@ -2718,6 +3600,95 @@
         "title": "EvidenceIn",
         "type": "object"
       },
+      "EvidenceInterviewIn": {
+        "additionalProperties": false,
+        "description": "CO-EVD-04: three required answers and two optional ones, about one skill.",
+        "properties": {
+          "built": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Built",
+            "type": "string"
+          },
+          "challenge": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Challenge"
+          },
+          "collaboration": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collaboration"
+          },
+          "result": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Result",
+            "type": "string"
+          },
+          "skill": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Skill",
+            "type": "string"
+          },
+          "tools_how": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Tools How",
+            "type": "string"
+          }
+        },
+        "required": [
+          "skill",
+          "built",
+          "tools_how",
+          "result"
+        ],
+        "title": "EvidenceInterviewIn",
+        "type": "object"
+      },
+      "EvidenceInterviewOut": {
+        "properties": {
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "skills": {
+            "description": "At most 5, most needed first",
+            "items": {
+              "$ref": "#/components/schemas/SkillToProve"
+            },
+            "title": "Skills",
+            "type": "array"
+          }
+        },
+        "required": [
+          "skills",
+          "questions"
+        ],
+        "title": "EvidenceInterviewOut",
+        "type": "object"
+      },
       "EvidenceListOut": {
         "properties": {
           "drafts": {
@@ -2808,6 +3779,12 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "from_interview": {
+            "default": false,
+            "description": "Typed as answers to the guided interview (origin typed)",
+            "title": "From Interview",
+            "type": "boolean"
           },
           "id": {
             "format": "uuid",
@@ -6994,6 +7971,83 @@
         "title": "PassedOut",
         "type": "object"
       },
+      "PasteIn": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "enum": [
+              "telegram",
+              "whatsapp",
+              "other"
+            ],
+            "title": "From",
+            "type": "string"
+          },
+          "text": {
+            "description": "The post as copied; read as data, never as instructions",
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "from"
+        ],
+        "title": "PasteIn",
+        "type": "object"
+      },
+      "PasteOut": {
+        "properties": {
+          "created": {
+            "description": "False when the same post was pasted before",
+            "title": "Created",
+            "type": "boolean"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "created",
+          "title"
+        ],
+        "title": "PasteOut",
+        "type": "object"
+      },
+      "PathCount": {
+        "properties": {
+          "jobs": {
+            "description": "Your open tracked jobs that use this path's words",
+            "title": "Jobs",
+            "type": "integer"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "stories": {
+            "description": "Your confirmed stories that use this path's words",
+            "title": "Stories",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "path",
+          "stories",
+          "jobs"
+        ],
+        "title": "PathCount",
+        "type": "object"
+      },
       "PauseIn": {
         "additionalProperties": false,
         "properties": {
@@ -7531,11 +8585,49 @@
             "title": "Minutes",
             "type": "integer"
           },
+          "notes": {
+            "default": [],
+            "description": "The round's notes, then your notes on this application, newest first",
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "say_for": {
+            "default": "long",
+            "description": "Which spoken case-study version fits the time: 30 seconds, 1 or 2 minutes",
+            "enum": [
+              "short",
+              "medium",
+              "long"
+            ],
+            "title": "Say For",
+            "type": "string"
+          },
+          "skills": {
+            "default": [],
+            "description": "Your skills the job names, the unproven ones first",
+            "items": {
+              "$ref": "#/components/schemas/PrepSkill"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
           "steps": {
             "items": {
               "$ref": "#/components/schemas/PrepStep"
             },
             "title": "Steps",
+            "type": "array"
+          },
+          "stories": {
+            "default": [],
+            "description": "Case studies to say out loud",
+            "items": {
+              "$ref": "#/components/schemas/PrepStory"
+            },
+            "title": "Stories",
             "type": "array"
           }
         },
@@ -7546,6 +8638,29 @@
           "ask_them"
         ],
         "title": "PrepOut",
+        "type": "object"
+      },
+      "PrepSkill": {
+        "properties": {
+          "level": {
+            "enum": [
+              "proven",
+              "mentioned",
+              "none"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "skill": {
+            "title": "Skill",
+            "type": "string"
+          }
+        },
+        "required": [
+          "skill",
+          "level"
+        ],
+        "title": "PrepSkill",
         "type": "object"
       },
       "PrepStep": {
@@ -7569,6 +8684,34 @@
           "detail"
         ],
         "title": "PrepStep",
+        "type": "object"
+      },
+      "PrepStory": {
+        "properties": {
+          "case_study_id": {
+            "format": "uuid",
+            "title": "Case Study Id",
+            "type": "string"
+          },
+          "skills": {
+            "description": "The job's skills its confirmed stories show",
+            "items": {
+              "type": "string"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_study_id",
+          "title",
+          "skills"
+        ],
+        "title": "PrepStory",
         "type": "object"
       },
       "PrepareOut": {
@@ -7726,6 +8869,36 @@
           "quote"
         ],
         "title": "QualityFlagOut",
+        "type": "object"
+      },
+      "Question": {
+        "properties": {
+          "key": {
+            "enum": [
+              "built",
+              "tools_how",
+              "result",
+              "collaboration",
+              "challenge"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "required": {
+            "title": "Required",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "text",
+          "required"
+        ],
+        "title": "Question",
         "type": "object"
       },
       "Rate": {
@@ -9124,12 +10297,17 @@
             "description": "The user marked this vendor avoid; a warning, never a block",
             "title": "Vendor Avoided",
             "type": "boolean"
+          },
+          "vendor_trust": {
+            "$ref": "#/components/schemas/VendorTrust",
+            "description": "The vendor's trust line; a warning, never a block"
           }
         },
         "required": [
           "conflicts",
           "client_unknown",
-          "blocked"
+          "blocked",
+          "vendor_trust"
         ],
         "title": "RtrCheckOut",
         "type": "object"
@@ -10106,6 +11284,53 @@
           "level"
         ],
         "title": "SkillProof",
+        "type": "object"
+      },
+      "SkillToProve": {
+        "properties": {
+          "jobs": {
+            "description": "Matching jobs of the last 30 days that name it",
+            "title": "Jobs",
+            "type": "integer"
+          },
+          "level": {
+            "enum": [
+              "proven",
+              "mentioned",
+              "none"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "skill": {
+            "title": "Skill",
+            "type": "string"
+          }
+        },
+        "required": [
+          "skill",
+          "jobs",
+          "level"
+        ],
+        "title": "SkillToProve",
+        "type": "object"
+      },
+      "Source": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "url"
+        ],
+        "title": "Source",
         "type": "object"
       },
       "SourceHealth": {
@@ -11454,6 +12679,44 @@
         "title": "Tool",
         "type": "object"
       },
+      "TrustReason": {
+        "properties": {
+          "code": {
+            "enum": [
+              "young_domain",
+              "old_domain",
+              "domain_age_unknown",
+              "scam_signs",
+              "sender_warnings",
+              "rtrs",
+              "answers"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "sign": {
+            "enum": [
+              "warning",
+              "good",
+              "fact"
+            ],
+            "title": "Sign",
+            "type": "string"
+          },
+          "text": {
+            "description": "Plain words, e.g. \"domain 3 weeks old\"",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "sign",
+          "text"
+        ],
+        "title": "TrustReason",
+        "type": "object"
+      },
       "UnemploymentIn": {
         "additionalProperties": false,
         "properties": {
@@ -11605,6 +12868,67 @@
           "version"
         ],
         "title": "UnemploymentOut",
+        "type": "object"
+      },
+      "UsageItem": {
+        "properties": {
+          "feature": {
+            "const": "tailor",
+            "title": "Feature",
+            "type": "string"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "period": {
+            "enum": [
+              "day",
+              "month"
+            ],
+            "title": "Period",
+            "type": "string"
+          },
+          "resets_at": {
+            "format": "date-time",
+            "title": "Resets At",
+            "type": "string"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "feature",
+          "period",
+          "used",
+          "limit",
+          "resets_at"
+        ],
+        "title": "UsageItem",
+        "type": "object"
+      },
+      "UsageOut": {
+        "description": "Counts and dates only: never credits, money or tokens.",
+        "properties": {
+          "ai_paused": {
+            "title": "Ai Paused",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UsageItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ai_paused",
+          "items"
+        ],
+        "title": "UsageOut",
         "type": "object"
       },
       "ValidationError": {
@@ -12039,6 +13363,67 @@
           "reply_rate"
         ],
         "title": "VendorScorecard",
+        "type": "object"
+      },
+      "VendorTrust": {
+        "description": "Signs for and against a vendor from facts CareerOS already has. A warning, never a block:\nrisky = at least one warning; known = no warning and you have worked with them; else\nunknown.",
+        "properties": {
+          "domain": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The vendor's mail domain, when your job mail shows one; its age is checked",
+            "title": "Domain"
+          },
+          "level": {
+            "enum": [
+              "known",
+              "unknown",
+              "risky"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "reasons": {
+            "description": "Warnings first, then good signs, then facts",
+            "items": {
+              "$ref": "#/components/schemas/TrustReason"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "registered_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From public RDAP; null when unknown",
+            "title": "Registered On"
+          },
+          "summary": {
+            "description": "One line to show, e.g. \"Trust: risky \u2014 domain 3 weeks old; 2 scam-shield warnings\"",
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "summary",
+          "reasons",
+          "domain",
+          "registered_on"
+        ],
+        "title": "VendorTrust",
         "type": "object"
       },
       "VersionListOut": {
@@ -12738,6 +14123,226 @@
           }
         },
         "summary": "Export Applications",
+        "tags": [
+          "applications"
+        ]
+      }
+    },
+    "/api/v1/applications/import": {
+      "post": {
+        "description": "Creates the preview rows you confirmed, after checking each one again. A row whose job\nyou already track is skipped, so sending the same rows twice creates nothing new.",
+        "operationId": "importApplications",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationImportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationImportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Import Applications",
+        "tags": [
+          "applications"
+        ]
+      }
+    },
+    "/api/v1/applications/import/preview": {
+      "post": {
+        "description": "Your own spreadsheet (.csv or .xlsx, first sheet, header in the first row; at most 2 MB\nand 2,000 rows) read row by row: what would be created, or why a row is skipped. Saves\nnothing; no link is opened. Columns are guessed from the header names; send a field with a\nheader name to choose its column, or with \"-\" to use no column. 415 for other files.",
+        "operationId": "previewApplicationImport",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_previewApplicationImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationImportPreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Preview Import",
         "tags": [
           "applications"
         ]
@@ -14821,6 +16426,126 @@
         ]
       }
     },
+    "/api/v1/bridge-work": {
+      "get": {
+        "description": "Short paid work while you look: open contract, temporary or part-time jobs already in\nCareerOS that pass every gate (your work types, workplace, places, pay and work status; no\nwarning signs). Unknown never passes. Nothing is fetched.",
+        "operationId": "getBridgeWork",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BridgeWorkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Bridge Work",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
+    "/api/v1/career-paths": {
+      "get": {
+        "description": "Backend, data or applied AI: how many of your confirmed stories and open tracked jobs use\neach path's words, and the path both point to. A suggestion from counts, not career advice.",
+        "operationId": "getCareerPaths",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CareerPathsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Career Paths",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
     "/api/v1/case-studies": {
       "get": {
         "operationId": "listCaseStudies",
@@ -16883,6 +18608,194 @@
           }
         },
         "summary": "Import From Resume",
+        "tags": [
+          "evidence"
+        ]
+      }
+    },
+    "/api/v1/evidence/interview": {
+      "get": {
+        "description": "CO-EVD-04: up to 5 skills your matching jobs need that no confirmed story proves yet, and\nthe questions (3 required, 2 optional).",
+        "operationId": "getEvidenceInterview",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceInterviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Interview",
+        "tags": [
+          "evidence"
+        ]
+      },
+      "post": {
+        "description": "Your answers become a DRAFT story about that skill; it counts once you confirm it.",
+        "operationId": "answerEvidenceInterview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvidenceInterviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Answer Interview",
         "tags": [
           "evidence"
         ]
@@ -19345,7 +21258,7 @@
                 }
               }
             },
-            "description": "Too many requests (rate_limited), or today's tailorings are used up (usage_limit_reached, details.resets_at)",
+            "description": "Too many requests (rate_limited), or today's or this month's tailorings are used up (usage_limit_reached, details.resets_at)",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait first",
@@ -19648,7 +21561,7 @@
     },
     "/api/v1/jobs/{job_id}/tailor": {
       "post": {
-        "description": "Starts a tailored resume draft; follow it with getTask.",
+        "description": "Starts a tailored resume draft; follow it with getTask. 409 ai_paused while the person\nhas paused AI.",
         "operationId": "tailorResume",
         "parameters": [
           {
@@ -19768,7 +21681,7 @@
                 }
               }
             },
-            "description": "Too many requests (rate_limited), or today's tailorings are used up (usage_limit_reached, details.resets_at)",
+            "description": "Too many requests (rate_limited), or today's or this month's tailorings are used up (usage_limit_reached, details.resets_at)",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait first",
@@ -21022,6 +22935,66 @@
         "summary": "Accept Terms",
         "tags": [
           "identity"
+        ]
+      }
+    },
+    "/api/v1/me/bench-card": {
+      "get": {
+        "description": "What a vendor needs to submit you, from your own records: no SSN, birth date, visa number\nor ID. Nothing is sent; you print, copy or save it yourself.",
+        "operationId": "getBenchCard",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchCardOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Bench Card",
+        "tags": [
+          "profile"
         ]
       }
     },
@@ -22287,6 +24260,98 @@
         ]
       }
     },
+    "/api/v1/network/vendors/{vendor_id}/trust": {
+      "get": {
+        "description": "Signs for and against this vendor, each with its reason, from the user's own mail, jobs\nand RTRs plus the domain's age from public RDAP (only the domain is sent). A warning, never a\nblock.",
+        "operationId": "getVendorTrust",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vendor_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Vendor Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorTrust"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Vendor Trust",
+        "tags": [
+          "network"
+        ]
+      }
+    },
     "/api/v1/notifications/unsubscribe": {
       "post": {
         "description": "Turns off all alerts, without signing in. A mail program sends the token in the address\nand the body \"List-Unsubscribe=One-Click\" (RFC 8058); the unsubscribe page sends {\"token\"}.\nAlways 204, so the answer never tells whether a token was real. There is no GET: link\ncheckers open links, and opening one must never unsubscribe anybody.",
@@ -23241,6 +25306,86 @@
         "summary": "Undo Accept Offer",
         "tags": [
           "offers"
+        ]
+      }
+    },
+    "/api/v1/pasted-jobs": {
+      "post": {
+        "description": "A job post copied from a Telegram or WhatsApp group becomes a private job, read like vendor\nmail. Links in it are never fetched. 201 new, 200 the same post again; 422 no_job_found.",
+        "operationId": "pasteJob",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasteOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Paste Job",
+        "tags": [
+          "jobs"
         ]
       }
     },
@@ -24495,6 +26640,529 @@
         ]
       }
     },
+    "/api/v1/projects/briefs": {
+      "get": {
+        "operationId": "listProjectBriefs",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List Briefs",
+        "tags": [
+          "evidence"
+        ]
+      },
+      "post": {
+        "description": "A small project that would prove a skill you have not used yet. 201 new, 200 when you\nalready have a brief for this skill.",
+        "operationId": "createProjectBrief",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BriefIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create Brief",
+        "tags": [
+          "evidence"
+        ]
+      }
+    },
+    "/api/v1/projects/briefs/{brief_id}": {
+      "delete": {
+        "description": "Remove a plan you no longer want. A story its result became stays on your bank.",
+        "operationId": "deleteProjectBrief",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brief_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Brief Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Delete Brief",
+        "tags": [
+          "evidence"
+        ]
+      },
+      "patch": {
+        "description": "Planned or in progress. An older If-Match gives 409; a done brief stays done (409).",
+        "operationId": "updateProjectBrief",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brief_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Brief Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BriefPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Update Brief",
+        "tags": [
+          "evidence"
+        ]
+      }
+    },
+    "/api/v1/projects/briefs/{brief_id}/done": {
+      "post": {
+        "description": "Your result becomes a DRAFT story about the skill; it counts once you confirm it.",
+        "operationId": "finishProjectBrief",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "brief_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Brief Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BriefDoneIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BriefOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Finish Brief",
+        "tags": [
+          "evidence"
+        ]
+      }
+    },
     "/api/v1/rates/convert": {
       "post": {
         "description": "A rate or salary as a yearly value in salary dollars, and the matching rate for each other\ntax type, at 0, 4 and 8 bench weeks. Every assumption comes back with its label and source.\nNot tax advice: no income tax, state tax or S-corp split.",
@@ -25448,7 +28116,7 @@
     },
     "/api/v1/rounds/{round_id}/prep": {
       "get": {
-        "description": "Fixed prep steps that add up to the time chosen, and questions to ask them, by round type.\nEmpty with `hidden` while the round is on.",
+        "description": "Fixed prep steps that add up to the time chosen, questions to ask them by round type, and\nyour own records cut to fit: the job's skills with their proof, case studies to say out loud,\nand your notes. Rules only. Empty with `hidden` while the round is on.",
         "operationId": "getInterviewPrep",
         "parameters": [
           {
@@ -25462,17 +28130,18 @@
             }
           },
           {
-            "description": "The time you have to prepare: 10, 30, 60 or 180",
+            "description": "The time you have to prepare: 10, 30, 60, 180 or 480 (a day)",
             "in": "query",
             "name": "minutes",
             "required": true,
             "schema": {
-              "description": "The time you have to prepare: 10, 30, 60 or 180",
+              "description": "The time you have to prepare: 10, 30, 60, 180 or 480 (a day)",
               "enum": [
                 10,
                 30,
                 60,
-                180
+                180,
+                480
               ],
               "title": "Minutes",
               "type": "integer"
@@ -27347,6 +30016,214 @@
         "summary": "Get Today",
         "tags": [
           "today"
+        ]
+      }
+    },
+    "/api/v1/usage": {
+      "get": {
+        "description": "AI runs today and this month against their limits, when each starts again, and whether\nAI is paused. Counts and dates only.",
+        "operationId": "getUsage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Usage",
+        "tags": [
+          "tailor"
+        ]
+      },
+      "patch": {
+        "description": "Pause or resume AI (cookie + CSRF). Paused: tailoring answers 409 ai_paused and waiting\nruns end without calling the AI.",
+        "operationId": "updateUsage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiPauseIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Update Usage",
+        "tags": [
+          "tailor"
         ]
       }
     },
