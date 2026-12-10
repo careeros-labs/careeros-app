@@ -2,6 +2,7 @@ import { useGetMe } from "@careeros/api-client";
 import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router";
 
+import { setLocale } from "../../lib/locale";
 import { AcceptanceScreen } from "./acceptance";
 import { errorCode } from "./query-client";
 
@@ -15,7 +16,10 @@ export function RequireSignIn({ children }: { children: ReactNode }) {
     return <Navigate to={`/sign-in?next=${encodeURIComponent(pathname + search)}`} replace />;
   }
   // Nothing else shows, and nothing else asks the API, until the sign-up questions are answered.
-  if (me.data) return me.data.needs_acceptance ? <AcceptanceScreen /> : children;
+  if (me.data) {
+    setLocale(me.data.locale); // before the children render, so their money uses it
+    return me.data.needs_acceptance ? <AcceptanceScreen /> : children;
+  }
   if (me.isError) {
     return (
       <main className="p-6">
