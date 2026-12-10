@@ -1,5 +1,5 @@
-import type { BenchCardOut, PreferencesOutput } from "@careeros/api-client";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import type { BenchCardOut, PreferencesOutput, ShareOut } from "@careeros/api-client";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
@@ -39,6 +39,37 @@ function person(preferences: PreferencesOutput = PREFERENCES, card: Partial<Benc
     }),
   );
   return converted;
+}
+
+/** The share log (CO-PROF-09): what the card sent to the API, and the "still looking?" state. */
+function sharing({ needed = false, items = [] as ShareOut[] } = {}) {
+  const sent: { what: string; body: unknown }[] = [];
+  let due = needed;
+  server.use(
+    http.get("/api/v1/me/bench-card/shares", () =>
+      HttpResponse.json({ items, still_looking_needed: due }),
+    ),
+    http.post("/api/v1/me/bench-card/shares", async ({ request }) => {
+      sent.push({ what: "share", body: await request.json() });
+      return HttpResponse.json(items[0] ?? {}, { status: 201 });
+    }),
+    http.post("/api/v1/me/bench-card/shares/still-looking", () => {
+      sent.push({ what: "still looking", body: null });
+      due = false;
+      return HttpResponse.json({ items, still_looking_needed: false }, { status: 201 });
+    }),
+    http.post("/api/v1/me/bench-card/shares/:id/withdraw", ({ params }) => {
+      sent.push({ what: `withdraw ${params.id}`, body: null });
+      return HttpResponse.json(items[0]);
+    }),
+  );
+  return sent;
+}
+
+function forWhom(name: string) {
+  fireEvent.change(screen.getByLabelText("Who is this card for? (vendor or recruiter)"), {
+    target: { value: name },
+  });
 }
 
 function open() {
@@ -122,13 +153,30 @@ describe("Submit card", () => {
     const writeText = vi.fn<(text: string) => Promise<void>>(() => Promise.resolve());
     vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
     person();
+    const sent = sharing();
     open();
     await waitFor(() => expect(card()).toContain("Ravi Kumar"));
 
     fireEvent.click(screen.getByRole("button", { name: "Copy card" }));
+    expect(await screen.findByText("Write who this card is for first.")).toBeTruthy();
+    expect(sent).toEqual([]);
+
+    forWhom("Apex Staffing");
+    fireEvent.click(screen.getByRole("button", { name: "Copy card" }));
 
     expect(await screen.findByText("Copied. Paste it into your message.")).toBeTruthy();
     expect(writeText).toHaveBeenCalledWith(card());
+    // The share is recorded first: who, how and exactly the parts on the card.
+    expect(sent).toEqual([
+      {
+        what: "share",
+        body: {
+          grantee: "Apex Staffing",
+          how: "copy",
+          fields: ["name", "title", "location", "available", "notice", "skills", "links"],
+        },
+      },
+    ]);
   });
 
   it("adds highlights, links and place, each of which the person can leave out", async () => {
@@ -190,10 +238,50 @@ describe("Submit card", () => {
       click.mockRestore();
     });
     person();
+    sharing();
     open();
     await waitFor(() => expect(card()).toContain("Ravi Kumar"));
+    forWhom("Apex Staffing");
     fireEvent.click(screen.getByRole("button", { name: "Download .txt" }));
+    await waitFor(() => expect(made).toHaveLength(1));
     expect(await made[0]!.text()).toBe(card() + "\n");
+  });
+
+  it("after 14 quiet days, asks 'still looking?' before the card can be shared", async () => {
+    person();
+    const sent = sharing({ needed: true });
+    open();
+    await waitFor(() => expect(card()).toContain("Ravi Kumar"));
+    forWhom("Apex Staffing");
+    const copy = await screen.findByRole("button", { name: "Copy card" });
+    await waitFor(() => expect(copy.hasAttribute("disabled")).toBe(true));
+
+    fireEvent.click(screen.getByRole("button", { name: "Yes, I am still looking" }));
+
+    await waitFor(() => expect(copy.hasAttribute("disabled")).toBe(false));
+    expect(sent).toEqual([{ what: "still looking", body: null }]);
+  });
+
+  it("lists who the card went to, and withdraws one only after a second click", async () => {
+    person();
+    const share: ShareOut = {
+      id: "0193b0a0-0000-7000-8000-0000000000d9",
+      grantee: "Apex Staffing",
+      how: "copy",
+      fields: ["name", "title"],
+      shared_at: "2026-12-01T15:00:00Z",
+      withdrawn_at: null,
+    };
+    const sent = sharing({ items: [share] });
+    open();
+    const shared = await screen.findByRole("region", { name: "Shared with" });
+    expect(shared.textContent).toContain("Apex Staffing · Dec 1, 2026 · copied · name, title");
+    fireEvent.click(
+      within(shared).getByRole("button", { name: "Withdraw the card shared with Apex Staffing" }),
+    );
+    expect(sent).toEqual([]);
+    fireEvent.click(within(shared).getByRole("button", { name: "Yes, withdraw" }));
+    await waitFor(() => expect(sent).toEqual([{ what: `withdraw ${share.id}`, body: null }]));
   });
 
   it("asks for a profile when there is none", async () => {

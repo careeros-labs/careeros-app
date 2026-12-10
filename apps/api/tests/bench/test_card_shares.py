@@ -1,0 +1,74 @@
+"""CO-PROF-09 with CO-FND-04: each time the person copies, prints or saves their submit card for a
+named vendor, a consent row says who, when and which fields; they can withdraw it. After 14 days
+with no share and no check-in, sharing waits for a "still looking?" answer. Fictional people."""
+
+from datetime import UTC, datetime, timedelta
+
+import psycopg
+
+from tests.conftest import World
+from tests.support.client import signed_in_client
+from tests.today.test_today import fresh_email
+
+URL = "/api/v1/me/bench-card/shares"
+SHARE = {"grantee": "Apex Staffing", "how": "copy", "fields": ["name", "title", "rate"]}
+
+
+def test_co_prof_09_a_share_is_a_consent_row_the_person_can_withdraw(world: World) -> None:
+    with signed_in_client(fresh_email()) as client:
+        made = client.post(URL, json=SHARE)
+        bad = client.post(URL, json={**SHARE, "fields": ["ssn"]})
+        listed = client.get(URL).json()
+        with signed_in_client(fresh_email()) as other:
+            theirs = other.post(f"{URL}/{made.json()['id']}/withdraw")
+            seen_by_other = other.get(URL).json()["items"]
+        withdrawn = client.post(f"{URL}/{made.json()['id']}/withdraw")
+        again = client.post(f"{URL}/{made.json()['id']}/withdraw")
+        after = client.get(URL).json()["items"]
+        account = client.get("/api/v1/me").json()
+    assert made.status_code == 201, made.text
+    assert bad.status_code == 422
+    [item] = listed["items"]
+    assert (item["grantee"], item["how"], item["fields"]) == (
+        "Apex Staffing",
+        "copy",
+        ["name", "title", "rate"],
+    )
+    assert item["withdrawn_at"] is None
+    assert listed["still_looking_needed"] is False
+    assert (theirs.status_code, seen_by_other) == (404, [])
+    assert withdrawn.status_code == 200
+    assert withdrawn.json()["withdrawn_at"] is not None
+    assert again.status_code == 404  # already withdrawn
+    assert after[0]["withdrawn_at"] is not None  # kept in the log, marked withdrawn
+    assert account["id"]  # sign-in consents are untouched by withdrawing a share
+
+
+def test_co_prof_09_after_14_quiet_days_sharing_waits_for_a_check_in(
+    admin_db: str, world: World
+) -> None:
+    with signed_in_client(fresh_email()) as client:
+        made = client.post(URL, json=SHARE).json()
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            conn.execute(
+                "UPDATE consents SET granted_at = %s WHERE id = %s",
+                (datetime.now(UTC) - timedelta(days=15), made["id"]),
+            )
+        quiet = client.get(URL).json()
+        refused = client.post(URL, json=SHARE)
+        checked = client.post(f"{URL}/still-looking")
+        after = client.get(URL).json()
+        shared = client.post(URL, json=SHARE)
+    assert quiet["still_looking_needed"] is True
+    assert refused.status_code == 409
+    assert refused.json()["error"]["code"] == "still_looking"
+    assert checked.status_code == 201
+    assert after["still_looking_needed"] is False
+    assert shared.status_code == 201
+    assert [i["grantee"] for i in after["items"]] == ["Apex Staffing"]  # the check-in is no share
+
+
+def test_co_prof_09_a_new_person_shares_without_a_check_in(world: World) -> None:
+    with signed_in_client(fresh_email()) as client:
+        first = client.get(URL).json()
+    assert first == {"items": [], "still_looking_needed": False}

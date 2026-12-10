@@ -62,6 +62,10 @@ export const server = setupServer(
       note: "Fit is scored with your profile as it is now, not as it was when you applied.",
     }),
   ),
+  // Nothing shared yet and no check-in due, unless a test says otherwise.
+  http.get("/api/v1/me/bench-card/shares", () =>
+    HttpResponse.json({ items: [], still_looking_needed: false }),
+  ),
   // An empty submit card, unless a test says otherwise.
   http.get("/api/v1/me/bench-card", () =>
     HttpResponse.json({
