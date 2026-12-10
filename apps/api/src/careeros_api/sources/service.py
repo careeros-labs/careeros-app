@@ -228,7 +228,7 @@ def make_read_board(
                 known = await jobs_repo.board_job_ids(
                     conn, board.id, reader.reread_textless, reader.known_open_only
                 )
-        fetch = _fetcher(http, resolver, reader.max_bytes, spacing, reader.same_host)
+        fetch = fetcher(http, resolver, reader.max_bytes, spacing, reader.same_host)
         try:
             # No transaction is open while we wait on the network.
             if reader.paged is not None:
@@ -293,7 +293,7 @@ def retry_after(value: str | None, now: datetime) -> timedelta | None:
     return min(max(when - now, timedelta(0)), MAX_WAIT)
 
 
-def _fetcher(
+def fetcher(
     http: httpx2.AsyncClient,
     resolver: Resolver,
     max_bytes: int,
