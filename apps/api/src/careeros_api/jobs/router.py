@@ -90,6 +90,15 @@ async def search_jobs(
         bool, Query(description="Hide likely ghost jobs (talent pools, general applications)")
     ] = False,
     hide_applied: Annotated[bool, Query(description="Hide jobs you already applied to")] = False,
+    new_grad: Annotated[
+        bool, Query(description="The posting says it is for new or recent graduates")
+    ] = False,
+    opt_cpt_ok: Annotated[
+        bool, Query(description="The posting names OPT or CPT as welcome (never a no)")
+    ] = False,
+    nonprofit: Annotated[
+        bool, Query(description="The posting says the employer is a non-profit or cap-exempt")
+    ] = False,
     hide_not_open: Annotated[
         bool,
         Query(
@@ -146,6 +155,9 @@ async def search_jobs(
         hide_staffing=hide_staffing,
         hide_ghost=hide_ghost,
         hide_applied=hide_applied,
+        new_grad=new_grad,
+        opt_cpt_ok=opt_cpt_ok,
+        nonprofit=nonprofit,
         hide_not_open=hide_not_open,
         min_rate=min_rate,
         min_rate_unit=min_rate_unit,

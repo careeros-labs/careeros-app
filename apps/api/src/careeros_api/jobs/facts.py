@@ -7,6 +7,7 @@ from bisect import bisect_left, bisect_right
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from careeros_api.jobs.audience import audience
 from careeros_api.jobs.employment import employment_type
 from careeros_api.jobs.levels import level
 from careeros_api.jobs.pay_text import pay_in_text
@@ -17,7 +18,7 @@ from careeros_api.jobs.text import SENTENCES, clip, sentence_with
 from careeros_api.jobs.work_authorization import work_authorization
 
 SCHEMA_VERSION = 1
-RULES_VERSION = "traps-4"  # a new value re-reads stored jobs with the new rules
+RULES_VERSION = "audience-1"  # a new value re-reads stored jobs with the new rules
 UNKNOWN: dict[str, Any] = {"value": "unknown"}
 
 _WORKPLACE = {"remote": "remote", "hybrid": "hybrid", "onsite": "onsite", "on-site": "onsite"}
@@ -109,6 +110,7 @@ def to_facts(job: RawJob, company: str | None = None) -> dict[str, Any]:
             company, job.text, own_board=company is not None and job.company is None
         ),
         **work_authorization(job.text),
+        **audience(job.title, job.text),
         # The title too: "Software Engineer - Talent Pool" says it in the title only.
         "quality_flags": quality_flags(f"{job.title}\n{job.text}", job.apply_url or job.url),
     }
