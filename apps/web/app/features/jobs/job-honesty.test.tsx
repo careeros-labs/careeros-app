@@ -66,6 +66,26 @@ describe("Job honesty facts", () => {
     expect(document.body.textContent).not.toMatch(/sponsor/i);
   });
 
+  it("hides the score of a job that is not open to you in the list row", () => {
+    const card = toCard(
+      makeJob({
+        fit: { score: 40, label: "low", reasons: [] },
+        open_to_you: { state: "not_open", reason: "Limited.", quote: "US citizens only" },
+      }),
+    );
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <ul>
+            <JobRow job={card} href={`/jobs/${card.id}`} selected={false} onPick={() => {}} />
+          </ul>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(document.body.textContent).toContain("Not open to you");
+    expect(document.body.textContent).not.toContain("40 · Low");
+  });
+
   it("co_ing_02_job_detail_says_when_the_opening_was_first_seen", async () => {
     server.use(http.get(`/api/v1/jobs/${reposted.id}`, () => HttpResponse.json(reposted)));
     openJobs(`/jobs/${reposted.id}`);
