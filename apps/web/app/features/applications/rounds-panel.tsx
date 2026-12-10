@@ -11,6 +11,7 @@ import { useState } from "react";
 import { SecondaryButton } from "../../components/button";
 import { NoAccess, isForbidden } from "../../lib/no-access";
 import { AfterRound } from "./after-round";
+import { PrepPanel } from "./prep-panel";
 import { blankFields, fieldsOf } from "./round-form";
 import { RoundForm } from "./round-form-fields";
 import { failureText, useReloadRounds } from "./round-reload";
@@ -112,6 +113,7 @@ export function RoundsPanel({ application }: { application: ApplicationOut }) {
               <>
                 <RoundSummary round={round} job={application.job} />
                 <RoundActions round={round} onEdit={() => setEditing(round.id)} />
+                <PrepPanel round={round} />
                 <AfterRound round={round} job={application.job} />
               </>
             )}

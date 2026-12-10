@@ -2804,10 +2804,43 @@ export interface PreferencesOutput {
   workplace?: PreferencesOutputWorkplace;
 }
 
+/**
+ * Which spoken case-study version fits the time: 30 seconds, 1 or 2 minutes
+ */
+export type PrepOutSayFor = typeof PrepOutSayFor[keyof typeof PrepOutSayFor];
+
+
+export const PrepOutSayFor = {
+  short: 'short',
+  medium: 'medium',
+  long: 'long',
+} as const;
+
+export type PrepSkillLevel = typeof PrepSkillLevel[keyof typeof PrepSkillLevel];
+
+
+export const PrepSkillLevel = {
+  proven: 'proven',
+  mentioned: 'mentioned',
+  none: 'none',
+} as const;
+
+export interface PrepSkill {
+  level: PrepSkillLevel;
+  skill: string;
+}
+
 export interface PrepStep {
   detail: string;
   minutes: number;
   step: string;
+}
+
+export interface PrepStory {
+  case_study_id: string;
+  /** The job's skills its confirmed stories show */
+  skills: string[];
+  title: string;
 }
 
 /**
@@ -2818,7 +2851,15 @@ export interface PrepOut {
   ask_them: string[];
   hidden: boolean;
   minutes: number;
+  /** The round's notes, then your notes on this application, newest first */
+  notes?: string[];
+  /** Which spoken case-study version fits the time: 30 seconds, 1 or 2 minutes */
+  say_for?: PrepOutSayFor;
+  /** Your skills the job names, the unproven ones first */
+  skills?: PrepSkill[];
   steps: PrepStep[];
+  /** Case studies to say out loud */
+  stories?: PrepStory[];
 }
 
 /**
@@ -4232,7 +4273,7 @@ export type ListRemindersParams = {
 };
 
 export type GetInterviewPrepParams = {
-  /** The time you have to prepare: 10, 30, 60 or 180 */
+  /** The time you have to prepare: 10, 30, 60, 180 or 480 (a day) */
   minutes: GetInterviewPrepMinutes;
 };
 
@@ -4244,6 +4285,7 @@ export const GetInterviewPrepMinutes = {
   NUMBER_30: 30,
   NUMBER_60: 60,
   NUMBER_180: 180,
+  NUMBER_480: 480,
 } as const;
 
 export type ListRtrsParams = {
@@ -16680,8 +16722,9 @@ export const getGetInterviewPrepUrl = (roundId: string,
 }
 
 /**
- * Fixed prep steps that add up to the time chosen, and questions to ask them, by round type.
- * Empty with `hidden` while the round is on.
+ * Fixed prep steps that add up to the time chosen, questions to ask them by round type, and
+ * your own records cut to fit: the job's skills with their proof, case studies to say out loud,
+ * and your notes. Rules only. Empty with `hidden` while the round is on.
  * @summary Get Prep
  */
 export const getInterviewPrep = async (roundId: string,
@@ -16732,8 +16775,9 @@ export type GetInterviewPrepQueryError = ErrorOut
 
 
 /**
- * Fixed prep steps that add up to the time chosen, and questions to ask them, by round type.
- * Empty with `hidden` while the round is on.
+ * Fixed prep steps that add up to the time chosen, questions to ask them by round type, and
+ * your own records cut to fit: the job's skills with their proof, case studies to say out loud,
+ * and your notes. Rules only. Empty with `hidden` while the round is on.
  * @summary Get Prep
  */
 export function useGetInterviewPrep<TData = Awaited<ReturnType<typeof getInterviewPrep>>, TError = ErrorOut>(
@@ -16748,8 +16792,9 @@ export function useGetInterviewPrep<TData = Awaited<ReturnType<typeof getIntervi
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Fixed prep steps that add up to the time chosen, and questions to ask them, by round type.
- * Empty with `hidden` while the round is on.
+ * Fixed prep steps that add up to the time chosen, questions to ask them by round type, and
+ * your own records cut to fit: the job's skills with their proof, case studies to say out loud,
+ * and your notes. Rules only. Empty with `hidden` while the round is on.
  * @summary Get Prep
  */
 export function useGetInterviewPrep<TData = Awaited<ReturnType<typeof getInterviewPrep>>, TError = ErrorOut>(
@@ -16764,8 +16809,9 @@ export function useGetInterviewPrep<TData = Awaited<ReturnType<typeof getIntervi
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Fixed prep steps that add up to the time chosen, and questions to ask them, by round type.
- * Empty with `hidden` while the round is on.
+ * Fixed prep steps that add up to the time chosen, questions to ask them by round type, and
+ * your own records cut to fit: the job's skills with their proof, case studies to say out loud,
+ * and your notes. Rules only. Empty with `hidden` while the round is on.
  * @summary Get Prep
  */
 export function useGetInterviewPrep<TData = Awaited<ReturnType<typeof getInterviewPrep>>, TError = ErrorOut>(
@@ -16774,8 +16820,9 @@ export function useGetInterviewPrep<TData = Awaited<ReturnType<typeof getIntervi
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * Fixed prep steps that add up to the time chosen, and questions to ask them, by round type.
- * Empty with `hidden` while the round is on.
+ * Fixed prep steps that add up to the time chosen, questions to ask them by round type, and
+ * your own records cut to fit: the job's skills with their proof, case studies to say out loud,
+ * and your notes. Rules only. Empty with `hidden` while the round is on.
  * @summary Get Prep
  */
 export function useGetInterviewPrep<TData = Awaited<ReturnType<typeof getInterviewPrep>>, TError = ErrorOut>(
