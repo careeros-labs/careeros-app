@@ -22,6 +22,7 @@ from careeros_api.identity.schemas import (
     EmailStartIn,
     EmailVerifyIn,
     MeOut,
+    MeUpdateIn,
 )
 from careeros_api.identity.service import Principal
 from careeros_api.identity.tokens import csrf_token, csrf_valid
@@ -357,6 +358,16 @@ async def get_me(
             response, CSRF_COOKIE, csrf_token(secret, principal.session_hash), http_only=False
         )
     return await service.get_me(_pool(request), request.app.state.settings, principal)
+
+
+@router.patch("/api/v1/me", operation_id="updateMe", responses={429: RATE_LIMITED})
+async def update_me(
+    body: MeUpdateIn, request: Request, principal: Annotated[Principal, Depends(signed_in_write)]
+) -> MeOut:
+    """Saves the person's time zone (an IANA name such as "America/Chicago"; null clears it).
+    422 validation_failed for anything else, such as "UTC+5" or "CST"."""
+    settings = request.app.state.settings
+    return await service.set_time_zone(_pool(request), settings, principal, body.timezone)
 
 
 @router.post("/api/v1/me/acceptance", operation_id="acceptTerms", status_code=204)

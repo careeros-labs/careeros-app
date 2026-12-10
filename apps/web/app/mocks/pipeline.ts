@@ -44,6 +44,8 @@ export const PIPELINE_APPS: ApplicationOut[] = ROWS.map(
 const makeMail = (o: Partial<MailMessageOut>): MailMessageOut => ({
   id: "m0",
   received_at: ago(1),
+  direction: "received",
+  last_contact_at: ago(1),
   from_address: "",
   subject: "",
   category: "unknown",

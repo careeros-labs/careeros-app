@@ -3,7 +3,7 @@
  * reads GET /api/v1/profiles/default/fill-snapshot, sends the values in one message to the one tab
  * the user is looking at, and keeps nothing: no cache, no Chrome storage.
  */
-import type { ProfileSnapshot } from "@careeros/fill-core";
+import { isProfileKey, type Ats, type ProfileKey, type ProfileSnapshot } from "@careeros/fill-core";
 import { fieldsOf, isOwnPage, MESSAGES, SignInError, type Auth, type Sender } from "./auth";
 import type { FrameTarget } from "./fill-frames";
 
@@ -69,8 +69,40 @@ export function profileFromSnapshot(raw: unknown): ProfileSnapshot {
   return profile;
 }
 
+/** [questionKey, profile key] pairs of the question map (CO-APP-14): keys only, never answers. */
+export type Questions = [string, ProfileKey][];
+
+/** The map's rows this filler can use, yours and other people's apart; a question you confirmed is yours. */
+export function questionsFromMap(raw: unknown, ats: Ats): { yours: Questions; shared: Questions } {
+  const yours = new Map<string, ProfileKey>();
+  const shared = new Map<string, ProfileKey>();
+  const items = fieldsOf(raw).get("items");
+  for (const item of Array.isArray(items) ? items : []) {
+    const row = fieldsOf(item);
+    const [path, hash, key, source] = ["field_path", "question_hash", "answer_key", "source"].map(
+      (k) => row.get(k),
+    );
+    if (typeof path !== "string" || typeof hash !== "string" || !/^[0-9a-f]{8}$/.test(hash))
+      continue;
+    // Answer-bank keys (notice_period) have no value in the fill snapshot, so they are left out.
+    if (typeof key !== "string" || !isProfileKey(key)) continue;
+    const id = `${ats}|${path}|${hash}`;
+    if (source === "you") yours.set(id, key);
+    else if (source === "people") shared.set(id, key);
+  }
+  for (const id of yours.keys()) shared.delete(id);
+  return { yours: [...yours], shared: [...shared] };
+}
+
 /** What the content script receives: the profile, once, for this click. */
-export type FillMessage = { type: "fill-page"; profile: ProfileSnapshot; label?: string };
+export type FillMessage = {
+  type: "fill-page";
+  profile: ProfileSnapshot;
+  label?: string;
+  /** Your own confirmations ("Sure") and other people's ("Check"). */
+  questions?: Questions;
+  shared?: Questions;
+};
 export type FillReply = { ok: boolean; error?: string; profile?: ProfileSnapshot };
 export type FillDeps = {
   /** The one ATS frame of the tab to fill; "ask" when the user must pick; null when none. */
@@ -91,6 +123,19 @@ async function loadProfile(auth: Auth): Promise<ProfileSnapshot | string> {
   if (code === "acceptance_required") return FILL_MESSAGES.acceptance;
   if (response.status === 404 || response.status === 501) return FILL_MESSAGES.contact;
   return FILL_MESSAGES.failed;
+}
+
+async function loadQuestions(
+  auth: Auth,
+  ats: Ats,
+): Promise<{ yours: Questions; shared: Questions }> {
+  try {
+    const response = await auth.apiFetch(`/api/v1/fill/question-map?ats=${ats}`);
+    if (response.ok) return questionsFromMap(await response.json(), ats);
+  } catch {
+    // The map only helps: without it the form still fills from the rules.
+  }
+  return { yours: [], shared: [] };
 }
 
 /** Answers a "fill-page" click from our own pages; anything else gets no answer. */
@@ -120,11 +165,15 @@ export async function fillReply(
   const label = deps.sample?.label;
   // No fill script in this tab: the popup (our own page) shows the values to copy instead.
   if (!frame) return { ok: false, error: FILL_MESSAGES.notAts, profile };
+  const { yours, shared } =
+    frame.ats && !deps.sample ? await loadQuestions(auth, frame.ats) : { yours: [], shared: [] };
   try {
     const answer = await deps.sendToFrame(tabId, frame, {
       type: "fill-page",
       profile,
       ...(label ? { label } : {}),
+      ...(yours.length ? { questions: yours } : {}),
+      ...(shared.length ? { shared } : {}),
     });
     // The frame checks again as the profile arrives, and drops it when it is hidden.
     if (fieldsOf(answer).get("hidden") === true) return { ok: false, error: FILL_MESSAGES.hidden };

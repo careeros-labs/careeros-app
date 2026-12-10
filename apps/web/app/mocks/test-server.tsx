@@ -18,6 +18,7 @@ const ravi: MeOut = {
   workspace_id: "0193b0a0-0000-7000-8000-000000000002",
   flags: { jobs: true, tracker: true, profile: true },
   needs_acceptance: false,
+  timezone: "America/New_York",
 };
 // No mailbox connected, and this person may not connect one, unless a test says otherwise.
 export const NO_MAILBOX: MailStatusOut = {
@@ -30,10 +31,14 @@ export const NO_MAILBOX: MailStatusOut = {
   last_sync_at: null,
   needs_reconnect: false,
   paused: false,
+  keep_mail: "until_deleted",
+  older_mail: null,
   auto_move: false,
   rejections_to_confirm: 10,
   rejections_warmup_total: 10,
   last_run: null,
+  skip_streak: 0,
+  reading_broken: false,
   counts: { messages: 0, jobs: 0, by_category: [] },
   unknown_share: null,
   accuracy: { mails: 0, categories: [] },

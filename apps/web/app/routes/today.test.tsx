@@ -51,6 +51,7 @@ function withFlags(flags: MeOut["flags"]) {
         role: "member",
         workspace_id: "0193b0a0-0000-7000-8000-000000000002",
         flags,
+        timezone: null,
         needs_acceptance: false,
       }),
     ),
