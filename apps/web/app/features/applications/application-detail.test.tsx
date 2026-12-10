@@ -206,6 +206,14 @@ describe("Application detail (one pattern: the list slides narrow, the item fill
     expect(within(notes).queryByText(/Applied/)).toBeNull();
   });
 
+  it("another tab closes the open application", async () => {
+    serve();
+    open(`/applications?open=${first.id}`);
+    await detail();
+    fireEvent.click(screen.getByRole("button", { name: "Closed" }));
+    expect(address()).toBe("/applications?tab=closed");
+  });
+
   it("fetches an application that is not on the loaded page", async () => {
     serve([first]);
     const other = makeApplication({ ...second });

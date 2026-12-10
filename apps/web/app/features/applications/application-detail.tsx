@@ -19,6 +19,7 @@ import { isProfileGap, kindLabel, payLine, shownFit } from "../jobs/format";
 import { placeLine } from "../jobs/job-facts";
 import { AddEventForm } from "./add-event-form";
 import { nextStep } from "./application-list";
+import { RoundsPanel } from "./rounds-panel";
 import { StageSelect } from "./stage-select";
 import { TimelinePanel } from "./timeline-panel";
 
@@ -346,7 +347,12 @@ function Tabs({ application }: { application: ApplicationOut }) {
         ))}
       </div>
       <div role="tabpanel" id={`${base}-${shown}-panel`} aria-labelledby={tabId(shown)}>
-        {shown === "Timeline" && <TimelinePanel application={application} />}
+        {shown === "Timeline" && (
+          <div className="flex flex-col gap-4">
+            <RoundsPanel application={application} />
+            <TimelinePanel application={application} />
+          </div>
+        )}
         {shown === "Job" && <JobTab jobId={application.job.id} />}
         {shown === "Vendor" && <VendorTab jobId={application.job.id} />}
         {shown === "Notes" && <NotesTab applicationId={application.id} />}
