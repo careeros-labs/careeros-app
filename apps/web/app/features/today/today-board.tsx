@@ -21,6 +21,7 @@ import {
   buildColumns,
   matches,
   metrics,
+  waitingMail,
 } from "./pipeline";
 
 const HUE: Record<Column["hue"], { head: string; col: string; bar: string }> = {
@@ -349,9 +350,7 @@ export function TodayBoard({ quiet }: { quiet: boolean }) {
     );
   if (!today.data || !apps.data) return <p className="text-muted">Loading your applications…</p>;
   const items = apps.data.items;
-  const waitingMail = mail.filter((m) =>
-    ["recruiter_outreach", "info_request"].includes(m.category),
-  );
+  const waiting = waitingMail(mail);
   const next = today.data.interviews_soon[0];
   const ghosted = today.data.counts.maybe_ghosted;
   const columns = buildColumns(items, today.data, now);
@@ -364,7 +363,7 @@ export function TodayBoard({ quiet }: { quiet: boolean }) {
         anyData={items.length > 0}
         quiet={quiet}
       />
-      {items.length === 0 && waitingMail.length > 0 && <UntrackedMail count={waitingMail.length} />}
+      {items.length === 0 && waiting.length > 0 && <UntrackedMail count={waiting.length} />}
       <Tiles tiles={metrics(items, today.data, now, apps.data.next_cursor !== null)} />
       <Board columns={columns} />
       {apps.data.next_cursor && (
@@ -380,9 +379,9 @@ export function TodayBoard({ quiet }: { quiet: boolean }) {
             : `${ghosted} applications look ghosted — review`}
         </Link>
       )}
-      {(waitingMail.length > 0 || next) && (
+      {(waiting.length > 0 || next) && (
         <div className="grid gap-3 md:grid-cols-2">
-          {waitingMail.length > 0 && <VendorReplies mail={waitingMail} />}
+          {waiting.length > 0 && <VendorReplies mail={waiting} />}
           {next && <NextInterview round={next} />}
         </div>
       )}
