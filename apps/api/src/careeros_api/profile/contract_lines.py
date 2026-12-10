@@ -143,6 +143,8 @@ def _read(start: int, block: list[tuple[int, str]]) -> Engagement:
 
 
 def _sentence(line: str) -> bool:
+    if _LABEL.match(line):
+        return False  # "Client: Example Bank Inc." is a header line, full stop or not
     words = re.findall(r"[a-z0-9]+", line, re.IGNORECASE)
     return line.endswith(".") or (
         len(words) > MAX_HEADER_WORDS and "|" not in line and not _LABEL.search(line)
