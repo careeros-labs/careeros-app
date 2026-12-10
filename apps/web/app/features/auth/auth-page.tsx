@@ -14,4 +14,4 @@ export function AuthPage({ title = "Sign in", children }: { title?: string; chil
 }
 
 export const pillButton =
-  "inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-6 font-medium text-primary-ink disabled:opacity-60";
+  "inline-flex min-h-11 items-center justify-center rounded-full btn-main px-6 disabled:opacity-60";
