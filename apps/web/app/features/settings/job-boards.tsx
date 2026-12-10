@@ -10,7 +10,7 @@ const BOARDS: { name: string; alerts: string | null }[] = [
   { name: "Dice", alerts: "dice" },
   { name: "Indeed", alerts: "indeed" },
   { name: "ZipRecruiter", alerts: "ziprecruiter" },
-  { name: "Monster", alerts: null },
+  { name: "Monster", alerts: "monster" },
   { name: "LinkedIn", alerts: "linkedin" },
   { name: "Wellfound", alerts: "wellfound" },
   { name: "Work at a Startup", alerts: null },
