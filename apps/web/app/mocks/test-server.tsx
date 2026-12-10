@@ -64,6 +64,14 @@ export const server = setupServer(
   ),
   // No project briefs yet, unless a test says otherwise.
   http.get("/api/v1/projects/briefs", () => HttpResponse.json({ items: [] })),
+  // No stories and no tracked jobs yet, unless a test says otherwise.
+  http.get("/api/v1/career-paths", () =>
+    HttpResponse.json({
+      paths: [{ path: "Backend", stories: 0, jobs: 0 }],
+      best: null,
+      sources: [],
+    }),
+  ),
   // The default split and no answers yet, unless a test says otherwise.
   http.get("/api/v1/insights/channels", () =>
     HttpResponse.json({
