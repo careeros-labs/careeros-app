@@ -6398,6 +6398,43 @@ export interface TokenOut {
   token_type: string;
 }
 
+export type TrustScoreInputOutCode = typeof TrustScoreInputOutCode[keyof typeof TrustScoreInputOutCode];
+
+
+export const TrustScoreInputOutCode = {
+  posting_signs: 'posting_signs',
+  sender_checks: 'sender_checks',
+  sender_login_checks: 'sender_login_checks',
+  your_history: 'your_history',
+  h1b_filings: 'h1b_filings',
+  domain_age: 'domain_age',
+  e_verify: 'e_verify',
+} as const;
+
+export interface TrustScoreInputOut {
+  code: TrustScoreInputOutCode;
+  /** False: we do not have this; it never changes the score */
+  known: boolean;
+  label: string;
+  /** Effect on the score: plus raises it, minus lowers it */
+  points: number;
+  /** Where the value comes from, or why it is not known */
+  source: string;
+  /** Plain words, or "not known" */
+  value: string;
+}
+
+/**
+ * A 0-100 trust score for a job and its sender, with every input shown. Rules only. It starts
+ * at 50 and each known input adds or removes points; an input we do not have adds nothing.
+ * null when no input is known. A hint to check, never a verdict.
+ */
+export interface TrustScoreOut {
+  inputs: TrustScoreInputOut[];
+  note: string;
+  score: number | null;
+}
+
 export interface UnemploymentIn {
   consent: boolean;
   opt_start: string;
@@ -19156,6 +19193,130 @@ export const useTailorResume = <TError = ErrorOut,
       > => {
       return useMutation(getTailorResumeMutationOptions(options), queryClient);
     }
+
+export const getGetJobTrustUrl = (jobId: string,) => {
+
+
+
+
+  return `/api/v1/jobs/${jobId}/trust`
+}
+
+/**
+ * A 0-100 trust score for this job and, for a job from your mail, its sender. Every input
+ * shows its value, source and effect; an input we do not have says "not known" and adds
+ * nothing. Rules only, no network call; a hint to check, never a verdict.
+ * @summary Get Job Trust
+ */
+export const getJobTrust = async (jobId: string, options?: Parameters<typeof apiFetch>[1]): Promise<TrustScoreOut> => {
+
+  return apiFetch<TrustScoreOut>(getGetJobTrustUrl(jobId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetJobTrustQueryKey = (jobId: string,) => {
+    return [
+    `/api/v1/jobs/${jobId}/trust`
+    ] as const;
+    }
+
+
+export const getGetJobTrustQueryOptions = <TData = Awaited<ReturnType<typeof getJobTrust>>, TError = ErrorOut | HTTPValidationError>(jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobTrust>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetJobTrustQueryKey(jobId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getJobTrust>>> = ({ signal }) => getJobTrust(jobId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: jobId !== null && jobId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getJobTrust>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetJobTrustQueryResult = NonNullable<Awaited<ReturnType<typeof getJobTrust>>>
+export type GetJobTrustQueryError = ErrorOut | HTTPValidationError
+
+
+/**
+ * A 0-100 trust score for this job and, for a job from your mail, its sender. Every input
+ * shows its value, source and effect; an input we do not have says "not known" and adds
+ * nothing. Rules only, no network call; a hint to check, never a verdict.
+ * @summary Get Job Trust
+ */
+export function useGetJobTrust<TData = Awaited<ReturnType<typeof getJobTrust>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobTrust>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getJobTrust>>,
+          TError,
+          Awaited<ReturnType<typeof getJobTrust>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A 0-100 trust score for this job and, for a job from your mail, its sender. Every input
+ * shows its value, source and effect; an input we do not have says "not known" and adds
+ * nothing. Rules only, no network call; a hint to check, never a verdict.
+ * @summary Get Job Trust
+ */
+export function useGetJobTrust<TData = Awaited<ReturnType<typeof getJobTrust>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobTrust>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getJobTrust>>,
+          TError,
+          Awaited<ReturnType<typeof getJobTrust>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A 0-100 trust score for this job and, for a job from your mail, its sender. Every input
+ * shows its value, source and effect; an input we do not have says "not known" and adds
+ * nothing. Rules only, no network call; a hint to check, never a verdict.
+ * @summary Get Job Trust
+ */
+export function useGetJobTrust<TData = Awaited<ReturnType<typeof getJobTrust>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobTrust>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A 0-100 trust score for this job and, for a job from your mail, its sender. Every input
+ * shows its value, source and effect; an input we do not have says "not known" and adds
+ * nothing. Rules only, no network call; a hint to check, never a verdict.
+ * @summary Get Job Trust
+ */
+export function useGetJobTrust<TData = Awaited<ReturnType<typeof getJobTrust>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobTrust>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetJobTrustQueryOptions(jobId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListJournalEntriesUrl = (params?: ListJournalEntriesParams,) => {
   const normalizedParams = new URLSearchParams();
