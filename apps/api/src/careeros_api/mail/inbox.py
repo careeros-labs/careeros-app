@@ -265,6 +265,8 @@ async def _rtr_holders(
     """CO-RTR-02: the RTRs already given for the job this mail is about, shown before replying."""
     if job is None:
         return []
+    # A vendor mail's job holds the end client it names as its company; for an agency posting the
+    # likeness check reads the posting's own "End client:" line, so the company is only a hint.
     found = await rtr_service.holders_for_job(
         conn, who.workspace_id, job["id"], job["title"], job["company"]
     )

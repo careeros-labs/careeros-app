@@ -1,6 +1,6 @@
 import type { DraftRtrHolder } from "@careeros/api-client";
 
-const day = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const day = new Intl.DateTimeFormat("en-US", { dateStyle: "medium" });
 
 /** CO-RTR-02: the RTRs already given for this job, shown before replying and never in the draft.
  * A mail names a person, not always the vendor company, so the person decides. */
