@@ -1,7 +1,8 @@
 """MCP tokens may also carry actions:propose: the assistant may ask for a change that waits for
 the person's OK (a pending action, 0167); it still cannot change anything itself.
 
-mcp_token_create (0164) is replaced with the same body plus that one scope in its allowed list.
+mcp_token_create (0164) is replaced with the same body plus that one scope in its allowed list;
+actions:propose alone is refused (the assistant needs a read scope to find what to ask about).
 mcp_token_grant tells the propose tools which of the person's own tokens is calling, so each
 request names the token that asked. Both are owned by careeros_auth with a pinned search_path and
 EXECUTE for careeros_app only, as in 0164. Only careeros_auth may replace its own functions, so
@@ -35,6 +36,10 @@ BEGIN
      ARRAY['jobs:read', 'applications:read', 'interviews:read', 'today:read',
            'actions:propose'] THEN
     RAISE EXCEPTION 'mcp_token_create: read scopes and actions:propose only';
+  END IF;
+  IF 'actions:propose' = ANY(p_scopes) AND NOT (p_scopes &&
+     ARRAY['jobs:read', 'applications:read', 'interviews:read', 'today:read']) THEN
+    RAISE EXCEPTION 'mcp_token_create: actions:propose needs a read scope';
   END IF;
   IF p_ttl IS NULL OR p_ttl NOT BETWEEN interval '1 minute' AND interval '30 days' THEN
     RAISE EXCEPTION 'mcp_token_create: lifetime out of range';

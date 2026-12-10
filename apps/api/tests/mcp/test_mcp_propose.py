@@ -274,6 +274,8 @@ def test_co_ai_02_tokens_with_or_without_the_propose_scope() -> None:
     [
         (["jobs:read", "applications:read", "interviews:read", "today:read"], True),
         (["jobs:read", "actions:propose"], True),
+        # Asking needs at least one read scope, in the database too (the API also refuses it).
+        (["actions:propose"], False),
         (["jobs:read", "apply:request"], False),
         (["actions:propose", "settings:write"], False),
     ],
