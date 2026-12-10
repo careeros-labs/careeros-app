@@ -11,6 +11,7 @@ import { ProofSection } from "../receipts/proof-section";
 import { AddEventForm } from "./add-event-form";
 import { PostingChanges } from "./posting-changes";
 import { reloadTracker } from "./stage-select";
+import { VendorCopy } from "./vendor-copy";
 import { StoryCheckPanel } from "./story-check";
 import { eventWords, whenText } from "./timeline-words";
 
@@ -95,6 +96,7 @@ export function TimelinePanel({ application }: { application: ApplicationOut }) 
       {body}
       {application.applied_at && <PostingChanges applicationId={application.id} />}
       <ProofSection applicationId={application.id} />
+      <VendorCopy applicationId={application.id} />
       <StoryCheckPanel applicationId={application.id} />
     </section>
   );

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { questionKey, readForm, type FillStep } from "@careeros/fill-core";
 import { fillSure, planPage } from "./fill-page";
 import { showPanel } from "./panel";
 import { SAMPLE_LABEL, SAMPLE_PROFILE } from "./sample-profile";
@@ -156,5 +157,75 @@ describe("showPanel", () => {
     showPanel(document, planPage(document, SAMPLE_PROFILE), SAMPLE_PROFILE);
     showPanel(document, planPage(document, SAMPLE_PROFILE), SAMPLE_PROFILE);
     expect(document.querySelectorAll("careeros-fill-panel")).toHaveLength(1);
+  });
+});
+
+describe("planPage reads the page's ATS (CO-APP-14)", () => {
+  it("co_app_14_a_lever_page_uses_lever_s_own_field_names", () => {
+    document.body.innerHTML = `<form><label for="org">Company</label><input id="org" name="org"></form>`;
+    const lever = planPage(document, SAMPLE_PROFILE, {}, "https://jobs.lever.co/acme/x/apply");
+    expect(lever[0]?.step).toMatchObject({
+      key: "currentCompany",
+      value: "Example Bank",
+      confidence: "Sure",
+    });
+    const elsewhere = planPage(document, SAMPLE_PROFILE, {}, "https://example.com/apply");
+    expect(elsewhere[0]?.step.key).toBeNull();
+  });
+
+  it("co_app_14_a_question_you_confirmed_fills_from_your_key_and_your_switch_still_wins", () => {
+    document.body.innerHTML = `<form><label for="q">What should we call you?</label><input id="q" name="q_17"></form>`;
+    const url = "https://jobs.lever.co/acme/x/apply";
+    const field = readForm(document)[0]?.field;
+    if (!field) throw new Error("no field");
+    const confirmed = new Map([[questionKey("lever", field), "firstName" as const]]);
+    expect(planPage(document, SAMPLE_PROFILE, {}, url)[0]?.step.key).toBeNull();
+    expect(planPage(document, SAMPLE_PROFILE, {}, url, { confirmed })[0]?.step).toMatchObject({
+      key: "firstName",
+      value: SAMPLE_PROFILE.firstName,
+      confidence: "Sure",
+    });
+    const never = planPage(document, SAMPLE_PROFILE, { firstName: "never" }, url, { confirmed });
+    expect(never[0]?.step.confidence).not.toBe("Sure");
+    // Other people's mapping is shown for you to check, never filled by itself.
+    const shared = planPage(document, SAMPLE_PROFILE, {}, url, { shared: confirmed });
+    expect(shared[0]?.step).toMatchObject({ key: "firstName", confidence: "Check" });
+    fillSure(shared);
+    expect(byId<HTMLInputElement>("q").value).toBe("");
+  });
+});
+
+describe("remembering a question from the panel (CO-APP-14)", () => {
+  it("co_app_14_a_check_row_with_a_key_can_be_remembered_on_click", async () => {
+    document.body.innerHTML = `<form><label for="q">What should we call you?</label><input id="q" name="q_17"></form>`;
+    const url = "https://jobs.lever.co/acme/x/apply";
+    const field = readForm(document)[0]?.field;
+    if (!field) throw new Error("no field");
+    const shared = new Map([[questionKey("lever", field), "firstName" as const]]);
+    const plan = planPage(document, SAMPLE_PROFILE, {}, url, { shared });
+    const onConfirm = vi.fn<(step: FillStep) => Promise<boolean>>(async () => true);
+    const root = showPanel(document, plan, SAMPLE_PROFILE, undefined, onConfirm);
+    const button = [...root.querySelectorAll("button")].find((b) =>
+      b.textContent?.startsWith("Yes, this is my First name"),
+    );
+    expect(button).toBeDefined();
+    button?.click();
+    await vi.waitFor(() => expect(root.textContent).toMatch(/Saved/));
+    expect(onConfirm).toHaveBeenCalledWith(plan[0]?.step);
+    // Saving the key never fills the field: the person still clicks Fill or types.
+    expect(byId<HTMLInputElement>("q").value).toBe("");
+  });
+
+  it("co_app_14_only_check_rows_with_a_key_get_a_remember_button", () => {
+    const plan = planPage(document, SAMPLE_PROFILE);
+    const none = showPanel(document, plan, SAMPLE_PROFILE);
+    expect(none.textContent).not.toMatch(/Yes, this is my/);
+    const root = showPanel(document, plan, SAMPLE_PROFILE, undefined, async () => true);
+    const offered = [...root.querySelectorAll("button")]
+      .map((b) => b.textContent ?? "")
+      .filter((t) => t.startsWith("Yes, this is my"));
+    // Country is Check (the page says "United States of America"); First name and Email are Sure;
+    // "Why us?" has no key.
+    expect(offered).toEqual(["Yes, this is my Country: remember it"]);
   });
 });

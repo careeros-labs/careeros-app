@@ -20,7 +20,7 @@ const vendorJob = makeApplication({
   },
 });
 
-function open(path = "/applications") {
+function open(path = "/applications?view=table") {
   return renderScreens({ "/applications": ApplicationsPage }, path);
 }
 
@@ -72,7 +72,25 @@ function pressKey(key: string) {
 }
 
 describe("Applications", () => {
-  it("shows saved applications in a table by default", async () => {
+  it("f3_opens_as_one_calm_list_grouped_by_stage_with_the_next_step", async () => {
+    listReturns(applicationPage([ravisJob, vendorJob]));
+    open("/applications");
+    expect(await screen.findByRole("heading", { level: 2, name: "Saved" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Submitted by vendor" })).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getByRole("button", { name: "List" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText(/Next: Apply · Saved/)).toBeTruthy();
+    // A saved view keeps only table or board for now, and the page says so instead of a quiet swap.
+    expect(screen.getByText("This view opens as a table for now")).toBeTruthy();
+    // Columns change only the table.
+    expect(screen.queryByRole("group", { name: "Columns" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Table" }));
+    await waitFor(() => expect(address()).toBe("/applications?view=table"));
+    expect(screen.queryByText("This view opens as a table for now")).toBeNull();
+    expect(screen.getByRole("group", { name: "Columns" })).toBeTruthy();
+  });
+
+  it("shows saved applications in the table view", async () => {
     listReturns(applicationPage([ravisJob, vendorJob]));
     open();
 
@@ -83,8 +101,9 @@ describe("Applications", () => {
       "Senior Data Engineer",
       "Java Backend Developer",
     ]);
+    // The title opens the detail beside a narrow list (design v6); the job is one tab away.
     expect(within(rows[0]!).getByRole("link").getAttribute("href")).toBe(
-      `/jobs/${ravisJob.job.id}`,
+      `/applications?view=table&open=${ravisJob.id}`,
     );
     expect(rows[0]!.textContent).toContain("Acme Analytics");
     expect(stageSelect("Senior Data Engineer").value).toBe("saved");
@@ -92,7 +111,7 @@ describe("Applications", () => {
 
   it("puts tab and view in the URL and keeps them after reload", async () => {
     const asked = listReturns(applicationPage([]));
-    open();
+    open("/applications");
     await screen.findByText("No applications yet. Save a job in Jobs and it shows up here.");
     expect(asked[0]?.getAll("stage")).toContain("negotiating");
 
@@ -132,7 +151,7 @@ describe("Applications", () => {
     listReturns(applicationPage([makeApplication({ stage: "withdrawn" })]));
     open("/applications?tab=closed");
 
-    await screen.findByRole("table");
+    await screen.findByText("You withdrew · marked Dec 7");
     expect(screen.queryByText(/Silence or a no is normal/)).toBeNull();
   });
 

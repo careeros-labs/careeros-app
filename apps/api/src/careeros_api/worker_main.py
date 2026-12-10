@@ -9,6 +9,7 @@ python -m careeros_api.worker_main add-board https://careers.example.com/feed --
 python -m careeros_api.worker_main add-board https://jobs.example.com --company X --bullhorn
 python -m careeros_api.worker_main add-boards infra/seed/boards.json   # a list of {company, url}
 python -m careeros_api.worker_main export-boards boards.json   # with reader, tier and status
+python -m careeros_api.worker_main find-boards companies.json --out pack.json   # VC portfolio
 python -m careeros_api.worker_main read-now    # every board due now (after fact rules change)
 python -m careeros_api.worker_main re-enrich   # stored jobs get the current fact rules
 python -m careeros_api.worker_main encrypt-existing   # seal resumes/work status stored before
@@ -43,8 +44,10 @@ from careeros_api.account import tasks as account_tasks
 from careeros_api.jobs import re_enrich
 from careeros_api.jobs.saved import alerts
 from careeros_api.live import repo as live_events
+from careeros_api.mail import pages as alert_pages
 from careeros_api.mail import sync as mail_sync
-from careeros_api.platform import crypto, legal_log, rules_release
+from careeros_api.notify.messages import render
+from careeros_api.platform import clock, crypto, legal_log, rules_release
 from careeros_api.platform.db import make_pool, scoped_tx
 from careeros_api.platform.mail import Email, Mailer, mailer_for
 from careeros_api.platform.rules_release import ReviewState
@@ -53,7 +56,7 @@ from careeros_api.platform.worker.runner import new_worker_id, work
 from careeros_api.profile.service import encrypt_existing
 from careeros_api.settings import get_settings
 from careeros_api.signals import reading as award_reading
-from careeros_api.sources import service
+from careeros_api.sources import portfolio, service
 from careeros_api.sponsors.load import load_file as load_lca
 from careeros_api.support_tickets import team as support
 from careeros_api.tailor import service as tailoring
@@ -73,6 +76,7 @@ logger = logging.getLogger(__name__)
 
 async def run_worker() -> None:
     settings = get_settings()
+    clock.check_time_zone_data()
     async with (
         make_pool(settings.queue_database_url) as queue_pool,
         make_pool(settings.ingest_database_url) as ingest_pool,
@@ -91,6 +95,7 @@ async def run_worker() -> None:
             **account_tasks.handlers(app_pool, crypto.load_kek(settings), google_http),
             re_enrich.TASK_KIND: re_enrich.make_handler(ingest_pool, queue_pool),
             mail_sync.TASK_KIND: sync_mail,
+            alert_pages.TASK_KIND: alert_pages.make_read_alert_pages(app_pool),
             award_reading.TASK_KIND: award_reading.make_read_awards(ingest_pool),
         }
         if settings.anthropic_api_key is not None:
@@ -109,6 +114,7 @@ async def run_scheduler() -> None:
     """Every 10 s: whoever holds the leader lease queues due boards and digests, and sweeps dead
     leases. Once at start it queues a re-enrich, so a deploy with new fact rules heals itself."""
     settings = get_settings()
+    clock.check_time_zone_data()
     me = new_worker_id()
     async with (
         make_pool(settings.queue_database_url) as queue_pool,
@@ -128,9 +134,11 @@ async def run_scheduler() -> None:
                     await award_reading.enqueue_due(ingest_pool, queue_pool)
                     await alerts.enqueue_due_digests(app_pool, queue_pool)
                     await account_tasks.enqueue_due(queue_pool)
-                    # Kept job mail stays until the person deletes it (owner rule 9 Dec): no 90-day
-                    # delete. #100's per-person keep time calls mail_sync.forget_old again.
                     await mail_sync.enqueue_due_syncs(queue_pool, settings.mail_sync_minutes)
+                    # Kept job mail stays until the person deletes it (owner rule 9 Dec). This
+                    # deletes only for a person who chose a keep time, and only their own mail.
+                    await mail_sync.forget_old(queue_pool)
+                    await alert_pages.enqueue_due(queue_pool)
                     async with queue_pool.connection() as conn:
                         await queue.sweep(conn)
                         await queue.beat(conn, "scheduler")
@@ -202,6 +210,25 @@ async def run_add_boards(path: str, tier: str) -> None:
     )
     for url in skipped:
         sys.stdout.write(f"  skipped {url}\n")
+
+
+async def run_find_boards(path: str, out: str | None) -> None:
+    """A portfolio's companies -> a board pack of the boards named for them; never adds any."""
+    names = portfolio.company_names(json.loads(Path(path).read_text()))
+    async with make_pool(get_settings().ingest_database_url, max_size=1) as pool:
+        found = await service.find_portfolio_boards(pool, names)
+    pack, report = portfolio.pack_and_report(found)
+    text = json.dumps(pack, indent=2) + "\n"
+    if out:
+        Path(out).write_text(text)
+    else:
+        sys.stdout.write(text)
+    sys.stdout.write(
+        f"Companies: {len(names)}. Boards named for them: {len(pack)} (add them with add-boards"
+        f" after a look). To check by hand: {len(report)}\n"
+    )
+    for line in report:
+        sys.stdout.write(f"  {line}\n")
 
 
 async def run_read_now() -> None:
@@ -294,14 +321,8 @@ async def run_support_reply(ticket_id: UUID, path: Path, solved: bool, mailer: M
         sys.stdout.write("No such ticket.\n")
         return
     link = f"{get_settings().public_url}/settings/support/{ticket_id}"
-    mailer.send(
-        Email(
-            to=to,
-            subject="CareerOS support answered your question",
-            body=f"Hello,\n\n{body}\n\nSee the whole conversation or answer here: {link}\n\n"
-            "CareerOS support",
-        )
-    )
+    text = render("SUPPORT_ANSWER", answer=body, link=link)
+    mailer.send(Email(to=to, subject=text.subject, body=text.body))
     sys.stdout.write("Answer kept and sent.\n")
 
 
@@ -327,7 +348,8 @@ def main() -> None:
     commands.add_parser("relay", help="send live events on to the API processes")
     add = commands.add_parser(
         "add-board",
-        help="add a Greenhouse, Lever, Ashby, Workday, Workable, Recruitee or SmartRecruiters link",
+        help="add a Greenhouse, Lever, Ashby, Gem, Workday, Workable, Recruitee, Breezy or"
+        " SmartRecruiters link",
     )
     add.add_argument("url")
     add.add_argument("--company", required=True)
@@ -374,6 +396,13 @@ def main() -> None:
     )
     many.add_argument("path")
     many.add_argument("--tier", default="normal", choices=sorted(service.READ_EVERY))
+    find = commands.add_parser(
+        "find-boards",
+        help="find the ATS boards (Greenhouse, Lever, Workable, SmartRecruiters, Ashby) of a JSON"
+        " list of company names",
+    )
+    find.add_argument("path")
+    find.add_argument("--out", help="write the board pack here instead of printing it")
     lca = commands.add_parser(
         "load-lca", help="store a fiscal year's H-1B counts per employer from DOL LCA files"
     )
@@ -426,6 +455,8 @@ def main() -> None:
         asyncio.run(no_arguments[args.command]())
     elif args.command == "add-boards":
         asyncio.run(run_add_boards(args.path, args.tier))
+    elif args.command == "find-boards":
+        asyncio.run(run_find_boards(args.path, args.out))
     elif args.command == "load-lca":
         asyncio.run(run_load_lca(args.paths, args.fiscal_year, args.force_empty))
     elif args.command == "export-boards":

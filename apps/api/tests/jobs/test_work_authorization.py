@@ -258,7 +258,7 @@ HOSTILE = [
 
 @pytest.mark.parametrize("text", HOSTILE, ids=lambda t: repr(t[:16]))
 def test_long_hostile_text_is_read_in_well_under_a_second(text: str) -> None:
-    assert best_cpu_seconds(lambda: work_authorization(text)) < 0.5
+    assert best_cpu_seconds(lambda: work_authorization(text), limit=0.5) < 0.5
 
 
 # Gold set: 145 fictional postings with hand labels from the old app.

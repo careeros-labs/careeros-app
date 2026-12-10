@@ -70,6 +70,14 @@ describe("Settings", () => {
     // Autopilot is real now: it has its own page, linked from here.
     expect(screen.queryByRole("region", { name: "Autopilot" })).toBeNull();
   });
+
+  it("test_co_brd_01 links to the job boards page from Mail and alerts", async () => {
+    open();
+    const link = await screen.findByRole("link", {
+      name: "Job boards: what CareerOS reads from each",
+    });
+    expect(link.getAttribute("href")).toBe("/settings/boards");
+  });
 });
 
 describe("Export", () => {
@@ -317,6 +325,30 @@ describe("Mail", () => {
     expect(within(section).queryByRole("button", { name: "Sync now" })).toBeNull();
   });
 
+  it("warns that some job mail is not being read only when reading is broken", async () => {
+    const warning =
+      /Some job mails could not be read in the last 4 checks\. We are looking into it; your other mail is fine\./;
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({ ...CONNECTED, skip_streak: 2, reading_broken: false }),
+      ),
+    );
+    const { unmount } = open();
+    let section = await screen.findByRole("region", { name: "Mail" });
+    await within(section).findByRole("button", { name: "Sync now" });
+    expect(section.textContent).not.toMatch(/could not be read in the last/);
+    unmount();
+
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({ ...CONNECTED, skip_streak: 4, reading_broken: true }),
+      ),
+    );
+    open();
+    section = await screen.findByRole("region", { name: "Mail" });
+    expect((await within(section).findByRole("alert")).textContent).toMatch(warning);
+  });
+
   it("says how the last run went, without any mail content", async () => {
     const runs: [MailStatusOut["last_run"], RegExp][] = [
       [{ result: "ok", at: null, skipped: 0, error: null }, /Last run: all read\./],
@@ -371,6 +403,50 @@ describe("Mail", () => {
     fireEvent.click(within(section).getByRole("checkbox", { name: "Pause mail reading" }));
     expect(await within(section).findByRole("button", { name: "Sync now" })).toBeTruthy();
     expect(sent).toEqual([{ paused: true }, { paused: false }]);
+  });
+
+  it("shows how far reading older mail has got, and nothing once it is done", async () => {
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({ ...CONNECTED, older_mail: { read: 1200, total: 4800 } }),
+      ),
+    );
+    const { unmount } = open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect(
+      await within(section).findByText(
+        /Reading older mail \(the last 12 months\): 1,200 of 4,800 mails looked at\./,
+      ),
+    ).toBeTruthy();
+    unmount();
+    server.use(http.get("/api/v1/mail/status", () => HttpResponse.json(CONNECTED)));
+    open();
+    const done = await screen.findByRole("region", { name: "Mail" });
+    await within(done).findByRole("checkbox", { name: "Pause mail reading" });
+    expect(done.textContent).not.toMatch(/Reading older mail/);
+  });
+
+  it("keeps job mail until the person deletes it, unless they choose a time", async () => {
+    let status: MailStatusOut = CONNECTED;
+    const sent: unknown[] = [];
+    server.use(
+      http.get("/api/v1/mail/status", () => HttpResponse.json(status)),
+      http.patch("/api/v1/mail", async ({ request }) => {
+        const body = (await request.json()) as { keep_mail: MailStatusOut["keep_mail"] };
+        sent.push(body);
+        status = { ...status, keep_mail: body.keep_mail };
+        return HttpResponse.json(status);
+      }),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    const keep = await within(section).findByRole("combobox", { name: "Keep job mail" });
+    expect((keep as HTMLSelectElement).value).toBe("until_deleted");
+
+    fireEvent.change(keep, { target: { value: "90_days" } });
+
+    await waitFor(() => expect(sent).toEqual([{ keep_mail: "90_days" }]));
+    await waitFor(() => expect((keep as HTMLSelectElement).value).toBe("90_days"));
   });
 
   it("moves stages by mail only after the person turns it on", async () => {

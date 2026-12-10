@@ -35,7 +35,7 @@ def may_draft(message: Message) -> tuple[bool, str]:
     category = classify(message).category
     if category not in DRAFTABLE:
         return False, f"No reply draft for this kind of mail ({category.replace('_', ' ')})."
-    if flags := sender_checks(message):
+    if flags := [f for f in sender_checks(message) if not f.weak]:
         return False, f"Check the sender first: {flags[0].reason}"
     if scam := [f for f in quality_flags(visible_text(message)) if f["level"] == "high"]:
         return False, f"It shows a scam sign: {scam[0]['reason']}"

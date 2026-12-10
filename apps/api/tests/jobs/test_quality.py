@@ -214,7 +214,7 @@ def test_long_hostile_text_is_read_in_well_under_a_second(text: str) -> None:
     def read() -> None:
         quality_flags(text, text[:5000], sender_email="hr@freemail.example", company=text[:5000])
 
-    assert best_cpu_seconds(read) < 0.5
+    assert best_cpu_seconds(read, limit=0.5) < 0.5
 
 
 def _high(posting: dict[str, Any]) -> bool:

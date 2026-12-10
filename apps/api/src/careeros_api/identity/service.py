@@ -1,6 +1,6 @@
 import logging
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from urllib.parse import quote
 from uuid import UUID
 
@@ -12,6 +12,7 @@ from careeros_api.identity import repo
 from careeros_api.identity.google import GoogleError
 from careeros_api.identity.schemas import MeOut
 from careeros_api.identity.tokens import digest, new_secret
+from careeros_api.notify.messages import render
 from careeros_api.platform import legal_log
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import (
@@ -58,7 +59,14 @@ async def send_magic_link(
     if not issued:
         return
     link = f"{settings.public_url}/sign-in/link#token={quote(token)}"
-    email_out = Email(to=email, subject="Your CareerOS sign-in link", body=_link_text(link))
+    # The person's zone is not known before they sign in, so the time is shown in UTC.
+    text = render(
+        "SIGN_IN_LINK",
+        link=link,
+        minutes=int(LINK_TTL.total_seconds() // 60),
+        expires=datetime.now(UTC) + LINK_TTL,
+    )
+    email_out = Email(to=email, subject=text.subject, body=text.body)
     try:
         # smtplib blocks; run it off the event loop so one slow mail server stalls nobody else.
         await anyio.to_thread.run_sync(mailer.send, email_out)
@@ -153,13 +161,27 @@ async def get_me(pool: AsyncConnectionPool, settings: Settings, principal: Princ
     async with scoped_tx(
         pool, user_id=principal.user_id, workspace_id=principal.workspace_id
     ) as conn:
-        user = await repo.get_user(conn, principal.user_id)
-        accepted = await repo.has_accepted(
-            conn, principal.user_id, settings.terms_version, settings.privacy_version
-        )
+        return await _me(conn, settings, principal)
+
+
+async def set_time_zone(
+    pool: AsyncConnectionPool, settings: Settings, principal: Principal, zone: str | None
+) -> MeOut:
+    async with scoped_tx(
+        pool, user_id=principal.user_id, workspace_id=principal.workspace_id
+    ) as conn:
+        await repo.set_time_zone(conn, principal.user_id, zone)
+        return await _me(conn, settings, principal)
+
+
+async def _me(conn: AsyncConnection, settings: Settings, principal: Principal) -> MeOut:
+    user = await repo.get_user(conn, principal.user_id)
     if user is None:
         raise UnauthenticatedError
-    user_id, email, name, role = user
+    accepted = await repo.has_accepted(
+        conn, principal.user_id, settings.terms_version, settings.privacy_version
+    )
+    user_id, email, name, role, zone = user
     return MeOut(
         id=user_id,
         email=email,
@@ -168,6 +190,7 @@ async def get_me(pool: AsyncConnectionPool, settings: Settings, principal: Princ
         workspace_id=principal.workspace_id,
         flags=FEATURE_FLAGS | {"google_sign_in": settings.google_sign_in},
         needs_acceptance=not accepted,
+        timezone=zone,
     )
 
 
@@ -204,13 +227,6 @@ async def accept_terms(
         actor_id=principal.user_id,
         workspace_id=principal.workspace_id,
         object_type="terms",
-    )
-
-
-def _link_text(link: str) -> str:
-    return (
-        "Click to sign in to CareerOS. The link works once and expires in 15 minutes.\n\n"
-        f"{link}\n\nIf you did not ask for this, you can ignore this email."
     )
 
 

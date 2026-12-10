@@ -12,10 +12,12 @@ import {
   PayEstimatesSection,
 } from "../features/settings/settings-sections";
 import { AiUseSection } from "../features/settings/ai-use-section";
+import { FillSharingSection } from "../features/settings/fill-sharing-section";
 import { AvailabilitySection } from "../features/settings/availability-section";
 import { JobSourcesSection } from "../features/settings/job-sources";
 import { MailSection } from "../features/settings/mail-section";
 import { SystemHealthSection } from "../features/settings/system-health";
+import { TimeZoneSection } from "../features/settings/time-zone";
 import { PageHeader } from "../shell/page-header";
 import { placeById } from "../shell/places";
 
@@ -59,6 +61,7 @@ export default function Settings() {
         >
           <AccountSection />
           <KeyboardSection />
+          <TimeZoneSection />
           <AvailabilitySection />
         </Group>
         <Group
@@ -68,6 +71,14 @@ export default function Settings() {
           leaves="Mail is only read, never changed or deleted. Nothing is sent without your tap."
         >
           <MailSection />
+          <p>
+            <Link
+              to="/settings/boards"
+              className="inline-flex min-h-11 items-center font-medium text-primary underline"
+            >
+              Job boards: what CareerOS reads from each
+            </Link>
+          </p>
           <FollowUpSettings />
         </Group>
         <Group
@@ -86,6 +97,7 @@ export default function Settings() {
           <JobSourcesSection />
           <PayEstimatesSection />
           <AiUseSection />
+          <FillSharingSection />
         </Group>
         <Group
           id="privacy"
