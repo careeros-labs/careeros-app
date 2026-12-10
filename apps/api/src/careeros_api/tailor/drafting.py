@@ -17,6 +17,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
+from careeros_api.matching.skills import has_skill, known_skills, synonyms
 from careeros_api.tailor import wording
 from careeros_api.tailor.ai import AiFailedError, Call
 
@@ -28,6 +29,21 @@ MAX_REASON = 200
 MAX_JOB_TEXT = 20_000
 DRAFT_TOKENS = 16_000
 CHECK_TOKENS = 4_000
+
+# Tool names the app knows, besides the person's own skills.
+KNOWN_SKILLS = (
+    *(group[0] for group in synonyms()["same"]),
+    *(tool for tools in synonyms()["implied_by"].values() for tool in tools),
+    *json.loads(wording.RULES_FILE.read_text())["both_ways"],
+)
+# NFR-11: these count in any case ("kafka" is Kafka), so writing one lowercase is no way in.
+_CASE_BLIND = tuple(dict.fromkeys((*KNOWN_SKILLS, *known_skills())))
+_TITLE_WORDS = re.compile(
+    r"\b(?:lead|architect|manager|director|principal|head|chief|supervisor|senior|vp)\b",
+    re.IGNORECASE,
+)
+# "As charge nurse, ..." states a role: its words must be in the source too.
+_AS_ROLE = re.compile(r"\bas (?:a |an |the )?([^\W\d_][\w&/ -]{1,40}?),", re.IGNORECASE)
 
 # Degrees and certificates, compared without dots, hyphens, apostrophes or case ("Ph.D." = "PhD").
 # They must be in the cited lines wherever they stand in the text.
@@ -265,6 +281,8 @@ def supported_by(text: str, source: str) -> bool:
     text, source = clean(text), clean(source)
     if any(link not in source for link in _LINK.findall(text)):
         return False
+    if _new_skill_or_role(text, source):
+        return False
     if not _numbers(text) <= _numbers(source):
         return False
     proven = {c for c in map(_credential, _TOKEN.findall(source)) if c}
@@ -278,6 +296,17 @@ def supported_by(text: str, source: str) -> bool:
         elif _is_name(token, i) and not _says(source, token):
             return False
     return True
+
+
+def _new_skill_or_role(text: str, source: str) -> bool:
+    """A known skill, a title word or an "as <role>," the source does not state, in any case."""
+    titles = {w.lower() for w in _TITLE_WORDS.findall(source)}
+    if any(w.lower() not in titles for w in _TITLE_WORDS.findall(text)):
+        return True
+    words = set(re.findall(r"\w+", source.lower()))
+    if any(not set(re.findall(r"\w+", r.lower())) <= words for r in _AS_ROLE.findall(text)):
+        return True
+    return any(has_skill(s, text) and not has_skill(s, source) for s in _CASE_BLIND)
 
 
 def names_a_credential(text: str) -> bool:

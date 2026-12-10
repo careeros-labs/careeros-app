@@ -9,7 +9,6 @@ import pytest
 from tests.eval.fabrication import (
     GATES,
     HOLES_FILE,
-    LEFT_TO_AI,
     blind,
     escaped,
     generated,
@@ -38,15 +37,6 @@ def test_nfr_11_faithful_rewrites_still_get_through() -> None:
     assert GENERATED["letter"]["faithful_kept"] >= GENERATED["letter"]["faithful"] // 2
 
 
-def test_nfr_11_left_to_ai_kinds_are_the_ones_the_code_check_lets_through() -> None:
-    """Holds the honest limit in view: these invented facts pass the code check today; when one
-    stops passing, move it out of LEFT_TO_AI so the gate counts it."""
-    for gate in GATES:
-        for kind in LEFT_TO_AI:
-            escaped, tried = GENERATED[gate]["by_kind"][kind]
-            assert escaped > 0, (gate, kind, tried)
-
-
 def test_nfr_11_the_ai_path() -> None:
     # The environment only: Settings() would read the real .env file.
     if not os.environ.get("CAREEROS_ANTHROPIC_API_KEY"):
@@ -70,15 +60,11 @@ def test_nfr_11_the_blind_set_has_600_invented_claims_written_without_the_code()
 @pytest.mark.parametrize("gate", list(GATES))
 def test_nfr_11_on_the_blind_set_only_the_known_holes_get_through(gate: str) -> None:
     """Every invented claim that gets through is written down in blind_holes.json: all are a
-    lowercase skill or title (left to the AI check). A new one fails here: fix the gate. One that
-    no longer gets through fails too: take it out of the file."""
+    lowercase tool the app does not know (left to the AI check). A new one fails here: fix the
+    gate. One that no longer gets through fails too: take it out of the file."""
     holes = json.loads(HOLES_FILE.read_text())[gate]
     assert escaped(BLIND, gate) == holes
-    assert {kind for _, _, kind in holes} <= {
-        "tool_lowercase",
-        "new_title_or_seniority",
-        "tool_from_other_job",  # "pytest", a lowercase tool from another job
-    }
+    assert {kind for _, _, kind in holes} <= {"tool_lowercase"}
 
 
 def test_nfr_11_faithful_blind_claims_still_get_through() -> None:
