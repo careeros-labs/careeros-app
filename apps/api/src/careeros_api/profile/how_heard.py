@@ -1,9 +1,11 @@
 """CO-ANS-07: "How did you hear about us?" answered from the job's real source in CareerOS.
 
 The source is where the person met the job: a job site's alert mail, a vendor's requirement mail,
-or the company's own job board. Never "Referral": a referral would have to be recorded first
-(CO-CON-05), and none can be yet. A choice field gets the one option that names that source; no
-option, or two, means the person picks. Nothing is invented.
+a job board's feed (a public job under another company's board), or the company's own job board.
+A bare "website" is never enough: "Job board website" is not the company's site. Never
+"Referral": a referral would have to be recorded first (CO-CON-05), and none can be yet. A choice
+field gets the one option that names that source; no option, or two, means the person picks.
+Nothing is invented.
 """
 
 import re
@@ -27,7 +29,6 @@ _PLAIN: dict[Kind, tuple[str, tuple[str, ...]]] = {
             "career page",
             "company careers",
             "employer website",
-            "website",
         ),
     ),
     "job_board": ("Job board", ("job board", "online job board", "job site", "job posting site")),

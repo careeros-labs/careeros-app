@@ -383,10 +383,14 @@ async def match_answers(
 
 async def _job_source(conn: AsyncConnection, job_id: UUID) -> how_heard.Source | None:
     """Where the person met this job: its first mail (a job site's alert or a vendor's
-    requirement), else the company's own job board for a public job. None when unknown, or
-    when the job is not one this person can see."""
+    requirement); else, for a public job, a job board's feed when the job's company is not the
+    board's own (Jobicy lists each job under its employer), or the company's own job board. None
+    when unknown, or when the job is not one this person can see."""
     cur = await conn.execute(
-        "SELECT j.owner_workspace_id IS NULL, s.kind, s.sender_name FROM jobs j"
+        "SELECT j.owner_workspace_id IS NULL, b.id IS NOT NULL"
+        " AND j.company_id IS DISTINCT FROM b.company_id, bc.name, s.kind, s.sender_name"
+        " FROM jobs j LEFT JOIN boards b ON b.id = j.board_id"
+        " LEFT JOIN companies bc ON bc.id = b.company_id"
         " LEFT JOIN LATERAL (SELECT kind, sender_name FROM mail_job_sources"
         " WHERE job_id = j.id ORDER BY arrived_at LIMIT 1) s ON true WHERE j.id = %s",
         (job_id,),
@@ -394,11 +398,13 @@ async def _job_source(conn: AsyncConnection, job_id: UUID) -> how_heard.Source |
     row = await cur.fetchone()
     if row is None:
         return None
-    public, kind, sender = row
+    public, via_board, board_name, kind, sender = row
     if kind == "job_alert":
         return ("job_board", sender)
     if kind == "vendor_requirement":
         return ("vendor_mail", sender)
+    if public and via_board:
+        return ("job_board", board_name)
     return ("company_site", None) if public else None
 
 
