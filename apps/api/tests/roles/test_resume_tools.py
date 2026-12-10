@@ -86,3 +86,8 @@ async def test_co_parse_05_a_jobs_rubric_shows_the_resume_line(
         ("mentioned", "mentioned on your resume (line 4)")
     ]
     assert all(p["proof_note"] is None for p in before["priorities"])
+
+
+def test_co_parse_05_a_related_tool_is_not_the_same_skill() -> None:
+    entries = [{"line": 3, "environment_tools": ["React Native"]}]
+    assert "react" not in resume_tools(entries)

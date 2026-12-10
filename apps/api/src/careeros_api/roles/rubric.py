@@ -289,6 +289,10 @@ def _work_authorization(facts: dict[str, Any]) -> list[JobPriority]:
     return out
 
 
+# A related but different tool: "React Native" is not React.
+_NOT_SAME = re.compile(r"\breact native\b", re.IGNORECASE)
+
+
 def resume_tools(entries: list[dict[str, Any]]) -> dict[str, int]:
     """CO-PARSE-05: the known skills named on confirmed entries' Environment lines -> the line of
     the first entry naming each. Only names the skill dictionary knows: "fast-paced" is no tool."""
@@ -296,7 +300,7 @@ def resume_tools(entries: list[dict[str, Any]]) -> dict[str, int]:
     for entry in sorted(entries, key=lambda e: int(e["line"])):
         for tool in entry.get("environment_tools") or []:
             for skill in known_skills():
-                if written(skill, tool):
+                if written(skill, tool) and not _NOT_SAME.search(tool):
                     out.setdefault(_key(skill), int(entry["line"]))
     return out
 
@@ -320,7 +324,7 @@ def _build(
     titles: list[str],
     mine: list[str],
     items: list[EvidenceOut],
-    tools: dict[str, int] | None = None,
+    entries: list[dict[str, Any]] | None = None,
 ) -> JobRubricOut:
     def prove(words: list[str]) -> tuple[ProofLevel, int]:
         return proof_for(words, items, mine)
@@ -330,7 +334,8 @@ def _build(
     return JobRubricOut(
         role=role_rubric(*role, prove) if role else None,
         priorities=with_resume_tools(
-            job_priorities(row["raw_text"] or "", row["facts"] or {}, known, prove), tools or {}
+            job_priorities(row["raw_text"] or "", row["facts"] or {}, known, prove),
+            resume_tools(entries or []),
         ),
         note=NOTE,
     )
@@ -348,6 +353,6 @@ async def job_rubric(
     prefs = prefs or {}
     mine = [s for s in prefs.get("skills") or [] if isinstance(s, str)]
     titles = [t for t in prefs.get("titles") or [] if isinstance(t, str)]
-    tools = resume_tools(await export_engagements(pool, kek, who))
-    # Pure CPU: off the event loop, so other requests keep moving.
-    return await anyio.to_thread.run_sync(_build, row, titles, mine, bank.items, tools)
+    entries = await export_engagements(pool, kek, who)
+    # Pure CPU (the resume tools too): off the event loop, so other requests keep moving.
+    return await anyio.to_thread.run_sync(_build, row, titles, mine, bank.items, entries)
