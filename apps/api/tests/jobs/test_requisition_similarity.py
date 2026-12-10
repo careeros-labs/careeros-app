@@ -84,6 +84,8 @@ def test_co_ing_13_only_what_both_sides_state_counts() -> None:
     )  # a vendor that leaves out place and pay is not marked down
     title_only = replace(bare, skills=frozenset())
     assert rq.similarity(BASE, title_only) is None  # a title alone is too little to suggest
+    title_and_city = replace(title_only, place=BASE.place)
+    assert rq.similarity(BASE, title_and_city) is None  # two openings at one client in one city
 
 
 def test_co_ing_13_pay_must_be_a_real_hourly_band() -> None:

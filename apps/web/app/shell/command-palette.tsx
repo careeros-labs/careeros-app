@@ -77,7 +77,7 @@ export function CommandPalette({ ref }: { ref: Ref<HTMLDialogElement> }) {
         setQuery("");
         setActive(0);
       }}
-      className="mx-auto mt-[12vh] w-[min(36rem,calc(100%-2rem))] rounded-card border border-line bg-surface p-0 text-ink backdrop:bg-ink/40"
+      className="mx-auto mt-[12vh] w-[min(36rem,calc(100%-2rem))] rounded-card border border-line bg-surface p-0 text-ink backdrop:bg-soft/80"
     >
       <div className="flex flex-col gap-3 p-4">
         <input

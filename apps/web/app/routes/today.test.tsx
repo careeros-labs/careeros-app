@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { makeJob } from "../mocks/jobs";
 import { PREFERENCES, PROFILE } from "../mocks/profile";
-import { renderScreens, server } from "../mocks/test-server";
+import { NO_MAILBOX, renderScreens, server } from "../mocks/test-server";
 import { makeInterview, makeToday, makeTodayApplication } from "../mocks/today";
 import Today from "./today";
 
@@ -18,9 +18,15 @@ function job(n: number) {
 }
 
 /** The API answers; each part can be swapped. Returns how often Today was asked. */
-function api({ profiles = [PROFILE], today = makeToday(), todayStatus = 200 } = {}) {
+function api({
+  profiles = [PROFILE],
+  today = makeToday(),
+  todayStatus = 200,
+  kept = [{ key: "applications", label: "applications", count: 3 }],
+} = {}) {
   const asked = { today: 0 };
   server.use(
+    http.get("/api/v1/me/data-counts", () => HttpResponse.json({ items: kept })),
     http.get("/api/v1/profiles", () => HttpResponse.json(profiles)),
     http.get(`/api/v1/profiles/${PROFILE.id}/preferences`, () => HttpResponse.json(PREFERENCES)),
     http.get("/api/v1/today", () => {
@@ -258,6 +264,45 @@ describe("Today", () => {
     });
     expect(link.getAttribute("href")).toBe("/applications#follow-ups-heading");
     expect(screen.queryByText("You're done for today.")).toBeNull();
+  });
+
+  it("does not say done when there is no data yet: it says what is missing and the next step", async () => {
+    api({ kept: [] });
+    open();
+
+    expect(await screen.findByText(/Nothing to show yet/)).toBeTruthy();
+    expect(screen.queryByText("You're done for today.")).toBeNull();
+    expect(screen.getByRole("link", { name: "Connect Gmail" }).getAttribute("href")).toBe(
+      "/settings",
+    );
+  });
+
+  it("does not ask a person with Gmail already connected to connect it again", async () => {
+    api({ kept: [] });
+    server.use(
+      http.get("/api/v1/mail/status", () => HttpResponse.json({ ...NO_MAILBOX, connected: true })),
+    );
+    open();
+
+    expect(
+      await screen.findByText(/Gmail is connected; no job mail has been kept yet/),
+    ).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Connect Gmail" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Import your applications" })).toBeTruthy();
+  });
+
+  it("says nothing about mail while the mail status fails, and starts each sentence with a capital", async () => {
+    api({ kept: [] });
+    server.use(
+      http.get("/api/v1/mail/status", () =>
+        HttpResponse.json({ error: { code: "x", message: "" } }, { status: 500 }),
+      ),
+    );
+    open();
+
+    expect(await screen.findByText(/Nothing to show yet/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Connect Gmail" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Import your applications" })).toBeTruthy();
   });
 
   it("keeps the page when Today fails: each block says so and can try again", async () => {
