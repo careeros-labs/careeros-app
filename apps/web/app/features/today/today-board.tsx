@@ -318,7 +318,7 @@ export function TodayBoard({ quiet }: { quiet: boolean }) {
   const columns = buildColumns(items, today.data, now);
   const yours = columns.flatMap((c) => c.cards).filter((c) => matches(c, "you")).length;
   return (
-    <>
+    <div data-today-board className="contents">
       <Brief
         actions={buildBrief(today.data, mail)}
         yours={yours}
@@ -346,6 +346,6 @@ export function TodayBoard({ quiet }: { quiet: boolean }) {
           {next && <NextInterview round={next} />}
         </div>
       )}
-    </>
+    </div>
   );
 }

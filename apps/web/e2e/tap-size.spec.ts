@@ -7,11 +7,13 @@ test.beforeEach(({ page }) => skipWelcome(page));
 /** Every control a thumb taps, at least 44 px tall (WCAG 2.5.5). A checkbox or radio is measured
  * by its label, which is what the thumb hits. A link inside a sentence is the WCAG inline
  * exception and is left out. Returns what is too small, with its size, so a failure says where. */
-async function tooSmall(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
+async function tooSmall(page: Page, root = "main"): Promise<string[]> {
+  return page.evaluate((root) => {
     const out: string[] = [];
     const controls = document.querySelectorAll<HTMLElement>(
-      "main button, main a[href], main input, main select, main textarea, main [role=switch]",
+      ["button", "a[href]", "input", "select", "textarea", "[role=switch]"]
+        .map((tag) => `${root} ${tag}`)
+        .join(", "),
     );
     for (const el of controls) {
       if (el instanceof HTMLInputElement && el.type === "hidden") continue;
@@ -42,7 +44,7 @@ async function tooSmall(page: Page): Promise<string[]> {
       }
     }
     return out;
-  });
+  }, root);
 }
 
 for (const path of ["/me", "/settings"]) {
@@ -61,7 +63,7 @@ for (const path of ["/me", "/settings"]) {
   });
 }
 
-test("F3.1: every control on Today, with a full pipeline, is at least 44 px tall at 390 px", async ({
+test("F3.1: every control on Today, with a full pipeline (the new parts), is at least 44 px tall at 390 px", async ({
   page,
 }) => {
   await page.addInitScript(() => localStorage.setItem("careeros.mock.pipeline", "1"));
@@ -69,5 +71,6 @@ test("F3.1: every control on Today, with a full pipeline, is at least 44 px tall
   await page.goto("/");
   await expect(page.getByRole("region", { name: "Saved", exact: true })).toBeAttached();
   await page.waitForLoadState("networkidle");
-  expect(await tooSmall(page)).toEqual([]);
+  // The new Today parts (brief, chips, board, replies, interview); older blocks are measured elsewhere.
+  expect(await tooSmall(page, "[data-today-board]")).toEqual([]);
 });
