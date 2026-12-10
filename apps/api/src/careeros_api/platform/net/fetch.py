@@ -7,6 +7,7 @@ the body would go somewhere we did not choose.
 """
 
 import ipaddress
+import re
 import socket
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -26,6 +27,8 @@ MAX_REDIRECTS = 3
 TOTAL_SECONDS = 15.0  # the whole fetch, redirects and a slow drip of bytes included
 MAX_BYTES = 5_000_000
 ALLOWED_PORTS = frozenset({80, 443})
+# A stored link's host: plain lower-case DNS letters only (IDN arrives as punycode), no IP v6.
+_HOST = re.compile(r"[a-z0-9.-]+")
 # NAT64 (RFC 6052) carries an IPv4 address in its last 32 bits; the local-use range is never public.
 _NAT64 = ipaddress.ip_network("64:ff9b::/96")
 _NAT64_LOCAL = ipaddress.ip_network("64:ff9b:1::/48")
@@ -167,9 +170,15 @@ def _parse(url: str) -> httpx2.URL:
 def check_link(url: str) -> httpx2.URL:
     """The checks that need no DNS answer, for links we store now and open later. A host name is
     only proven public when safe_fetch resolves it."""
+    # A browser reads "\" as "/", so "https://evil.com\.linkedin.com/" opens evil.com, while the
+    # parser here would see one long host; refuse anything the two could read differently.
+    if "\\" in url:
+        raise UrlNotAllowedError(reason="not a valid address")
     parsed = _parse(url)
     _check_shape(parsed)
-    host = parsed.host
+    host = parsed.raw_host.decode("ascii", "replace")  # IDN as punycode, as on the wire
+    if not _HOST.fullmatch(host):
+        raise UrlNotAllowedError(reason="not a valid address")
     if host == "localhost" or host.endswith(".localhost") or ("." not in host and ":" not in host):
         raise UrlNotAllowedError(reason="not a public address")
     try:
@@ -182,6 +191,19 @@ def check_link(url: str) -> httpx2.URL:
     if not is_public(host):
         raise UrlNotAllowedError(reason="not a public address")
     return parsed
+
+
+def site_link(url: str, field: str, site: str | None = None) -> str:
+    """A link we store and show later, as the browser will read it (lower-case host, IDN as
+    punycode); on `site` or its subdomains when given. A refusal names `field`."""
+    try:
+        parsed = check_link(url)
+    except UrlNotAllowedError as exc:
+        raise UrlNotAllowedError(field=field, **exc.details) from None
+    host = parsed.raw_host.decode("ascii")
+    if site is not None and host != site and not host.endswith("." + site):
+        raise UrlNotAllowedError(field=field, reason=f"only {site} links")
+    return str(parsed)
 
 
 def _old_style_ipv4(host: str) -> str | None:

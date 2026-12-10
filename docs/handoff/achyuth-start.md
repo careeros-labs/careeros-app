@@ -18,7 +18,7 @@ Phanindra (owner) asked for it. Read it top to bottom once; it takes about 15 mi
 
 | Part | What |
 |---|---|
-| `apps/api` | FastAPI, Python 3.14 (uv), psycopg, Postgres 18 + pgvector on port 5433. FORCE RLS on workspace_id + user_id on every personal table. One DB role per job: careeros_owner (owns the tables), migrator, app, queue, ingest, relay, matcher, auth, keys, limits, legal, notify, fence; see infra/db/roles.sql (careeros_admin arrives with migration 0036 in #87). |
+| `apps/api` | FastAPI, Python 3.14 (uv), psycopg, Postgres 18 + pgvector on port 5433. FORCE RLS on workspace_id + user_id on every personal table. One DB role per job: careeros_owner (owns the tables), migrator, app, queue, ingest, relay, matcher, auth, keys, limits, legal, notify, fence; see infra/db/roles.sql (careeros_admin arrives with migration 0132 in #87). |
 | `apps/web` | React 19, React Router 8 (SPA), Vite 8, Tailwind 4, TanStack Query; only Orval-generated hooks from `packages/api-client`; MSW mocks; Vitest; Playwright e2e with axe. |
 | `apps/extension` | MV3 extension (WXT): fills forms, never submits; OAuth 2.1 + PKCE + DPoP. |
 | `infra` | Dockerfile, compose (postgres, db-setup, migrate, api, worker, scheduler, cloudflared), age-encrypted backups. You are CODEOWNER. |
@@ -49,7 +49,7 @@ columns #86, submit card #89, alert job pages #90, sender auth #91, Google sign-
 |---|---|---|
 | careeros-15 (Claude, owner's Mac) | mail/, mailjobs/, mailrules/, identity/, tailor/ | 0070-0079 |
 | careeros-5c (Claude, owner's Mac) | offers/, rtr/, network/, money screens, insurance, calculators | 0062-0065, then 0090-0094 |
-| careeros-d2 (Claude, owner's Mac) | plan/, contacts/, calls/, referrals/, watches/, journal/, sources admin, MCP link | has 0034-0037, 0053-0058, 0060; new: 0095-0099 |
+| careeros-d2 (Claude, owner's Mac) | plan/, contacts/, calls/, referrals/, watches/, journal/, sources admin, MCP link | has 0131-0141 (0034-0037, 0053-0057, 0060 before joining main); new: 0095-0099 |
 | **careeros-ach (Achyuth + his Claude)** | **sources/ readers and feeds, interviews/, infra/, deploy** | **0080-0089** |
 | careeros-81 (Claude, owner's Mac) | reviewer only: posts `REVIEW: OK` or `REVIEW: BLOCKER` on each PR | - |
 | coordinator (owner's main Claude chat) | merges the Claude builders' PRs, re-points migrations at landing, shared files (AGENTS.md, CLAUDE.md, CI), the owner's live app | - |

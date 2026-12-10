@@ -6,7 +6,12 @@ import { SecondaryButton } from "../../components/button";
 import { Checkbox } from "../../components/checkbox";
 import { Chip } from "../../components/chip";
 import { TagInput } from "../../components/tag-input";
-import { EMPLOYMENT_LABELS, type EmploymentType, TAX_TERM_LABELS } from "../../lib/job-labels";
+import {
+  EMPLOYMENT_LABELS,
+  type EmploymentType,
+  TAX_TERM_LABELS,
+  WORK_STATUS_LABELS,
+} from "../../lib/job-labels";
 import { type Draft, FLOOR_TERMS, TERMS } from "./preferences";
 
 // The preference fields, shared by the Me page and the onboarding steps.
@@ -238,17 +243,6 @@ export function RateFloorsField({ draft, errors, onChange }: FieldProps) {
   );
 }
 
-type WorkStatus = NonNullable<Draft["work_status"]>;
-export const WORK_STATUSES: Record<WorkStatus, string> = {
-  citizen: "US citizen",
-  green_card: "Green card holder",
-  h1b: "H-1B",
-  opt: "F-1 OPT",
-  stem_opt: "F-1 STEM OPT",
-  h4_ead: "H-4 EAD",
-  other: "Other",
-};
-
 export function WorkStatusField({
   draft,
   errors,
@@ -288,7 +282,7 @@ export function WorkStatusField({
           <option value="">Prefer not to say</option>
           {Object.values(PreferencesInputWorkStatus).map((status) => (
             <option key={status} value={status}>
-              {WORK_STATUSES[status]}
+              {WORK_STATUS_LABELS[status]}
             </option>
           ))}
         </select>

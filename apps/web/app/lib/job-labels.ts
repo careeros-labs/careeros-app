@@ -5,6 +5,7 @@ import type {
   ExportControlFact,
   JobCard,
   PassInReason,
+  PreferencesOutputWorkStatus,
   SavedSearchOutFrequency,
   SponsorshipFact,
   TaxTermsFact,
@@ -85,4 +86,17 @@ export const EXPORT_CONTROL_LABELS: Record<ExportControl, string> = {
 export const FREQUENCY_LABELS: Record<SavedSearchOutFrequency, string> = {
   daily: "Daily",
   weekly: "Weekly",
+};
+
+export type WorkStatus = NonNullable<PreferencesOutputWorkStatus>;
+
+// The person's own word for their work status, never guessed.
+export const WORK_STATUS_LABELS: Record<WorkStatus, string> = {
+  citizen: "US citizen",
+  green_card: "Green card holder",
+  h1b: "H-1B",
+  opt: "F-1 OPT",
+  stem_opt: "F-1 STEM OPT",
+  h4_ead: "H-4 EAD",
+  other: "Other",
 };
