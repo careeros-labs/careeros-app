@@ -63,15 +63,22 @@ export function RoundSummary({ round }: { round: RoundOut }) {
             between the calls.
           </p>
         ))}
-      <p className="flex flex-wrap gap-x-4 text-small">
-        {round.meeting_link && <SafeLink href={round.meeting_link}>Join the meeting</SafeLink>}
-        <a
-          href={getGetRoundCalendarFileUrl(round.id)}
-          className="inline-flex min-h-11 items-center font-medium text-primary underline"
-        >
-          Add to calendar (.ics)
-        </a>
-      </p>
+      <RoundLinks round={round} />
     </div>
+  );
+}
+
+/** The meeting link and the calendar file: the two things to click before a round. */
+export function RoundLinks({ round }: { round: Pick<RoundOut, "id" | "meeting_link"> }) {
+  return (
+    <p className="flex flex-wrap gap-x-4 text-small">
+      {round.meeting_link && <SafeLink href={round.meeting_link}>Join the meeting</SafeLink>}
+      <a
+        href={getGetRoundCalendarFileUrl(round.id)}
+        className="inline-flex min-h-11 items-center font-medium text-primary underline"
+      >
+        Add to calendar (.ics)
+      </a>
+    </p>
   );
 }

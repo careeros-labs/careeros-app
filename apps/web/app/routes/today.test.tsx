@@ -385,10 +385,17 @@ describe("Today", () => {
   });
 
   it("shows interviews coming up with the job, the round, the time, the link and a calendar file", async () => {
-    api({ today: makeToday({ interviews_soon: [makeInterview()] }) });
+    const next = makeInterview({ id: "0193b0a0-0000-7000-8000-0000000000aa" });
+    api({ today: makeToday({ interviews_soon: [next, makeInterview()] }) });
     open();
 
+    // The soonest round is the Next interview card, said once; Coming up lists the rest.
+    const card = await screen.findByRole("region", { name: "Next interview" });
+    expect(within(card).getByRole("link", { name: "Senior Data Engineer" })).toBeTruthy();
+    expect(within(card).getByRole("link", { name: "Join the meeting" })).toBeTruthy();
+    expect(within(card).getByRole("link", { name: "Add to calendar (.ics)" })).toBeTruthy();
     const block = await screen.findByRole("region", { name: "Coming up" });
+    expect(within(block).getAllByRole("listitem")).toHaveLength(1);
     const item = await within(block).findByRole("listitem");
     expect(within(item).getByRole("link", { name: "Senior Data Engineer" })).toBeTruthy();
     expect(within(item).getByText("Acme Analytics")).toBeTruthy();
