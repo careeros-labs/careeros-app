@@ -101,6 +101,14 @@ export const server = setupServer(
   ),
   http.get("/api/v1/follow-ups", () => HttpResponse.json({ items: [] })),
   http.get("/api/v1/rounds/:id/drafts", () => HttpResponse.json({})),
+  // A clean take-home task, unless a test says otherwise.
+  http.post("/api/v1/rounds/:id/task-check", () =>
+    HttpResponse.json({
+      verdict: "fine",
+      line: "No warning signs found in this task. Still read it with care.",
+      signals: [],
+    }),
+  ),
   http.get("/api/v1/follow-ups/settings", () =>
     HttpResponse.json({ follow_up_days: 7, ghost_days: 21 }),
   ),

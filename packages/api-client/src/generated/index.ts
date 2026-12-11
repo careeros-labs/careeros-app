@@ -658,6 +658,10 @@ export * from "./model/interviewOutRoundType";
 
 export * from "./model/interviewProposalOut";
 
+export * from "./model/interviewQuestion";
+
+export * from "./model/interviewQuestionSource";
+
 export * from "./model/invoiceIn";
 
 export * from "./model/invoiceListOut";
@@ -1519,6 +1523,14 @@ export * from "./model/systemHealth";
 export * from "./model/tailorIn";
 
 export * from "./model/tailorInStrength";
+
+export * from "./model/taskCheckIn";
+
+export * from "./model/taskCheckOut";
+
+export * from "./model/taskCheckOutVerdict";
+
+export * from "./model/taskCheckSignal";
 
 export * from "./model/taskError";
 
