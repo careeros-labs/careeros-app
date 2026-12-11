@@ -12315,6 +12315,98 @@
         "title": "MyApplication",
         "type": "object"
       },
+      "NotificationOut": {
+        "description": "One thing that happened to the person or needs them. kind is one of stage_changed,\nreply_received, interview_soon, follow_up_due, run_needs_you, run_submitted, run_failed,\nsupport_reply, new_matches, mail_needs_you (more may come; a client shows unknown kinds by\ntheir title and text).",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "href": {
+            "title": "Href",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "text",
+          "at",
+          "href",
+          "unread"
+        ],
+        "title": "NotificationOut",
+        "type": "object"
+      },
+      "NotificationSettings": {
+        "properties": {
+          "quiet_hours": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuietHours"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "quiet_hours"
+        ],
+        "title": "NotificationSettings",
+        "type": "object"
+      },
+      "NotificationsOut": {
+        "description": "Newest news first (at most 30, from the last 14 days); unread counts the items after the\nperson last opened the bell.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "quiet": {
+            "description": "Now is inside the person's quiet hours: nothing counts as new.",
+            "title": "Quiet",
+            "type": "boolean"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unread",
+          "quiet",
+          "items"
+        ],
+        "title": "NotificationsOut",
+        "type": "object"
+      },
       "OAuthErrorOut": {
         "properties": {
           "error": {
@@ -15616,6 +15708,27 @@
           "step"
         ],
         "title": "QuestionReviewIn",
+        "type": "object"
+      },
+      "QuietHours": {
+        "description": "Local time of day, \"HH:MM\", in the person's time zone; the window may cross midnight.",
+        "properties": {
+          "end": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "QuietHours",
         "type": "object"
       },
       "RankingQualityOut": {
@@ -20462,6 +20575,25 @@
                 "type": "null"
               }
             ]
+          },
+          "work_status_needs_confirm": {
+            "default": false,
+            "description": "A rule that touches your work status changed state after you last saved or confirmed it: ask again. Fillers and matching keep using the status meanwhile",
+            "title": "Work Status Needs Confirm",
+            "type": "boolean"
+          },
+          "work_status_rule_changed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The date of that change; set only with work_status_needs_confirm",
+            "title": "Work Status Rule Changed On"
           }
         },
         "required": [
@@ -37535,13 +37667,13 @@
             }
           },
           {
-            "description": "newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match. match: closest in meaning to your newest resume first (compared by a model on CareerOS's own server; no resume text leaves it), then newest, among the same newest 1,000; jobs not compared yet come last, newest first. match answers 409 resume_required without a resume, and 501 not_built for now. A page link from one sort does not work in another.",
+            "description": "newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match. match: closest in meaning to your newest resume first (compared by a model on CareerOS's own server; no resume text leaves it), then newest, among the same newest 1,000; jobs not compared yet come last, newest first. match answers 409 resume_required without a resume with text, and 503 not_configured when the server has no model files. A page link from one sort does not work in another.",
             "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
               "default": "newest",
-              "description": "newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match. match: closest in meaning to your newest resume first (compared by a model on CareerOS's own server; no resume text leaves it), then newest, among the same newest 1,000; jobs not compared yet come last, newest first. match answers 409 resume_required without a resume, and 501 not_built for now. A page link from one sort does not work in another.",
+              "description": "newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match. match: closest in meaning to your newest resume first (compared by a model on CareerOS's own server; no resume text leaves it), then newest, among the same newest 1,000; jobs not compared yet come last, newest first. match answers 409 resume_required without a resume with text, and 503 not_configured when the server has no model files. A page link from one sort does not work in another.",
               "enum": [
                 "newest",
                 "quality",
@@ -38144,16 +38276,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            },
-            "description": "sort=match before it is built: not_built"
           },
           "503": {
             "content": {
@@ -43997,6 +44119,217 @@
         "summary": "Get Vendor Trust",
         "tags": [
           "network"
+        ]
+      }
+    },
+    "/api/v1/notification-settings": {
+      "get": {
+        "description": "CO-AUTO-06 (part): quiet hours, in the person's time zone (null = none).",
+        "operationId": "getNotificationSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Settings",
+        "tags": [
+          "notifications"
+        ]
+      },
+      "put": {
+        "description": "Between these times nothing is shown as new and opening the bell does not mark it seen.",
+        "operationId": "putNotificationSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put Settings",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v1/notifications": {
+      "get": {
+        "description": "CO-NTF-03, the bell: stage moves and replies CareerOS made, interviews within 48 hours,\nfollow-ups due, automatic runs that need you, were submitted or failed, and support answers,\nnewest first (at most 30, last 14 days), with how many came since the bell was last opened.",
+        "operationId": "listNotifications",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List Notifications",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v1/notifications/read": {
+      "post": {
+        "description": "Opening the bell: everything shown until now counts as seen.",
+        "operationId": "readNotifications",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Read Notifications",
+        "tags": [
+          "notifications"
         ]
       }
     },

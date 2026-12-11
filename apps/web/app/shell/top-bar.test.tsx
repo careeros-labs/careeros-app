@@ -23,11 +23,12 @@ function open(settings: typeof SETTINGS = careful, mailConnected = true) {
 }
 
 describe("TopBar", () => {
-  it("has no dead buttons: no Coming soon or bell, and no disabled control", async () => {
+  it("has no dead buttons: no Coming soon, and no disabled control", async () => {
     open();
     await screen.findByRole("button", { name: /^Autopilot: Ask each time/ });
     expect(screen.queryByText(/coming soon/i)).toBeNull();
-    expect(screen.queryByRole("button", { name: /notifications/i })).toBeNull();
+    // The bell is there now (CO-NTF-03): GET /notifications exists.
+    expect(await screen.findByRole("button", { name: /^Notifications/ })).toBeTruthy();
     for (const button of screen.getAllByRole("button")) {
       expect((button as HTMLButtonElement).disabled).toBe(false);
     }

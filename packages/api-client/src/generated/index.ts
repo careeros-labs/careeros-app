@@ -46,6 +46,8 @@ export * from "./api/money-clock/money-clock";
 
 export * from "./api/network/network";
 
+export * from "./api/notifications/notifications";
+
 export * from "./api/oauth/oauth";
 
 export * from "./api/offers/offers";
@@ -924,6 +926,12 @@ export * from "./model/myApplication";
 
 export * from "./model/myApplicationStage";
 
+export * from "./model/notificationOut";
+
+export * from "./model/notificationSettings";
+
+export * from "./model/notificationsOut";
+
 export * from "./model/oAuthErrorOut";
 
 export * from "./model/offerCompareOut";
@@ -1133,6 +1141,8 @@ export * from "./model/questionMark";
 export * from "./model/questionReview";
 
 export * from "./model/questionReviewIn";
+
+export * from "./model/quietHours";
 
 export * from "./model/rankingQualityOut";
 
