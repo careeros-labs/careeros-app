@@ -234,11 +234,45 @@ async def evidence_runs(
         return await cur.fetchall()
 
 
-async def levels(conn: AsyncConnection, user_id: UUID) -> dict[str, int]:
+async def levels(conn: AsyncConnection, user_id: UUID) -> dict[str, tuple[Any, ...]]:
+    """task -> (level, dropped_at, dropped_reason)."""
     cur = await conn.execute(
-        "SELECT task, level FROM autonomy_levels WHERE user_id = %s", (user_id,)
+        "SELECT task, level, dropped_at, dropped_reason FROM autonomy_levels WHERE user_id = %s",
+        (user_id,),
     )
-    return {task: level for task, level in await cur.fetchall()}
+    return {task: (level, at, why) for task, level, at, why in await cur.fetchall()}
+
+
+async def drop_level(
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    user_id: UUID,
+    task: str,
+    was: int,
+    prev_drop: datetime | None,
+    now: datetime,
+    reason: str,
+) -> None:
+    """Lower the level by one, but only if the row is still as the caller read it: a second
+    reader with the same events changes nothing."""
+    await conn.execute(
+        "INSERT INTO autonomy_levels (workspace_id, user_id, task, level, dropped_at,"
+        " dropped_reason) VALUES (%(ws)s, %(user)s, %(task)s, %(new)s, %(now)s, %(why)s)"
+        " ON CONFLICT (user_id, task) DO UPDATE SET level = EXCLUDED.level,"
+        " dropped_at = EXCLUDED.dropped_at, dropped_reason = EXCLUDED.dropped_reason,"
+        " updated_at = now() WHERE autonomy_levels.level = %(was)s"
+        " AND autonomy_levels.dropped_at IS NOT DISTINCT FROM %(prev)s",
+        {
+            "ws": workspace_id,
+            "user": user_id,
+            "task": task,
+            "new": was - 1,
+            "now": now,
+            "why": reason,
+            "was": was,
+            "prev": prev_drop,
+        },
+    )
 
 
 async def save_level(
@@ -247,6 +281,7 @@ async def save_level(
     await conn.execute(
         "INSERT INTO autonomy_levels (workspace_id, user_id, task, level)"
         " VALUES (%s, %s, %s, %s)"
-        " ON CONFLICT (user_id, task) DO UPDATE SET level = EXCLUDED.level, updated_at = now()",
+        " ON CONFLICT (user_id, task) DO UPDATE SET level = EXCLUDED.level, updated_at = now(),"
+        " dropped_reason = NULL",
         (workspace_id, user_id, task, level),
     )

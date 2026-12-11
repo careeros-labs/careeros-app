@@ -59,6 +59,7 @@ export function AutonomyLevels() {
               </select>
             </label>
             <span className="text-small text-muted">{WORDS[t.level]}</span>
+            {t.dropped_reason && <span className="text-small">{t.dropped_reason}</span>}
           </li>
         ))}
       </ul>

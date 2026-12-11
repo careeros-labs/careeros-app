@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.autopilot.service import _apply_evidence
 from tests.autopilot.test_runs import GOOD, RUNS, careful, fresh_email, post_jobs, prepare, wants
 from tests.support.client import signed_in_client
 
@@ -120,22 +121,90 @@ async def test_co_auto_04_an_undone_skip_is_not_clean_and_writes_one_log_row(
     )
 
 
-async def test_co_auto_04_two_problems_in_7_days_would_drop_a_level_but_nothing_changes(
-    ingest_pool: AsyncConnectionPool,
-) -> None:
-    with signed_in_client(fresh_email()) as client:
-        first, second = await ready_runs(ingest_pool, client, 2)
-        skip_and_undo(client, first)
-        skip_and_undo(client, second)
-        _, task = apply_task(client)
-        settings = client.get("/api/v1/autopilot/settings").json()
-    assert (
-        task["would_drop"] == "Would drop one level: 2 runs needed you to undo or edit this week."
-    )
-    assert settings["mode"] == "careful"
+def test_co_auto_04_two_problems_in_7_days_say_they_would_drop_a_level() -> None:
+    """The counter text itself (the drop is applied on read; see the next tests)."""
+    now = datetime.now(UTC)
+    runs = [
+        {
+            "state": "skipped",
+            "created_at": now,
+            "updated_at": now,
+            "edited": False,
+            "undone_at": now - timedelta(hours=h),
+        }
+        for h in (1, 2)
+    ]
+    task = _apply_evidence(runs, now)
+    assert task.would_drop == "Would drop one level: 2 runs needed you to undo or edit this week."
+    assert _apply_evidence(runs, now, since=now - timedelta(minutes=30)).would_drop is None
 
 
 def test_h7_another_persons_runs_never_count(world: object) -> None:
     with signed_in_client(fresh_email()) as client:
         _, task = apply_task(client)
     assert (task["submitted"], task["clean"], task["edited"], task["undone"]) == (0, 0, 0, 0)
+
+
+LEVELS = "/api/v1/autopilot/levels"
+APPLY = "apply_greenhouse_lever_ashby"
+
+
+def apply_level(client: TestClient) -> Any:
+    (row,) = [t for t in client.get(LEVELS).json()["tasks"] if t["task"] == APPLY]
+    return row
+
+
+async def test_co_auto_04_two_problems_in_7_days_drop_one_level_once_with_a_reason(
+    ingest_pool: AsyncConnectionPool,
+) -> None:
+    with signed_in_client(fresh_email()) as client:
+        first, second = await ready_runs(ingest_pool, client, 2)
+        assert apply_level(client)["level"] == 1
+        skip_and_undo(client, first)
+        assert apply_level(client)["level"] == 1  # one undo only resets the streak
+        skip_and_undo(client, second)
+        dropped = apply_level(client)
+        assert apply_level(client)["level"] == 0  # a second read drops nothing more
+        client.get(URL)
+        again = apply_level(client)
+        assert client.put(f"{LEVELS}/{APPLY}", json={"level": 1}).status_code == 200
+        back = apply_level(client)
+        _, task = apply_task(client)
+    assert dropped["level"] == 0
+    assert (
+        dropped["dropped_reason"] == "Dropped to L0: 2 runs needed you to undo or edit this week."
+    )
+    assert dropped["dropped_at"] is not None
+    assert again["dropped_at"] == dropped["dropped_at"]
+    # The person raised it again: the same two events never drop it a second time.
+    assert (back["level"], back["dropped_reason"]) == (1, None)
+    assert task["would_drop"] is None
+
+
+async def test_co_auto_04_unused_for_30_days_drops_one_level(
+    ingest_pool: AsyncConnectionPool, admin_db: str
+) -> None:
+    with signed_in_client(fresh_email()) as client:
+        (run,) = await ready_runs(ingest_pool, client, 1)
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            conn.execute(
+                "UPDATE autopilot_runs SET created_at = now() - interval '40 days' WHERE id = %s",
+                (run["id"],),
+            )
+        row = apply_level(client)
+        again = apply_level(client)
+    assert (row["level"], row["dropped_reason"]) == (0, "Dropped to L0: not used for 30 days.")
+    assert again["dropped_at"] == row["dropped_at"]
+    assert again["level"] == 0
+
+
+async def test_co_auto_04_a_level_already_at_zero_is_not_dropped_further(
+    ingest_pool: AsyncConnectionPool,
+) -> None:
+    with signed_in_client(fresh_email()) as client:
+        first, second = await ready_runs(ingest_pool, client, 2)
+        assert client.put(f"{LEVELS}/{APPLY}", json={"level": 0}).status_code == 200
+        skip_and_undo(client, first)
+        skip_and_undo(client, second)
+        row = apply_level(client)
+    assert (row["level"], row["dropped_reason"], row["dropped_at"]) == (0, None, None)
