@@ -38,6 +38,8 @@ READABLE_TYPES = (
     "text/",
     "application/json",
     "application/rdap+json",  # domain registration records
+    "application/vnd.oracle.adf.resourcecollection+json",  # Oracle Recruiting Cloud job lists
+    "application/vnd.oracle.adf.resourceitem+json",
     "application/pdf",
     "application/xhtml+xml",
     "application/xml",

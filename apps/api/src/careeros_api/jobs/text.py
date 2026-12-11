@@ -13,6 +13,7 @@ _QUOTED_TAG = re.compile(r"""<(?:[^<>"']|"[^"<]*"|'[^'<]*')*>""")
 _BLOCK_END = re.compile(r"</(p|div|li|h[1-6]|tr)>|<br\s*/?>", re.IGNORECASE)
 _SPACES = re.compile(r"[ \t\r\f\v]+")
 _BLANK_LINES = re.compile(r"\n\s*\n+")
+_STYLE_OPEN = re.compile(r"<(style|script)\b", re.IGNORECASE)
 
 
 def safe_text(value: str) -> str:
@@ -27,6 +28,25 @@ def html_to_text(value: str | None) -> str:
     text = html.unescape(_TAG.sub(" ", _QUOTED_TAG.sub(" ", text)))
     lines = (_SPACES.sub(" ", line).strip() for line in text.split("\n"))
     return _BLANK_LINES.sub("\n\n", "\n".join(lines)).strip()
+
+
+def drop_style_script(text: str) -> str:
+    """Remove closed <style> and <script> blocks in linear time: once one kind has no closing tag
+    left, its later openers are skipped instead of searched to the end again.
+    Ported from the old CareerOS careeros/inbox/intake.py."""
+    out: list[str] = []
+    pos, unclosed = 0, set[str]()
+    for start in _STYLE_OPEN.finditer(text):
+        kind = start[1].casefold()
+        if start.start() < pos or kind in unclosed:
+            continue
+        end = re.compile(rf"</{kind}\s*>", re.IGNORECASE).search(text, start.end())
+        if not end:
+            unclosed.add(kind)
+            continue
+        out.append(text[pos : start.start()] + " ")
+        pos = end.end()
+    return "".join(out) + text[pos:]
 
 
 def clip(sentence: str, m: re.Match[str] | None) -> str:

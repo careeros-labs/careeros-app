@@ -304,7 +304,7 @@ def make_read_board(
                 known = await jobs_repo.board_job_ids(
                     conn, board.id, reader.reread_textless, reader.known_open_only
                 )
-                if reader.name == careers_site.NAME:
+                if reader.name in careers_site.SITE_READERS:
                     skip = await repo.pages_without_job(conn, board.id, now - RECHECK_EMPTY_PAGES)
         try:
             # No transaction is open while we wait on the network.
@@ -337,7 +337,7 @@ def make_read_board(
                 conn, board.id, now, min(every, CATCH_UP) if got.waiting else every
             )
             await repo.keep_etag(conn, board.id, etag, now)
-            if reader.name == careers_site.NAME:
+            if reader.name in careers_site.SITE_READERS:
                 await repo.remember_pages_without_job(
                     conn, board.id, got.no_job, now, now - FORGET_EMPTY_PAGES
                 )
@@ -372,10 +372,12 @@ async def _read_once(
     reader, slug = reading
     known, skip = stored
     fetch = fetcher(http, resolver, reader.max_bytes, spacing, reader.same_host, reader.accept)
-    if reader.name == careers_site.NAME:
+    if reader.name in careers_site.SITE_READERS:
         # Only a careers site says when a page changed (sitemap lastmod), so only it is told when
         # the board was last read well.
-        return await careers_site.read(fetch, slug, known, now, board.last_ok_at, skip), None
+        page_text = reader.name == careers_site.TEXT_NAME
+        got = await careers_site.read(fetch, slug, known, now, board.last_ok_at, skip, page_text)
+        return got, None
     if reader.paged is not None:
         return await reader.paged(fetch, slug, known, now), None
     etag = board.etag if board.etag_at and now - board.etag_at < ETAG_FOR else None

@@ -477,6 +477,16 @@ describe("New since your last visit", () => {
     ).toBe(true);
   });
 
+  it("another view closes the open job, so a quick Esc then Cards never brings it back", async () => {
+    searchReturns(searchPage(JOBS));
+    showJob(acme);
+    openJobs(`/jobs?open=${acme.id}`);
+    await screen.findByRole("region", { name: "Job details" });
+    fireEvent.click(screen.getByRole("button", { name: "Cards" }));
+    expect(address()).toBe("/jobs?view=cards");
+    expect(await screen.findAllByRole("article")).toHaveLength(3);
+  });
+
   it("v3_a_phone_shows_cards_even_when_the_table_was_chosen", async () => {
     const real = window.matchMedia;
     window.matchMedia = (query: string) =>
