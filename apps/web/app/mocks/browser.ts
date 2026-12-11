@@ -208,6 +208,7 @@ const WELCOME_STEPS = [
   "matches",
 ];
 let stepsDone: string[] = [];
+let quietHours: { start: string; end: string } | null = null;
 const statusDates = new Map<string, { kind: string; ends_on: string }>();
 let optStart: string | null = null;
 // Like the API without contracts: every day from the start counts, the start day is day 1.
@@ -466,6 +467,11 @@ export const worker = setupWorker(
     HttpResponse.json({ unread: 0, quiet: false, items: [] }),
   ),
   http.post("/api/v1/notifications/read", () => new HttpResponse(null, { status: 204 })),
+  http.get("/api/v1/notification-settings", () => HttpResponse.json({ quiet_hours: quietHours })),
+  http.put("/api/v1/notification-settings", async ({ request }) => {
+    quietHours = ((await request.json()) as { quiet_hours: typeof quietHours }).quiet_hours;
+    return HttpResponse.json({ quiet_hours: quietHours });
+  }),
   http.get("/api/v1/onboarding", () => HttpResponse.json({ steps_done: stepsDone })),
   http.patch("/api/v1/onboarding", async ({ request }) => {
     const { done } = (await request.json()) as { done: string[] };

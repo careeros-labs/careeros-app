@@ -4,6 +4,7 @@ import { Link } from "react-router";
 
 import { FollowUpSettings } from "../features/applications/follow-up-settings";
 import { DigestSection } from "../features/settings/digest-section";
+import { NotificationsSection } from "../features/settings/notifications-section";
 import { AccountSection } from "../features/auth/account-section";
 import { YourDataSection } from "../features/auth/your-data";
 import {
@@ -82,6 +83,7 @@ export default function Settings() {
           </p>
           <FollowUpSettings />
           <DigestSection />
+          <NotificationsSection />
         </Group>
         <Group
           id="autopilot"
