@@ -89,6 +89,14 @@ def test_every_filled_line_has_a_source() -> None:
 
 
 def test_it_asks_only_for_what_the_mail_lacks() -> None:
-    assert "end client and the contract length" in full_reply(facts()).text
+    assert "Could you share the contract length?" in full_reply(facts()).text
     done = full_reply(facts(end_client="Example Bank", duration="12 months")).text
     assert "Could you share" not in done
+
+
+CHAIN = "Who is the end client, and who is the prime vendor?"
+
+
+def test_an_unknown_end_client_asks_the_chain_question_once() -> None:
+    assert full_reply(facts()).text.count(CHAIN) == 1
+    assert CHAIN not in full_reply(facts(end_client="Example Bank")).text

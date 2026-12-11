@@ -227,6 +227,7 @@ export function networkApi() {
         vendor_avoided: Boolean(avoided),
         avoid_reason: avoided?.avoid_reason ?? null,
         vendor_trust: trustOf(want.vendor),
+        same_job_hints: [],
       } satisfies RtrCheckOut);
     }),
     http.post("/api/v1/rtr", async ({ request }) => {

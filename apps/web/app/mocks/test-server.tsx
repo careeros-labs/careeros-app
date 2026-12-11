@@ -62,6 +62,10 @@ export const NO_AI_USE: UsageOut = {
 export const server = setupServer(
   ...moneyClockApi().handlers,
   http.get("/api/v1/me", () => HttpResponse.json(ravi)),
+  http.get("/api/v1/notifications", () =>
+    HttpResponse.json({ unread: 0, quiet: false, items: [] }),
+  ),
+  http.post("/api/v1/notifications/read", () => new HttpResponse(null, { status: 204 })),
   http.get("/api/v1/onboarding", () => HttpResponse.json({ steps_done: [] })),
   http.patch("/api/v1/onboarding", async ({ request }) =>
     HttpResponse.json({ steps_done: ((await request.json()) as { done: string[] }).done }),

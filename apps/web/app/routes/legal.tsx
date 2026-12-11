@@ -32,6 +32,16 @@ const PAGES: Record<string, Page> = {
   "privacy-contact": { title: "Privacy contact and complaints", parts: [] },
 };
 
+// Plain facts that are already settled (D48), shown instead of "waiting for approval".
+const SETTLED: Record<string, string> = {
+  "No fee for getting a job":
+    "CareerOS takes no money for a job, an interview or a placement. You never pay us per job or per application.",
+};
+
+// Placeholders until the owner names the person (CO-PRIV-11); the owner said to use fake ones.
+const CONTACT_NAME = "[name to be filled by the owner]";
+const CONTACT_EMAIL = "[email to be filled by the owner]";
+
 const CONTACT = "/privacy/contact";
 
 // Public pages, linked from the sign-up questions; the route id says which one.
@@ -48,13 +58,15 @@ export default function Legal() {
       {page.parts.map((part) => (
         <section key={part} className="mt-5">
           <h2 className="font-semibold">{part}</h2>
-          <p className="mt-1 text-small text-muted">Text waiting for approval.</p>
+          <p className="mt-1 text-small text-muted">
+            {SETTLED[part] ?? "Text waiting for approval."}
+          </p>
         </section>
       ))}
       {id === "privacy-contact" ? (
         <p className="mt-5">
-          The owner has not named the privacy contact yet. Their name and email will be here, for
-          privacy questions and complaints.
+          Privacy questions and complaints go to {CONTACT_NAME}, at {CONTACT_EMAIL}. The owner has
+          not named the privacy contact yet.
         </p>
       ) : (
         <p className="mt-6">

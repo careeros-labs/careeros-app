@@ -12,6 +12,7 @@ import { Link, useSearchParams } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { Chip } from "../../components/chip";
+import { LogoTile } from "../../components/logo-tile";
 import { NoAccess, isForbidden } from "../../lib/no-access";
 import { PeopleSection, WarmContacts } from "./network-people";
 import { RtrCard } from "./rtr-card";
@@ -227,9 +228,10 @@ function VendorCard({ vendor }: { vendor: VendorOut }) {
   return (
     <article
       aria-labelledby={id}
-      className="flex flex-col gap-2 rounded-2xl border border-line p-4"
+      className="flex flex-col gap-2 rounded-card border border-line p-3"
     >
-      <h2 id={id} className="font-semibold">
+      <h2 id={id} className="flex items-center gap-2 font-semibold">
+        <LogoTile name={vendor.name} small />
         <Link to={{ search: `?vendor=${vendor.id}` }} className="text-primary underline">
           <bdi>{vendor.name}</bdi>
         </Link>
@@ -290,7 +292,8 @@ function VendorPanel({ vendorId }: { vendorId: string }) {
   return (
     <section aria-labelledby="vendor-name" className="flex flex-col gap-3">
       <div>{back}</div>
-      <h2 id="vendor-name" className="text-h2 font-semibold">
+      <h2 id="vendor-name" className="flex items-center gap-3 text-h2 font-semibold">
+        <LogoTile name={v.name} />
         <bdi>{v.name}</bdi>
       </h2>
       {v.kind && <p className="text-small text-muted">{KIND_LABELS[v.kind]}</p>}
