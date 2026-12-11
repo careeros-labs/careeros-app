@@ -6,7 +6,7 @@ settings. All three default to on; a run in a lane whose switch is on starts onl
 from alembic import op
 
 revision = "0223"
-down_revision = "0208"
+down_revision = "0226"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
