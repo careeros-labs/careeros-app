@@ -132,6 +132,10 @@ export * from "./model/applicationOut";
 
 export * from "./model/applicationOutStage";
 
+export * from "./model/applicationSubmittedIn";
+
+export * from "./model/applicationSubmittedOut";
+
 export * from "./model/applicationUpdateIn";
 
 export * from "./model/applicationUpdateInStage";

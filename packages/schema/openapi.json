@@ -847,6 +847,60 @@
         "title": "ApplicationOut",
         "type": "object"
       },
+      "ApplicationSubmittedIn": {
+        "additionalProperties": false,
+        "description": "The person's \"Yes, I submitted it\". resume_document_id: the version they sent; leave it out\nfor the one already sent or the newest approved one for this job.",
+        "properties": {
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "resume_document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume Document Id"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "ApplicationSubmittedIn",
+        "type": "object"
+      },
+      "ApplicationSubmittedOut": {
+        "description": "The application as it is now, and the resume version marked sent (null: no approved one).",
+        "properties": {
+          "application": {
+            "$ref": "#/components/schemas/ApplicationOut"
+          },
+          "resume_document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume Document Id"
+          }
+        },
+        "required": [
+          "application",
+          "resume_document_id"
+        ],
+        "title": "ApplicationSubmittedOut",
+        "type": "object"
+      },
       "ApplicationUpdateIn": {
         "additionalProperties": false,
         "properties": {
@@ -23592,6 +23646,106 @@
           }
         },
         "summary": "Preview Import",
+        "tags": [
+          "applications"
+        ]
+      }
+    },
+    "/api/v1/applications/submitted": {
+      "post": {
+        "description": "The person's \"Yes, I submitted it\" after Apply (in Jobs or the browser extension): creates\nthe application as applied, or moves a saved one to applied, with today's date; a later stage\nstays. Marks the resume version they sent as sent (frozen). Nothing calls this without that\nclick. 404 for a job they cannot see or a named version that is not theirs for this job.\nAlso takes `Authorization: Bearer` with scope jobs:save (the browser extension).",
+        "operationId": "markApplicationSubmitted",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationSubmittedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationSubmittedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mark Submitted",
         "tags": [
           "applications"
         ]
