@@ -62,6 +62,8 @@ export const NO_AI_USE: UsageOut = {
 export const server = setupServer(
   ...moneyClockApi().handlers,
   http.get("/api/v1/me", () => HttpResponse.json(ravi)),
+  // No "something different" job, unless a test says otherwise.
+  http.get("/api/v1/today/something-different", () => HttpResponse.json(null)),
   http.get("/api/v1/onboarding", () => HttpResponse.json({ steps_done: [] })),
   http.patch("/api/v1/onboarding", async ({ request }) =>
     HttpResponse.json({ steps_done: ((await request.json()) as { done: string[] }).done }),

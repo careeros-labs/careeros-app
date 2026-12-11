@@ -24,6 +24,10 @@ import type {
 } from '../../model/errorOut';
 
 import type {
+  TodayDifferentSlot
+} from '../../model/todayDifferentSlot';
+
+import type {
   TodayOut
 } from '../../model/todayOut';
 
@@ -156,6 +160,124 @@ export function useGetToday<TData = Awaited<ReturnType<typeof getToday>>, TError
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetTodayQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetTodayDifferentUrl = () => {
+
+
+
+
+  return `/api/v1/today/something-different`
+}
+
+/**
+ * One new job that is not a strong fit, at a random place in the list, the same all day.
+ * null when nothing else is new. A page that has the switch off simply never asks.
+ * @summary Get Today Different
+ */
+export const getTodayDifferent = async ( options?: Parameters<typeof apiFetch>[1]): Promise<TodayDifferentSlot | null> => {
+
+  return apiFetch<TodayDifferentSlot | null>(getGetTodayDifferentUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTodayDifferentQueryKey = () => {
+    return [
+    `/api/v1/today/something-different`
+    ] as const;
+    }
+
+
+export const getGetTodayDifferentQueryOptions = <TData = Awaited<ReturnType<typeof getTodayDifferent>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTodayDifferent>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTodayDifferentQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTodayDifferent>>> = ({ signal }) => getTodayDifferent({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTodayDifferent>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTodayDifferentQueryResult = NonNullable<Awaited<ReturnType<typeof getTodayDifferent>>>
+export type GetTodayDifferentQueryError = ErrorOut
+
+
+/**
+ * One new job that is not a strong fit, at a random place in the list, the same all day.
+ * null when nothing else is new. A page that has the switch off simply never asks.
+ * @summary Get Today Different
+ */
+export function useGetTodayDifferent<TData = Awaited<ReturnType<typeof getTodayDifferent>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTodayDifferent>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTodayDifferent>>,
+          TError,
+          Awaited<ReturnType<typeof getTodayDifferent>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * One new job that is not a strong fit, at a random place in the list, the same all day.
+ * null when nothing else is new. A page that has the switch off simply never asks.
+ * @summary Get Today Different
+ */
+export function useGetTodayDifferent<TData = Awaited<ReturnType<typeof getTodayDifferent>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTodayDifferent>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTodayDifferent>>,
+          TError,
+          Awaited<ReturnType<typeof getTodayDifferent>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * One new job that is not a strong fit, at a random place in the list, the same all day.
+ * null when nothing else is new. A page that has the switch off simply never asks.
+ * @summary Get Today Different
+ */
+export function useGetTodayDifferent<TData = Awaited<ReturnType<typeof getTodayDifferent>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTodayDifferent>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * One new job that is not a strong fit, at a random place in the list, the same all day.
+ * null when nothing else is new. A page that has the switch off simply never asks.
+ * @summary Get Today Different
+ */
+export function useGetTodayDifferent<TData = Awaited<ReturnType<typeof getTodayDifferent>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTodayDifferent>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTodayDifferentQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

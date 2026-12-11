@@ -1534,6 +1534,8 @@ export * from "./model/todayApplicationStage";
 
 export * from "./model/todayCounts";
 
+export * from "./model/todayDifferentSlot";
+
 export * from "./model/todayOut";
 
 export * from "./model/tokenOut";

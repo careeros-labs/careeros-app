@@ -39,6 +39,14 @@ class TodayCounts(BaseModel):
     reviews_due: int = 0
 
 
+class TodayDifferentSlot(BaseModel):
+    """One new job that is not a strong fit, so CareerOS can learn whether a job's place in the
+    list changes what you do with it. Always shown marked 'something different' (CO-EVAL-04)."""
+
+    job: JobCard
+    position: int = Field(ge=1, description="Where to put it among new_matches (1 = top)")
+
+
 class TodayOut(BaseModel):
     follow_ups_due: list[TodayApplication] = Field(
         description="The follow-ups due that GET /follow-ups lists with reason follow_up (one "

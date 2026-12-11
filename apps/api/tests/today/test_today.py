@@ -23,6 +23,7 @@ from tests.support.client import signed_in_client
 pytestmark = pytest.mark.anyio
 
 TODAY = "/api/v1/today"
+DIFFERENT = "/api/v1/today/something-different"
 EXCELLENT = {"text": "C2C only.", "employment": "Contract", "workplace": "remote"}
 # With KNOWN preferences, a job that states everything fits: Excellent under fit-4.
 TOP = EXCELLENT | {"title": "Senior Zebra Keeper", "text": "C2C only. $90/hr."}
@@ -339,11 +340,40 @@ async def test_co_eval_03_today_logs_the_matches_it_shows_with_positions(
     with psycopg.connect(admin_db) as conn:
         rows = conn.execute(
             "SELECT job_id::text, data FROM action_events"
-            " WHERE user_id = %s AND type = 'job.impression' ORDER BY id",
+            " WHERE user_id = %s AND type = 'job.impression' AND data->>'list' = 'today'"
+            " ORDER BY id",
             (user_id,),
         ).fetchall()
     assert len(shown) == 5  # the sixth match is counted, not shown, so not logged
     assert rows == [(job, {"list": "today", "position": n + 1}) for n, job in enumerate(shown)]
+
+
+async def test_co_eval_04_one_marked_something_different_job_off_the_strong_list(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    marker = f"zq{uuid7().hex[-10:]}"
+    await post_jobs(
+        ingest_pool,
+        marker,
+        {"best": (TOP, 1), "other": ({"title": "Llama Groomer"}, 1)},
+    )
+    with signed_in_client(fresh_email()) as client:
+        wants_zebra_jobs(client, marker, **KNOWN)
+        user_id = client.get("/api/v1/me").json()["id"]
+        body = client.get(TODAY).json()
+        slot = client.get(DIFFERENT).json()
+        again = client.get(DIFFERENT).json()
+    assert slot["job"]["fit"]["label"] not in ("excellent", "good")
+    assert slot["job"]["id"] not in [item["id"] for item in body["new_matches"]]
+    assert 1 <= slot["position"] <= len(body["new_matches"]) + 1
+    assert again == slot  # the same pick all day
+    with psycopg.connect(admin_db) as conn:
+        row = conn.execute(
+            "SELECT job_id::text, data FROM action_events WHERE user_id = %s"
+            " AND type = 'job.impression' AND data->>'list' = 'today_different' LIMIT 1",
+            (user_id,),
+        ).fetchone()
+    assert row == (slot["job"]["id"], {"list": "today_different", "position": slot["position"]})
 
 
 async def test_co_int_01_interviews_of_the_coming_week_soonest_first(
