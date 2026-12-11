@@ -8,6 +8,7 @@ dependencies = [
     "anthropic>=2.18.0",
     "cryptography>=51",
     "fastapi>=0.165.2,<0.166",
+    "fastembed>=0.9.1",
     "httpx2>=2.18.1",
     "openpyxl>=3.1",
     "psycopg[binary,pool]>=3.3",

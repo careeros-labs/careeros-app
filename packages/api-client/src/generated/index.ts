@@ -2,6 +2,8 @@
 
 export * from "./api/account/account";
 
+export * from "./api/activity/activity";
+
 export * from "./api/admin/admin";
 
 export * from "./api/applications/applications";
@@ -83,6 +85,14 @@ export * from "./api/watches/watches";
 export * from "./model/acceptIn";
 
 export * from "./model/acceptanceIn";
+
+export * from "./model/activityFeedOut";
+
+export * from "./model/activityItemOut";
+
+export * from "./model/activityItemOutKind";
+
+export * from "./model/activityItemOutUndo";
 
 export * from "./model/activityOut";
 
@@ -381,6 +391,10 @@ export * from "./model/debrief";
 export * from "./model/debriefPromise";
 
 export * from "./model/deletionOut";
+
+export * from "./model/digestSettingsIn";
+
+export * from "./model/digestSettingsOut";
 
 export * from "./model/disconnectMailParams";
 
@@ -713,6 +727,8 @@ export * from "./model/linkedApplication";
 export * from "./model/linkedInCheckOut";
 
 export * from "./model/linkedInIn";
+
+export * from "./model/listActivityParams";
 
 export * from "./model/listApplicationsParams";
 
@@ -1544,6 +1560,8 @@ export * from "./model/todayApplicationStage";
 
 export * from "./model/todayCounts";
 
+export * from "./model/todayDigestOut";
+
 export * from "./model/todayOut";
 
 export * from "./model/tokenOut";
@@ -1559,6 +1577,12 @@ export * from "./model/trustReason";
 export * from "./model/trustReasonCode";
 
 export * from "./model/trustReasonSign";
+
+export * from "./model/trustScoreInputOut";
+
+export * from "./model/trustScoreInputOutCode";
+
+export * from "./model/trustScoreOut";
 
 export * from "./model/unemploymentIn";
 
