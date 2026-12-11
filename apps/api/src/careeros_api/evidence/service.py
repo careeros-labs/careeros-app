@@ -100,6 +100,11 @@ def proof_levels(items: list[EvidenceOut], profile_skills: list[str]) -> list[Sk
     return [SkillProof(skill=s, level=proof_for([s], items, profile_skills)[0]) for s in skills]
 
 
+def skill_names(profile_skills: list[str], items: list[EvidenceOut]) -> list[str]:
+    """The person's own names for skills: their profile's, then those their stories name."""
+    return list(dict.fromkeys([*profile_skills, *(s for item in items for s in item.skills)]))
+
+
 def proof_for(
     words: list[str], items: list[EvidenceOut], profile_skills: list[str]
 ) -> tuple[ProofLevel, int]:
