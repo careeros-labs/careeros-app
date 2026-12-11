@@ -60,9 +60,17 @@
         "additionalProperties": false,
         "properties": {
           "checked_on": {
-            "format": "date",
-            "title": "Checked On",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day a person read the page; null = not checked",
+            "title": "Checked On"
           },
           "date": {
             "anyOf": [

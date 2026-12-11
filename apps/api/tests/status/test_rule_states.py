@@ -30,6 +30,7 @@ def grace_rules(proposal_state: str, today_state: str = "in_force") -> list[dict
             "note": "A proposal would end this grace period.",
             "source": "Example notice",
             "source_url": "https://example.com/notice",
+            "checked_on": None,
         },
     ]
 

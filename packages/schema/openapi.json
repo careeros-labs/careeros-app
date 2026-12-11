@@ -17777,6 +17777,19 @@
       "StatusRuleNotice": {
         "description": "A rule that would change a number but is not in force: an info card, never a number.",
         "properties": {
+          "checked_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day a person read that page; null = not checked",
+            "title": "Checked On"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -17815,7 +17828,8 @@
           "published",
           "note",
           "source",
-          "source_url"
+          "source_url",
+          "checked_on"
         ],
         "title": "StatusRuleNotice",
         "type": "object"

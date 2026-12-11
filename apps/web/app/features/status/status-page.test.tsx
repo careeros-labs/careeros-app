@@ -112,6 +112,7 @@ describe("Work permit dates", () => {
           note: "DHS proposed ending this grace period; it is a proposal and not in force.",
           source: "Federal Register 2026-18631",
           source_url: "https://www.federalregister.gov/d/2026-18631",
+          checked_on: null,
         },
       ],
     });
@@ -121,6 +122,7 @@ describe("Work permit dates", () => {
     expect(card.textContent).toContain("not in force");
     const link = within(card).getByRole("link", { name: "Federal Register 2026-18631" });
     expect(link.getAttribute("href")).toBe("https://www.federalregister.gov/d/2026-18631");
+    expect(card.textContent).toContain("not checked by a person yet");
   });
 
   it("shows the warning on a clock and offers deadline mode when a clock is shorter than a search", async () => {

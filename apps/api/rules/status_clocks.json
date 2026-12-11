@@ -74,7 +74,7 @@
       },
       "source": "8 CFR 214.1(l)(2)",
       "source_url": "https://www.ecfr.gov/current/title-8/chapter-I/subchapter-B/part-214/section-214.1",
-      "checked_on": "2026-12-09"
+      "checked_on": null
     },
     {
       "id": "h1b_grace_end_proposed",
@@ -86,7 +86,7 @@
       "source": "Federal Register 2026-18631",
       "note": "DHS proposed ending this grace period (Federal Register 2026-18631, 11 Sep 2026); it is a proposal and not in force, so the 60 days still apply today.",
       "source_url": "https://www.federalregister.gov/d/2026-18631",
-      "checked_on": "2026-12-09"
+      "checked_on": null
     },
     {
       "id": "opt_unemployment_90",
@@ -96,7 +96,7 @@
       },
       "source": "see unemployment.source",
       "source_url": "https://studyinthestates.dhs.gov/sevis-help-hub/student-records/fm-student-employment/unemployment-counter",
-      "checked_on": "2026-12-09"
+      "checked_on": "2026-12-10"
     },
     {
       "id": "stem_unemployment_150",
@@ -106,7 +106,7 @@
       },
       "source": "see unemployment.source",
       "source_url": "https://studyinthestates.dhs.gov/sevis-help-hub/student-records/fm-student-employment/unemployment-counter",
-      "checked_on": "2026-12-09"
+      "checked_on": "2026-12-10"
     }
   ]
 }
