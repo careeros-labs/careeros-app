@@ -1160,6 +1160,33 @@ export const worker = setupWorker(
       stories: [],
       say_for: minutes <= 10 ? "short" : minutes <= 30 ? "medium" : "long",
       notes: [],
+      likely_questions: [
+        {
+          text: "Tell me about your work with Spark.",
+          reason: "Because the posting asks for Spark.",
+          source: "posting",
+        },
+      ],
+    });
+  }),
+  // Take-home task check: the demo flags one fictional sign.
+  http.post("/api/v1/rounds/:id/task-check", async ({ request }) => {
+    const { text } = (await request.json()) as { text: string };
+    const chat = /telegram/i.test(text);
+    return HttpResponse.json({
+      verdict: chat ? "careful" : "fine",
+      line: chat
+        ? "Be careful: this task shows signs of a scam. Do not spend time or share anything."
+        : "No warning signs found in this task. Still read it with care.",
+      signals: chat
+        ? [
+            {
+              code: "chat_app",
+              text: "Asks you to move the talk to a chat app.",
+              quote: "Telegram",
+            },
+          ]
+        : [],
     });
   }),
   // Counts before a delete: the demo counts its stories only.
