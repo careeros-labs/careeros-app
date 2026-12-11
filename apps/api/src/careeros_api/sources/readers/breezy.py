@@ -68,6 +68,7 @@ async def read(fetch: Fetch, slug: str, known: frozenset[str], now: datetime) ->
     )
     texts: dict[str, str] = {}
     closed: set[str] = set()
+    waiting = False
     try:
         for job in new:
             try:
@@ -85,13 +86,13 @@ async def read(fetch: Fetch, slug: str, known: frozenset[str], now: datetime) ->
             if found:
                 texts[job.source_job_id] = found[0].text
     except ReadBudgetSpentError:
-        pass
+        waiting = bool(texts)  # come back soon only while reads still bring texts
     postings = [
         replace(job, text=texts.get(job.source_job_id, ""))
         for job in new
         if job.source_job_id not in closed
     ]
-    return BoardRead(postings, seen, complete=True)
+    return BoardRead(postings, seen, complete=True, waiting=waiting)
 
 
 def _job(row: dict[str, Any], slug: str) -> RawJob:

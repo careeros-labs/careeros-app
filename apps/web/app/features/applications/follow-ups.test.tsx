@@ -154,9 +154,7 @@ describe("Follow-ups on Applications", () => {
       }),
     );
     renderScreens({ "/applications": ApplicationsPage }, "/applications?view=table");
-    expect(
-      await screen.findByRole("button", { name: "Timeline for Senior Data Engineer" }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Open Senior Data Engineer" })).toBeTruthy();
     expect(screen.queryByText("No follow-ups due.")).toBeNull();
   });
 });

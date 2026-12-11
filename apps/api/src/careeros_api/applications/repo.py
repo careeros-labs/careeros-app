@@ -184,11 +184,22 @@ async def list_page(
 
 
 async def export_rows(conn: AsyncConnection, workspace_id: UUID) -> list[dict[str, Any]]:
-    """Every application of the workspace with the job facts the CSV needs, newest change first."""
+    """Every application of the workspace with the job facts the exports need, newest change
+    first; the resume is the one sent for the job, else the newest approved (as in tailor)."""
     query = sql.SQL(
         "SELECT {}, j.url AS job_url, j.apply_url AS job_apply_url,"
-        " f.facts->'pay'->'value' AS job_pay, f.facts->'tax_terms'->'value' AS job_tax_terms"
-        " {} WHERE a.workspace_id = %s ORDER BY a.stage_changed_at DESC, a.id DESC"
+        " f.facts->'pay'->'value' AS job_pay, f.facts->'tax_terms'->'value' AS job_tax_terms,"
+        " coalesce(b.reader, j.source) AS job_source, j.posted_at AS job_posted_at,"
+        " f.facts->'employment_type'->'value' AS job_employment,"
+        " f.facts->'location'->'value' AS job_location, j.raw_text AS job_text,"
+        " r.status AS resume_status, coalesce(r.sent_at, r.approved_at) AS resume_at"
+        " {} LEFT JOIN boards b ON b.id = j.board_id"
+        " LEFT JOIN LATERAL (SELECT d.status, d.sent_at, d.approved_at FROM documents d"
+        "  WHERE d.job_id = a.job_id AND d.workspace_id = a.workspace_id AND d.user_id = a.user_id"
+        "  AND d.kind = 'resume' AND d.status IN ('approved', 'sent')"
+        "  ORDER BY d.status = 'sent' DESC, coalesce(d.approved_at, d.created_at) DESC LIMIT 1"
+        " ) r ON true"
+        " WHERE a.workspace_id = %s ORDER BY a.stage_changed_at DESC, a.id DESC"
     ).format(_COLUMNS, _FROM)
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(query, (workspace_id,))

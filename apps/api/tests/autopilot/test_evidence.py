@@ -3,6 +3,7 @@ you marked it submitted, never undid a skip of it, and saved none of its review 
 prepare and submit. An edit or an undo resets the clean streak; two in 7 days would drop a level.
 Nothing moves above L1 until the owner decides (D34). Fictional people only."""
 
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid7
 
@@ -41,9 +42,15 @@ def apply_task(client: TestClient) -> Any:
     return body, task
 
 
+# Older than other tests' "now" jobs, so they do not crowd the newest-500 windows (bridge_work).
+WEEK_AGO = datetime.now(UTC) - timedelta(days=7)
+
+
 async def ready_runs(ingest_pool: AsyncConnectionPool, client: TestClient, n: int) -> list[Any]:
     marker = f"zq{uuid7().hex[-10:]}"
-    await post_jobs(ingest_pool, marker, "Example Bank", {f"j{i}": GOOD for i in range(n)})
+    await post_jobs(
+        ingest_pool, marker, "Example Bank", {f"j{i}": GOOD for i in range(n)}, seen=WEEK_AGO
+    )
     wants(client, marker)
     careful(client, daily_cap=10, company_cap=10)
     items: list[Any] = prepare(client)["items"]

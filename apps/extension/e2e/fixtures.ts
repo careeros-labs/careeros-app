@@ -42,6 +42,7 @@ function fakeApi() {
     captured: [] as unknown[],
     applied: [] as unknown[],
     snapshots: 0,
+    resumes: 0,
     tokenTypes: [] as string[],
     // The Authorization and DPoP headers of each capture request, as sent.
     captureHeaders: [] as { authorization: string; dpop: string }[],
@@ -133,6 +134,23 @@ function fakeApi() {
         // Fictional values that look real; the same person as the form expectations.
         return forced ?? { status: 200, json: SAMPLE_SNAPSHOT };
       }
+      if (url.pathname === "/api/v1/profiles/default/fill-resume") {
+        seen.resumes += 1;
+        return {
+          status: 200,
+          body: Buffer.from("%PDF-1.4 fake"),
+          headers: {
+            "Content-Type": "application/pdf",
+            "Content-Disposition": 'attachment; filename="ravi-kumar.pdf"',
+            "Cache-Control": "no-store",
+          },
+        };
+      }
+      // The question map (CO-APP-14) takes the extension's token, as on the real API.
+      if (url.pathname === "/api/v1/fill/question-map" && method === "GET")
+        return { status: 200, json: { items: [] } };
+      if (url.pathname === "/api/v1/fill/question-map" && method === "PUT")
+        return { status: 204, body: "" };
       if (url.pathname === "/api/v1/jobs/capture" && method === "POST") {
         seen.captured.push(JSON.parse(body));
         seen.captureHeaders.push({ authorization: auth, dpop: proof });
@@ -179,7 +197,11 @@ export const test = base.extend<{
       );
       return "json" in answer
         ? route.fulfill({ status: answer.status, json: answer.json })
-        : route.fulfill({ status: answer.status, body: answer.body });
+        : route.fulfill({
+            status: answer.status,
+            body: answer.body,
+            ...("headers" in answer ? { headers: answer.headers } : {}),
+          });
     });
     await use(context);
     await context.close();

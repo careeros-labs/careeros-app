@@ -26,7 +26,7 @@ export function SearchBar({ label, placeholder, value, onSearch }: SearchBarProp
           placeholder={placeholder}
           value={text}
           onChange={(event) => type(event.target.value)}
-          className="min-w-0 flex-1 bg-transparent py-1 text-body-l placeholder:text-muted lg:py-1"
+          className="min-h-11 min-w-0 flex-1 bg-transparent py-1 text-body-l placeholder:text-muted lg:py-1"
         />
         <PrimaryButton type="submit">Search</PrimaryButton>
       </form>

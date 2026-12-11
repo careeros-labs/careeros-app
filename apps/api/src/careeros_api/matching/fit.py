@@ -11,8 +11,9 @@ under 20% of the total, so a keyword list alone is never a fit.
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal, InvalidOperation
+from fractions import Fraction
 from functools import cache
 from pathlib import Path
 from typing import Any, Literal, get_args
@@ -35,6 +36,8 @@ Label = Literal["excellent", "good", "fair", "low"]
 WEIGHTS_FILE = Path(__file__).resolve().parents[3] / "rules" / "weights.json"
 _WORD = re.compile(r"[a-z0-9+#.]+")
 BLOCKERS = ("eligibility", "employment_type", "tax_terms", "workplace")
+# The share of its weight a part earns; the score and the parts' points both read it.
+VALUE: dict[Status, float] = {"match": 1.0, "check": 0.5, "miss": 0.0}
 # The limiting word right next to a tax term: "C2C only", "only C2C", "no W2".
 _TERM = r"(?:c2c|corp[- ]to[- ]corp|w-?2|1099)"
 _PLAIN_LIMIT = re.compile(
@@ -51,6 +54,9 @@ class FitPart:
     reason: str
     # A miss that caps the score: the posting plainly refuses what the person needs.
     hard: bool = False
+    # Whole points this part earned of its max; set by score(), all parts' points sum to the score.
+    points: int = 0
+    max: int = 0
 
 
 @dataclass(frozen=True)
@@ -58,6 +64,7 @@ class FitResult:
     score: int
     label: Label
     parts: tuple[FitPart, ...]
+    cap: int = 0  # the points a blocker took away (0 or below): sum of part points + cap = score
 
 
 @cache
@@ -85,10 +92,11 @@ def score(prefs: dict[str, Any], title: str, text: str, facts: dict[str, Any]) -
     # An optional range only adds signal when set; unset, it is left out of the total.
     parts += (level,) if level else ()
     rules = weights()
-    value = {"match": 1.0, "check": 0.5, "miss": 0.0}
-    total = sum(rules["parts"][p.name] * value[p.status] for p in parts)
+    total = sum(rules["parts"][p.name] * VALUE[p.status] for p in parts)
     possible = sum(rules["parts"][p.name] for p in parts)
     points = int(total * 100 / possible + 0.5)  # half up: 72.5 shows as 73
+    parts = _split(parts, points, rules["parts"], possible)
+    uncapped = points
     # One cap, with the weightiest reason: a job the person cannot take before a type they excluded.
     blocker = next(
         (p for name in BLOCKERS for p in parts if p.name == name and p.status == "miss" and p.hard),
@@ -96,9 +104,32 @@ def score(prefs: dict[str, Any], title: str, text: str, facts: dict[str, Any]) -
     )
     if blocker is not None and points > rules["blocked_cap"]:
         points = rules["blocked_cap"]
-        capped = FitPart(blocker.name, "miss", f"Capped at {points}: {blocker.reason}", hard=True)
+        capped = replace(blocker, reason=f"Capped at {points}: {blocker.reason}")
         parts = tuple(capped if p is blocker else p for p in parts)
-    return FitResult(score=points, label=_label(points, rules["labels"]), parts=parts)
+    label = _label(points, rules["labels"])
+    return FitResult(score=points, label=label, parts=parts, cap=points - uncapped)
+
+
+def _split(
+    parts: tuple[FitPart, ...], points: int, weight: dict[str, int], possible: int
+) -> tuple[FitPart, ...]:
+    """Whole points per part that add up to the score, and maxes that add up to 100: the earned
+    and the lost shares are each rounded by largest remainder, so earned <= max always holds."""
+    earned = [Fraction(VALUE[p.status]) * weight[p.name] * 100 / possible for p in parts]
+    lost = [
+        Fraction(weight[p.name] * 100, possible) - e for e, p in zip(earned, parts, strict=True)
+    ]
+    won, gone = _round(earned, points), _round(lost, 100 - points)
+    return tuple(replace(p, points=w, max=w + g) for p, w, g in zip(parts, won, gone, strict=True))
+
+
+def _round(shares: list[Fraction], total: int) -> list[int]:
+    """Largest remainder: floor each share, then +1 to the biggest remainders (earlier first)."""
+    whole = [int(share) for share in shares]
+    order = sorted(range(len(shares)), key=lambda i: shares[i] - whole[i], reverse=True)
+    for i in order[: total - sum(whole)]:
+        whole[i] += 1
+    return whole
 
 
 def _label(points: int, cuts: dict[str, int]) -> Label:

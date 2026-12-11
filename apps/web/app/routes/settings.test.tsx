@@ -283,7 +283,9 @@ describe("Mail", () => {
     );
     open();
     const section = await screen.findByRole("region", { name: "Mail" });
-    expect(await within(section).findByText(/Last read 5 min ago/)).toBeTruthy();
+    expect(
+      await within(section).findByText(/Last checked: 5 min ago · next check in 10 min/),
+    ).toBeTruthy();
     expect(section.textContent).toMatch(/3 jobs from 4 job mails/);
     expect(within(section).getByText("25% of kept mail could not be sorted.")).toBeTruthy();
 
@@ -291,6 +293,24 @@ describe("Mail", () => {
 
     expect(await within(section).findByText(/Reading your mail now/)).toBeTruthy();
     expect(syncs).toBe(1);
+  });
+
+  it("asks to read older mail again, once, and says it is safe", async () => {
+    let asked = 0;
+    server.use(
+      http.get("/api/v1/mail/status", () => HttpResponse.json(CONNECTED)),
+      http.post("/api/v1/mail/backfill", () => {
+        asked += 1;
+        return new HttpResponse(null, { status: 202 });
+      }),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "Mail" });
+    expect(await within(section).findByText(/Mail you removed here comes back\./)).toBeTruthy();
+    fireEvent.click(await within(section).findByRole("button", { name: "Read older mail again" }));
+    expect(await within(section).findByText(/last 24 months again.*not added twice/)).toBeTruthy();
+    expect(asked).toBe(1);
+    expect(within(section).queryByRole("button", { name: "Read older mail again" })).toBeNull();
   });
 
   it("says when Sync now must wait", async () => {
@@ -415,7 +435,7 @@ describe("Mail", () => {
     const section = await screen.findByRole("region", { name: "Mail" });
     expect(
       await within(section).findByText(
-        /Reading older mail \(the last 12 months\): 1,200 of 4,800 mails looked at\./,
+        /Reading older mail \(the last 24 months\): 1,200 of 4,800 mails looked at\./,
       ),
     ).toBeTruthy();
     unmount();
@@ -623,7 +643,7 @@ describe("Mail", () => {
 
 describe("AI use", () => {
   const USED: UsageOut = {
-    ai_paused: false,
+    ...NO_AI_USE,
     items: [
       { ...NO_AI_USE.items[0]!, used: 2 },
       { ...NO_AI_USE.items[1]!, used: 7 },
@@ -638,6 +658,22 @@ describe("AI use", () => {
     expect(within(section).getByText(/AI runs this month: 7 of 100\. More from /)).toBeTruthy();
     expect(section.textContent).not.toMatch(/credit|\$|token/i);
     expect(section.textContent).toMatch(/Runs stopped before the AI was called do not count\./);
+  });
+
+  it("says which brain does the AI work, and whether a local one answers", async () => {
+    const local = { ...USED, ai_provider: "local" as const, ai_reachable: false };
+    server.use(
+      http.get("/api/v1/usage", () =>
+        HttpResponse.json({ ...local, ai_label: "free model on this Mac (qwen3.5:9b)" }),
+      ),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "AI use" });
+    expect(
+      await within(section).findByText(
+        "AI: free model on this Mac (qwen3.5:9b) (not reachable: is Ollama running?)",
+      ),
+    ).toBeTruthy();
   });
 
   it("pauses and resumes AI with the switch", async () => {

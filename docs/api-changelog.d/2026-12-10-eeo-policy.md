@@ -1,0 +1,1 @@
+- 2026-12-10 CO-ANS-05 EEO answers: new `GET`/`PUT /api/v1/profiles/{profile_id}/eeo-policy` (getEeoPolicy, putEeoPolicy; `share_policy`: always_decline (default), use_my_answers, ask_me_each_time). `MatchItem` gains `eeo` (declined, mine, ask; null for other questions). With the default, an EEO question gets the form's own decline option instead of a saved EEO answer.

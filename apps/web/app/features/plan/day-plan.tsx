@@ -65,7 +65,7 @@ export function DayPlan({
             maxLength={200}
             disabled={full}
             onChange={(e) => setDraft(e.target.value)}
-            className="min-h-9 rounded-full border border-line-strong bg-surface px-3 font-normal"
+            className="min-h-11 rounded-full border border-line-strong bg-surface px-3 font-normal"
           />
         </label>
         <SecondaryButton type="submit" disabled={full}>

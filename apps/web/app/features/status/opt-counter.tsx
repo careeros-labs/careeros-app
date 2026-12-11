@@ -10,7 +10,7 @@ import { PrimaryButton } from "../../components/button";
 import { Checkbox } from "../../components/checkbox";
 import { dateText } from "../money/words";
 
-const box = "min-h-9 w-fit rounded-full border border-line-strong bg-surface px-3";
+const box = "min-h-11 w-fit rounded-full border border-line-strong bg-surface px-3";
 
 /** Days without a job on OPT: the person's own count, never a decision about their case. */
 export function OptCounterCard({ counter }: { counter: UnemploymentOut }) {

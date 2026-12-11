@@ -57,10 +57,10 @@ class MailPauseIn(BaseModel):
 
 
 class MailOlderOut(BaseModel):
-    """Reading the last 12 months of mail, a few hundred mails a run."""
+    """Reading the mail of the whole window (24 months by default), a few hundred mails a run."""
 
-    read: int = Field(description="Mails of the 12-month listing looked at so far")
-    total: int = Field(description="Mails in the 12-month listing (at most the newest 20,000)")
+    read: int = Field(description="Mails of the window listing looked at so far")
+    total: int = Field(description="Mails in the window listing (at most the newest 20,000)")
 
 
 class MailCategoryAccuracy(BaseModel):
@@ -106,6 +106,11 @@ class MailStatusOut(BaseModel):
     keep_mail: KeepMail = Field(
         description="How long kept job mail stays: until the person deletes it (default), or 90"
         " days or 1 year after CareerOS stored it"
+    )
+    window_months: int = Field(description="How many months back older mail is read")
+    check_every_minutes: int = Field(
+        description="How often CareerOS checks for new mail; the next check is last_sync_at"
+        " plus this"
     )
     older_mail: MailOlderOut | None = Field(
         description="Set while older mail is still being read; null when there is none left"
@@ -242,6 +247,10 @@ class MailMessageDetailOut(MailMessageOut):
         None,
         description="An interview mail whose time CareerOS could not read clearly: why, in plain"
         " words. CareerOS never guesses a time, so such a mail proposes no round. Null otherwise",
+    )
+    end_client_unknown: bool = Field(
+        False,
+        description="A vendor requirement that names no end client: ask before any RTR (CO-RTR-03)",
     )
 
 

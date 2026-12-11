@@ -18,8 +18,11 @@ from careeros_api.profile.schemas import (
     AnswerIn,
     AnswerListOut,
     AnswerOut,
+    AnswerSuggestIn,
+    AnswerSuggestOut,
     BackgroundCheckSheetOut,
     ContactDetails,
+    EeoPolicy,
     EngagementIn,
     FillSnapshot,
     LegalReconfirmOut,
@@ -76,6 +79,13 @@ async def update_profile(
     return await service.rename_profile(request.app.state.pool, who, profile_id, body.name)
 
 
+@router.post("/profiles/{profile_id}/default", operation_id="makeDefaultProfile")
+async def make_default_profile(profile_id: UUID, request: Request, who: Writer) -> ProfileOut:
+    """CO-PROF-04: this profile becomes your one default (forms, matching and the extension use
+    it); your earlier default stays as it is, only no longer the default. 404 for anyone else's."""
+    return await service.make_default(request.app.state.pool, who, profile_id)
+
+
 @router.get("/profiles/{profile_id}/preferences", operation_id="getPreferences")
 async def get_preferences(request: Request, who: Reader, profile_id: UUID) -> Preferences:
     return await service.get_preferences(
@@ -109,6 +119,24 @@ async def put_contact(
     )
 
 
+@router.get("/profiles/{profile_id}/eeo-policy", operation_id="getEeoPolicy")
+async def get_eeo_policy(request: Request, who: Reader, profile_id: UUID) -> EeoPolicy:
+    return await service.get_eeo_policy(
+        request.app.state.pool, request.app.state.kek, who, profile_id
+    )
+
+
+@router.put("/profiles/{profile_id}/eeo-policy", operation_id="putEeoPolicy")
+async def put_eeo_policy(
+    profile_id: UUID, body: EeoPolicy, request: Request, who: Writer
+) -> EeoPolicy:
+    """CO-ANS-05: always_decline (default), use_my_answers or ask_me_each_time. EEO answers are
+    voluntary and never used for matching, ranking or AI."""
+    return await service.put_eeo_policy(
+        request.app.state.pool, request.app.state.kek, who, profile_id, body
+    )
+
+
 @router.post("/profiles/default/skills", operation_id="addSkill")
 async def add_skill(body: SkillIn, request: Request, who: Writer) -> SkillsOut:
     """Adds one skill to your default profile ("I have this" on a job). A skill already there,
@@ -123,6 +151,43 @@ async def get_fill_snapshot(request: Request, response: Response, who: Filler) -
     session, or `Authorization: Bearer` with scope fill:read."""
     response.headers["Cache-Control"] = "no-store"
     return await service.fill_snapshot(request.app.state.pool, request.app.state.kek, who)
+
+
+@router.get(
+    "/profiles/default/fill-resume",
+    operation_id="getFillResume",
+    response_class=Response,
+    responses={
+        200: {
+            "description": "The person's newest resume file, as uploaded",
+            "content": {
+                "application/octet-stream": {"schema": {"type": "string", "format": "binary"}}
+            },
+        },
+    },
+)
+async def get_fill_resume(request: Request, who: Filler) -> Response:
+    """CO-APP-02: the file the browser extension attaches on a job form, read on the Fill click
+    and never kept. 404 when no resume is uploaded. Cookie session, or Bearer fill:read."""
+    name, content_type, content = await service.fill_resume(
+        request.app.state.pool, request.app.state.kek, who
+    )
+    return Response(
+        content,
+        media_type=content_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="{_header_name(name)}"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+def _header_name(name: str) -> str:
+    """The upload's own name, safe in a header: quotes, backslashes, control and non-ASCII
+    characters become "_" (a name is the person's text)."""
+    safe = "".join(c if " " <= c < "\x7f" and c not in '"\\' else "_" for c in name)
+    # Nothing left but "_" and spaces: a name made of control characters only.
+    return safe if safe.strip("_ ") else "resume"
 
 
 @router.get("/profiles/{profile_id}/answers", operation_id="listAnswers")
@@ -156,6 +221,15 @@ async def put_answer(
 async def delete_answer(profile_id: UUID, key: AnswerKey, request: Request, who: Writer) -> None:
     """Deletes the answer and every earlier version of it. Cookie + CSRF only."""
     await service.delete_answer(request.app.state.pool, who, profile_id, key)
+
+
+@router.post("/answers/suggest", operation_id="suggestAnswerKey")
+async def suggest_answer_key(
+    body: AnswerSuggestIn, request: Request, who: FillerPost
+) -> AnswerSuggestOut:
+    """CO-PROF-10: where a typed answer would be saved if the person says yes to "Save this
+    answer?" (save it with putAnswer under `key`). Never saves; null key for a legal question."""
+    return await service.suggest_answer(request.app.state.pool, who, body)
 
 
 @router.post("/answers/match", operation_id="matchAnswers")

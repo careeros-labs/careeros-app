@@ -15,6 +15,7 @@ import type {
   DeletionOut,
   ExportOut,
   FollowUpOut,
+  DigestSettingsOut,
   FollowUpWaits,
   FindableIn,
   Health,
@@ -57,6 +58,7 @@ import { peopleApi } from "./contacts";
 import { referralsApi } from "./referrals";
 import { INSIGHTS } from "./insights";
 import { makeContract, moneyApi } from "./money";
+import { moneyClockApi } from "./money-clock";
 import { networkApi } from "./network";
 import { planApi } from "./plan";
 import { PROFILE, makeResume } from "./profile";
@@ -184,6 +186,7 @@ const DEMO_MAIL: MailMessageOut[] = [
   }),
 ];
 let fillSharing = true;
+let eeoPolicy = "always_decline";
 // Signed in until Sign out; a reload signs in again.
 let signedIn = true;
 const NOTICE = "draft-2026-12";
@@ -195,6 +198,17 @@ const OPEN_ROUTES = [
   "/api/v1/auth/options",
 ];
 
+// The welcome steps done (CO-UX-02), in the welcome's order, like the API.
+const WELCOME_STEPS = [
+  "path",
+  "work_status",
+  "titles",
+  "places",
+  "jobs_and_pay",
+  "skills",
+  "matches",
+];
+let stepsDone: string[] = [];
 const statusDates = new Map<string, { kind: string; ends_on: string }>();
 let optStart: string | null = null;
 // Like the API without contracts: every day from the start counts, the start day is day 1.
@@ -291,6 +305,9 @@ let profiles: ProfileOut[] = [];
 // AI use: a little used, AI on; Pause lives only in this page's memory.
 const usage: UsageOut = {
   ai_paused: false,
+  ai_provider: "anthropic",
+  ai_label: "Claude",
+  ai_reachable: null,
   items: [
     { feature: "tailor", period: "day", used: 1, limit: 5, resets_at: "2026-12-10T00:00:00Z" },
     { feature: "tailor", period: "month", used: 12, limit: 100, resets_at: "2027-01-01T00:00:00Z" },
@@ -316,6 +333,8 @@ const timeline = timelineApi();
 const exportsChecked = new Map<string, number>();
 let deletion: DeletionOut | null = null;
 let waits: FollowUpWaits = { follow_up_days: 7, ghost_days: 21 };
+// The demo's daily digest: off until turned on; once on, one made-up digest for today.
+let digestSettings: DigestSettingsOut = { on: false, time: "08:30", time_zone: null };
 let timezone: string | null = null;
 let callTimes: Availability = {
   time_zone: "America/Chicago",
@@ -443,6 +462,12 @@ export const worker = setupWorker(
     return new HttpResponse(null, { status: 204 });
   }),
   http.get("/api/v1/health", () => HttpResponse.json<Health>({ status: "ok", version: "mock" })),
+  http.get("/api/v1/onboarding", () => HttpResponse.json({ steps_done: stepsDone })),
+  http.patch("/api/v1/onboarding", async ({ request }) => {
+    const { done } = (await request.json()) as { done: string[] };
+    stepsDone = WELCOME_STEPS.filter((step) => stepsDone.includes(step) || done.includes(step));
+    return HttpResponse.json({ steps_done: stepsDone });
+  }),
   http.get("/api/v1/auth/options", () => HttpResponse.json({ google: GOOGLE_ON })),
   http.get("/api/v1/me", () =>
     signedIn
@@ -451,7 +476,9 @@ export const worker = setupWorker(
   ),
   // shortcut: any name is saved here; the real API accepts only real IANA zones.
   http.patch("/api/v1/me", async ({ request }) => {
-    timezone = ((await request.json()) as MeUpdateIn).timezone;
+    // Each field may be left out: only what is sent changes.
+    const changes = (await request.json()) as MeUpdateIn;
+    if ("timezone" in changes) timezone = changes.timezone ?? null;
     return HttpResponse.json<MeOut>(me());
   }),
   // No live stream in the mocks (204 closes it): the screens poll for their answers, as they do
@@ -473,16 +500,18 @@ export const worker = setupWorker(
     );
     return HttpResponse.json(searchPage(found));
   }),
-  // shortcut: like the API, a link alone answers not_built; pasted text makes a private job titled by its first line.
+  // shortcut: a link alone gives a demo job from the link's last part; pasted text makes a private job titled by its first line.
   http.post("/api/v1/jobs/capture", async ({ request }) => {
     const { url, text } = (await request.json()) as JobCaptureIn;
-    const title = text
-      ?.split("\n")
-      .find((line) => line.trim())
-      ?.trim();
-    if (!title) {
-      const error = { code: "not_built", message: "Reading pages is not built yet." };
-      return HttpResponse.json({ error }, { status: 501 });
+    const title =
+      text
+        ?.split("\n")
+        .find((line) => line.trim())
+        ?.trim() ?? new URL(url).pathname.split("/").filter(Boolean).pop();
+    // like the server: pasted text is used as it is; only a link alone is read (and may fail)
+    if (!title || (!text && url.includes("unreadable"))) {
+      const error = { code: "page_not_readable", message: "We could not read that page." };
+      return HttpResponse.json({ error }, { status: 422 });
     }
     const unknown = { value: null, quote: null, source: null, confidence: null };
     const job = makeJob({
@@ -533,6 +562,31 @@ export const worker = setupWorker(
   }),
   // Shown only for a job with other copies of its opening.
   http.get("/api/v1/jobs/:jobId/likely-first-copy", () => HttpResponse.json(LIKELY_FIRST_COPY)),
+  http.get("/api/v1/jobs/:jobId/trust", () =>
+    HttpResponse.json({
+      rough_estimate: 50,
+      weights_set: false,
+      note: "Starts at 50. Each input we know adds or removes points; an input marked not known adds nothing. A hint to check, never a verdict.",
+      inputs: [
+        {
+          code: "posting_signs",
+          label: "Warning signs in the posting",
+          known: true,
+          value: "no warning sign found (this is not proof)",
+          source: "Our rules on the words of the posting.",
+          points: 0,
+        },
+        {
+          code: "domain_age",
+          label: "Age of the sender's domain",
+          known: false,
+          value: "not known",
+          source: "Needs a public RDAP lookup, which this page does not make.",
+          points: 0,
+        },
+      ],
+    }),
+  ),
   http.get("/api/v1/jobs/:jobId", ({ params }) => {
     const job = JOBS.find((j) => j.id === params.jobId);
     return job
@@ -559,6 +613,35 @@ export const worker = setupWorker(
     });
     saved.set(job.id, saved.get(job.id) ?? application);
     return HttpResponse.json(saved.get(job.id), { status: 201 });
+  }),
+  // "Did you submit it?" Yes: a saved or new application becomes applied; a later stage stays.
+  http.post("/api/v1/applications/submitted", async ({ request }) => {
+    const { job_id } = (await request.json()) as { job_id: string };
+    const job = JOBS.find((j) => j.id === job_id);
+    if (!job)
+      return HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 });
+    const now = new Date().toISOString();
+    const before = saved.get(job.id);
+    const application =
+      before && before.stage !== "saved"
+        ? before
+        : makeApplication({
+            ...before,
+            id: before?.id ?? crypto.randomUUID(),
+            stage: "applied",
+            version: (before?.version ?? 0) + 1,
+            stage_changed_at: now,
+            applied_at: now,
+            created_at: before?.created_at ?? now,
+            job: {
+              id: job.id,
+              title: job.title,
+              company_name: job.company?.name ?? null,
+              workplace: job.workplace,
+            },
+          });
+    saved.set(job.id, application);
+    return HttpResponse.json({ application, resume_document_id: null });
   }),
   http.get("/api/v1/applications", ({ request }) => {
     const params = new URL(request.url).searchParams;
@@ -685,6 +768,33 @@ export const worker = setupWorker(
     noted = noted.filter((s) => s.id !== params.id);
     return new HttpResponse(null, { status: 204 });
   }),
+  http.get("/api/v1/today/digest/settings", () => HttpResponse.json(digestSettings)),
+  http.put("/api/v1/today/digest/settings", async ({ request }) => {
+    digestSettings = (await request.json()) as DigestSettingsOut;
+    return HttpResponse.json(digestSettings);
+  }),
+  http.get("/api/v1/today/digest", () =>
+    HttpResponse.json(
+      digestSettings.on
+        ? {
+            local_date: new Date().toISOString().slice(0, 10),
+            title: "3 decisions · about 3 min",
+            decisions: 3,
+            counts: {
+              follow_ups_due: 1,
+              new_matches: 2,
+              saved_not_applied: 0,
+              interviews_soon: 0,
+              maybe_ghosted: 0,
+              debriefs_due: 0,
+              reviews_due: 0,
+            },
+            legal_due: false,
+            made_at: new Date().toISOString(),
+          }
+        : null,
+    ),
+  ),
   http.get("/api/v1/follow-ups/settings", () => HttpResponse.json(waits)),
   http.put("/api/v1/follow-ups/settings", async ({ request }) => {
     waits = (await request.json()) as FollowUpWaits;
@@ -1082,6 +1192,8 @@ export const worker = setupWorker(
       ],
     });
   }),
+  // Notes to send after a round: none in the demo.
+  http.get("/api/v1/rounds/:id/drafts", () => HttpResponse.json({})),
   // Interview prep: a fixed demo plan that adds up to the time chosen; the API fills it from records.
   http.get("/api/v1/rounds/:id/prep", ({ request }) => {
     const minutes = Number(new URL(request.url).searchParams.get("minutes"));
@@ -1511,6 +1623,15 @@ export const worker = setupWorker(
     return new HttpResponse(null, { status: 204 });
   }),
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
+  // EEO questions: "always decline" unless changed (kept in this page only).
+  http.get("/api/v1/profiles/:profileId/eeo-policy", () =>
+    HttpResponse.json({ share_policy: eeoPolicy }),
+  ),
+  http.put("/api/v1/profiles/:profileId/eeo-policy", async ({ request }) => {
+    const body = (await request.json()) as { share_policy: string };
+    eeoPolicy = body.share_policy;
+    return HttpResponse.json({ share_policy: eeoPolicy });
+  }),
   // "Help others fill forms": on unless turned off (kept in this page only).
   http.get("/api/v1/fill/question-map/sharing", () =>
     HttpResponse.json({
@@ -1546,6 +1667,8 @@ export const worker = setupWorker(
       needs_reconnect: false,
       paused: false,
       still_looking_due: false,
+      window_months: 24,
+      check_every_minutes: 15,
       last_run: null,
       skip_streak: 0,
       reading_broken: false,
@@ -1562,6 +1685,7 @@ export const worker = setupWorker(
       unknown_share: null,
     }),
   ),
+  http.post("/api/v1/mail/backfill", () => new HttpResponse(null, { status: 202 })),
   http.get("/api/v1/mail/messages", ({ request }) => {
     const category = new URL(request.url).searchParams.get("category");
     const items = PIPELINE
@@ -1661,10 +1785,13 @@ export const worker = setupWorker(
   }),
   ...rounds.handlers,
   ...networkApi().handlers,
-  // One contract to open, so its page can be checked without accepting an offer first.
-  ...moneyApi([], [makeContract()]).handlers,
+  // One contract on an application (the interview one in the pipeline demo), so its tab can be
+  // checked without accepting an offer first.
+  ...moneyApi([], [makeContract({ application_id: "0193b0a0-0000-7000-8000-00000000c009" })])
+    .handlers,
   ...people.handlers,
   ...calls.handlers,
+  ...moneyClockApi().handlers,
   ...referrals.handlers,
   ...autopilotApi().handlers,
   http.get("/api/v1/saved-searches", () => HttpResponse.json(searches)),
@@ -1705,5 +1832,7 @@ function me(): MeOut {
     flags: { jobs: true, tracker: true, profile: true },
     needs_acceptance: !accepted,
     timezone,
+    locale: "en-US",
+    currency: "USD",
   };
 }

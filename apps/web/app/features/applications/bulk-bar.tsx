@@ -137,7 +137,7 @@ export function BulkBar({ selected, archived, onClear }: BulkBarProps) {
             <select
               value={stage}
               onChange={(event) => setStage(event.target.value)}
-              className="min-h-9 rounded-full border border-line-strong bg-surface px-3 text-body"
+              className="min-h-11 rounded-full border border-line-strong bg-surface px-3 text-body"
             >
               <option value="">Choose a stage</option>
               {STAGES.map((s) => (
@@ -159,7 +159,7 @@ export function BulkBar({ selected, archived, onClear }: BulkBarProps) {
               value={tag}
               maxLength={40}
               onChange={(event) => setTag(event.target.value)}
-              className="min-h-9 rounded-full border border-line-strong bg-surface px-3 text-body"
+              className="min-h-11 rounded-full border border-line-strong bg-surface px-3 text-body"
             />
           </label>
           <SecondaryButton

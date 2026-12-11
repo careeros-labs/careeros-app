@@ -48,7 +48,7 @@ export function RateLens() {
         <Link to="/me" className="font-medium underline">
           Add your pay floors
         </Link>{" "}
-        and Money shows each one as C2C, W2 and yearly pay.
+        and you see each one as C2C, W2 and yearly pay.
       </p>
     );
   else

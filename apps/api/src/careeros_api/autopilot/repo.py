@@ -104,8 +104,9 @@ async def next_interview(
 
 async def add_run(conn: AsyncConnection, values: dict[str, Any]) -> None:
     await conn.execute(
-        "INSERT INTO autopilot_runs (workspace_id, user_id, job_id, state, reason, prepare_key)"
-        " VALUES (%(workspace_id)s, %(user_id)s, %(job_id)s, %(state)s, %(reason)s, %(key)s)"
+        "INSERT INTO autopilot_runs (workspace_id, user_id, job_id, state, reason, reason_code,"
+        " prepare_key) VALUES (%(workspace_id)s, %(user_id)s, %(job_id)s, %(state)s, %(reason)s,"
+        " %(code)s, %(key)s)"
         " ON CONFLICT (workspace_id, user_id, job_id) DO NOTHING",
         values,
     )
@@ -168,6 +169,34 @@ async def set_state(
         " WHERE workspace_id = %s AND id = %s",
         (state, reason, skipped_from, reason_before, workspace_id, run_id),
     )
+
+
+async def metric_runs(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, since: datetime
+) -> list[dict[str, Any]]:
+    """The person's runs since a time: day, source, state, code, and whether a submitted one has a
+    confirmation mail or a pasted confirmation on its application."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            # The board's reader (lever, greenhouse, careers_site…), else the job's own source.
+            "SELECT (r.created_at AT TIME ZONE 'UTC')::date AS day,"
+            " coalesce(b.reader, j.source) AS source, r.state,"
+            " r.reason_code, r.state = 'submitted' AND EXISTS ("
+            "  SELECT 1 FROM applications a WHERE a.workspace_id = r.workspace_id"
+            "  AND a.user_id = r.user_id AND a.job_id = r.job_id AND ("
+            # The person's own mail and receipts only: a teammate's mail may point at this
+            # application (the link checks the workspace, not the person).
+            "   EXISTS (SELECT 1 FROM mail_messages m WHERE m.application_id = a.id"
+            "           AND m.user_id = r.user_id AND m.category = 'confirmation')"
+            "   OR EXISTS (SELECT 1 FROM application_receipts c WHERE c.application_id = a.id"
+            "              AND c.user_id = r.user_id AND c.kind = 'confirmation_text')))"
+            " AS confirmed"
+            " FROM autopilot_runs r JOIN jobs j ON j.id = r.job_id"
+            " LEFT JOIN boards b ON b.id = j.board_id"
+            " WHERE r.workspace_id = %s AND r.user_id = %s AND r.created_at >= %s",
+            (workspace_id, user_id, since),
+        )
+        return await cur.fetchall()
 
 
 async def newest_resume(

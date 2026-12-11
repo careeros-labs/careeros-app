@@ -67,6 +67,21 @@ async def add_new_board(
     return cur.rowcount == 1
 
 
+async def pause_replaced(conn: AsyncConnection, company_id: UUID, reader: str, note: str) -> int:
+    """Pauses the company's active boards of this reader (never deletes them); a paused board is
+    left as it is, so a re-run changes nothing. Unlike other pauses, its jobs are NOT expired: this
+    role cannot see who saved or applied to one, and a moved job must never read "Closed".
+    shortcut: the old copies stay listed (as copies of the careers site's postings when
+    requisition grouping joins them); expire the unfollowed ones once a narrow cross-person
+    check exists."""
+    cur = await conn.execute(
+        "UPDATE boards SET status = 'paused', last_error = %s"
+        " WHERE company_id = %s AND reader = %s AND status = 'active'",
+        (note[:100], company_id, reader),
+    )
+    return cur.rowcount
+
+
 async def board_pack(conn: AsyncConnection) -> list[dict[str, str]]:
     """Every board as {company, url, reader, tier, status}, in a stable order."""
     cur = await conn.execute(
@@ -131,6 +146,40 @@ async def record_ok(
         " last_ok_at = %s, last_checked_at = %s, next_read_at = %s WHERE id = %s",
         (seen_at, seen_at, seen_at + every, board_id),
     )
+
+
+async def pages_without_job(
+    conn: AsyncConnection, board_id: UUID, checked_since: datetime
+) -> frozenset[str]:
+    """The board's pages that held no job when read at or after checked_since."""
+    cur = await conn.execute(
+        "SELECT url FROM board_pages_without_job WHERE board_id = %s AND checked_at >= %s",
+        (board_id, checked_since),
+    )
+    return frozenset(row[0] for row in await cur.fetchall())
+
+
+async def remember_pages_without_job(
+    conn: AsyncConnection,
+    board_id: UUID,
+    urls: tuple[str, ...],
+    now: datetime,
+    forget_before: datetime,
+) -> None:
+    """Notes pages that held no job now, and drops notes too old to matter (pages that left the
+    sitemap, or that hold a job by now)."""
+    await conn.execute(
+        "DELETE FROM board_pages_without_job WHERE board_id = %s AND checked_at < %s",
+        (board_id, forget_before),
+    )
+    if urls:
+        async with conn.cursor() as cur:
+            await cur.executemany(
+                "INSERT INTO board_pages_without_job (board_id, url, checked_at)"
+                " VALUES (%s, %s, %s)"
+                " ON CONFLICT (board_id, url) DO UPDATE SET checked_at = EXCLUDED.checked_at",
+                [(board_id, url, now) for url in urls],
+            )
 
 
 async def keep_etag(

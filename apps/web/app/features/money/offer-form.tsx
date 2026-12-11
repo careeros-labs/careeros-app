@@ -7,7 +7,7 @@ import { TAX_TYPE_LABELS, useReloadMoney } from "./words";
 
 type TaxType = OfferIn["tax_term"];
 const TAX_TYPES = Object.keys(TAX_TYPE_LABELS) as TaxType[];
-const input = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
+const input = "min-h-11 rounded-xl border border-line-strong bg-surface px-3";
 
 function Field({ label, children }: { label: string; children: (id: string) => ReactNode }) {
   const id = useId();
@@ -25,7 +25,13 @@ const orNull = (text: string) => text.trim() || null;
 const numberOrNull = (text: string) => (text.trim() ? Number(text) : null);
 
 /** Add one offer you are weighing. The money maths happens in the API. */
-export function OfferForm({ onDone }: { onDone: () => void }) {
+export function OfferForm({
+  onDone,
+  applicationId,
+}: {
+  onDone: () => void;
+  applicationId?: string;
+}) {
   const titleId = useId();
   const rateHint = useId();
   const reload = useReloadMoney();
@@ -50,6 +56,7 @@ export function OfferForm({ onDone }: { onDone: () => void }) {
     event.preventDefault();
     const data: OfferIn = {
       vendor_chain: [f.vendor, f.prime].map((v) => v.trim()).filter(Boolean),
+      application_id: applicationId ?? null,
       end_client: orNull(f.client),
       tax_term: f.tax,
       rate_amount: f.rate.trim(),

@@ -92,7 +92,7 @@ export function Sidebar({ children }: { children?: ReactNode }) {
 const MORE_PLACES = SEVEN_PLACES.filter((p) => !p.onPhoneTabBar);
 const tabClass = "flex min-h-12 flex-col items-center justify-center px-1 text-caption";
 
-// More is current on its own page and on every place it lists (Network, Money, Me, Settings).
+// More is current on its own page and on every place it lists (Network, Me, Settings).
 function MoreTab() {
   const { pathname } = useLocation();
   const active =

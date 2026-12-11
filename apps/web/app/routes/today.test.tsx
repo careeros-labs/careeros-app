@@ -53,6 +53,8 @@ function withFlags(flags: MeOut["flags"]) {
         flags,
         timezone: null,
         needs_acceptance: false,
+        locale: "en-US",
+        currency: "USD",
       }),
     ),
   );
@@ -348,7 +350,7 @@ describe("Today", () => {
     expect(within(item).getByRole("link", { name: "Join the meeting" }).getAttribute("href")).toBe(
       "https://meet.example.com/abc",
     );
-    expect(within(item).getByRole("link", { name: "Download .ics" })).toBeTruthy();
+    expect(within(item).getByRole("link", { name: "Add to calendar (.ics)" })).toBeTruthy();
     expect(within(block).getByRole("link", { name: "All interviews" }).getAttribute("href")).toBe(
       "/applications?tab=interviews",
     );
@@ -377,7 +379,7 @@ describe("Today", () => {
     const block = await screen.findByRole("region", { name: "Coming up" });
     const ask = await within(block).findByRole("list", { name: "Questions to write down" });
     expect(within(ask).getByText("1 minute: which questions did they ask?")).toBeTruthy();
-    expect(within(ask).getByText("Debrief and thank-you note")).toBeTruthy();
+    expect(within(ask).getByText("Debrief after the round")).toBeTruthy();
     const again = within(block).getByRole("list", { name: "Questions to go over again" });
     expect(again.textContent).toContain("Felt weak · Kafka · Senior Data Engineer");
     expect(again.textContent).toContain("review 2 of 4");
@@ -389,6 +391,24 @@ describe("Today", () => {
     await waitFor(() =>
       expect(sent).toEqual([{ question: "How do you size Kafka partitions?", step: 1 }]),
     );
+    expect(screen.queryByText("You're done for today.")).toBeNull();
+  });
+
+  it("lists the notes to send after an interview, with a link to the interviews", async () => {
+    const ended = makeInterview();
+    api({
+      today: makeToday({
+        round_nudges: [
+          { round_id: ended.id, kind: "thank_you", due_on: "2026-01-05", job: ended.job },
+        ],
+      }),
+    });
+    open();
+    const block = await screen.findByRole("region", { name: "Coming up" });
+    const list = await within(block).findByRole("list", { name: "Notes to send after interviews" });
+    expect(list.textContent).toContain("Thank-you note to");
+    expect(list.textContent).toContain("is ready to send");
+    expect(within(list).getByRole("link", { name: /Open the interview/ })).toBeTruthy();
     expect(screen.queryByText("You're done for today.")).toBeNull();
   });
 

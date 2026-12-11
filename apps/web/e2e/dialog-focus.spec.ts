@@ -68,7 +68,9 @@ for (const phone of [false, true]) {
 
     for (const title of ["Compare pay", "Take now or wait?"]) {
       test(`${title}: Escape and Close give the focus back to its button`, async ({ page }) => {
-        await page.goto("/money");
+        await page.addInitScript(() => localStorage.setItem("careeros.mock.pipeline", "1"));
+        await page.goto("/applications?open=0193b0a0-0000-7000-8000-00000000c010");
+        await page.getByRole("tab", { name: "Offer" }).click();
         const button = page.getByRole("button", { name: title, exact: true });
         const dialog = page.getByRole("dialog", { name: title });
 

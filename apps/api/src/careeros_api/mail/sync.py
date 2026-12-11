@@ -7,9 +7,10 @@ at once while ids are left over. Paused mailboxes are skipped. A sync:
    mailbox "needs reconnect" and it is not synced again until the person connects it again;
 2. finds new mail: the history ids left over from the last run, else Gmail's history since the
    last sync. The first time (and when Gmail no longer has history that old) it takes Gmail's
-   current history id, then lists the last 12 months, received and sent, as older mail to read
-   (backfill ids, oldest first, with how many were listed, so Settings can show how far it has
-   got). Drafts are never listed;
+   current history id, then lists the last 24 months (setting mail_window_months), received and
+   sent, as older
+   mail to read (backfill ids, oldest first, with how many were listed, so Settings can show how
+   far it has got). Drafts are never listed;
 3. reads at most `cap` ids, new mail first, then older mail, oldest first, so new mail never
    waits for a year to be read and a year is read over many runs: the From,
    To and Subject lines first, the whole mail only when those look like job mail, or the sender
@@ -138,7 +139,9 @@ def make_sync_mail(
             return
         try:
             gmail = Gmail(http, await access_token(settings, http, account.refresh_token), sleep)
-            new, next_history_id, backfill, listed = await _to_read(gmail, account)
+            new, next_history_id, backfill, listed = await _to_read(
+                gmail, account, settings.mail_window_months
+            )
             first = new[:cap]
             run = await _read(gmail, app_pool, task, who, first + backfill[: cap - len(first)])
         except ReconnectNeededError:
@@ -163,6 +166,7 @@ def make_sync_mail(
                 finished=finished,
                 backfill=backfill[run.done - new_done :],
                 listed=listed,
+                started=account.history_id,
             )
         _alert_on_repeated_skips(run, who, streak, settings.mail_skip_alert_runs)
         if run.stopped is not None:
@@ -186,21 +190,23 @@ def _alert_on_repeated_skips(run: Run, who: Scope, streak: int, threshold: int) 
 
 
 async def _to_read(
-    gmail: Gmail, account: repo.Account
+    gmail: Gmail, account: repo.Account, months: int
 ) -> tuple[list[str], str, list[str], int | None]:
     """New mail (history ids left over from the last run, or history since the last sync) and
-    the history id it leads to; older mail still to read; and how many a new 12-month listing
+    the history id it leads to; older mail still to read; and how many a new listing
     found (None when nothing was listed). A listing replaces older mail left from before."""
-    if account.pending_ids:
-        history_id = account.pending_history_id or account.history_id or ""
+    if account.pending_ids and account.history_id:
+        history_id = account.pending_history_id or account.history_id
         return account.pending_ids, history_id, account.backfill_ids, None
     found = await gmail.added_since(account.history_id) if account.history_id else None
     if found is not None:
         return *found, account.backfill_ids, None
     # Taken before listing, so mail that arrives meanwhile comes in through history next run.
     history_id = await gmail.history_id()
-    ids = await gmail.recent()
-    return [], history_id, ids, len(ids)
+    ids = await gmail.recent(months)
+    # Mail left waiting before a "Read older mail again" is read first, not behind the window.
+    waiting = set(account.pending_ids)
+    return account.pending_ids, history_id, [i for i in ids if i not in waiting], len(ids)
 
 
 async def _read(
