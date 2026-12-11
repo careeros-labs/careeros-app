@@ -11,6 +11,7 @@ import { SetupBlock, useSetupStatus } from "../features/profile/setup-block";
 import { MoneyClockLine } from "../features/money-clock/money-clock";
 import { H1bGraceLine, useH1bGraceStatus } from "../features/status/h1b-grace-line";
 import { DigestCard } from "../features/today/digest-card";
+import { TodayHero } from "../features/today/hero";
 import { NextInterview, TodayBoard } from "../features/today/today-board";
 import { placeById } from "../shell/places";
 
@@ -39,8 +40,9 @@ export default function Today() {
     <>
       {/* A short header: the one-line answer below is what Today is for, and it must start high on a phone. */}
       <title>{`${today.label} · CareerOS`}</title>
-      <div className="mb-3">
-        <h1 className="text-h1 font-semibold">{today.label}</h1>
+      <h1 className="mb-3 text-h1 font-semibold">{today.label}</h1>
+      <div className="mb-6">
+        <TodayHero />
       </div>
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-6">
