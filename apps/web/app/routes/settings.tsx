@@ -14,6 +14,7 @@ import {
   PayEstimatesSection,
 } from "../features/settings/settings-sections";
 import { AiUseSection } from "../features/settings/ai-use-section";
+import { UsageLeftSection } from "../features/settings/usage-left-section";
 import { FillSharingSection } from "../features/settings/fill-sharing-section";
 import { AvailabilitySection } from "../features/settings/availability-section";
 import { JobSourcesSection } from "../features/settings/job-sources";
@@ -100,6 +101,7 @@ export default function Settings() {
           <JobSourcesSection />
           <PayEstimatesSection />
           <AiUseSection />
+          <UsageLeftSection />
           <FillSharingSection />
         </Group>
         <Group

@@ -22697,6 +22697,57 @@
         "title": "UsageItem",
         "type": "object"
       },
+      "UsageLeftItem": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "resets_at": {
+            "format": "date-time",
+            "title": "Resets At",
+            "type": "string"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "used",
+          "limit",
+          "resets_at"
+        ],
+        "title": "UsageLeftItem",
+        "type": "object"
+      },
+      "UsageLeftOut": {
+        "description": "Counts and dates only: never credits, money or tokens.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UsageLeftItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "UsageLeftOut",
+        "type": "object"
+      },
       "UsageOut": {
         "description": "Counts and dates only: never credits, money or tokens.",
         "properties": {
@@ -53784,6 +53835,66 @@
         "summary": "Update Usage",
         "tags": [
           "tailor"
+        ]
+      }
+    },
+    "/api/v1/usage/today": {
+      "get": {
+        "description": "Each free daily limit with what was used today and when it starts again.",
+        "operationId": "getUsageLeftToday",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageLeftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Usage Left Today",
+        "tags": [
+          "usage"
         ]
       }
     },

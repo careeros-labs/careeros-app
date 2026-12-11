@@ -84,6 +84,7 @@ from careeros_api.storycheck.router import router as story_check_router
 from careeros_api.support_tickets.router import router as support_router
 from careeros_api.tailor.router import router as tailor_router
 from careeros_api.today.router import router as today_router
+from careeros_api.usage.router import router as usage_router
 from careeros_api.watches.router import router as watches_router
 
 log = logging.getLogger(__name__)
@@ -209,6 +210,7 @@ def create_app(
     app.include_router(journal_router, responses=errors.COUNTED)
     app.include_router(profile_router, responses=errors.COUNTED)
     app.include_router(tailor_router, responses=errors.COUNTED)
+    app.include_router(usage_router, responses=errors.COUNTED)
     app.include_router(sources_router, responses=errors.COUNTED)
     app.include_router(admin_router, responses=errors.COUNTED)
     app.include_router(insights_router, responses=errors.COUNTED)
