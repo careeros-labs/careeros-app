@@ -6,16 +6,13 @@ type or a citizenship limit). When rules or facts disagree, the answer is "check
 Ported from the old CareerOS careeros/jobs/workauth.py (_verdict) and its tests.
 """
 
-import json
 import re
 from dataclasses import dataclass
 from functools import cache
-from pathlib import Path
 from typing import Any, Literal
 
-from careeros_api.platform.rules_release import released_text
+from careeros_api.status.work_rules import file, table
 
-RULES_FILE = Path(__file__).resolve().parents[3] / "rules" / "work_status_us.json"
 WorkStatus = Literal["citizen", "green_card", "h1b", "opt", "stem_opt", "h4_ead", "other"]
 # Under "other": a TN or E-3 visa, which has its own grace clock. Kept apart so WorkStatus (an
 # output enum) gains no value.
@@ -54,8 +51,7 @@ class Eligibility:
 
 @cache  # the shipped file only, one copy per process
 def rules() -> dict[str, Any]:
-    data: dict[str, Any] = json.loads(released_text(RULES_FILE))
-    return data
+    return table(file())
 
 
 def eligibility(status: str | None, facts: dict[str, Any]) -> Eligibility:

@@ -6,11 +6,9 @@
  */
 import type { H1bGraceOut } from './h1bGraceOut';
 import type { StatusClock } from './statusClock';
-import type { StatusCptOut } from './statusCptOut';
 import type { StatusDeadlineOffer } from './statusDeadlineOffer';
 import type { StatusReportingReminder } from './statusReportingReminder';
 import type { StatusRuleNotice } from './statusRuleNotice';
-import type { StatusVisaGraceOut } from './statusVisaGraceOut';
 import type { UnemploymentOut } from './unemploymentOut';
 
 /**
@@ -21,8 +19,6 @@ export interface StatusOut {
   checked: string;
   /** Soonest end first */
   clocks: StatusClock[];
-  /** Only once CPT dates are saved */
-  cpt?: StatusCptOut | null;
   /** Set when a clock ends before a typical search would */
   deadline_offer?: StatusDeadlineOffer | null;
   /** Only for an H-1B work status with a last work day saved */
@@ -35,6 +31,8 @@ export interface StatusOut {
   /** The rules were checked over 90 days ago */
   rules_may_have_changed: boolean;
   unemployment?: UnemploymentOut | null;
-  /** Only for a TN or E-3 work status with a last work day saved */
-  visa_grace?: StatusVisaGraceOut | null;
+  /** A rule that touches your work status changed state after you last saved or confirmed it: ask again. Fillers and matching keep using the status meanwhile */
+  work_status_needs_confirm?: boolean;
+  /** The date of that change; set only with work_status_needs_confirm */
+  work_status_rule_changed_on?: string | null;
 }

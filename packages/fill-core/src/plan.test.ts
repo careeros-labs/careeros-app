@@ -281,3 +281,18 @@ describe("choosing an option", () => {
     expect(pickOption(["Texas North", "Texas South"], "Texas")).toBeNull();
   });
 });
+
+describe("pick from options when unsure (CO-UX-15)", () => {
+  it("offers the fitting choices instead of filling one silently", () => {
+    const step = one({
+      type: "select",
+      label: "Desired pay",
+      options: ["Select", "$75 per hour on C2C (weekly)", "$75 per hour on C2C (monthly)"],
+    });
+    expect(step.value).toBeNull();
+    expect(step).toMatchObject({
+      confidence: "Check",
+      choices: ["$75 per hour on C2C (weekly)", "$75 per hour on C2C (monthly)"],
+    });
+  });
+});

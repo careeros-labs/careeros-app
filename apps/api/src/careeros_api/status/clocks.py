@@ -21,6 +21,9 @@ from careeros_api.profile import own_preferences
 from careeros_api.status.cpt import cpt_clock
 from careeros_api.status.grace import grace, warning_for
 from careeros_api.status.rule_changes import last_change
+from careeros_api.profile import own_preferences, work_status_trusted_at
+from careeros_api.status.grace import grace
+from careeros_api.status.rule_changes import last_change, last_change_for
 from careeros_api.status.rules_file import RULES_FILE, rules
 from careeros_api.status.schemas import (
     CPT_KINDS,
@@ -37,6 +40,7 @@ from careeros_api.status.schemas import (
     UnemploymentIn,
     UnemploymentOut,
 )
+from careeros_api.status.work_rules import file as work_rules
 
 # CO-USR-03: only an in_force rule sets a number; the others are dated sentences (or the record).
 STATES = frozenset({"in_force", "proposed", "final_not_in_force", "court_blocked", "expired"})
@@ -233,6 +237,7 @@ async def status(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> StatusO
         unemployment = await _unemployment(conn, kek, who, {c.kind: c.ends_on for c in clocks})
         prefs = await own_preferences(conn, kek, who)
         lawyer_checked = await reviewed(conn, RULES_FILE.name)
+        trusted_at = await work_status_trusted_at(conn, who)
         rule = rules()["reporting"]
         starts = (
             await _job_starts(conn, who)
@@ -252,6 +257,8 @@ async def status(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> StatusO
     visa = None
     if prefs and prefs.work_status == "other" and prefs.work_status_detail in ("tn", "e3"):
         visa = _visa_grace(prefs.work_status_detail, prefs.h1b_last_work_day, prefs.h1b_i94_end)
+    changed = last_change_for(prefs.work_status if prefs else None)
+    ask_again = bool(trusted_at and changed and trusted_at.date() < changed)
     checked = date.fromisoformat(rules()["checked"])
     running = [(c.label, c.days_left) for c in clocks if c.days_left >= 0]
     if unemployment:
@@ -266,12 +273,14 @@ async def status(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> StatusO
         rules_may_have_changed=rules_may_have_changed(checked, datetime.now(UTC).date()),
         note=rules()["note"] if lawyer_checked else f"{rules()['note']} {NOT_REVIEWED}",
         unemployment=unemployment,
-        rule_notices=rule_notices(rules()["rules"]),
+        rule_notices=rule_notices(rules()["rules"] + work_rules()["rules"]),
         reporting=reporting_reminders(starts, datetime.now(UTC).date(), rule),
         deadline_offer=deadline_offer(running, rules()["typical_search"]),
         h1b_grace=h1b,
         visa_grace=visa,
         cpt=cpt,
+        work_status_needs_confirm=ask_again,
+        work_status_rule_changed_on=changed if ask_again else None,
     )
 
 

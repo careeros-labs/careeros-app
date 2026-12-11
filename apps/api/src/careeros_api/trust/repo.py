@@ -32,7 +32,7 @@ _SCAM_JOBS = (
 )
 
 
-def _own_domain(domain: str, vendor_key: str) -> str | None:
+def own_domain(domain: str, vendor_key: str) -> str | None:
     """The domain's registrable part when its name is the vendor's name: "Apex Systems" owns
     mail.apexsystems.example and apex-systems.example."""
     # shortcut: names only; a vendor whose domain differs from its name ("Infosys BPM" at
@@ -57,7 +57,7 @@ async def facts(conn: AsyncConnection, workspace_id: UUID, vendor_key: str) -> d
     flagged = 0
     cur = await conn.execute(_MAIL_DOMAINS, (workspace_id,))
     for domain, count, warned in await cur.fetchall():
-        if own := _own_domain(domain, vendor_key):
+        if own := own_domain(domain, vendor_key):
             mails[own] = mails.get(own, 0) + count
             flagged += warned
     cur = await conn.execute(
@@ -66,7 +66,7 @@ async def facts(conn: AsyncConnection, workspace_id: UUID, vendor_key: str) -> d
     scam = {
         job
         for domain, by_rtr, job in await cur.fetchall()
-        if by_rtr or _own_domain(domain, vendor_key)
+        if by_rtr or own_domain(domain, vendor_key)
     }
     return {
         "rtrs": history["rtrs"],

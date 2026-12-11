@@ -374,3 +374,26 @@ describe("Work status", () => {
     );
   });
 });
+
+describe("On this page", () => {
+  it("lists the sections on the page and every link points at a heading that exists", async () => {
+    savedProfile();
+    open();
+    await screen.findByRole("heading", { name: "Pay" });
+    const nav = screen.getByRole("navigation", { name: "On this page" });
+    const links = within(nav).getAllByRole("link");
+    expect(links.map((a) => a.textContent)).toEqual([
+      "What you are looking for",
+      "Pay",
+      "Money clock",
+      "Contact",
+      "Answers",
+      "Resumes",
+      "Background check",
+    ]);
+    for (const a of links) {
+      const id = a.getAttribute("href")!.slice(1);
+      expect(document.getElementById(id)?.id).toBe(id);
+    }
+  });
+});

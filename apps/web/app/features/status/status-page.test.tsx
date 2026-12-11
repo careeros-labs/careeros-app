@@ -343,6 +343,32 @@ describe("Work permit dates", () => {
     expect(await screen.findByText(/No dates stored/)).toBeTruthy();
   });
 
+  it("asks again about the work status when a rule that touches it changed, and one tap confirms", async () => {
+    const confirmed: string[] = [];
+    fake([], { work_status_needs_confirm: true, work_status_rule_changed_on: "2026-09-11" });
+    server.use(
+      http.post("/api/v1/me/legal/confirm", () => {
+        confirmed.push("confirm");
+        return HttpResponse.json({ items: [] });
+      }),
+    );
+    open();
+
+    const card = await screen.findByRole("region", { name: "Is your work status still true?" });
+    expect(card.textContent).toContain(
+      "A rule that touches your work status changed on 11 Sept 2026",
+    );
+    fireEvent.click(within(card).getByRole("button", { name: "Still true" }));
+    await waitFor(() => expect(confirmed).toEqual(["confirm"]));
+  });
+
+  it("shows no work status question when nothing changed", async () => {
+    fake([]);
+    open();
+    await screen.findByText(/No dates stored/);
+    expect(screen.queryByRole("region", { name: "Is your work status still true?" })).toBeNull();
+  });
+
   it("says when the rules may have changed", async () => {
     fake([ead], { rules_may_have_changed: true });
     open();

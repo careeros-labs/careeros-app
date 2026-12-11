@@ -93,6 +93,9 @@
   "rules": [
     {
       "id": "h1b_grace_60",
+      "affects_status": [
+        "h1b"
+      ],
       "state": "in_force",
       "sets": {
         "h1b_grace_days": 60
@@ -103,6 +106,9 @@
     },
     {
       "id": "h1b_grace_end_proposed",
+      "affects_status": [
+        "h1b"
+      ],
       "state": "proposed",
       "date": "2026-09-11",
       "sets": {
@@ -135,6 +141,9 @@
     },
     {
       "id": "opt_unemployment_90",
+      "affects_status": [
+        "opt"
+      ],
       "state": "in_force",
       "sets": {
         "opt_unemployment_days": 90
@@ -145,6 +154,9 @@
     },
     {
       "id": "stem_unemployment_150",
+      "affects_status": [
+        "stem_opt"
+      ],
       "state": "in_force",
       "sets": {
         "stem_unemployment_days": 150

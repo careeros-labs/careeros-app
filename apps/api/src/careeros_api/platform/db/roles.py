@@ -53,6 +53,7 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
                 "employer_lca_years",
                 "lca_loads",
                 "rules_release",
+                "job_vectors",
             )
         },
         # Private jobs only: row-level security limits inserts to the request's own workspace,
@@ -70,6 +71,9 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "application_views": frozenset({"SELECT", "INSERT", "DELETE"}),
         # UPDATE is a column grant: the two waits, never the owner.
         "follow_up_settings": frozenset({"SELECT", "INSERT"}),
+        # The daily digest: UPDATE on the settings is a column grant; a digest is never changed.
+        "digest_settings": frozenset({"SELECT", "INSERT"}),
+        "today_digests": frozenset({"SELECT", "INSERT"}),
         # Saving replaces the whole set, so no UPDATE.
         "availability_windows": frozenset({"SELECT", "INSERT", "DELETE"}),
         # UPDATE is a column grant: the text and its time, never the owner or the date.
@@ -166,7 +170,15 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
     "careeros_ingest": {
         **{
             t: frozenset({"SELECT", "INSERT", "UPDATE"})
-            for t in ("companies", "boards", "jobs", "job_facts", "requisitions", "award_signals")
+            for t in (
+                "companies",
+                "boards",
+                "jobs",
+                "job_facts",
+                "requisitions",
+                "award_signals",
+                "job_vectors",
+            )
         },
         # Read and moved on only; its one row comes with the migration.
         "signal_sources": frozenset({"SELECT", "UPDATE"}),
@@ -265,6 +277,7 @@ QUEUE_FUNCTIONS: dict[str, str] = {
     "account_work_due": AUTH_ROLE,
     "account_exports_expire": AUTH_ROLE,
     "mail_syncs_due": NOTIFY_ROLE,
+    "today_digests_due": NOTIFY_ROLE,
     "mail_forget_old": NOTIFY_ROLE,  # deletes nothing since 0154
     "mail_forget_by_keep_time": NOTIFY_ROLE,
     "alert_pages_due": NOTIFY_ROLE,

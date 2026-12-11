@@ -184,3 +184,11 @@ class StatusOut(BaseModel):
         default=None, description="Only for a TN or E-3 work status with a last work day saved"
     )
     cpt: StatusCptOut | None = Field(default=None, description="Only once CPT dates are saved")
+    work_status_needs_confirm: bool = Field(
+        default=False,
+        description="A rule that touches your work status changed state after you last saved or"
+        " confirmed it: ask again. Fillers and matching keep using the status meanwhile",
+    )
+    work_status_rule_changed_on: date | None = Field(
+        default=None, description="The date of that change; set only with work_status_needs_confirm"
+    )

@@ -71,6 +71,7 @@ from careeros_api.status import clocks as work_permits
 from careeros_api.status.money import export_money_clock
 from careeros_api.support_tickets.service import export_tickets
 from careeros_api.tailor.export import export_tailoring
+from careeros_api.today import digest
 from careeros_api.watches import list_watches
 
 EXPORT_LIFETIME = timedelta(hours=24)
@@ -92,6 +93,8 @@ EXPORTED = {
     "consents": "consents",
     "jobs": "captured_jobs",
     "follow_up_settings": "follow_up_settings",
+    "digest_settings": "digest.settings",
+    "today_digests": "digest.digests",
     "availability_windows": "availability",
     "rtr_records": "money.rtrs",
     "vendor_records": "money.vendors",
@@ -243,6 +246,10 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "resumes": resumes,
         "applications": await _applications(pool, kek, who),
         "follow_up_settings": (await get_waits(pool, who)).model_dump(mode="json"),
+        "digest": {
+            "settings": (await digest.get_settings(pool, who)).model_dump(mode="json"),
+            "digests": [d.model_dump(mode="json") for d in await digest.every_digest(pool, who)],
+        },
         "availability": await export_availability(pool, who),
         "autopilot": {
             "settings": (await autopilot_settings(pool, who)).model_dump(mode="json"),

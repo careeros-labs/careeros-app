@@ -15,6 +15,7 @@ import type {
   DeletionOut,
   ExportOut,
   FollowUpOut,
+  DigestSettingsOut,
   FollowUpWaits,
   FindableIn,
   Health,
@@ -185,6 +186,7 @@ const DEMO_MAIL: MailMessageOut[] = [
   }),
 ];
 let fillSharing = true;
+let eeoPolicy = "always_decline";
 // Signed in until Sign out; a reload signs in again.
 let signedIn = true;
 const NOTICE = "draft-2026-12";
@@ -368,6 +370,8 @@ const timeline = timelineApi();
 const exportsChecked = new Map<string, number>();
 let deletion: DeletionOut | null = null;
 let waits: FollowUpWaits = { follow_up_days: 7, ghost_days: 21 };
+// The demo's daily digest: off until turned on; once on, one made-up digest for today.
+let digestSettings: DigestSettingsOut = { on: false, time: "08:30", time_zone: null };
 let timezone: string | null = null;
 let callTimes: Availability = {
   time_zone: "America/Chicago",
@@ -495,6 +499,11 @@ export const worker = setupWorker(
     return new HttpResponse(null, { status: 204 });
   }),
   http.get("/api/v1/health", () => HttpResponse.json<Health>({ status: "ok", version: "mock" })),
+  // shortcut: the bell starts empty here; the real API builds it from your records (CO-NTF-03).
+  http.get("/api/v1/notifications", () =>
+    HttpResponse.json({ unread: 0, quiet: false, items: [] }),
+  ),
+  http.post("/api/v1/notifications/read", () => new HttpResponse(null, { status: 204 })),
   http.get("/api/v1/onboarding", () => HttpResponse.json({ steps_done: stepsDone })),
   http.patch("/api/v1/onboarding", async ({ request }) => {
     const { done } = (await request.json()) as { done: string[] };
@@ -595,6 +604,31 @@ export const worker = setupWorker(
   }),
   // Shown only for a job with other copies of its opening.
   http.get("/api/v1/jobs/:jobId/likely-first-copy", () => HttpResponse.json(LIKELY_FIRST_COPY)),
+  http.get("/api/v1/jobs/:jobId/trust", () =>
+    HttpResponse.json({
+      rough_estimate: 50,
+      weights_set: false,
+      note: "Starts at 50. Each input we know adds or removes points; an input marked not known adds nothing. A hint to check, never a verdict.",
+      inputs: [
+        {
+          code: "posting_signs",
+          label: "Warning signs in the posting",
+          known: true,
+          value: "no warning sign found (this is not proof)",
+          source: "Our rules on the words of the posting.",
+          points: 0,
+        },
+        {
+          code: "domain_age",
+          label: "Age of the sender's domain",
+          known: false,
+          value: "not known",
+          source: "Needs a public RDAP lookup, which this page does not make.",
+          points: 0,
+        },
+      ],
+    }),
+  ),
   http.get("/api/v1/jobs/:jobId", ({ params }) => {
     const job = JOBS.find((j) => j.id === params.jobId);
     return job
@@ -776,6 +810,33 @@ export const worker = setupWorker(
     noted = noted.filter((s) => s.id !== params.id);
     return new HttpResponse(null, { status: 204 });
   }),
+  http.get("/api/v1/today/digest/settings", () => HttpResponse.json(digestSettings)),
+  http.put("/api/v1/today/digest/settings", async ({ request }) => {
+    digestSettings = (await request.json()) as DigestSettingsOut;
+    return HttpResponse.json(digestSettings);
+  }),
+  http.get("/api/v1/today/digest", () =>
+    HttpResponse.json(
+      digestSettings.on
+        ? {
+            local_date: new Date().toISOString().slice(0, 10),
+            title: "3 decisions · about 3 min",
+            decisions: 3,
+            counts: {
+              follow_ups_due: 1,
+              new_matches: 2,
+              saved_not_applied: 0,
+              interviews_soon: 0,
+              maybe_ghosted: 0,
+              debriefs_due: 0,
+              reviews_due: 0,
+            },
+            legal_due: false,
+            made_at: new Date().toISOString(),
+          }
+        : null,
+    ),
+  ),
   http.get("/api/v1/follow-ups/settings", () => HttpResponse.json(waits)),
   http.put("/api/v1/follow-ups/settings", async ({ request }) => {
     waits = (await request.json()) as FollowUpWaits;
@@ -1626,6 +1687,15 @@ export const worker = setupWorker(
     return new HttpResponse(null, { status: 204 });
   }),
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
+  // EEO questions: "always decline" unless changed (kept in this page only).
+  http.get("/api/v1/profiles/:profileId/eeo-policy", () =>
+    HttpResponse.json({ share_policy: eeoPolicy }),
+  ),
+  http.put("/api/v1/profiles/:profileId/eeo-policy", async ({ request }) => {
+    const body = (await request.json()) as { share_policy: string };
+    eeoPolicy = body.share_policy;
+    return HttpResponse.json({ share_policy: eeoPolicy });
+  }),
   // "Help others fill forms": on unless turned off (kept in this page only).
   http.get("/api/v1/fill/question-map/sharing", () =>
     HttpResponse.json({
@@ -1689,6 +1759,28 @@ export const worker = setupWorker(
         : [];
     return HttpResponse.json({ items, next_cursor: null });
   }),
+  // A fake full reply to a vendor requirement (fictional).
+  http.post("/api/v1/mail/messages/:id/draft", () =>
+    HttpResponse.json({
+      text: "Hello,\n\nThank you for your email about this role. I am interested.\n\nBest regards,\nRavi",
+      used: [],
+      hints: [],
+      rtr_holders: [],
+      full: {
+        subject: "Re: Java Developer - Austin, TX",
+        text: "Hi {vendor_first},\nThanks for the Java Developer role in Austin, TX. I am interested.\nFit: Java (Wrote Java services); {fit_2}; {fit_3}.\nRate: $65/hr on C2C.\nAvailable: {date}.\nWork status: Green card holder (US permanent resident).\nResume attached.\nCould you share the end client and the contract length?",
+        placeholders: ["vendor_first", "fit_2", "fit_3", "date"],
+        sources: [
+          {
+            line: "Rate: $65/hr on C2C.",
+            source: "Your rate floor for this tax term (Profile)",
+            quote: "Tax term: C2C",
+          },
+        ],
+        gaps: ["Kafka"],
+      },
+    }),
+  ),
   http.get("/api/v1/mail/messages/:id", ({ params }) => {
     const mail = (PIPELINE ? PIPELINE_MAIL : DEMO_MAIL).find((m) => m.id === params.id);
     if (!mail || !(PIPELINE || MAIL_ON)) {
