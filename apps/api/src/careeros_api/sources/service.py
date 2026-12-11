@@ -318,7 +318,7 @@ def make_read_board(
             await _record_failure(ingest_pool, board, BadExtractionError(type(exc).__name__))
             return
         if got is None:
-            await _record_unchanged(ingest_pool, board, now)
+            await _record_unchanged(ingest_pool, board, reader, now)
             return
         async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
             counts = await jobs_repo.upsert_postings(
@@ -332,7 +332,7 @@ def make_read_board(
             if got.complete:
                 before = board.last_ok_at and board.last_ok_at - reader.missing_grace
                 expired = await jobs_repo.expire_missing(conn, board.id, before)
-            every = READ_EVERY[board.tier]
+            every = _every(board, reader)
             await repo.record_ok(
                 conn, board.id, now, min(every, CATCH_UP) if got.waiting else every
             )
@@ -385,11 +385,18 @@ async def _read_once(
     return (None if body is None else BoardRead(reader.parse(body, slug))), etag
 
 
-async def _record_unchanged(pool: AsyncConnectionPool, board: repo.Board, now: datetime) -> None:
+def _every(board: repo.Board, reader: Reader) -> timedelta:
+    """A reader's own interval (Dice: every 2 h, contract first) wins over the board's tier."""
+    return reader.read_every or READ_EVERY[board.tier]
+
+
+async def _record_unchanged(
+    pool: AsyncConnectionPool, board: repo.Board, reader: Reader, now: datetime
+) -> None:
     """The board answered 304 to our ETag: its jobs are as they were, and all were seen now."""
     async with scoped_tx(pool, user_id=None, workspace_id=None) as conn:
         seen = await jobs_repo.mark_board_seen(conn, board.id, now)
-        await repo.record_ok(conn, board.id, now, READ_EVERY[board.tier])
+        await repo.record_ok(conn, board.id, now, _every(board, reader))
     logger.info("board.read", extra={"board_id": str(board.id), "unchanged": seen})
 
 

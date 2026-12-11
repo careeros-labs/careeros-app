@@ -387,8 +387,20 @@ async def update_onboarding(
     body: OnboardingIn, request: Request, principal: Annotated[Principal, Depends(signed_in_write)]
 ) -> OnboardingOut:
     """Adds steps to the done list; a step stays done. 422 validation_failed for an empty list or a
-    step name the welcome does not have."""
-    return await service.onboarding(_pool(request), principal, body.done)
+    step name the welcome does not have. Finishing the last step (matches) the first time saves the
+    contract starter pack of searches from the person's titles and places."""
+    pool = _pool(request)
+    first_finish = (
+        "matches" in body.done
+        and "matches" not in (await service.onboarding(pool, principal)).steps_done
+    )
+    done = await service.onboarding(pool, principal, body.done)
+    if first_finish:
+        # Imported here: the saved searches import this package for Principal.
+        from careeros_api.jobs.saved import starter
+
+        await starter.save_starter_pack(pool, request.app.state.kek, principal)
+    return done
 
 
 @router.post("/api/v1/me/acceptance", operation_id="acceptTerms", status_code=204)

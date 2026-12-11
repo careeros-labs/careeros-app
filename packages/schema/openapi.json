@@ -44355,7 +44355,7 @@
         ]
       },
       "patch": {
-        "description": "Adds steps to the done list; a step stays done. 422 validation_failed for an empty list or a\nstep name the welcome does not have.",
+        "description": "Adds steps to the done list; a step stays done. 422 validation_failed for an empty list or a\nstep name the welcome does not have. Finishing the last step (matches) the first time saves the\ncontract starter pack of searches from the person's titles and places.",
         "operationId": "updateOnboarding",
         "requestBody": {
           "content": {
