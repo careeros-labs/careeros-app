@@ -15,8 +15,11 @@ from urllib.robotparser import RobotFileParser
 
 from careeros_api.platform.net.fetch import USER_AGENT
 
-MAX_LOCATIONS = 5_000  # per sitemap file; a careers site with more is read over several days
-# A gzipped sitemap unpacked, at most; 5 000 links take about 1 MB, so more is padding or a bomb.
+# Per sitemap file: the protocol's own limit (sitemaps.org). A lower cap hid job pages for good:
+# one real sitemap lists 5,056 search pages before its first job page. The byte limits still apply.
+MAX_LOCATIONS = 50_000
+# A gzipped sitemap unpacked, at most (about 25,000 links of ~200 bytes); the rest of a bigger
+# file is not read, and the read counts as not whole. More than this is often padding or a bomb.
 MAX_UNPACKED = 5_000_000
 _GZIP = b"\x1f\x8b"
 MAX_ROBOTS_LINES = 2_000

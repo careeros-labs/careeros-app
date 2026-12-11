@@ -4,7 +4,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field
 
 from careeros_api.applications import ApplicationStage
-from careeros_api.interviews.schemas import InterviewOut, QuestionReview
+from careeros_api.interviews.schemas import InterviewOut, QuestionReview, RoundNudge
 from careeros_api.jobs.schemas import JobCard
 from careeros_api.profile.schemas import LegalReconfirmOut
 
@@ -64,6 +64,11 @@ class TodayOut(BaseModel):
         default=[],
         description="Questions that felt weak, back for review 1, 3, 7 and 14 days after their "
         "round; oldest due first; at most 7. Mark one done with markQuestionReviewed",
+    )
+    round_nudges: list[RoundNudge] = Field(
+        default=[],
+        description="Thank-you and follow-up notes to send after a round (CO-INT-08); oldest first;"
+        " at most 7. The drafts are at getAfterRoundDrafts; you send them yourself",
     )
     legal_reconfirm: LegalReconfirmOut | None = Field(
         default=None,

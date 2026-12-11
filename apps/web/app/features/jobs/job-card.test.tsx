@@ -40,14 +40,12 @@ it("says Pay not stated when the rate is not known", () => {
   expect(renderCard(toCard(makeJob({ pay: null }))).textContent).toContain("Pay not stated");
 });
 
-it("shows the backend's match number and word, or a preferences hint when there is none", () => {
+it("shows the backend's match number and word; without one the card adds no preferences link", () => {
   const fit = { score: 86, label: "excellent" as const, reasons: [] };
   expect(renderCard(toCard(makeJob({ fit }))).textContent).toContain("Match 86 · Excellent");
   cleanup();
-  const card = renderCard();
-  expect(
-    within(card).getByRole("link", { name: "Set your preferences to see how well jobs fit" }),
-  ).toBeTruthy();
+  // The Jobs page says it once above the cards (owner's screenshot: it repeated on every card).
+  expect(renderCard().textContent).not.toContain("Set your preferences");
 });
 
 it("says a job is not open to you, with the posting's words, not a preferences hint", () => {

@@ -59,6 +59,8 @@ class Reader:
     reread_textless: bool = False  # stored jobs with no text are not "known", so read again
     same_host: bool = False  # a redirect to another site is refused (robots.txt covers one site)
     known_open_only: bool = False  # the paged reader is told only the stored jobs still open
+    # A feed of only the newest jobs: a job missing from full reads closes after this long unseen.
+    missing_grace: timedelta = timedelta(0)
 
 
 def load_json(body: bytes) -> Any:

@@ -17,6 +17,7 @@ from careeros_api import activity
 from careeros_api.account.service import build_export
 from careeros_api.identity import Principal
 from careeros_api.platform import crypto
+from careeros_api.platform.pagination import read_cursor, write_cursor
 from careeros_api.settings import Settings
 from tests.conftest import DATA_KEY, World, as_role
 from tests.support.client import signed_in_client
@@ -106,7 +107,7 @@ async def test_co_fit_04_each_job_action_is_logged_where_it_happens(
     assert after[-1]["data"] == {"reason": "no_c2c"}
 
 
-async def test_co_eval_03_impressions_are_the_first_page_with_positions_and_capped(
+async def test_co_eval_03_impressions_are_every_page_with_positions_and_capped(
     admin_db: str,
     ingest_pool: AsyncConnectionPool,
     world: World,
@@ -116,15 +117,46 @@ async def test_co_eval_03_impressions_are_the_first_page_with_positions_and_capp
     with signed_in_client(fresh_email()) as client:
         user_id, _ = me(client)
         first = client.get(SEARCH, params={"q": marker, "limit": 2}).json()
-        client.get(SEARCH, params={"q": marker, "limit": 2, "cursor": first["next_cursor"]})
-        shown = [item["id"] for item in first["items"]]
-        monkeypatch.setattr(activity, "IMPRESSIONS_PER_DAY", 2)
+        cursor = first["next_cursor"]
+        second = client.get(SEARCH, params={"q": marker, "limit": 2, "cursor": cursor}).json()
+        shown = [item["id"] for item in first["items"] + second["items"]]
+        monkeypatch.setattr(activity, "IMPRESSIONS_PER_DAY", 3)
         client.get(SEARCH, params={"q": marker})  # over the day's cap: not logged
     rows = logged(admin_db, user_id)
     assert [(str(r["job_id"]), r["data"]) for r in rows] == [
         (shown[0], {"list": "search", "position": 1}),
         (shown[1], {"list": "search", "position": 2}),
+        (shown[2], {"list": "search", "position": 3}),  # page 2 goes on from page 1
     ]
+
+
+async def test_co_eval_03_a_page_link_from_before_positions_is_not_logged(
+    admin_db: str, ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client(fresh_email()) as client:
+        user_id, _ = me(client)
+        first = client.get(SEARCH, params={"q": marker, "limit": 2}).json()
+        old = write_cursor(*read_cursor(first["next_cursor"]))  # no count of jobs before it
+        second = client.get(SEARCH, params={"q": marker, "limit": 2, "cursor": old})
+    assert second.status_code == 200
+    assert len(logged(admin_db, user_id)) == 2  # the position is unknown, so page 2 is not logged
+
+
+@pytest.mark.parametrize("before", [10_001, 2**40, 50])
+async def test_co_eval_03_a_made_up_count_in_a_page_link_is_not_logged(
+    admin_db: str, ingest_pool: AsyncConnectionPool, world: World, before: int
+) -> None:
+    """Over 10 000, or more rows than the search has: the place is not believable, so no row."""
+    marker = await seed(ingest_pool)
+    with signed_in_client(fresh_email()) as client:
+        user_id, _ = me(client)
+        first = client.get(SEARCH, params={"q": marker, "limit": 2}).json()
+        made_up = write_cursor(*read_cursor(first["next_cursor"]), shown=before)
+        second = client.get(SEARCH, params={"q": marker, "limit": 2, "cursor": made_up})
+        ranking = client.get("/api/v1/insights/ranking")
+    assert (second.status_code, ranking.status_code) == (200, 200)
+    assert len(logged(admin_db, user_id)) == 2  # page 1 only
 
 
 async def test_co_fit_04_the_log_is_private_and_never_changed(
