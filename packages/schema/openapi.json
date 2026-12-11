@@ -4932,6 +4932,66 @@
         "title": "DeletionOut",
         "type": "object"
       },
+      "DigestSettingsIn": {
+        "additionalProperties": false,
+        "description": "The daily digest: on or off, the time and the person's own time zone. Off by default: it is\nmade only once the person turns it on. Shown in the app only, never mailed or pushed.",
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "time": {
+            "description": "24-hour HH:MM",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Time",
+            "type": "string"
+          },
+          "time_zone": {
+            "maxLength": 64,
+            "title": "Time Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "on",
+          "time",
+          "time_zone"
+        ],
+        "title": "DigestSettingsIn",
+        "type": "object"
+      },
+      "DigestSettingsOut": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "time": {
+            "description": "24-hour HH:MM",
+            "title": "Time",
+            "type": "string"
+          },
+          "time_zone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null until the person saves the settings",
+            "title": "Time Zone"
+          }
+        },
+        "required": [
+          "on",
+          "time",
+          "time_zone"
+        ],
+        "title": "DigestSettingsOut",
+        "type": "object"
+      },
       "DismissIn": {
         "additionalProperties": false,
         "properties": {
@@ -5125,6 +5185,24 @@
           "sure"
         ],
         "title": "DraftRtrHolder",
+        "type": "object"
+      },
+      "EeoPolicy": {
+        "additionalProperties": false,
+        "description": "CO-ANS-05: what forms get for voluntary EEO questions (gender, race, Hispanic, veteran,\nprotected veteran, disability). always_decline (the default) picks the form's own \"Decline to\nself-identify\" option; use_my_answers uses the saved EEO answers; ask_me_each_time fills\nnone.",
+        "properties": {
+          "share_policy": {
+            "default": "always_decline",
+            "enum": [
+              "always_decline",
+              "use_my_answers",
+              "ask_me_each_time"
+            ],
+            "title": "Share Policy",
+            "type": "string"
+          }
+        },
+        "title": "EeoPolicy",
         "type": "object"
       },
       "EmailStartIn": {
@@ -9140,6 +9218,20 @@
               }
             ]
           },
+          "resume_closeness": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": -1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How close the job's text is in meaning to your newest resume: the cosine similarity of the two vectors from the model on CareerOS's own server, to 3 decimals (real jobs fall about 0.4 to 0.9). Only for ordering jobs against each other: not a percentage, not a chance of an interview and not the fit score. Set only in searchJobs with sort=match, for a job that has a vector; null everywhere else (other sorts, job detail, Today) and until the match sort is built.",
+            "title": "Resume Closeness"
+          },
           "tax_terms": {
             "$ref": "#/components/schemas/TaxTermsFact"
           },
@@ -9445,6 +9537,20 @@
                 "type": "null"
               }
             ]
+          },
+          "resume_closeness": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": -1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How close the job's text is in meaning to your newest resume: the cosine similarity of the two vectors from the model on CareerOS's own server, to 3 decimals (real jobs fall about 0.4 to 0.9). Only for ordering jobs against each other: not a percentage, not a chance of an interview and not the fit score. Set only in searchJobs with sort=match, for a job that has a vector; null everywhere else (other sorts, job detail, Today) and until the match sort is built.",
+            "title": "Resume Closeness"
           },
           "same_opening": {
             "default": [],
@@ -11341,6 +11447,22 @@
       "MatchItem": {
         "description": "One per question, in the same order. `value` is what to type, or the option to choose; it\nis null unless status is filled. reason (null when filled): unknown_question = no rule is\nsure what it asks; never_filled = the person always answers it (IDs, criminal history, pay\nhistory, certify and consent boxes, how you heard, worked here before); no_saved_answer;\nno_matching_option = no option is exactly the saved answer.",
         "properties": {
+          "eeo": {
+            "anyOf": [
+              {
+                "enum": [
+                  "declined",
+                  "mine",
+                  "ask"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eeo"
+          },
           "key": {
             "anyOf": [
               {
@@ -21671,6 +21793,48 @@
           "maybe_ghosted"
         ],
         "title": "TodayCounts",
+        "type": "object"
+      },
+      "TodayDigestOut": {
+        "description": "One day's digest: how many things wait for a decision, with the cost in the title (about\n45 seconds each, an estimate). Made once a day after the person's digest time.",
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/TodayCounts"
+          },
+          "decisions": {
+            "title": "Decisions",
+            "type": "integer"
+          },
+          "legal_due": {
+            "description": "The legal answers wait to be re-confirmed",
+            "title": "Legal Due",
+            "type": "boolean"
+          },
+          "local_date": {
+            "description": "The person's own day it was made for",
+            "format": "date",
+            "title": "Local Date",
+            "type": "string"
+          },
+          "made_at": {
+            "format": "date-time",
+            "title": "Made At",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "local_date",
+          "title",
+          "decisions",
+          "counts",
+          "legal_due",
+          "made_at"
+        ],
+        "title": "TodayDigestOut",
         "type": "object"
       },
       "TodayOut": {
@@ -46544,6 +46708,237 @@
         ]
       }
     },
+    "/api/v1/profiles/{profile_id}/eeo-policy": {
+      "get": {
+        "operationId": "getEeoPolicy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Profile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EeoPolicy"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Eeo Policy",
+        "tags": [
+          "profile"
+        ]
+      },
+      "put": {
+        "description": "CO-ANS-05: always_decline (default), use_my_answers or ask_me_each_time. EEO answers are\nvoluntary and never used for matching, ranking or AI.",
+        "operationId": "putEeoPolicy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Profile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EeoPolicy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EeoPolicy"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put Eeo Policy",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
     "/api/v1/profiles/{profile_id}/preferences": {
       "get": {
         "operationId": "getPreferences",
@@ -52477,6 +52872,181 @@
           }
         },
         "summary": "Get Today",
+        "tags": [
+          "today"
+        ]
+      }
+    },
+    "/api/v1/today/digest": {
+      "get": {
+        "description": "The newest daily digest, or null before the first one. In the app only.",
+        "operationId": "getTodayDigest",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TodayDigestOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Gettodaydigest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Digest",
+        "tags": [
+          "today"
+        ]
+      }
+    },
+    "/api/v1/today/digest/settings": {
+      "get": {
+        "description": "Off, at 08:30, until the person saves their own settings.",
+        "operationId": "getDigestSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DigestSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Digest Settings",
+        "tags": [
+          "today"
+        ]
+      },
+      "put": {
+        "operationId": "putDigestSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DigestSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DigestSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put Digest Settings",
         "tags": [
           "today"
         ]
