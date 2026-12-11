@@ -403,6 +403,17 @@ async def open_resume_lines(
     return text.split("\n") if text else []
 
 
+async def newest_resume_text(
+    conn: AsyncConnection, kek: Kek, workspace_id: UUID, user_id: UUID
+) -> str:
+    """The person's own newest resume as plain text; "" without one, or for a scanned one."""
+    resume_id = await repo.newest_resume_id(conn, workspace_id, user_id)
+    if resume_id is None:
+        return ""
+    found = await open_resume_lines(conn, kek, workspace_id, resume_id)
+    return "\n".join(found or ()).strip()
+
+
 def _resume(row: dict[str, Any]) -> ResumeOut:
     return ResumeOut(**row, scanned=row["line_count"] == 0)
 

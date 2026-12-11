@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from typing import Any, Literal, get_args
 from uuid import UUID
 
+import anyio
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
@@ -67,16 +68,22 @@ from careeros_api.jobs.schemas import (
 )
 from careeros_api.matching import score
 from careeros_api.matching.coverage import job_skills
+from careeros_api.platform import embed
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
-from careeros_api.platform.errors import NotFoundError, NothingToCaptureError
+from careeros_api.platform.errors import (
+    MatchNotConfiguredError,
+    NotFoundError,
+    NothingToCaptureError,
+    ResumeRequiredError,
+)
 from careeros_api.platform.pagination import (
     read_cursor,
     read_ranked_cursor,
     shown_before,
     write_cursor,
 )
-from careeros_api.profile import default_preferences
+from careeros_api.profile import default_preferences, newest_resume_text
 from careeros_api.watches.service import search_terms
 
 
@@ -89,24 +96,28 @@ async def search(
     limit: int,
     since_last_visit: bool = False,
     sort: repo.JobSort = "newest",
+    model: Callable[[], Awaitable[embed.Embed | None]] | None = None,
 ) -> JobSearchOut:
     """Every page is logged as shown (impressions with their positions in the whole list); a
-    page link from before the cursor kept the count has no position and is not logged."""
-    if sort == "match":
-        raise NotBuiltError
-    read = read_ranked_cursor if sort == "quality" else read_cursor
-    after = read(cursor) if cursor else None
+    page link from before the cursor kept the count has no position and is not logged. `model`
+    gives the embedding model for the match sort (None: not on this server)."""
+    after: tuple[Any, ...] | None = None
+    if cursor and sort == "newest":
+        after = read_cursor(cursor)
+    elif cursor:
+        after = read_ranked_cursor(cursor, "match" if sort == "match" else None)
+    near = await _resume_vector(pool, kek, who, model) if sort == "match" else None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         ready = await _prepared_filters(conn, kek, who, filters, since_last_visit)
         if ready is None:  # a first visit: nothing is new yet
             return JobSearchOut(items=[], next_cursor=None, approx_total=0)
         filters, prefs, hidden_open = ready
-        rows, total = await repo.search_jobs(conn, filters, after, limit + 1, sort)
+        rows, total = await repo.search_jobs(conn, filters, after, limit + 1, sort, near)
         hidden_applied = 0
         if filters.hide_applied and after is None:
             # The same search without the filter, counted only: the difference is what it hid.
             _, everything = await repo.search_jobs(
-                conn, replace(filters, hide_applied=False), None, 0, sort
+                conn, replace(filters, hide_applied=False), None, 0, sort, near
             )
             hidden_applied = max(0, everything - total)
         below_floor = await repo.count_below_floor(conn, filters) if after is None else 0
@@ -120,12 +131,32 @@ async def search(
     more = len(rows) > limit
     return JobSearchOut(
         items=[job_card(row, mine.get(row["id"]), prefs) for row in page],
-        next_cursor=_next_cursor(page, before) if more else None,
+        next_cursor=_next_cursor(page, before, sort) if more else None,
         approx_total=total,
         hidden_applied=hidden_applied,
         hidden_not_open=hidden_open,
         hidden_below_floor=below_floor,
     )
+
+
+async def _resume_vector(
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    who: Principal,
+    model: Callable[[], Awaitable[embed.Embed | None]] | None,
+) -> str:
+    """The person's own newest resume as a vector, made again for every page (tens of
+    milliseconds), so nothing made from the resume is stored."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        text = await newest_resume_text(conn, kek, who.workspace_id, who.user_id)
+    if not text:
+        raise ResumeRequiredError
+    run = await model() if model is not None else None
+    if run is None:
+        raise MatchNotConfiguredError
+    # Outside the transaction: the model holds no connection while it runs.
+    vectors = await anyio.to_thread.run_sync(run, [text])
+    return embed.as_sql(vectors[0])
 
 
 async def _prepared_filters(
@@ -505,10 +536,12 @@ def pay_out(stored: Any) -> PayOut | None:
 _PERIODS: dict[str, PayPeriod] = {p: p for p in get_args(PayPeriod)}
 
 
-def _next_cursor(page: list[dict[str, Any]], before: int | None) -> str | None:
+def _next_cursor(page: list[dict[str, Any]], before: int | None, sort: repo.JobSort) -> str | None:
     if not page:
         return None
     last = page[-1]
     when = last["posted_at"] or last["first_seen_at"]
     shown = None if before is None else before + len(page)
+    if sort == "match":
+        return write_cursor(when, last["id"], last["match_score"], shown, "match")
     return write_cursor(when, last["id"], last.get("quality_score"), shown)
