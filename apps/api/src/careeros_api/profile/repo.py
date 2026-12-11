@@ -56,6 +56,30 @@ async def lock_profile(conn: AsyncConnection, workspace_id: UUID, profile_id: UU
     )
 
 
+async def make_default(
+    conn: AsyncConnection, workspace_id: UUID, profile_id: UUID
+) -> dict[str, Any] | None:
+    """The one default of the workspace becomes this profile; None when it is not one of theirs.
+    Two steps in one transaction, so the "one default" index never sees two."""
+    cur = await conn.execute(
+        "SELECT 1 FROM profiles WHERE workspace_id = %s AND id = %s", (workspace_id, profile_id)
+    )
+    if await cur.fetchone() is None:
+        return None
+    await conn.execute(
+        "UPDATE profiles SET is_default = false"
+        " WHERE workspace_id = %s AND is_default AND id <> %s",
+        (workspace_id, profile_id),
+    )
+    async with conn.cursor(row_factory=dict_row) as rows:
+        await rows.execute(
+            "UPDATE profiles SET is_default = true WHERE workspace_id = %s AND id = %s"
+            " RETURNING id, name, is_default, created_at",
+            (workspace_id, profile_id),
+        )
+        return await rows.fetchone()
+
+
 async def rename_profile(
     conn: AsyncConnection, workspace_id: UUID, profile_id: UUID, name: str
 ) -> dict[str, Any] | None:
