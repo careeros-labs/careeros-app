@@ -25,6 +25,7 @@ from careeros_api.mail.schemas import (
     MailMessageOut,
     MailPauseIn,
     MailStatusOut,
+    MailTriageOverrideIn,
 )
 from careeros_api.mail.signals import MailCategory
 from careeros_api.platform import limits
@@ -299,6 +300,23 @@ async def update_mail_message(
     mail or the application is not yours. Returns the mail as it is now."""
     state = request.app.state
     return await inbox.link(state.pool, state.kek, who, mail_id, body.application_id)
+
+
+@router.put(
+    "/messages/{mail_id}/triage-override",
+    operation_id="overrideMailTriage",
+    responses=INBOX_ERRORS,
+)
+async def override_mail_triage(
+    mail_id: UUID,
+    body: MailTriageOverrideIn,
+    request: Request,
+    who: Annotated[Principal, Depends(signed_in_write)],
+) -> MailMessageOut:
+    """Report a flagged mail as fine (fine true), or take that back (cookie + CSRF). The
+    reasons stay as they were. 404 not_found when the mail is not yours."""
+    state = request.app.state
+    return await inbox.set_fine(state.pool, state.kek, who, mail_id, body.fine)
 
 
 @router.post(

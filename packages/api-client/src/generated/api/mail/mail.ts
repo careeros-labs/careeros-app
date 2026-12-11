@@ -79,6 +79,10 @@ import type {
   MailStatusOut
 } from '../../model/mailStatusOut';
 
+import type {
+  MailTriageOverrideIn
+} from '../../model/mailTriageOverrideIn';
+
 import { apiFetch } from '../../../fetcher';
 
 
@@ -1015,6 +1019,84 @@ export const useDraftMailReply = <TError = ErrorOut | HTTPValidationError,
         TContext
       > => {
       return useMutation(getDraftMailReplyMutationOptions(options), queryClient);
+    }
+    export const getOverrideMailTriageUrl = (mailId: string,) => {
+
+
+
+
+  return `/api/v1/mail/messages/${mailId}/triage-override`
+}
+
+/**
+ * Report a flagged mail as fine (fine true), or take that back (cookie + CSRF). The
+ * reasons stay as they were. 404 not_found when the mail is not yours.
+ * @summary Override Mail Triage
+ */
+export const overrideMailTriage = async (mailId: string,
+    mailTriageOverrideIn: MailTriageOverrideIn, options?: Parameters<typeof apiFetch>[1]): Promise<MailMessageOut> => {
+
+  return apiFetch<MailMessageOut>(getOverrideMailTriageUrl(mailId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(mailTriageOverrideIn)
+  }
+);}
+
+
+
+
+
+export const getOverrideMailTriageMutationKey = () => ['overrideMailTriage'] as const;
+
+export const getOverrideMailTriageMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof overrideMailTriage>>, TError,OverrideMailTriageMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof overrideMailTriage>>, TError,OverrideMailTriageMutationVariables, TContext> => {
+
+const mutationKey = getOverrideMailTriageMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof overrideMailTriage>>, OverrideMailTriageMutationVariables> = (props) => {
+          const {mailId,data} = props ?? {};
+
+          return  overrideMailTriage(mailId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type OverrideMailTriageMutationResult = NonNullable<Awaited<ReturnType<typeof overrideMailTriage>>>
+    export type OverrideMailTriageMutationBody = MailTriageOverrideIn
+    export type OverrideMailTriageMutationError = ErrorOut | HTTPValidationError
+    export type OverrideMailTriageMutationVariables = {mailId: string;data: MailTriageOverrideIn}
+
+    /**
+ * Report a flagged mail as fine (fine true), or take that back (cookie + CSRF). The
+ * reasons stay as they were. 404 not_found when the mail is not yours.
+ * @summary Override Mail Triage
+ */
+export const useOverrideMailTriage = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof overrideMailTriage>>, TError,OverrideMailTriageMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof overrideMailTriage>>,
+        TError,
+        OverrideMailTriageMutationVariables,
+        TContext
+      > => {
+      return useMutation(getOverrideMailTriageMutationOptions(options), queryClient);
     }
     export const getUndoMailMoveUrl = (eventId: string,) => {
 

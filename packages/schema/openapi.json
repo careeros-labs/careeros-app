@@ -10473,6 +10473,17 @@
             "title": "Suggestions",
             "type": "array"
           },
+          "triage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MailTriage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The verdict on this mail with its reasons; null for mail kept before verdicts existed"
+          },
           "understood": {
             "anyOf": [
               {
@@ -10664,6 +10675,17 @@
             },
             "title": "Suggestions",
             "type": "array"
+          },
+          "triage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MailTriage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The verdict on this mail with its reasons; null for mail kept before verdicts existed"
           },
           "understood": {
             "anyOf": [
@@ -11139,6 +11161,81 @@
           "interview"
         ],
         "title": "MailSuggestionOut",
+        "type": "object"
+      },
+      "MailTriage": {
+        "description": "A verdict on a vendor or recruiter mail, by rules, with every reason and its quote.",
+        "properties": {
+          "overridden": {
+            "description": "The person reported this mail as fine",
+            "title": "Overridden",
+            "type": "boolean"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/MailTriageReason"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "verdict": {
+            "enum": [
+              "requirement",
+              "recruiter note",
+              "spam",
+              "scam risk",
+              "unsure"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verdict",
+          "reasons",
+          "overridden"
+        ],
+        "title": "MailTriage",
+        "type": "object"
+      },
+      "MailTriageOverrideIn": {
+        "additionalProperties": false,
+        "properties": {
+          "fine": {
+            "description": "True: report the mail as fine; false: take it back",
+            "title": "Fine",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "fine"
+        ],
+        "title": "MailTriageOverrideIn",
+        "type": "object"
+      },
+      "MailTriageReason": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "quote": {
+            "description": "The mail's own words that show it: untrusted plain text",
+            "title": "Quote",
+            "type": "string"
+          },
+          "text": {
+            "description": "One fixed sentence written by CareerOS",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "text",
+          "quote"
+        ],
+        "title": "MailTriageReason",
         "type": "object"
       },
       "MailUnderstoodOut": {
@@ -40233,6 +40330,100 @@
           }
         },
         "summary": "Draft Mail Reply",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/api/v1/mail/messages/{mail_id}/triage-override": {
+      "put": {
+        "description": "Report a flagged mail as fine (fine true), or take that back (cookie + CSRF). The\nreasons stay as they were. 404 not_found when the mail is not yours.",
+        "operationId": "overrideMailTriage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mail_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mail Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailTriageOverrideIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailMessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Override Mail Triage",
         "tags": [
           "mail"
         ]

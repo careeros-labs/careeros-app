@@ -826,6 +826,14 @@ export * from "./model/mailSuggestionOutKind";
 
 export * from "./model/mailSuggestionOutProposedStage";
 
+export * from "./model/mailTriage";
+
+export * from "./model/mailTriageOverrideIn";
+
+export * from "./model/mailTriageReason";
+
+export * from "./model/mailTriageVerdict";
+
 export * from "./model/mailUnderstoodOut";
 
 export * from "./model/markFindableParams";

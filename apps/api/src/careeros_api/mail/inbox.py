@@ -53,6 +53,7 @@ from careeros_api.mail.schemas import (
     MailMessageOut,
     MailMoveOut,
     MailSuggestionOut,
+    MailTriage,
     MailUnderstoodOut,
 )
 from careeros_api.mailjobs import MailJob
@@ -411,6 +412,17 @@ async def _apply(
         await _suggest_stage(conn, _scope(who), mail_id, sort, application_id)
 
 
+async def set_fine(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, mail_id: UUID, fine: bool
+) -> MailMessageOut:
+    """The person reports a flagged mail as fine (or takes it back). Only this flag changes."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        if await repo.one(conn, _scope(who), mail_id) is None:
+            raise NotFoundError
+        await repo.set_fine(conn, _scope(who), mail_id, fine)
+        return (await _one(conn, kek, who, mail_id))[0]
+
+
 async def link(
     pool: AsyncConnectionPool,
     kek: Kek,
@@ -569,6 +581,7 @@ async def _outs(
             suggestions=by_mail.get(r["id"], []),
             moved=MailMoveOut.model_validate(moved[r["id"]]) if r["id"] in moved else None,
             understood=_understood(r["vendor_facts"]),
+            triage=MailTriage(**r["triage"], overridden=r["triage_fine"]) if r["triage"] else None,
         )
         for r in rows
     ]

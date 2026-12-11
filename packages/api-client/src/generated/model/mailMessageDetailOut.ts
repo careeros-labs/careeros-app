@@ -10,6 +10,7 @@ import type { MailMessageDetailOutDirection } from './mailMessageDetailOutDirect
 import type { MailMessageDetailOutKind } from './mailMessageDetailOutKind';
 import type { MailMoveOut } from './mailMoveOut';
 import type { MailSuggestionOut } from './mailSuggestionOut';
+import type { MailTriage } from './mailTriage';
 import type { MailUnderstoodOut } from './mailUnderstoodOut';
 
 export interface MailMessageDetailOut {
@@ -44,6 +45,8 @@ export interface MailMessageDetailOut {
   subject: string;
   /** Open suggestions, oldest first */
   suggestions: MailSuggestionOut[];
+  /** The verdict on this mail with its reasons; null for mail kept before verdicts existed */
+  triage?: MailTriage | null;
   /** A vendor requirement only: its tax terms, pay and client as the reader saw them */
   understood?: MailUnderstoodOut | null;
 }
