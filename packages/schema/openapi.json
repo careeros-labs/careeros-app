@@ -37339,13 +37339,13 @@
             }
           },
           {
-            "description": "newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match. match: closest in meaning to your newest resume first (compared by a model on CareerOS's own server; no resume text leaves it), then newest, among the same newest 1,000; jobs not compared yet come last, newest first. match answers 409 resume_required without a resume, and 501 not_built for now. A page link from one sort does not work in another.",
+            "description": "newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match. match: closest in meaning to your newest resume first (compared by a model on CareerOS's own server; no resume text leaves it), then newest, among the same newest 1,000; jobs not compared yet come last, newest first. match answers 409 resume_required without a resume with text, and 503 not_configured when the server has no model files. A page link from one sort does not work in another.",
             "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
               "default": "newest",
-              "description": "newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match. match: closest in meaning to your newest resume first (compared by a model on CareerOS's own server; no resume text leaves it), then newest, among the same newest 1,000; jobs not compared yet come last, newest first. match answers 409 resume_required without a resume, and 501 not_built for now. A page link from one sort does not work in another.",
+              "description": "newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match. match: closest in meaning to your newest resume first (compared by a model on CareerOS's own server; no resume text leaves it), then newest, among the same newest 1,000; jobs not compared yet come last, newest first. match answers 409 resume_required without a resume with text, and 503 not_configured when the server has no model files. A page link from one sort does not work in another.",
               "enum": [
                 "newest",
                 "quality",
@@ -37948,16 +37948,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            },
-            "description": "sort=match before it is built: not_built"
           },
           "503": {
             "content": {
