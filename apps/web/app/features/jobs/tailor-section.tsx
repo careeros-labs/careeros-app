@@ -1,5 +1,6 @@
 import {
   ApiError,
+  type TailorInStrength,
   type TaskOut,
   TaskOutState,
   tailorResume,
@@ -8,7 +9,7 @@ import {
   useListResumes,
 } from "@careeros/api-client";
 import { useMutation } from "@tanstack/react-query";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
@@ -18,6 +19,8 @@ import { DocumentView, focusOnArrival } from "./tailor-document";
 
 const TASK_FAILED: Record<string, string> = {
   ai_output_invalid: "The AI answer could not be used, so nothing was changed.",
+  local_ai_invalid: "Local AI could not produce a valid answer, so nothing was changed.",
+  local_ai_unreachable: "The free model on this Mac did not answer. Is Ollama running?",
   upstream_unavailable: "The AI service did not answer. Try again in a few minutes.",
 };
 
@@ -82,6 +85,57 @@ function Progress({ task, onRetry }: { task?: TaskOut; onRetry?: () => void }) {
   );
 }
 
+type Strength = TailorInStrength | "off";
+
+// CO-TLR-06. Off is decided here: no call is made, so nothing on the server changes.
+const STRENGTHS: { value: Strength; name: string; what: string; example: string }[] = [
+  {
+    value: "off",
+    name: "Off",
+    what: "use my resume as it is",
+    example: "Your resume stays word for word.",
+  },
+  {
+    value: "honest",
+    name: "Honest",
+    what: "rewords your own lines to show how you used the job's skills",
+    example: "“Built pipelines in Python and Spark” becomes “Built Spark pipelines in Python”.",
+  },
+  {
+    value: "strong",
+    name: "Strong",
+    what: "also reorders your lines and rewrites more",
+    example: "The same, and your Spark line moves to the top.",
+  },
+];
+
+function StrengthChoice({ value, onChange }: { value: Strength; onChange: (s: Strength) => void }) {
+  const id = useId();
+  return (
+    <div role="radiogroup" aria-labelledby={id} className="mb-3 flex flex-col gap-1">
+      <p id={id} className="font-medium">
+        How much to change
+      </p>
+      {STRENGTHS.map((s) => (
+        <label key={s.value} className="flex items-center gap-2">
+          <input
+            type="radio"
+            name={`${id}-strength`}
+            value={s.value}
+            checked={value === s.value}
+            onChange={() => onChange(s.value)}
+          />
+          <span>
+            <span className="font-medium">{s.name}</span> · {s.what}
+            <span className="block text-small text-muted">Example: {s.example}</span>
+          </span>
+        </label>
+      ))}
+      <p className="text-small text-muted">Never adds a skill you have no proof for.</p>
+    </div>
+  );
+}
+
 /** "Pinned for Example Bank": the version the person chose for this company or end client. */
 function PinnedHint({ jobId }: { jobId: string }) {
   const pins = useListJobResumePins(jobId);
@@ -100,13 +154,14 @@ function PinnedHint({ jobId }: { jobId: string }) {
 export function TailorSection({ jobId }: { jobId: string }) {
   const resumes = useListResumes();
   const [picked, setPicked] = useState<string>();
+  const [strength, setStrength] = useState<Strength>("honest");
   // One key per click intent: a second click while the first is on its way repeats the same request.
   const key = useRef<string | null>(null);
   const start = useMutation({
-    mutationFn: (resumeId: string) =>
+    mutationFn: ({ resumeId, level }: { resumeId: string; level: TailorInStrength }) =>
       tailorResume(
         jobId,
-        { resume_id: resumeId },
+        { resume_id: resumeId, strength: level },
         { headers: { "Idempotency-Key": (key.current ??= crypto.randomUUID()) } },
       ),
     onSettled: () => {
@@ -143,7 +198,8 @@ export function TailorSection({ jobId }: { jobId: string }) {
   const newestFirst = resumes.data.toSorted((a, b) => b.created_at.localeCompare(a.created_at));
   const resumeId = picked ?? newestFirst[0]?.id;
   const begin = () => {
-    if (resumeId && !start.isPending) start.mutate(resumeId);
+    if (resumeId && strength !== "off" && !start.isPending)
+      start.mutate({ resumeId, level: strength });
   };
   const problem = start.isError ? startProblem(start.error) : null;
   const documentId =
@@ -179,6 +235,7 @@ export function TailorSection({ jobId }: { jobId: string }) {
     body = (
       <>
         <PinnedHint jobId={jobId} />
+        <StrengthChoice value={strength} onChange={setStrength} />
         <div className="flex flex-wrap items-end gap-3">
           {newestFirst.length > 1 && (
             <label className="flex flex-col gap-1 text-small">
@@ -196,7 +253,12 @@ export function TailorSection({ jobId }: { jobId: string }) {
               </select>
             </label>
           )}
-          {problem && !problem.retry ? null : (
+          {strength === "off" ? (
+            <p>
+              Off: nothing is tailored and nothing is changed. Your resume is used as you uploaded
+              it.
+            </p>
+          ) : problem && !problem.retry ? null : (
             <PrimaryButton onClick={begin} busy={start.isPending}>
               Tailor my resume
             </PrimaryButton>

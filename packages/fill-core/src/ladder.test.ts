@@ -10,6 +10,7 @@ import {
   atsOf,
   detectField,
   planFill,
+  questionParts,
   questionKey,
   readForm,
   type FormField,
@@ -96,11 +97,44 @@ describe("the shared question map", () => {
     });
   });
 
+  it("co_app_14_other_people_s_mapping_is_only_check_and_yours_wins", () => {
+    // F3.1 rule 8: "Sure" only for the person's own data; a crowd guess must be checked.
+    const people = new Map([[questionKey("lever", question), "lastName" as const]]);
+    expect(detectField(question, { ats: "lever", shared: people })).toEqual({
+      kind: "profile",
+      key: "lastName",
+      confidence: "Check",
+    });
+    const yours = new Map([[questionKey("lever", question), "firstName" as const]]);
+    expect(detectField(question, { ats: "lever", confirmed: yours, shared: people })).toEqual({
+      kind: "profile",
+      key: "firstName",
+      confidence: "Sure",
+    });
+  });
+
+  it("co_app_14_the_page_s_own_markup_beats_other_people_s_mapping", () => {
+    // Ten colluding confirmations must not steer a well-marked field.
+    const email: FormField = { ...question, autocomplete: "email" };
+    const people = new Map([[questionKey("lever", email), "phone" as const]]);
+    expect(detectField(email, { ats: "lever", shared: people })).toEqual({
+      kind: "profile",
+      key: "email",
+      confidence: "Sure",
+    });
+  });
+
   it("co_app_14_the_key_is_ats_path_and_a_hash_of_the_words_never_an_answer", () => {
     const key = questionKey("lever", question);
     expect(key).toMatch(/^lever\|q_17\|[0-9a-f]{8}$/);
     expect(key).toBe(questionKey("lever", { ...question, label: "What should we call  YOU?" }));
     expect(key).not.toBe(questionKey("lever", { ...question, label: "Your nickname?" }));
+  });
+
+  it("co_app_14_question_parts_are_what_the_key_is_made_of", () => {
+    const { fieldPath, questionHash } = questionParts(question);
+    expect(fieldPath).toBe("q_17");
+    expect(questionKey("lever", question)).toBe(`lever|${fieldPath}|${questionHash}`);
   });
 
   it("co_app_14_a_map_never_unblocks_a_legal_question", () => {

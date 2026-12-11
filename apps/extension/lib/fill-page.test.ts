@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fillSure, planPage } from "./fill-page";
+import { questionKey, readForm, type FillStep } from "@careeros/fill-core";
+import { attachResume, fillSure, planPage } from "./fill-page";
 import { showPanel } from "./panel";
 import { SAMPLE_LABEL, SAMPLE_PROFILE } from "./sample-profile";
 
@@ -98,6 +99,8 @@ describe("switches", () => {
   });
 });
 
+const PAY = "$75 per hour on C2C";
+
 describe("showPanel", () => {
   it("shows each field with its confidence as a word and fills on click", async () => {
     const plan = planPage(document, SAMPLE_PROFILE);
@@ -116,6 +119,20 @@ describe("showPanel", () => {
     expect(root.textContent).toContain("not your profile. Don't submit.");
   });
 
+  it("tells what to do per word and lets the person pick when several answers fit", async () => {
+    document.body.innerHTML = `<label for="pay">Desired pay</label><select id="pay">
+      <option>Select</option><option>${PAY} (weekly)</option><option>${PAY} (monthly)</option></select>`;
+    const profile = { ...SAMPLE_PROFILE, payExpectation: PAY };
+    const root = showPanel(document, planPage(document, profile), profile);
+    expect(root.textContent).toContain("Look at it before you send");
+    const pick = [...root.querySelectorAll("button")].find(
+      (b) => b.textContent === `${PAY} (monthly)`,
+    );
+    expect(byId<HTMLSelectElement>("pay").value).toBe("Select");
+    pick?.click();
+    await vi.waitFor(() => expect(byId<HTMLSelectElement>("pay").value).toBe(`${PAY} (monthly)`));
+  });
+
   it("shows no sample warning when the profile is the user's own", () => {
     const root = showPanel(document, planPage(document, SAMPLE_PROFILE), SAMPLE_PROFILE);
     expect(root.textContent).not.toMatch(/Sample data/);
@@ -124,6 +141,18 @@ describe("showPanel", () => {
   it("shows page text as text, never as HTML", () => {
     const root = showPanel(document, planPage(document, SAMPLE_PROFILE), SAMPLE_PROFILE);
     expect(root?.querySelector("img")).toBeNull();
+  });
+
+  it("co_app_02_shows_fill_for_a_form_with_only_a_resume_field", () => {
+    document.body.innerHTML = `<label for="cv">Resume</label><input id="cv" type="file">`;
+    const resume = { name: "ravi-kumar.pdf", type: "application/pdf", base64: "JVBERi0=" };
+    const plan = planPage(document, SAMPLE_PROFILE);
+    const names = (root: ShadowRoot) =>
+      [...root.querySelectorAll("button")].map((b) => b.textContent);
+    // Nothing else is Sure, so without a resume there is no Fill; with one there is.
+    expect(names(showPanel(document, plan, SAMPLE_PROFILE))).not.toContain("Fill");
+    const withResume = showPanel(document, plan, SAMPLE_PROFILE, undefined, undefined, resume);
+    expect(names(withResume)).toContain("Fill");
   });
 
   it("offers a copy list instead of Fill when nothing is Sure", () => {
@@ -170,5 +199,112 @@ describe("planPage reads the page's ATS (CO-APP-14)", () => {
     });
     const elsewhere = planPage(document, SAMPLE_PROFILE, {}, "https://example.com/apply");
     expect(elsewhere[0]?.step.key).toBeNull();
+  });
+
+  it("co_app_14_a_question_you_confirmed_fills_from_your_key_and_your_switch_still_wins", () => {
+    document.body.innerHTML = `<form><label for="q">What should we call you?</label><input id="q" name="q_17"></form>`;
+    const url = "https://jobs.lever.co/acme/x/apply";
+    const field = readForm(document)[0]?.field;
+    if (!field) throw new Error("no field");
+    const confirmed = new Map([[questionKey("lever", field), "firstName" as const]]);
+    expect(planPage(document, SAMPLE_PROFILE, {}, url)[0]?.step.key).toBeNull();
+    expect(planPage(document, SAMPLE_PROFILE, {}, url, { confirmed })[0]?.step).toMatchObject({
+      key: "firstName",
+      value: SAMPLE_PROFILE.firstName,
+      confidence: "Sure",
+    });
+    const never = planPage(document, SAMPLE_PROFILE, { firstName: "never" }, url, { confirmed });
+    expect(never[0]?.step.confidence).not.toBe("Sure");
+    // Other people's mapping is shown for you to check, never filled by itself.
+    const shared = planPage(document, SAMPLE_PROFILE, {}, url, { shared: confirmed });
+    expect(shared[0]?.step).toMatchObject({ key: "firstName", confidence: "Check" });
+    fillSure(shared);
+    expect(byId<HTMLInputElement>("q").value).toBe("");
+  });
+});
+
+describe("remembering a question from the panel (CO-APP-14)", () => {
+  it("co_app_14_a_check_row_with_a_key_can_be_remembered_on_click", async () => {
+    document.body.innerHTML = `<form><label for="q">What should we call you?</label><input id="q" name="q_17"></form>`;
+    const url = "https://jobs.lever.co/acme/x/apply";
+    const field = readForm(document)[0]?.field;
+    if (!field) throw new Error("no field");
+    const shared = new Map([[questionKey("lever", field), "firstName" as const]]);
+    const plan = planPage(document, SAMPLE_PROFILE, {}, url, { shared });
+    const onConfirm = vi.fn<(step: FillStep) => Promise<boolean>>(async () => true);
+    const root = showPanel(document, plan, SAMPLE_PROFILE, undefined, onConfirm);
+    const button = [...root.querySelectorAll("button")].find((b) =>
+      b.textContent?.startsWith("Yes, this is my First name"),
+    );
+    expect(button).toBeDefined();
+    button?.click();
+    await vi.waitFor(() => expect(root.textContent).toMatch(/Saved/));
+    expect(onConfirm).toHaveBeenCalledWith(plan[0]?.step);
+    // Saving the key never fills the field: the person still clicks Fill or types.
+    expect(byId<HTMLInputElement>("q").value).toBe("");
+  });
+
+  it("co_app_14_only_check_rows_with_a_key_get_a_remember_button", () => {
+    const plan = planPage(document, SAMPLE_PROFILE);
+    const none = showPanel(document, plan, SAMPLE_PROFILE);
+    expect(none.textContent).not.toMatch(/Yes, this is my/);
+    const root = showPanel(document, plan, SAMPLE_PROFILE, undefined, async () => true);
+    const offered = [...root.querySelectorAll("button")]
+      .map((b) => b.textContent ?? "")
+      .filter((t) => t.startsWith("Yes, this is my"));
+    // Country is Check (the page says "United States of America"); First name and Email are Sure;
+    // "Why us?" has no key.
+    expect(offered).toEqual(["Yes, this is my Country: remember it"]);
+  });
+});
+
+describe("attachResume", () => {
+  const RESUME = { name: "ravi-kumar.pdf", type: "application/pdf", base64: btoa("%PDF-1") };
+  const upload = `<div id="box"><label for="cv">Resume/CV</label><input id="cv" type="file"><span id="shown"></span></div>`;
+  const click = vi.fn<() => void>();
+  const showName = () =>
+    byId("cv").addEventListener("change", () => {
+      byId("shown").textContent = byId<HTMLInputElement>("cv").files?.[0]?.name ?? "";
+    });
+
+  beforeEach(() => {
+    document.body.innerHTML = upload;
+    click.mockReset();
+    document.addEventListener("click", click, true);
+  });
+  afterEach(() => document.removeEventListener("click", click, true));
+
+  it("co_app_02_puts_the_file_in_the_input_and_says_the_page_shows_its_name", async () => {
+    showName();
+    const plan = planPage(document, SAMPLE_PROFILE);
+    await expect(attachResume(plan, RESUME)).resolves.toBe("Attached ravi-kumar.pdf.");
+    const file = byId<HTMLInputElement>("cv").files?.[0];
+    expect(file?.name).toBe("ravi-kumar.pdf");
+    expect(await file?.text()).toBe("%PDF-1");
+    expect(click).not.toHaveBeenCalled();
+  });
+
+  it("co_app_02_says_to_check_when_the_page_does_not_show_the_name", async () => {
+    const plan = planPage(document, SAMPLE_PROFILE);
+    await expect(attachResume(plan, RESUME)).resolves.toBe(
+      "Attached ravi-kumar.pdf, but the page does not show its name: check it.",
+    );
+  });
+
+  it("co_app_02_leaves_a_chosen_file_alone_and_says_when_there_is_no_resume", async () => {
+    const input = byId<HTMLInputElement>("cv");
+    const chosen = new DataTransfer();
+    chosen.items.add(new File(["mine"], "mine.pdf"));
+    input.files = chosen.files;
+    await expect(attachResume(planPage(document, SAMPLE_PROFILE), RESUME)).resolves.toContain(
+      "left as it is",
+    );
+    expect(input.files?.[0]?.name).toBe("mine.pdf");
+    input.value = "";
+    await expect(attachResume(planPage(document, SAMPLE_PROFILE))).resolves.toBe(
+      "No resume to attach: upload one in CareerOS (Me).",
+    );
+    document.body.innerHTML = "<label for='x'>Email</label><input id='x'>";
+    await expect(attachResume(planPage(document, SAMPLE_PROFILE), RESUME)).resolves.toBe("");
   });
 });

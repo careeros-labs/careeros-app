@@ -1,11 +1,11 @@
 """Sender checks from the mail's own Authentication-Results header: only Gmail's topmost one
 counts. Every header, domain and mail here is made up."""
 
-import time
 from datetime import UTC, datetime
 
 from careeros_api.mail import signals
 from careeros_api.mailrules import may_draft, parse_eml, parse_gmail, sender_checks, stops_draft
+from tests.support.timing import best_cpu_seconds
 
 GMAIL = "mx.google.com"
 OUTREACH = "Hi Ravi, I came across your profile. Are you open to a Java role?"
@@ -125,10 +125,13 @@ def test_e11_hostile_authentication_results_stay_fast() -> None:
     )
     for header in hostile:
         raw = _eml(*([header] * 30))
-        start = time.process_time()
-        flags = sender_checks(parse_eml(raw))
-        assert time.process_time() - start < 0.5, header[:40]
-        assert flags
+        assert sender_checks(parse_eml(raw)), header[:40]
+
+        def check(raw: bytes = raw) -> object:
+            return sender_checks(parse_eml(raw))
+
+        spent = best_cpu_seconds(check, limit=0.5)
+        assert spent < 0.5, header[:40]
 
 
 def test_e11_the_inbox_says_the_new_flags_in_plain_words() -> None:

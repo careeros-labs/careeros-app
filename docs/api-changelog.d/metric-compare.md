@@ -1,0 +1,1 @@
+- 2026-12-10 Fair comparisons: `GET /api/v1/insights/compare` (compareInsights: by source|resume, a, b, days 7/30/90; returns each side's applications and reply Rate, `p_a_better` and a verdict; only when both sides have 20 applications, a winner only at 0.9). Additive only.

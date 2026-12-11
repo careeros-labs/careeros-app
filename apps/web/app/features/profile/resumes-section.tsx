@@ -193,7 +193,7 @@ export function ResumesSection() {
           {resumes.data?.map((resume) => (
             <li
               key={resume.id}
-              className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4"
+              className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4"
             >
               <div className="flex flex-wrap items-center gap-3">
                 <bdi className="font-medium [overflow-wrap:anywhere]">{resume.filename}</bdi>

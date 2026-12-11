@@ -1,0 +1,1 @@
+- 2026-12-10 Status: `GET /api/v1/me/status` has a new optional list `rule_notices` (dated cards for rules that are proposed, final but not in force, or court-blocked; each has `id`, `state`, `published`, `note`, `source`, `source_url`). No existing field changes. New schema names: `StatusRuleNotice`.

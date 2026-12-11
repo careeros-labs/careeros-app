@@ -30,7 +30,7 @@ describe("Job page, F3.1", () => {
   it("f3_without_preferences_there_is_no_match_number", async () => {
     // A match needs saved job preferences; skills alone never produce one.
     await open(makeJob({ fit: null }));
-    expect(glance().textContent).toContain("Set your job preferences to see a match estimate");
+    expect(glance().textContent).toContain("Set your preferences to see how well jobs fit");
     expect(glance().textContent).not.toMatch(/\d+ · /);
   });
 

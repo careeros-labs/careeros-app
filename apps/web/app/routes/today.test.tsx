@@ -53,6 +53,8 @@ function withFlags(flags: MeOut["flags"]) {
         flags,
         timezone: null,
         needs_acceptance: false,
+        locale: "en-US",
+        currency: "USD",
       }),
     ),
   );
@@ -65,7 +67,7 @@ function open() {
 const BLOCKS = ["Your applications", "Best new jobs for you", "Coming up"];
 
 describe("Today", () => {
-  it("with no applications and recruiter mail: shows the empty pipeline and a card that links to the Inbox", async () => {
+  it("with no applications and recruiter mail: one Needs you row with the newest mail, and one slim pipeline line", async () => {
     api({ kept: [{ key: "mail_messages", label: "mail", count: 2 }] });
     server.use(
       http.get("/api/v1/mail/status", () => HttpResponse.json(CONNECTED)),
@@ -87,14 +89,25 @@ describe("Today", () => {
     const card = await screen.findByRole("region", {
       name: "Recruiter messages without an application",
     });
-    expect(card.textContent).toContain("2 recruiter messages");
-    expect(within(card).getByRole("link", { name: "Open Inbox" }).getAttribute("href")).toBe(
+    // One row says it, once: the old separate card and list are gone.
+    expect(screen.getAllByText(/2 recruiter messages/)).toHaveLength(1);
+    expect(screen.getByText("2 recruiter messages").parentElement?.textContent).toContain(
+      "2 need you",
+    );
+    expect(card.querySelectorAll("time")).toHaveLength(2);
+    expect(screen.queryByRole("region", { name: "Recruiter messages to check" })).toBeNull();
+    const row = card.closest("li") as HTMLElement;
+    expect(within(row).getByRole("link", { name: "Open Inbox" }).getAttribute("href")).toBe(
       "/inbox",
     );
+    // No applications: one slim line, not five empty columns.
     for (const column of ["Saved", "Applied", "Screening", "Interview", "Offer"]) {
-      expect(screen.getByRole("region", { name: column })).toBeTruthy();
+      expect(screen.queryByRole("region", { name: column })).toBeNull();
     }
-    expect(screen.getByText("Jobs you save wait here.")).toBeTruthy();
+    expect(
+      screen.getByText("No applications yet. Save a job or track one from a recruiter mail."),
+    ).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Find jobs" }).getAttribute("href")).toBe("/jobs");
   });
 
   it("shows each follow-up once: the plan does not offer it again, and the plan is folded", async () => {
@@ -228,6 +241,32 @@ describe("Today", () => {
     expect(within(block).getAllByRole("button", { name: /^Save Job/ })).toHaveLength(3);
   });
 
+  it("co_eval_04_puts one marked something-different job in its place, and the switch turns it off", async () => {
+    api({ today: makeToday({ new_matches: [job(1), job(2)] }) });
+    let asked = 0;
+    server.use(
+      http.get("/api/v1/today/something-different", () => {
+        asked += 1;
+        return HttpResponse.json({ job: job(9), position: 2 });
+      }),
+    );
+    open();
+
+    const list = await screen.findByRole("list", { name: "New jobs" });
+    await waitFor(() => expect(list.children).toHaveLength(3));
+    const titles = [...list.children].map((li) => li.querySelector("bdi")?.textContent);
+    expect(titles).toEqual(["Job 1", "Job 9", "Job 2"]);
+    expect(list.children[1]?.textContent).toContain("Something different");
+    expect(list.children[0]?.textContent).not.toContain("Something different");
+
+    fireEvent.click(screen.getByRole("button", { name: "Stop showing a different job" }));
+    await waitFor(() => expect(list.children).toHaveLength(2));
+    expect(asked).toBe(1);
+    expect(localStorage.getItem("careeros.something-different-off")).toBe("1");
+    fireEvent.click(screen.getByRole("button", { name: "Show one different job again" }));
+    expect(localStorage.getItem("careeros.something-different-off")).toBeNull();
+  });
+
   it("puts applications in stage columns: your move with the API's next step, their move otherwise", async () => {
     api({
       today: makeToday({
@@ -337,7 +376,7 @@ describe("Today", () => {
     expect(within(item).getByRole("link", { name: "Join the meeting" }).getAttribute("href")).toBe(
       "https://meet.example.com/abc",
     );
-    expect(within(item).getByRole("link", { name: "Download .ics" })).toBeTruthy();
+    expect(within(item).getByRole("link", { name: "Add to calendar (.ics)" })).toBeTruthy();
     expect(within(block).getByRole("link", { name: "All interviews" }).getAttribute("href")).toBe(
       "/applications?tab=interviews",
     );
@@ -366,7 +405,7 @@ describe("Today", () => {
     const block = await screen.findByRole("region", { name: "Coming up" });
     const ask = await within(block).findByRole("list", { name: "Questions to write down" });
     expect(within(ask).getByText("1 minute: which questions did they ask?")).toBeTruthy();
-    expect(within(ask).getByText("Debrief and thank-you note")).toBeTruthy();
+    expect(within(ask).getByText("Debrief after the round")).toBeTruthy();
     const again = within(block).getByRole("list", { name: "Questions to go over again" });
     expect(again.textContent).toContain("Felt weak · Kafka · Senior Data Engineer");
     expect(again.textContent).toContain("review 2 of 4");
@@ -378,6 +417,24 @@ describe("Today", () => {
     await waitFor(() =>
       expect(sent).toEqual([{ question: "How do you size Kafka partitions?", step: 1 }]),
     );
+    expect(screen.queryByText("You're done for today.")).toBeNull();
+  });
+
+  it("lists the notes to send after an interview, with a link to the interviews", async () => {
+    const ended = makeInterview();
+    api({
+      today: makeToday({
+        round_nudges: [
+          { round_id: ended.id, kind: "thank_you", due_on: "2026-01-05", job: ended.job },
+        ],
+      }),
+    });
+    open();
+    const block = await screen.findByRole("region", { name: "Coming up" });
+    const list = await within(block).findByRole("list", { name: "Notes to send after interviews" });
+    expect(list.textContent).toContain("Thank-you note to");
+    expect(list.textContent).toContain("is ready to send");
+    expect(within(list).getByRole("link", { name: /Open the interview/ })).toBeTruthy();
     expect(screen.queryByText("You're done for today.")).toBeNull();
   });
 

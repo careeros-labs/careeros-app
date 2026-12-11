@@ -1,0 +1,11 @@
+{
+  "_about": "CO-USR-04: the released version of each work-status rules file. Change a rules file and its entry here in the same reviewed commit (a new version and the new sha256); the app refuses a file that differs from its entry. A lawyer's review is recorded with `careeros-worker rules-review`.",
+  "status_clocks.json": {
+    "version": "2026-12-10.9",
+    "sha256": "a9d9ad2b6d10afd4b848d336c7511d4417b8f84cfc5accf07e86d2413311523b"
+  },
+  "work_status_us.json": {
+    "version": "2026-12-10.4",
+    "sha256": "2ad0e158998c16a29559151894aaed551b47c21a9af18d8debe8b770c8a801ea"
+  }
+}

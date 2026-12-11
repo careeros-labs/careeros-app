@@ -1,0 +1,1 @@
+- 2026-12-10 Additive: `MailStatusOut.last_checked_at` (datetime|null): when CareerOS last asked Gmail for new mail (a quick history check every 2 minutes, or a sync); null until mail is read for the first time.

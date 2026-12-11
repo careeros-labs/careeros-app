@@ -80,7 +80,13 @@ function list(items: ApplicationOut[], followUps: FollowUpOut[] = []) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <ApplicationsList items={items} followUps={followUps} onMoved={() => {}} now={NOW} />
+        <ApplicationsList
+          items={items}
+          openHref={(id) => `?open=${id}`}
+          followUps={followUps}
+          onMoved={() => {}}
+          now={NOW}
+        />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -95,6 +101,20 @@ describe("Applications list", () => {
     ]);
     const headings = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(headings).toEqual(["Saved", "Applied", "Interview"]);
+  });
+
+  it("f3_the_stage_colour_sits_once_on_the_heading_and_the_row_shows_the_company_tile", () => {
+    list([
+      at("saved"),
+      makeApplication({ id: "0193b0a0-0000-7000-8000-0000000000f4", stage: "rejected" }),
+    ]);
+    const [saved, closed] = screen.getAllByRole("heading", { level: 2 });
+    expect(saved!.className).toContain("text-stage-saved");
+    expect(closed!.className).toContain("text-neutral");
+    expect(saved!.textContent).toBe("Saved");
+    const row = screen.getAllByRole("listitem")[0]!;
+    expect(row.querySelector("[aria-hidden]")?.textContent).toBe("AA");
+    expect(row.innerHTML).not.toContain("text-stage-");
   });
 
   it("f3_a_row_shows_title_company_and_next_step_and_links_to_the_job", () => {

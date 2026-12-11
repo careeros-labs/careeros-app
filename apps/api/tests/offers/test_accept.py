@@ -212,3 +212,28 @@ def test_co_ofr_08_the_offer_shows_its_contract_even_after_a_reload(
     assert after["contract"]["undo_until"] == contract["undo_until"]
     assert listed["contract"]["id"] == contract["id"]
     assert (late["contract"]["id"], late["contract"]["undo_until"]) == (contract["id"], None)
+
+
+async def test_d9_contracts_can_be_read_for_some_applications(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client("ravi@example.com") as client:
+        app = application_at_offer_stage(client, marker)
+        offer = client.post(
+            "/api/v1/offers",
+            json={"application_id": app["id"], "tax_term": "w2", "rate_amount": "70"},
+        ).json()
+        linked = accept(client, offer).json()
+        loose = client.post("/api/v1/offers", json={"tax_term": "c2c", "rate_amount": "90"}).json()
+        unlinked = accept(client, loose).json()
+        other = str(uuid7())
+        found = client.get("/api/v1/contracts", params={"application_id": [app["id"], other]})
+        too_many = client.get(
+            "/api/v1/contracts", params={"application_id": [str(uuid7()) for _ in range(101)]}
+        )
+    assert found.status_code == 200, found.text
+    ids = [c["id"] for c in found.json()["items"]]
+    assert ids == [linked["id"]]
+    assert unlinked["id"] not in ids
+    assert too_many.status_code == 422

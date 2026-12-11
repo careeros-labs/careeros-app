@@ -9,6 +9,7 @@ Rules adapted from the old CareerOS answer library (`autoapply/engine.py`: class
 SENSITIVE, YEARS_WORDS), made stricter for legal questions.
 """
 
+import hashlib
 import re
 from typing import Literal
 
@@ -81,7 +82,11 @@ _NEVER_RULES = (
         r"social security|\bssn\b|date of birth|birth ?date|birthday|\bdob\b|passport"
         r"|driv\w* licen[cs]e|licen[cs]e number|\bbank\b|routing|account number|tax ?id"
         r"|taxpayer|\b(itin|ein|tin)\b|alien (registration )?number|uscis|\bi 94\b|\bid number"
-        r"|national insurance|marital|religio|sexual orientation|transgender",
+        r"|national insurance|marital|religio|sexual orientation|transgender"
+        # Identity and other questions an employer should not ask: never stored or learned.
+        r"|lgbt|lesbian|\bgay\b|bisexual|queer|gender identity|pronoun|pregnan"
+        r"|how old are you|\byour age\b|year of birth|national origin|nationality"
+        r"|(country|place) of (birth|origin)",
     ),
     ("criminal_history", r"criminal|convict|felon|misdemeanou?r|arrest"),
     (
@@ -222,10 +227,57 @@ def skill_slug(skill: str) -> str:
     return "_".join(re.sub(r"[^a-z0-9]+", " ", spelled).split())
 
 
+# CO-PROF-10: an answer the person chose to save for a question the rules do not know, reused only
+# on the exact same normalised question.
+LEARNED_PREFIX = "q_"
+_LEARNED = re.compile(r"q_[0-9a-f]{16}")
+# Words of a legal or self-ID question the rules may not classify; such a question is never
+# learned (H2): the person answers it each time, or saves it in the answer bank as a legal answer.
+_LEGAL_TOPIC = re.compile(
+    r"\b(visa|immigra\w*|citizen\w*|sponsor\w*|authori[sz]\w*|green card|h ?1 ?b|opt|ead"
+    r"|clearance|criminal|convict\w*|felon\w*|disab\w*|veteran\w*|gender|race|ethnic\w*"
+    r"|hispanic|sex|birth|ssn|social security|eligib\w*|legal\w*|lawful\w*|permanent resident"
+    r"|work permit|right to work|petition\w*|on your behalf|crimes?|charged|arrest\w*"
+    r"|misdemean\w*|background check\w*|pronoun\w*|age|drug\w*|salary history)\b"
+)
+
+
+def normalise(question: str, company: str | None = None) -> str:
+    """Lower case, no punctuation, the form's company as {company} (CO-PROF-10)."""
+    text = _clean(question)
+    name = _clean(company or "")
+    return re.sub(rf"\b{re.escape(name)}\b", "{company}", text) if name else text
+
+
+def learned_key(normalised: str) -> str:
+    return LEARNED_PREFIX + hashlib.sha256(normalised.encode()).hexdigest()[:16]
+
+
+def suggest(question: str, company: str | None = None) -> tuple[str | None, str, bool]:
+    """(the key to save a typed answer under, or None; the normalised question; legal). Never
+    a key for a legal question or one the person always answers."""
+    normalised = normalise(question, company)
+    # The rules read the question with the company as {company}: "Example Bank" is a name here,
+    # not a bank account question.
+    key = classify(normalised)
+    legal = is_legal(key) or (key is None and _LEGAL_TOPIC.search(normalised) is not None)
+    if legal or key in NEVER:
+        return None, normalised, legal
+    return key or learned_key(normalised), normalised, False
+
+
+def learnable(question: str, company: str | None = None) -> bool:
+    """A question the rules do not know and that is not legal: a learned answer may fill it."""
+    normalised = normalise(question, company)
+    return classify(normalised) is None and _LEGAL_TOPIC.search(normalised) is None
+
+
 def key_info(key: str) -> tuple[Kind, bool] | None:
     """(kind, legal) of a key the person may save, or None."""
     if key in KEYS:
         return KEYS[key]
+    if _LEARNED.fullmatch(key):
+        return ("text", False)
     if key.startswith(YEARS_PREFIX) and re.fullmatch(r"[a-z0-9]+(_[a-z0-9]+)*", key[11:] or "-"):
         return ("number", False) if len(key) <= 56 else None
     return None
@@ -260,3 +312,15 @@ def pick(answer: str | bool | float, options: list[str]) -> str | None:
 def _clean(text: str) -> str:
     """Lower case, + and # kept (C++, C#), any other run of punctuation or space one space."""
     return " ".join(re.sub(r"[^a-z0-9+#]+", " ", text.casefold()).split())
+
+
+_DECLINE = re.compile(
+    r"decline|don.?t wish|do not wish|prefer not|not to (say|answer|disclose)|choose not"
+    r"|do(?:n.?t| not) want to (?:answer|say|disclose)",  # CC-305: "I do not want to answer"
+    re.I,
+)
+
+
+def decline_option(options: list[str]) -> str | None:
+    """The form's own "Decline To Self Identify" or "I don't wish to answer" option, if any."""
+    return next((option for option in options if _DECLINE.search(option)), None)

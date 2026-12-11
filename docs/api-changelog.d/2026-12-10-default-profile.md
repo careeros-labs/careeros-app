@@ -1,0 +1,1 @@
+- 2026-12-10 CO-PROF-04: new `POST /api/v1/profiles/{profile_id}/default` (makeDefaultProfile) returns `ProfileOut`: that profile becomes the one default (forms, matching and the extension use it); the earlier default stays, no longer the default. 404 for another person's profile.

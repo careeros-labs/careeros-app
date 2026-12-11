@@ -16,6 +16,7 @@ from careeros_api.evidence.schemas import CaseStudyOut, EvidenceOut, SkillProof
 from careeros_api.interviews.schemas import (
     AskedBefore,
     PrepSkill,
+    PrepStar,
     PrepStep,
     PrepStory,
     RoundOut,
@@ -165,6 +166,45 @@ def stories_for(
             found.append(PrepStory(case_study_id=study.id, title=study.title, skills=sorted(shown)))
     found.sort(key=lambda s: -len(s.skills))
     return found[: STORIES[minutes]]
+
+
+def star_stories(skills: list[PrepSkill], items: dict[UUID, EvidenceOut]) -> list[PrepStar]:
+    """For each skill the job names, the person's own confirmed story in STAR parts, or a gap.
+    Nothing is written for a skill with no confirmed story (H1)."""
+    found = []
+    for skill in skills:
+        item = next(
+            (
+                i
+                for i in items.values()
+                if i.verified
+                and (i.action or i.built)
+                and skill.skill.casefold() in {n.casefold() for n in i.skills}
+            ),
+            None,
+        )
+        if item is None:
+            found.append(
+                PrepStar(
+                    skill=skill.skill,
+                    gap=True,
+                    evidence_id=None,
+                    missing="No confirmed story yet. Add one in Evidence, or say honestly that"
+                    " you have not done this.",
+                )
+            )
+        else:
+            found.append(
+                PrepStar(
+                    skill=skill.skill,
+                    gap=False,
+                    evidence_id=item.id,
+                    situation=item.situation,
+                    action=item.action or item.built,
+                    result=item.result,
+                )
+            )
+    return found
 
 
 ASKED_MAX = 20

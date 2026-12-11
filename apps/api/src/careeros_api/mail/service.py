@@ -196,6 +196,8 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
             paused=False,
             drafts_enabled=False,
             keep_mail="until_deleted",
+            window_months=settings.mail_window_months,
+            check_every_minutes=settings.mail_sync_minutes,
             older_mail=None,
             auto_move=auto_move,
             rejections_to_confirm=to_confirm,
@@ -222,6 +224,8 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
         paused=paused,
         drafts_enabled=drafts_enabled,
         keep_mail=next(k for k, days in KEEP_DAYS.items() if days == keep_days),
+        window_months=settings.mail_window_months,
+        check_every_minutes=settings.mail_sync_minutes,
         older_mail=MailOlderOut(read=total - left, total=total) if total is not None else None,
         auto_move=auto_move,
         rejections_to_confirm=to_confirm,
@@ -254,15 +258,17 @@ def accuracy() -> MailAccuracyOut:
     )
 
 
-async def request_sync(pool: AsyncConnectionPool, who: Principal) -> None:
-    """The scheduler starts the sync within seconds. Raises MailNotConnectedError, or
-    MailPausedError while reading is paused."""
+async def request_sync(pool: AsyncConnectionPool, who: Principal, *, older: bool = False) -> None:
+    """The scheduler starts the sync within seconds. older: forget the history position, so the
+    run lists the whole window again (mail already kept is skipped by its Gmail id). Raises
+    MailNotConnectedError, or MailPausedError while reading is paused."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         cur = await conn.execute(
-            "UPDATE mail_accounts SET sync_requested_at = now()"
-            " WHERE workspace_id = %s AND user_id = %s AND NOT needs_reconnect"
+            "UPDATE mail_accounts SET sync_requested_at = now(),"
+            " history_id = CASE WHEN %(older)s THEN NULL ELSE history_id END"
+            " WHERE workspace_id = %(ws)s AND user_id = %(user)s AND NOT needs_reconnect"
             " RETURNING paused",
-            (who.workspace_id, who.user_id),
+            {"older": older, "ws": who.workspace_id, "user": who.user_id},
         )
         row = await cur.fetchone()
         if row is None:
