@@ -93,7 +93,7 @@ export function ImportPage() {
             if (picked) read(picked);
             event.target.value = "";
           }}
-          className="text-small file:mr-3 file:min-h-9 file:rounded-full file:border file:border-line-strong file:bg-surface file:px-4 file:font-medium"
+          className="text-small file:mr-3 file:min-h-11 file:rounded-full file:border file:border-line-strong file:bg-surface file:px-4 file:font-medium"
         />
       </label>
       <p role="alert" className="mt-2 text-danger">
@@ -124,7 +124,7 @@ export function ImportPage() {
                       [field]: e.target.value === NO_COLUMN ? null : e.target.value,
                     })
                   }
-                  className="min-h-9 rounded-full border border-line-strong bg-surface px-3"
+                  className="min-h-11 rounded-full border border-line-strong bg-surface px-3"
                 >
                   <option value={NO_COLUMN}>No column</option>
                   {result.headers.map((header, i) =>

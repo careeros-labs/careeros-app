@@ -74,7 +74,7 @@ describe("Jobs list", () => {
     fireEvent.click(rows()[1]!);
 
     const heading = await screen.findByRole("heading", { level: 2, name: lakeside.title });
-    expect(address()).toBe(`/jobs?job=${lakeside.id}`);
+    expect(address()).toBe(`/jobs?open=${lakeside.id}`);
     expect(rows()[1]!.getAttribute("aria-current")).toBe("true");
     expect(rows()[0]!.getAttribute("aria-current")).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(heading));
@@ -415,17 +415,16 @@ describe("New since your last visit", () => {
     expect(within(table).getByRole("checkbox", { name: `Select ${acme.title}` })).toBeTruthy();
   });
 
-  it("v3_a_table_row_opens_its_deal_sheet_and_esc_closes_it", async () => {
+  it("v3_a_table_row_opens_the_job_beside_a_narrow_list_and_esc_closes_it", async () => {
     searchReturns(searchPage(JOBS));
+    showJob(acme);
     openJobs("/jobs?view=table");
     const table = await screen.findByRole("table");
     fireEvent.click(within(table).getByRole("button", { name: `Open ${acme.title}` }));
-    const sheet = await screen.findByRole("complementary", { name: "Deal sheet" });
-    expect(within(sheet).getByRole("heading", { name: acme.title })).toBeTruthy();
+    const pane = await screen.findByRole("region", { name: "Job details" });
+    expect(await within(pane).findByRole("heading", { name: acme.title })).toBeTruthy();
     fireEvent.keyDown(document.body, { key: "Escape" });
-    await waitFor(() =>
-      expect(screen.queryByRole("complementary", { name: "Deal sheet" })).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Job details" })).toBeNull());
   });
 
   it("v3_compact_density_is_kept_in_the_address_and_tightens_the_table", async () => {
@@ -451,6 +450,31 @@ describe("New since your last visit", () => {
     expect(address()).toBe("/jobs?view=table");
     fireEvent.keyDown(document.body, { key: "v" });
     expect(address()).toBe("/jobs?view=cards");
+  });
+
+  it("says set your preferences once above the cards or the list, not on each job", async () => {
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs?view=cards");
+    expect(await screen.findAllByRole("article")).toHaveLength(3);
+    const hint = { name: "Set your preferences to see how well jobs fit" };
+    expect(screen.getAllByRole("link", hint)).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "List" }));
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    expect(screen.getAllByRole("link", hint)).toHaveLength(1);
+    expect(screen.queryByText("Set preferences to see your match")).toBeNull();
+  });
+
+  it("folds search tips and hidden words into Search options; Save this search sits with the views", async () => {
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    const options = screen.getByText("Search options").closest("details")!;
+    expect(within(options).getByText("Search tips")).toBeTruthy();
+    expect(within(options).getByText(/Hidden from your search/)).toBeTruthy();
+    const views = screen.getByRole("group", { name: "View" });
+    expect(
+      views.parentElement!.contains(screen.getByRole("button", { name: "Save this search" })),
+    ).toBe(true);
   });
 
   it("v3_a_phone_shows_cards_even_when_the_table_was_chosen", async () => {

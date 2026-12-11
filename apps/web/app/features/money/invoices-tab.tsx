@@ -16,7 +16,7 @@ import { NoAccess, isForbidden } from "../../lib/no-access";
 import { serverReason } from "../../lib/server-reason";
 import { dateText, moneyText, todayUtc, useReloadMoney } from "./words";
 
-const input = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
+const input = "min-h-11 rounded-xl border border-line-strong bg-surface px-3";
 const pill = "rounded-full bg-soft px-2 text-small font-medium";
 const monthWords = new Intl.DateTimeFormat("en-GB", {
   month: "short",

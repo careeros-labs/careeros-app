@@ -69,8 +69,8 @@ function Score({ job }: { job: JobCard }) {
     // Plain words: the row is a link, so the hint's own link cannot sit in it.
     return <span className="shrink-0 text-small font-medium">Not open to you</span>;
   }
-  // A match needs saved job preferences; skills alone never produce one.
-  return <span className="shrink-0 text-small text-muted">Set preferences to see your match</span>;
+  // No match yet: the page says "Set your preferences" once above the list, not on every row.
+  return null;
 }
 
 export function JobRow({ job, href, selected, onPick, isNew, actions }: JobRowProps) {

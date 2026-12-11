@@ -1,4 +1,5 @@
 import type { JobDetail } from "@careeros/api-client";
+import { Link } from "react-router";
 
 import { Term } from "../../components/term";
 import { TruthTag } from "../../components/truth-tag";
@@ -58,8 +59,10 @@ export function Glance({ job }: { job: JobDetail }) {
             // The posting's words are in the line below the title; here only the short answer.
             "Not open to you"
           ) : (
-            // A match needs saved job preferences; skills alone never produce one.
-            "Set your job preferences to see a match estimate"
+            // A match needs saved job preferences; skills alone never produce one. Said once, as the link.
+            <Link to="/me" className="font-medium text-primary underline">
+              Set your preferences to see how well jobs fit
+            </Link>
           )}
         </Item>
       </dl>

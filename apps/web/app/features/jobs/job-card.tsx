@@ -86,10 +86,11 @@ export function JobCard({ job, detailsHref, isNew, floors = [], compact = false 
           <h2 id={titleId} className="text-h2 font-semibold">
             <bdi>{job.title}</bdi>
           </h2>
+          {/* "Set your preferences" is said once above the cards (ProfileBanner), not on each one. */}
           {fit ? (
             <MatchPill score={fit.score} label={FIT_LABELS[fit.label]} />
           ) : (
-            <PreferencesHint job={job} />
+            job.open_to_you?.state === "not_open" && <PreferencesHint job={job} />
           )}
         </div>
         <p className="text-small text-muted">
