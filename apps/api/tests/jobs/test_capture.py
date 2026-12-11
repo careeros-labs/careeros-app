@@ -13,9 +13,10 @@ import psycopg
 import pytest
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.jobs import by_link
 from careeros_api.jobs.capture import canonical_url
 from careeros_api.platform.db import scoped_tx
-from careeros_api.platform.errors import UrlNotAllowedError
+from careeros_api.platform.errors import PageNotReadableError, UrlNotAllowedError
 from tests.conftest import World
 from tests.identity.test_extension_sign_in import as_extension, code_for, exchange, ravi
 from tests.support.client import signed_in_client
@@ -361,6 +362,43 @@ def test_co_src_06_greenhouse_link_alone_is_read_from_its_board(world: World) ->
     assert first.status_code == 201, first.text
     assert first.json()["title"] == "Platform Engineer"
     assert web.asked == [api]
+
+
+def test_co_src_06_lever_link_alone_is_read_from_its_board(world: World) -> None:
+    api = "https://api.lever.co/v0/postings/acme?mode=json"
+    rows = [
+        {
+            "id": "ab12-cd34",
+            "text": "Site Reliability Engineer",
+            "descriptionPlain": JOB_TEXT,
+            "hostedUrl": "https://jobs.lever.co/acme/ab12-cd34",
+        }
+    ]
+    web = Web({api: httpx2.Response(200, json=rows, headers={"content-type": "application/json"})})
+    first, _ = link_only(web, "https://jobs.lever.co/acme/ab12-cd34")
+    assert first.status_code == 201, first.text
+    assert first.json()["title"] == "Site Reliability Engineer"
+    assert web.asked == [api]
+
+
+@pytest.mark.anyio
+async def test_co_src_06_a_host_that_stays_busy_gives_422_without_a_fetch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    waits: list[float] = []
+
+    async def no_sleep(seconds: float) -> None:
+        waits.append(seconds)
+
+    async def busy(host: str) -> int | None:
+        return 5
+
+    monkeypatch.setattr("anyio.sleep", no_sleep)
+    web = Web({})
+    with pytest.raises(PageNotReadableError):
+        await by_link.read_link(web.client(), public_only, busy, "k", "https://busy.example.com/j")
+    assert waits == [5, 5, 5]
+    assert web.asked == []
 
 
 def test_co_src_06_unknown_site_with_job_data_makes_a_job(world: World) -> None:
