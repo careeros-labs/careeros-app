@@ -7,8 +7,8 @@
 
 from alembic import op
 
-revision = "0157"
-down_revision = "0156"
+revision = "0218"
+down_revision = "0217"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
