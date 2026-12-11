@@ -22121,6 +22121,26 @@
         "title": "TodayCounts",
         "type": "object"
       },
+      "TodayDifferentSlot": {
+        "description": "One new job that is not a strong fit, so CareerOS can learn whether a job's place in the\nlist changes what you do with it. Always shown marked 'something different' (CO-EVAL-04).",
+        "properties": {
+          "job": {
+            "$ref": "#/components/schemas/JobCard"
+          },
+          "position": {
+            "description": "Where to put it among new_matches (1 = top)",
+            "minimum": 1.0,
+            "title": "Position",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "job",
+          "position"
+        ],
+        "title": "TodayDifferentSlot",
+        "type": "object"
+      },
       "TodayDigestOut": {
         "description": "One day's digest: how many things wait for a decision, with the cost in the title (about\n45 seconds each, an estimate). Made once a day after the person's digest time.",
         "properties": {
@@ -53574,6 +53594,64 @@
           }
         },
         "summary": "Put Digest Settings",
+        "tags": [
+          "today"
+        ]
+      }
+    },
+    "/api/v1/today/something-different": {
+      "get": {
+        "description": "One new job that is not a strong fit, at a random place in the list, the same all day.\nnull when nothing else is new. A page that has the switch off simply never asks.",
+        "operationId": "getTodayDifferent",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TodayDifferentSlot"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Gettodaydifferent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Today Different",
         "tags": [
           "today"
         ]

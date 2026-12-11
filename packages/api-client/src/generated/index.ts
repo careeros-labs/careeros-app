@@ -1576,6 +1576,8 @@ export * from "./model/todayApplicationStage";
 
 export * from "./model/todayCounts";
 
+export * from "./model/todayDifferentSlot";
+
 export * from "./model/todayDigestOut";
 
 export * from "./model/todayOut";
