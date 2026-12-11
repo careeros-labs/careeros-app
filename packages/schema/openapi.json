@@ -1392,6 +1392,24 @@
             "title": "Answer",
             "type": "string"
           },
+          "certainty": {
+            "anyOf": [
+              {
+                "enum": [
+                  "Sure",
+                  "Fairly sure",
+                  "Estimate",
+                  "Not stated"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How far to trust the facts in the answer, set by code from where they came from, never by the model. Sure: your own records. Fairly sure: public job posts. Estimate: no record was read. Not stated: the records had nothing. Empty for a draft or a refusal. These are fact words; action words (Safe to fill...) are never mixed in",
+            "title": "Certainty"
+          },
           "drafts": {
             "description": "Words only. Nothing was sent or saved: the person decides",
             "items": {
@@ -1410,6 +1428,7 @@
         },
         "required": [
           "answer",
+          "certainty",
           "tools_used",
           "drafts"
         ],

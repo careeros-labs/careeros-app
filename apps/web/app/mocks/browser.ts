@@ -825,6 +825,7 @@ export const worker = setupWorker(
   http.post("/api/v1/assistant/ask", () =>
     HttpResponse.json({
       answer: "One job fits: Spark Engineer at Acme Analytics.",
+      certainty: "Fairly sure",
       tools_used: [
         { tool: "search_jobs", args: { q: "spark" }, summary: "Searched your jobs: 1 jobs shown" },
       ],

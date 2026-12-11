@@ -7,15 +7,18 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID, uuid7
 
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.assistant import service
 from careeros_api.jobs import repo
 from careeros_api.jobs.schemas import Pay, RawJob
 from careeros_api.platform import ai_budget
 from careeros_api.platform.db import scoped_tx
 from careeros_api.tailor.ai import AiFailedError, Call
+from careeros_api.tailor.local_ai import LocalModel
 from tests.conftest import World
 from tests.support.client import signed_in_client
 from tests.support.jobs import seed
@@ -240,3 +243,71 @@ async def test_it_needs_a_sign_in_and_a_short_question(world: World) -> None:
         assert client.post(ASK, json={"question": "x" * 2001}).status_code == 422
         client.cookies.clear()
         assert client.post(ASK, json={"question": "hi"}).status_code in (401, 403)
+
+
+async def test_certainty_words_come_from_code_and_never_from_the_model(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    async def certainty(plan: dict[str, Any], **extra: Any) -> Any:
+        brain = Brain(plan, **extra)
+        with signed_in_client("ravi@example.com", **LOCAL) as client:
+            use(client, brain)
+            return ask(client).json()["certainty"]
+
+    assert await certainty(call("search_jobs", q="zzz-no-such-job")) == "Not stated"  # no rows: nothing to be sure of
+    marker = await seed(ingest_pool)
+    assert await certainty(call("search_jobs", q=marker)) == "Fairly sure"  # a public posting
+    # The model may even claim "Sure" in its own words; the word is still set by code.
+    assert await certainty(call("search_jobs", q=marker), answer="Sure, 100% sure") == "Fairly sure"
+    assert await certainty({"calls": [], "say": "Hello"}) == "Estimate"  # no records read
+    assert await certainty(call("draft_reply", subject="Re: x", body="Hi")) is None  # an action
+    assert await certainty({"calls": []}) is None  # refused
+
+
+def test_own_records_are_sure_and_a_mix_takes_the_weaker_word() -> None:
+    assert service.certainty(["vendor_stats"], rows=3) == "Sure"
+    assert service.certainty(["list_rtrs", "list_applications"], rows=1) == "Sure"
+    assert service.certainty(["vendor_stats", "search_jobs"], rows=3) == "Fairly sure"
+    assert service.certainty(["search_jobs"], rows=0) == "Not stated"
+
+
+async def test_it_runs_end_to_end_on_the_local_model_over_http(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = await seed(ingest_pool)
+    sent: list[dict[str, Any]] = []
+    replies = iter(
+        [
+            json.dumps(call("search_jobs", q=marker)),
+            json.dumps({"answer": "One job fits."}),
+        ]
+    )
+
+    def local_server(request: httpx2.Request) -> httpx2.Response:
+        sent.append(json.loads(request.content))
+        content = next(replies)
+        return httpx2.Response(
+            200, json={"choices": [{"message": {"content": content}, "finish_reason": "stop"}]}
+        )
+
+    http = httpx2.AsyncClient(transport=httpx2.MockTransport(local_server))
+    with signed_in_client("ravi@example.com", **LOCAL) as client:
+        client.app.state.assistant_model = LocalModel("http://127.0.0.1:11434", "m", http)  # type: ignore[attr-defined]
+        reply = ask(client)
+    assert reply.status_code == 200
+    assert reply.json()["answer"] == "One job fits."
+    assert len(sent) == 2  # plan, then answer: nothing else left this computer
+    assert reply.json()["certainty"] == "Fairly sure"
+
+
+async def test_a_local_model_that_is_not_installed_is_a_plain_503(world: World) -> None:
+    def refuse(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ConnectError("refused")
+
+    http = httpx2.AsyncClient(transport=httpx2.MockTransport(refuse))
+    with signed_in_client("ravi@example.com", **LOCAL) as client:
+        client.app.state.assistant_model = LocalModel("http://127.0.0.1:11434", "m", http)  # type: ignore[attr-defined]
+        reply = ask(client)
+    assert reply.status_code == 503
+    assert reply.json()["error"]["code"] == "ai_unavailable"
+    assert "not installed yet" in reply.json()["error"]["message"]

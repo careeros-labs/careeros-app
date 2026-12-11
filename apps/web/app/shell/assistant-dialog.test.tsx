@@ -15,6 +15,7 @@ function open() {
 
 const ANSWER = {
   answer: "One job fits: Spark Engineer at Example Co.",
+  certainty: "Fairly sure",
   tools_used: [
     { tool: "search_jobs", args: { q: "spark" }, summary: "Searched your jobs: 1 jobs shown" },
   ],
@@ -47,6 +48,27 @@ describe("AssistantDialog", () => {
     expect(screen.getByText(/Nothing was sent/)).toBeTruthy();
   });
 
+  it("always says it is an AI and puts a fact word on the answer, never an action word", async () => {
+    server.use(http.post("/api/v1/assistant/ask", () => HttpResponse.json(ANSWER)));
+    open();
+    expect(screen.getByText("This is an AI tool; check facts before you act.")).toBeTruthy();
+    ask("show Spark jobs");
+    const word = await screen.findByText("Fairly sure");
+    expect(word.closest("section")?.textContent).not.toMatch(/Safe to fill|Check\b/);
+  });
+
+  it("shows no fact word on a draft with nothing to be sure of", async () => {
+    server.use(
+      http.post("/api/v1/assistant/ask", () =>
+        HttpResponse.json({ ...ANSWER, certainty: null, tools_used: [] }),
+      ),
+    );
+    open();
+    ask("draft a reply");
+    await screen.findByText(ANSWER.answer);
+    expect(screen.queryByText("Fairly sure")).toBeNull();
+  });
+
   it("says plainly when the daily allowance is used up", async () => {
     server.use(
       http.post("/api/v1/assistant/ask", () =>
@@ -72,6 +94,6 @@ describe("AssistantDialog", () => {
     );
     open();
     ask("hello");
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/not answer/));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/not installed yet/));
   });
 });

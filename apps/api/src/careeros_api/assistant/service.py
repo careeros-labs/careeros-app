@@ -6,7 +6,7 @@ Logs carry nothing from the question or the data (book ai/assistant.md section 3
 
 import json
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import Request
 from pydantic import BaseModel, Field, ValidationError
@@ -75,7 +75,7 @@ ANSWER_SCHEMA: dict[str, Any] = {
 class AssistantUnavailableError(AppError):
     status = 503
     code = "ai_unavailable"
-    message = "The free model on this computer did not answer. Is it running? Try again."
+    message = "The local AI is not installed yet, or it is not running. Start it, then try again."
 
 
 class _PlanCall(BaseModel):
@@ -115,6 +115,16 @@ def _answer_call(model_name: str, question: str, blocks: list[str]) -> Call:
     return Call(model_name, ANSWER_SYSTEM, prompt, ANSWER_SCHEMA, 600, think=False)
 
 
+Word = Literal["Sure", "Fairly sure", "Estimate", "Not stated"]
+
+
+def certainty(used: list[str], rows: int) -> Word:
+    """The fact word for an answer that read records: the weakest source wins."""
+    if not rows:
+        return "Not stated"
+    return "Fairly sure" if "search_jobs" in used else "Sure"
+
+
 def _block(tool: str, lines: list[str]) -> str:
     body = "\n".join(line.replace("<", "&lt;") for line in lines) or "(nothing found)"
     return f'<data tool="{tool}">\n{body}\n</data>'
@@ -150,14 +160,15 @@ async def _ask(
 ) -> AssistantAskOut:
     plan = _checked(await model.ask(_plan_call(name, question)))
     if plan is None or (not plan[0] and not plan[1]):
-        return AssistantAskOut(answer=REFUSED, tools_used=[], drafts=[])
+        return AssistantAskOut(answer=REFUSED, certainty=None, tools_used=[], drafts=[])
     calls, say = plan
-    used, drafts, blocks = [], [], []
+    used, drafts, blocks, rows = [], [], [], 0
     for tool, args in calls:
         if tool in tools.READ_TOOLS:
             shown = args.model_dump(mode="json", exclude_none=True, exclude_defaults=True)
             summary, lines = await tools.READ_TOOLS[tool][2](request, who, args)
             blocks.append(_block(tool, lines))
+            rows += len(lines)
         else:
             shown, summary = {}, "Wrote a draft for you to read"
             drafts.append(AssistantDraft(kind="reply", subject=args.subject, body=args.body))
@@ -168,6 +179,8 @@ async def _ask(
             answer = str(json.loads(reply)["answer"])
         except (ValueError, KeyError, TypeError) as exc:
             raise AiFailedError("local_ai_invalid") from exc
+        word: Word | None = certainty([u.tool for u in used], rows)
     else:
         answer = DRAFTED if drafts else str(say)
-    return AssistantAskOut(answer=answer, tools_used=used, drafts=drafts)
+        word = None if drafts else "Estimate"  # no record was read: the model's own words
+    return AssistantAskOut(answer=answer, certainty=word, tools_used=used, drafts=drafts)

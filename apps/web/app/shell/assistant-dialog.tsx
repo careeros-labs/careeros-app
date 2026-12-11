@@ -5,8 +5,8 @@ import { PrimaryButton, SecondaryButton } from "../components/button";
 
 const ERRORS: Record<string, string> = {
   usage_limit_reached: "You used today's AI allowance. Try again tomorrow.",
-  ai_unavailable: "The free model on this computer did not answer. Is it running? Try again.",
-  not_configured: "The assistant is not switched on on this server yet.",
+  ai_unavailable: "The local AI is not installed yet, or it is not running. Start it, then try again.",
+  not_configured: "The local AI is not installed yet. The assistant is off until it is.",
   ai_paused: "AI is paused in your settings.",
 };
 
@@ -41,6 +41,7 @@ export function AssistantDialog({ ref }: { ref: Ref<HTMLDialogElement> }) {
           It looks at your jobs, applications, RTR log and vendors, and writes drafts. It never
           sends, applies or gives an RTR. It uses a free AI model on this computer.
         </p>
+        <p className="text-small font-semibold">This is an AI tool; check facts before you act.</p>
         <label htmlFor={`${id}-q`} className="text-small font-semibold">
           Ask CareerOS
         </label>
@@ -73,6 +74,7 @@ function Answer({ shown }: { shown: AssistantAskOut }) {
   return (
     <section aria-label="Answer" className="flex flex-col gap-3 border-t border-line pt-3">
       <p>{shown.answer}</p>
+      {shown.certainty && <p className="text-small text-muted">{shown.certainty}</p>}
       {shown.tools_used.length > 0 && (
         <div>
           <h3 className="text-small font-semibold">What I used</h3>

@@ -1,4 +1,4 @@
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
@@ -23,6 +23,12 @@ class AssistantDraft(BaseModel):
 
 class AssistantAskOut(BaseModel):
     answer: str
+    certainty: Literal["Sure", "Fairly sure", "Estimate", "Not stated"] | None = Field(
+        description="How far to trust the facts in the answer, set by code from where they came"
+        " from, never by the model. Sure: your own records. Fairly sure: public job posts."
+        " Estimate: no record was read. Not stated: the records had nothing. Empty for a draft"
+        " or a refusal. These are fact words; action words (Safe to fill...) are never mixed in"
+    )
     tools_used: list[AssistantToolUsed]
     drafts: list[AssistantDraft] = Field(
         description="Words only. Nothing was sent or saved: the person decides"

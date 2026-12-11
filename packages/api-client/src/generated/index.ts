@@ -178,6 +178,8 @@ export * from "./model/assistantAskIn";
 
 export * from "./model/assistantAskOut";
 
+export * from "./model/assistantAskOutCertainty";
+
 export * from "./model/assistantDraft";
 
 export * from "./model/assistantToolUsed";
