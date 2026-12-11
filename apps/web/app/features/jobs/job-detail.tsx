@@ -32,6 +32,7 @@ import { SaveButton } from "./save-button";
 import { Skeleton } from "./skeleton";
 import { TailorSection } from "./tailor-section";
 import { Glance, Honesty, StillUnknown } from "./job-glance";
+import { TrustScore } from "./trust-score";
 import { SponsorHistory } from "./sponsor-history";
 import { WorkAuthorization } from "./work-authorization";
 
@@ -187,6 +188,7 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
       <ApplyAtSource source={job.apply_at_source} />
       {!job.closed && <TailorSection key={job.id} jobId={job.id} />}
       <WarningList flags={job.quality_flags} />
+      <TrustScore jobId={job.id} />
       {fit ? (
         <WhyThisJob fit={fit} />
       ) : (
