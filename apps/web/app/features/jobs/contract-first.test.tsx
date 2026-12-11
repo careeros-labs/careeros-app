@@ -79,3 +79,31 @@ describe("Contract only / All toggle", () => {
     await waitFor(() => expect(asked.at(-1)?.has("employment_type")).toBe(false));
   });
 });
+
+describe("Contract only without saved contract choices", () => {
+  it("sends contract and contract-to-hire when only full-time is saved", async () => {
+    saved({ employment_types: ["full_time"], tax_terms: [] });
+    const asked = searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    await waitFor(() => expect(asked.at(-1)?.getAll("employment_type")).toEqual(["full_time"]));
+
+    fireEvent.click(screen.getByRole("button", { name: "Contract only" }));
+    await waitFor(() =>
+      expect(asked.at(-1)?.getAll("employment_type")).toEqual(["contract", "contract_to_hire"]),
+    );
+    expect(asked.at(-1)?.has("tax_terms")).toBe(false);
+  });
+});
+
+describe("All changes only the job type and tax terms", () => {
+  it("keeps the search text", async () => {
+    saved({});
+    const asked = searchReturns(searchPage(JOBS));
+    openJobs("/jobs?q=python&tax_terms=c2c&min_rate=60");
+    await screen.findByText("About 3 jobs");
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    await waitFor(() => expect(asked.at(-1)?.has("tax_terms")).toBe(false));
+    expect(asked.at(-1)?.get("q")).toBe("python");
+    expect(asked.at(-1)?.get("min_rate")).toBe("60");
+  });
+});

@@ -101,6 +101,24 @@ describe("Welcome", () => {
     expect(on("W2")).toBe("false");
   });
 
+  it("clears the contract starting ticks when the person changes to student", async () => {
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: /I look for contracts/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Back" }));
+    fireEvent.click(await screen.findByRole("button", { name: /I am a student/ }));
+    next();
+    next();
+    next();
+    await screen.findByText("Step 5 of 7");
+    // A student is not shown contract types; none of them may be ticked behind the scenes.
+    fireEvent.click(screen.getByRole("button", { name: "Internship" }));
+    next();
+    await screen.findByText("Step 6 of 7");
+    fireEvent.click(screen.getByRole("button", { name: "Save and see my matches" }));
+    await waitFor(() => expect(saved?.employment_types).toEqual(["internship"]));
+    expect(saved?.tax_terms ?? []).toEqual([]);
+  });
+
   it("saves the answers after step 6 and shows the first matches", async () => {
     open("/welcome?step=5");
     fireEvent.change(await screen.findByRole("textbox", { name: "C2C lowest pay" }), {

@@ -261,12 +261,19 @@ function Steps({ profileId, initial, matches }: StepsProps) {
               onClick={() => {
                 setPath(value);
                 // Contracts first (owner, 10 Dec): tick the usual contract terms, never over an answer.
+                const same = (a?: string[], b?: string[]) => a?.join() === b?.join();
+                const ticked =
+                  same(draft.employment_types, CONTRACT_STARTS) &&
+                  same(draft.tax_terms, TAX_STARTS);
+                // Our own starting ticks go away when the person switches to student; their answers stay.
                 const next =
                   value === "contractor" &&
                   !draft.employment_types?.length &&
                   !draft.tax_terms?.length
                     ? { ...draft, employment_types: CONTRACT_STARTS, tax_terms: TAX_STARTS }
-                    : draft;
+                    : value === "student" && ticked
+                      ? { ...draft, employment_types: [], tax_terms: [] }
+                      : draft;
                 setDraft(next);
                 rememberWelcomeAnswers({ draft: next, path: value, started: started ?? undefined });
                 goTo(2);

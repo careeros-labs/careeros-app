@@ -274,25 +274,27 @@ export function JobsPage() {
           value={filters.q ?? ""}
           onSearch={(q) => change({ q })}
         />
-        <div className="flex flex-wrap items-center gap-2">
-          <Chip
-            kind="choice"
-            selected={contractOnly}
-            onClick={() => change({ tax_terms: undefined, ...contractFilters })}
-          >
-            Contract only
-          </Chip>
-          <Chip
-            kind="choice"
-            selected={!hasFilters(filters)}
-            onClick={() => writeAll({ sort: filters.sort })}
-          >
-            All
-          </Chip>
-        </div>
         <FilterBar
           filters={filters}
           onChange={change}
+          toggle={
+            <>
+              <Chip
+                kind="choice"
+                selected={contractOnly}
+                onClick={() => change({ tax_terms: undefined, ...contractFilters })}
+              >
+                Contract only
+              </Chip>
+              <Chip
+                kind="choice"
+                selected={!filters.employment_type?.length && !filters.tax_terms?.length}
+                onClick={() => change({ employment_type: undefined, tax_terms: undefined })}
+              >
+                All
+              </Chip>
+            </>
+          }
           lead={student ? "level" : "tax"}
           floor={myFloor(prefs?.rate_floors ?? [], filters.tax_terms)}
         />
