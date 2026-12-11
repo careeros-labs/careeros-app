@@ -37066,16 +37066,17 @@
             }
           },
           {
-            "description": "newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match; a page link from one sort does not work in the other.",
+            "description": "newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match. match: closest in meaning to your newest resume first (compared by a model on CareerOS's own server; no resume text leaves it), then newest, among the same newest 1,000; jobs not compared yet come last, newest first. match answers 409 resume_required without a resume, and 501 not_built for now. A page link from one sort does not work in another.",
             "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
               "default": "newest",
-              "description": "newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match; a page link from one sort does not work in the other.",
+              "description": "newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match. match: closest in meaning to your newest resume first (compared by a model on CareerOS's own server; no resume text leaves it), then newest, among the same newest 1,000; jobs not compared yet come last, newest first. match answers 409 resume_required without a resume, and 501 not_built for now. A page link from one sort does not work in another.",
               "enum": [
                 "newest",
-                "quality"
+                "quality",
+                "match"
               ],
               "title": "Sort",
               "type": "string"
@@ -37637,6 +37638,16 @@
             },
             "description": "Not Found"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "sort=match without a resume: resume_required"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -37664,6 +37675,26 @@
                 }
               }
             }
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "sort=match before it is built: not_built"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "sort=match without the model: not_configured"
           }
         },
         "summary": "Search Jobs",

@@ -69,7 +69,7 @@ from careeros_api.matching import score
 from careeros_api.matching.coverage import job_skills
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
-from careeros_api.platform.errors import NotFoundError, NothingToCaptureError
+from careeros_api.platform.errors import NotBuiltError, NotFoundError, NothingToCaptureError
 from careeros_api.platform.pagination import (
     read_cursor,
     read_ranked_cursor,
@@ -92,6 +92,8 @@ async def search(
 ) -> JobSearchOut:
     """Every page is logged as shown (impressions with their positions in the whole list); a
     page link from before the cursor kept the count has no position and is not logged."""
+    if sort == "match":
+        raise NotBuiltError
     read = read_ranked_cursor if sort == "quality" else read_cursor
     after = read(cursor) if cursor else None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
