@@ -80,6 +80,8 @@ export * from "./api/system/system";
 
 export * from "./api/tailor/tailor";
 
+export * from "./api/tasks/tasks";
+
 export * from "./api/today/today";
 
 export * from "./api/usage/usage";
@@ -880,6 +882,8 @@ export * from "./model/mailSuggestionOutKind";
 
 export * from "./model/mailSuggestionOutProposedStage";
 
+export * from "./model/mailTaskOut";
+
 export * from "./model/mailUnderstoodOut";
 
 export * from "./model/markFindableParams";
@@ -1161,6 +1165,10 @@ export * from "./model/questionMark";
 export * from "./model/questionReview";
 
 export * from "./model/questionReviewIn";
+
+export * from "./model/queuedTaskOut";
+
+export * from "./model/queuedTaskOutState";
 
 export * from "./model/quietHours";
 
