@@ -20,6 +20,7 @@ export function makeMail(overrides: Partial<MailMessageOut> = {}): MailMessageOu
     application: makeApplication({ stage: "applied", version: 4 }),
     suggestions: [],
     moved: null,
+    screener: { vendor_key: null, ask: false, answer: null, muted_until: null },
     ...overrides,
   };
 }

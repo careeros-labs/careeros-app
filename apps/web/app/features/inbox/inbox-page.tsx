@@ -121,7 +121,13 @@ function Mailbox({
   const go = (to: string) => void navigate(to);
   const { done, last, markDone, undo, clearLast } = useDoneMail();
   // "All" sends no category: the generated client would send the text "null", which the API refuses.
-  const mails = useListMailMessages({ category: category ?? undefined, limit: SHOWN });
+  const showMuted = useSearchParams()[0].get("muted") === "1";
+  const mails = useListMailMessages({
+    category: category ?? undefined,
+    limit: SHOWN,
+    include_muted: showMuted || undefined,
+  });
+  const mutedCount = mails.data?.muted_count ?? 0;
   const left = mails.data?.items.filter((mail) => !done.has(mail.id)) ?? [];
   const shown = needs ? left.filter(needsYou) : left;
 
@@ -202,6 +208,16 @@ function Mailbox({
             onClick={() => go(withParams({ needs: needs ? null : "1" }))}
           >
             Needs you ({left.filter(needsYou).length})
+          </Chip>
+        )}
+        {(mutedCount > 0 || showMuted) && (
+          <Chip
+            kind="choice"
+            large
+            selected={showMuted}
+            onClick={() => go(withParams({ muted: showMuted ? null : "1" }))}
+          >
+            {showMuted ? "Hide muted" : `${mutedCount} muted`}
           </Chip>
         )}
       </fieldset>

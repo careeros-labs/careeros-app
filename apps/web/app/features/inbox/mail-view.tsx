@@ -10,6 +10,7 @@ import { MailWarnings } from "./mail-card";
 import { MailLink } from "./mail-link";
 import { ReplyDraft } from "./reply-draft";
 import { ReplyFull } from "./reply-full";
+import { ScreenerCard } from "./screener-card";
 import { shownTime } from "./inbox-words";
 
 // Most mail is read again from Gmail when opened, so Gmail's answer decides what can be shown.
@@ -54,6 +55,7 @@ export function MailView({
           <bdi>{mail.data.subject || "(no subject)"}</bdi>
         </h2>
         <MailWarnings mail={mail.data} />
+        <ScreenerCard mail={mail.data} />
         {mail.data.end_client_unknown && (
           <p role="note" className="text-small">
             End client not named; ask before any RTR.

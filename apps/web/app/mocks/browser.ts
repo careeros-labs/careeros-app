@@ -149,6 +149,7 @@ const demoMail = (
   application: null,
   suggestions: [],
   moved: null,
+  screener: { vendor_key: null, ask: false, answer: null, muted_until: null },
   ...fields,
 });
 const DEMO_MAIL: MailMessageOut[] = [
@@ -1698,7 +1699,17 @@ export const worker = setupWorker(
       : MAIL_ON
         ? DEMO_MAIL.filter((m) => !category || m.category === category)
         : [];
-    return HttpResponse.json({ items, next_cursor: null });
+    return HttpResponse.json({ items, next_cursor: null, muted_count: 0 });
+  }),
+  http.put("/api/v1/vendors/:key/screen", async ({ params, request }) => {
+    const { answer } = (await request.json()) as { answer: "yes" | "no" | "later" };
+    return HttpResponse.json({
+      vendor_key: params.key,
+      answer,
+      answered_at: new Date().toISOString(),
+      muted_until: null,
+      ask_again_at: null,
+    });
   }),
   // A fake full reply to a vendor requirement (fictional).
   http.post("/api/v1/mail/messages/:id/draft", () =>
