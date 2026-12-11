@@ -66,3 +66,24 @@ test("Jobs at 390: the job is full screen with Back, controls are 44 px", async 
   await back.click();
   await expect(page.getByRole("list", { name: "Jobs" })).toBeVisible();
 });
+
+test("Apply, then Yes: the job is in Applications as Applied", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/jobs");
+  await page.getByRole("list", { name: "Jobs" }).getByRole("link").first().click();
+  const pane = page.getByRole("region", { name: "Job details" });
+  const title = (await pane.getByRole("heading", { level: 2 }).textContent()) ?? "";
+  const site = page.waitForEvent("popup");
+  await pane.getByRole("link", { name: /^Apply/ }).click();
+  await (await site).close();
+  const ask = page.getByRole("region", { name: `Did you submit ${title}?` });
+  await ask.getByRole("button", { name: "Yes, I submitted it" }).click();
+  await expect(ask.getByText(`Marked Applied: ${title}.`)).toBeVisible();
+  // In the app, not a reload: the mock keeps saved jobs only in this page's memory.
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Applications" })
+    .click();
+  await expect(page.getByRole("link", { name: `Open ${title}` })).toBeVisible();
+  await expect(page.getByText("Applied").first()).toBeVisible();
+});
