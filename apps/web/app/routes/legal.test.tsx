@@ -46,10 +46,13 @@ describe("Terms, Privacy and the privacy contact (frames until the owner's text)
       screen.getByRole("heading", { level: 2, name: "No fee for getting a job" }),
     ).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "No promise of a job" })).toBeTruthy();
+    expect(screen.getByText(/takes no money for a job, an interview or a placement/)).toBeTruthy();
   });
 
-  it("the contact page never invents a person: it says the name is not set yet", () => {
+  it("the contact page never invents a person: it shows placeholders for the name and email", () => {
     open("privacy-contact", "/privacy/contact");
+    expect(screen.getByText(/\[name to be filled by the owner\]/)).toBeTruthy();
+    expect(screen.getByText(/\[email to be filled by the owner\]/)).toBeTruthy();
     expect(screen.getByText(/has not named the privacy contact yet/)).toBeTruthy();
   });
 });

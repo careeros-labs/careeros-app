@@ -1,6 +1,11 @@
-import { PROFILE_LABELS, type FillStep, type ProfileSnapshot } from "@careeros/fill-core";
+import {
+  PROFILE_LABELS,
+  actionWord,
+  type FillStep,
+  type ProfileSnapshot,
+} from "@careeros/fill-core";
 import { copyList } from "./copy-list";
-import { attachResume, fillSure, resumeInputs, type PlannedField } from "./fill-page";
+import { attachResume, fillChoice, fillSure, resumeInputs, type PlannedField } from "./fill-page";
 import type { ResumeFile } from "./fill-snapshot";
 import { seenByUser } from "./visibility";
 
@@ -43,11 +48,27 @@ export function showPanel(
   const list = el(doc, "ul");
   const status = el(doc, "p");
   status.setAttribute("role", "status");
-  for (const { step } of plan) {
+  for (const planned of plan) {
+    const { step } = planned;
     const row = el(doc, "li");
     row.className = step.confidence;
     const question = step.field.label || step.field.ariaLabel || step.field.name || "Question";
-    row.append(el(doc, "b", step.confidence), ` ${question.slice(0, 80)}: ${step.reason}`);
+    row.append(
+      el(doc, "b", step.confidence),
+      ` ${question.slice(0, 80)}: ${step.reason}. ${actionWord(step.confidence).todo}.`,
+    );
+    for (const option of step.choices ?? []) {
+      const pick = el(doc, "button", option);
+      pick.addEventListener("click", () => {
+        void seenByUser(doc.defaultView, pick).then((seen) => {
+          if (!seen) return;
+          status.textContent = fillChoice(planned, option)
+            ? `Filled: ${option}. Check the page.`
+            : "Could not fill that. Choose it on the page.";
+        });
+      });
+      row.append(" ", pick);
+    }
     const key = step.key;
     if (onConfirm && step.confidence === "Check" && key) {
       const yes = el(doc, "button", `Yes, this is my ${PROFILE_LABELS[key]}: remember it`);

@@ -108,6 +108,22 @@ describe("Jobs list", () => {
     expect(address()).toContain(lakeside.id);
   });
 
+  it("P opens Pass for the chosen job, and does nothing while typing or with Ctrl", async () => {
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    await screen.findByText("About 3 jobs");
+
+    pressKey("j");
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "p", ctrlKey: true });
+    expect(screen.queryByRole("group", { name: /not for you/ })).toBeNull();
+    const search = screen.getAllByRole("searchbox")[0] ?? screen.getAllByRole("textbox")[0];
+    fireEvent.keyDown(search as Element, { key: "p" });
+    expect(screen.queryByRole("group", { name: /not for you/ })).toBeNull();
+
+    pressKey("p");
+    expect(screen.getByRole("group", { name: `Why is ${acme.title} not for you?` })).toBeTruthy();
+  });
+
   it("puts each pressed filter into the URL and the search", async () => {
     const asked = searchReturns(searchPage(JOBS));
     openJobs("/jobs?q=python");
@@ -151,11 +167,9 @@ describe("Jobs list", () => {
         "q=python&no_citizenship_required=true&hide_staffing=true&limit=25",
       ),
     );
-    expect(
-      screen
-        .getByRole("link", { name: /Your rights \(US Department of Justice\)/ })
-        .getAttribute("href"),
-    ).toBe("https://www.justice.gov/crt/immigrant-and-employee-rights-section");
+    expect(screen.getByRole("link", { name: "DOJ IER" }).getAttribute("href")).toBe(
+      "https://www.justice.gov/crt/employer-information",
+    );
   });
 
   it("reads the filters back from the URL after a reload", async () => {
