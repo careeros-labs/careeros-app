@@ -489,18 +489,12 @@ def _apply_evidence(
     floor = max(now - DROP_WINDOW, since) if since else now - DROP_WINDOW
     recent = sum(run["updated_at"] > floor for run in edited)
     recent += sum(run["undone_at"] > floor for run in undone)
+    last = _finished_since(runs, since)
+    ok = sum(r["state"] == "submitted" and not r["edited"] and r["undone_at"] is None for r in last)
     would_drop = None
     if recent >= DROP_AFTER:
         would_drop = f"Would drop one level: {recent} runs needed you to undo or edit this week."
-    elif len(last := _finished_since(runs, since)) == APPROVAL_OF and (
-        (
-            ok := sum(
-                r["state"] == "submitted" and not r["edited"] and r["undone_at"] is None
-                for r in last
-            )
-        )
-        < APPROVAL_MIN
-    ):
+    elif len(last) == APPROVAL_OF and ok < APPROVAL_MIN:
         would_drop = (
             f"Would drop one level: only {ok} of your last {APPROVAL_OF} were sent without changes."
         )
