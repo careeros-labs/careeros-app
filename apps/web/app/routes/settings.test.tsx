@@ -312,7 +312,7 @@ describe("Mail", () => {
     open();
     const section = await screen.findByRole("region", { name: "Mail" });
     expect(await within(section).findByText(/Checked for new mail 2 min ago/)).toBeTruthy();
-    expect(section.textContent).toMatch(/Last read 12 min ago/);
+    expect(section.textContent).toMatch(/Last checked: 12 min ago/);
   });
 
   it("asks to read older mail again, once, and says it is safe", async () => {
