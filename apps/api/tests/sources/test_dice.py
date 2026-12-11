@@ -231,6 +231,27 @@ async def test_contract_first_a_dice_board_is_read_every_2_hours_whatever_its_ti
     assert abs(row_[0] - timedelta(hours=2)) < timedelta(minutes=1)  # "normal" alone: 8 hours
 
 
+async def test_contract_first_a_hot_dice_board_keeps_its_15_minute_interval(
+    ingest_pool: AsyncConnectionPool, admin_db: str
+) -> None:
+    def server(request: httpx2.Request) -> httpx2.Response:
+        body = answer([row(1)])
+        return httpx2.Response(200, content=body, headers={"content-type": "text/event-stream"})
+
+    word = f"zq{uuid7().hex[-10:]}"
+    board_id = await service.add_board(
+        ingest_pool, f"https://mcp.dice.com/mcp?q={word}", "Dice", "hot", "dice"
+    )
+    http = httpx2.AsyncClient(transport=httpx2.MockTransport(server))
+    await service.make_read_board(ingest_pool, http, resolver)(task_for(board_id))
+    with psycopg.connect(admin_db) as conn:
+        row_ = conn.execute(
+            "SELECT next_read_at - last_ok_at FROM boards WHERE id = %s", (board_id,)
+        ).fetchone()
+    assert row_ is not None
+    assert abs(row_[0] - timedelta(minutes=15)) < timedelta(minutes=1)
+
+
 def test_contract_first_the_dice_starter_pack_reads_contract_jobs_for_data_titles() -> None:
     rows = json.loads(
         (Path(__file__).parents[4] / "infra/seed/dice-contract-boards.json").read_text()

@@ -390,8 +390,10 @@ async def _read_once(
 
 
 def _every(board: repo.Board, reader: Reader) -> timedelta:
-    """A reader's own interval (Dice: every 2 h, contract first) wins over the board's tier."""
-    return reader.read_every or READ_EVERY[board.tier]
+    """A reader's own interval (Dice: every 2 h, contract first) applies, but never slower than the
+    board's tier: a hot board keeps its short interval."""
+    tier = READ_EVERY[board.tier]
+    return min(reader.read_every, tier) if reader.read_every else tier
 
 
 async def _record_unchanged(

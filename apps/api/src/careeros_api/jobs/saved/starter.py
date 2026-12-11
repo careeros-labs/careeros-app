@@ -50,6 +50,10 @@ def starter_searches(prefs: Preferences) -> list[SavedSearchIn]:
 async def save_starter_pack(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> None:
     """Does nothing when the person already has any saved search (theirs are never mixed up)."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        # Two welcome PATCHes at once wait for each other here; the second finds the pack.
+        await conn.execute(
+            "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"starter:{who.user_id}",)
+        )
         if await repo.list_all(conn, who.workspace_id):
             return
         prefs = await profile.own_preferences(conn, kek, who)
