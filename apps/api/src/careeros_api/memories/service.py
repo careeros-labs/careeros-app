@@ -17,6 +17,8 @@ async def remember(
     pool: AsyncConnectionPool, who: Principal, text: str, source: str
 ) -> UUID | None:
     """Keeps one learned rule and says where it came from. None when learning is off."""
+    # Within the table's limits (500 and 200), so a long rule never fails the save.
+    text, source = text.strip()[:500], source.strip()[:200]
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         if not await repo.learning(conn, who.workspace_id, who.user_id):
             return None

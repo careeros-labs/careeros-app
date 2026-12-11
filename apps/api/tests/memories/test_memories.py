@@ -99,3 +99,15 @@ async def test_co_ai_05_export_holds_your_memories(app_pool: AsyncConnectionPool
     data = json.loads(await build_export(app_pool, KEK, who, datetime.now(UTC)))
     assert data["memories"]["learn_from_edits"] is True
     assert [m["text"] for m in data["memories"]["items"]] == ["Lead with the visa line."]
+
+
+async def test_co_ai_05_a_long_rule_is_cut_to_fit_not_refused(
+    app_pool: AsyncConnectionPool,
+) -> None:
+    with signed_in_client(fresh_email()) as client:
+        who = principal(client.get("/api/v1/me").json())
+        made = await remember(app_pool, who, " " + "a" * 600, "s" * 300)
+        listed = client.get(URL).json()
+    assert made is not None
+    assert len(listed["items"][0]["text"]) == 500
+    assert len(listed["items"][0]["source"]) == 200

@@ -49,7 +49,14 @@ export function MemoryItem({ memory }: { memory: MemoryOut }) {
             >
               Save
             </PrimaryButton>
-            <SecondaryButton onClick={() => setMode("read")}>Cancel</SecondaryButton>
+            <SecondaryButton
+              onClick={() => {
+                setDraft(memory.text);
+                setMode("read");
+              }}
+            >
+              Cancel
+            </SecondaryButton>
           </span>
           {update.isError && (
             <p role="alert" className="text-danger">
