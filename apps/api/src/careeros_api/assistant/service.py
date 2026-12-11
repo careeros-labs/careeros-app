@@ -21,9 +21,9 @@ from careeros_api.identity import Principal
 from careeros_api.platform import ai_budget
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import (
-    AiNotConfiguredError,
     AiPausedError,
     AppError,
+    NotConfiguredError,
     UsageLimitReachedError,
 )
 from careeros_api.tailor import repo as tailor_repo
@@ -78,6 +78,16 @@ class AssistantUnavailableError(AppError):
     message = "The local AI is not installed yet, or it is not running. Start it, then try again."
 
 
+class AssistantNotConfiguredError(NotConfiguredError):
+    message = "The local AI is not installed yet, so the assistant is off. See docs/local-ai.md."
+
+
+class AssistantBrokenAnswerError(AppError):
+    status = 503
+    code = "ai_broken_answer"
+    message = "The local AI gave a broken answer. Try again."
+
+
 class _PlanCall(BaseModel):
     tool: str
     args: dict[str, Any]
@@ -118,11 +128,11 @@ def _answer_call(model_name: str, question: str, blocks: list[str]) -> Call:
 Word = Literal["Sure", "Fairly sure", "Estimate", "Not stated"]
 
 
-def certainty(used: list[str], rows: int) -> Word:
-    """The fact word for an answer that read records: the weakest source wins."""
-    if not rows:
+def certainty(found: dict[str, int]) -> Word:
+    """The fact word from the rows each tool found: the weakest source that found rows wins."""
+    if not sum(found.values()):
         return "Not stated"
-    return "Fairly sure" if "search_jobs" in used else "Sure"
+    return "Fairly sure" if found.get("search_jobs") else "Sure"
 
 
 def _block(tool: str, lines: list[str]) -> str:
@@ -134,6 +144,8 @@ def _unavailable(exc: AiFailedError) -> AppError:
     if exc.code == "ai_budget_full":
         resets = (datetime.now(UTC) + timedelta(days=1)).replace(hour=0, minute=0, second=0)
         return UsageLimitReachedError(resets_at=resets.isoformat())
+    if exc.code == "local_ai_invalid":
+        return AssistantBrokenAnswerError()
     return AssistantUnavailableError()
 
 
@@ -141,7 +153,7 @@ async def ask(request: Request, who: Principal, question: str) -> AssistantAskOu
     state = request.app.state
     model = state.assistant_model
     if model is None:
-        raise AiNotConfiguredError
+        raise AssistantNotConfiguredError
     async with scoped_tx(state.pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         if await tailor_repo.ai_paused(conn, who.user_id):
             raise AiPausedError
@@ -162,13 +174,14 @@ async def _ask(
     if plan is None or (not plan[0] and not plan[1]):
         return AssistantAskOut(answer=REFUSED, certainty=None, tools_used=[], drafts=[])
     calls, say = plan
-    used, drafts, blocks, rows = [], [], [], 0
+    used, drafts, blocks = [], [], []
+    found: dict[str, int] = {}
     for tool, args in calls:
         if tool in tools.READ_TOOLS:
             shown = args.model_dump(mode="json", exclude_none=True, exclude_defaults=True)
             summary, lines = await tools.READ_TOOLS[tool][2](request, who, args)
             blocks.append(_block(tool, lines))
-            rows += len(lines)
+            found[tool] = found.get(tool, 0) + len(lines)
         else:
             shown, summary = {}, "Wrote a draft for you to read"
             drafts.append(AssistantDraft(kind="reply", subject=args.subject, body=args.body))
@@ -179,7 +192,7 @@ async def _ask(
             answer = str(json.loads(reply)["answer"])
         except (ValueError, KeyError, TypeError) as exc:
             raise AiFailedError("local_ai_invalid") from exc
-        word: Word | None = certainty([u.tool for u in used], rows)
+        word: Word | None = None if drafts else certainty(found)
     else:
         answer = DRAFTED if drafts else str(say)
         word = None if drafts else "Estimate"  # no record was read: the model's own words

@@ -84,9 +84,7 @@ async def test_search_jobs_tool_is_shown_and_its_data_is_quoted(
     assert brain.users[0] is not None
 
 
-async def test_remote_ok_jobs_never_reach_the_model(
-    ingest_pool: AsyncConnectionPool, world: World
-) -> None:
+async def seed_remote_ok(ingest_pool: AsyncConnectionPool) -> str:
     marker = f"zq{uuid7().hex[-10:]}"
     job = RawJob(
         source_job_id=f"{marker}-1",
@@ -106,6 +104,13 @@ async def test_remote_ok_jobs_never_reach_the_model(
         board = await cur.fetchone()
         assert board is not None
         await repo.upsert_postings(conn, (board[0], company, "remoteok"), [job], datetime.now(UTC))
+    return marker
+
+
+async def test_remote_ok_jobs_never_reach_the_model(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = await seed_remote_ok(ingest_pool)
     brain = Brain(call("search_jobs", q=marker))
     with signed_in_client("ravi@example.com", **LOCAL) as client:
         use(client, brain)
@@ -181,6 +186,23 @@ async def test_text_in_a_job_cannot_pick_tools(
     assert "answer" in brain.calls[1].schema["properties"]
     assert "calls" not in brain.calls[1].schema["properties"]
     assert [t["tool"] for t in reply.json()["tools_used"]] == ["search_jobs"]
+
+
+async def test_saved_remote_ok_jobs_never_reach_the_model_through_applications(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = await seed_remote_ok(ingest_pool)
+    brain = Brain(call("list_applications"))
+    with signed_in_client("ravi@example.com", **LOCAL) as client:
+        use(client, brain)
+        job = client.get("/api/v1/jobs/search", params={"q": marker}).json()["items"][0]
+        assert client.post("/api/v1/applications", json={"job_id": job["id"]}).status_code == 201
+        listed = client.get("/api/v1/applications").json()["items"]
+        reply = ask(client)
+    assert len(listed) == 1  # the person still sees it in their applications
+    assert reply.status_code == 200
+    assert all(marker not in c.prompt for c in brain.calls)
+    assert "Remote OK left out" in reply.json()["tools_used"][0]["summary"]
 
 
 async def test_draft_tool_only_writes_a_draft(world: World) -> None:
@@ -261,14 +283,24 @@ async def test_certainty_words_come_from_code_and_never_from_the_model(
     assert await certainty(call("search_jobs", q=marker), answer="Sure, 100% sure") == "Fairly sure"
     assert await certainty({"calls": [], "say": "Hello"}) == "Estimate"  # no records read
     assert await certainty(call("draft_reply", subject="Re: x", body="Hi")) is None  # an action
+    both = {
+        "calls": [
+            call("search_jobs", q=marker)["calls"][0],
+            call("draft_reply", subject="Re: x", body="Hi")["calls"][0],
+        ]
+    }
+    assert await certainty(both) is None  # a draft is present: no fact word
     assert await certainty({"calls": []}) is None  # refused
 
 
 def test_own_records_are_sure_and_a_mix_takes_the_weaker_word() -> None:
-    assert service.certainty(["vendor_stats"], rows=3) == "Sure"
-    assert service.certainty(["list_rtrs", "list_applications"], rows=1) == "Sure"
-    assert service.certainty(["vendor_stats", "search_jobs"], rows=3) == "Fairly sure"
-    assert service.certainty(["search_jobs"], rows=0) == "Not stated"
+    assert service.certainty({"vendor_stats": 3}) == "Sure"
+    assert service.certainty({"list_rtrs": 1, "list_applications": 0}) == "Sure"
+    assert service.certainty({"vendor_stats": 3, "search_jobs": 2}) == "Fairly sure"
+    assert (
+        service.certainty({"search_jobs": 0, "vendor_stats": 3}) == "Sure"
+    )  # empty search ignored
+    assert service.certainty({"search_jobs": 0}) == "Not stated"
 
 
 async def test_it_runs_end_to_end_on_the_local_model_over_http(
@@ -311,3 +343,19 @@ async def test_a_local_model_that_is_not_installed_is_a_plain_503(world: World) 
     assert reply.status_code == 503
     assert reply.json()["error"]["code"] == "ai_unavailable"
     assert "not installed yet" in reply.json()["error"]["message"]
+
+
+async def test_a_broken_model_answer_and_a_missing_local_ai_say_different_things(
+    world: World,
+) -> None:
+    with signed_in_client("ravi@example.com", **LOCAL) as client:
+        use(client, Brain({}, fail="local_ai_invalid"))
+        broken = ask(client)
+    assert broken.status_code == 503
+    assert broken.json()["error"]["code"] == "ai_broken_answer"
+    assert "broken answer" in broken.json()["error"]["message"]
+    with signed_in_client("ravi@example.com", anthropic_api_key="sk-test") as client:
+        off = ask(client)
+    assert off.json()["error"]["code"] == "not_configured"
+    assert "key" not in off.json()["error"]["message"].lower()
+    assert "local AI" in off.json()["error"]["message"]

@@ -16,6 +16,7 @@ from careeros_api.jobs import service as jobs
 from careeros_api.jobs.repo import JobFilters
 from careeros_api.jobs.schemas import EmploymentType, TaxTerm
 from careeros_api.network import service as vendors
+from careeros_api.platform.db import scoped_tx
 from careeros_api.rtr import service as rtrs
 from careeros_api.rtr.schemas import RtrStatus
 from careeros_api.sources.readers.remoteok import NO_AI_SOURCES
@@ -95,12 +96,24 @@ async def list_applications(request: Request, who: Principal, args: Any) -> Resu
     page = await applications.list_applications(
         request.app.state.pool, who, ListFilters(stages=stages), None, SHOWN
     )
+    async with scoped_tx(
+        request.app.state.pool, user_id=who.user_id, workspace_id=who.workspace_id
+    ) as conn:
+        cur = await conn.execute(
+            "SELECT id FROM jobs WHERE id = ANY(%s) AND source = ANY(%s)",
+            ([a.job.id for a in page.items], list(NO_AI_SOURCES)),
+        )
+        barred = {row[0] for row in await cur.fetchall()}
+    shown = [a for a in page.items if a.job.id not in barred]
     lines = [
         f"{a.job.title} | {a.job.company_name or 'company unknown'} | {a.stage}"
         f" | changed {_day(a.stage_changed_at)}"
-        for a in page.items
+        for a in shown
     ]
-    return f"Read your applications: {len(lines)} listed", lines
+    summary = f"Read your applications: {len(lines)} listed"
+    if barred:
+        summary += f" ({len(barred)} from Remote OK left out: its text never goes to the AI)"
+    return summary, lines
 
 
 async def list_rtrs(request: Request, who: Principal, args: Any) -> Result:
