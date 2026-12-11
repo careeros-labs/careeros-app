@@ -10,7 +10,13 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import repo
 from careeros_api.identity.google import GoogleError
-from careeros_api.identity.schemas import MeOut, MeUpdateIn
+from careeros_api.identity.schemas import (
+    ONBOARDING_STEPS,
+    MeOut,
+    MeUpdateIn,
+    OnboardingOut,
+    OnboardingStep,
+)
 from careeros_api.identity.tokens import digest, new_secret
 from careeros_api.notify.messages import render
 from careeros_api.platform import legal_log
@@ -172,6 +178,22 @@ async def update_me(
     ) as conn:
         await repo.update_me(conn, principal.user_id, changes)
         return await _me(conn, settings, principal)
+
+
+async def onboarding(
+    pool: AsyncConnectionPool, principal: Principal, add: list[OnboardingStep] | None = None
+) -> OnboardingOut:
+    """The done welcome steps; with add, those steps join them (once each, in the steps' order)."""
+    async with scoped_tx(
+        pool, user_id=principal.user_id, workspace_id=principal.workspace_id
+    ) as conn:
+        done = set(await repo.onboarding_done(conn, principal.user_id, lock=bool(add)))
+        if add:
+            done |= set(add)
+            await repo.set_onboarding_done(
+                conn, principal.user_id, [step for step in ONBOARDING_STEPS if step in done]
+            )
+    return OnboardingOut(steps_done=[step for step in ONBOARDING_STEPS if step in done])
 
 
 async def _me(conn: AsyncConnection, settings: Settings, principal: Principal) -> MeOut:
