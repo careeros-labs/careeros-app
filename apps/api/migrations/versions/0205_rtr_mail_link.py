@@ -8,7 +8,7 @@ back to null and the RTR stays. Row-level security on rtr_records already covers
 from alembic import op
 
 revision = "0205"
-down_revision = "0187"
+down_revision = "0191"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
