@@ -4,8 +4,6 @@ rules/status_clocks.json. General information, never a decision about anyone's c
 
 import json
 from datetime import UTC, date, datetime, timedelta
-from functools import cache
-from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -18,9 +16,11 @@ from careeros_api.platform import crypto, legal_log
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import ConsentRequiredError, NotFoundError
-from careeros_api.platform.rules_release import NOT_REVIEWED, released_text, reviewed
+from careeros_api.platform.rules_release import NOT_REVIEWED, reviewed
 from careeros_api.profile import own_preferences
 from careeros_api.status.grace import grace
+from careeros_api.status.rule_changes import last_change
+from careeros_api.status.rules_file import RULES_FILE, rules
 from careeros_api.status.schemas import (
     StatusClock,
     StatusDateIn,
@@ -32,15 +32,8 @@ from careeros_api.status.schemas import (
     UnemploymentOut,
 )
 
-RULES_FILE = Path(__file__).resolve().parents[3] / "rules" / "status_clocks.json"
 # CO-USR-03: only an in_force rule sets a number; the others are dated sentences (or the record).
 STATES = frozenset({"in_force", "proposed", "final_not_in_force", "court_blocked", "expired"})
-
-
-@cache
-def rules() -> dict[str, Any]:
-    data: dict[str, Any] = json.loads(released_text(RULES_FILE))
-    return data
 
 
 def check_rules() -> None:
@@ -110,6 +103,14 @@ def rules_may_have_changed(checked: date, today: date) -> bool:
     return (today - checked).days > review_days
 
 
+def needs_confirm(confirmed_at: datetime, now: datetime) -> bool:
+    """Not confirmed for 90 days, or saved before a rule last changed state."""
+    changed = last_change()
+    return confirmed_at <= now - timedelta(days=rules()["confirm_days"]) or (
+        changed is not None and confirmed_at.date() < changed
+    )
+
+
 def _ad(who: Principal, row_id: UUID) -> bytes:
     return crypto.bound_to("status_dates", "ends_on_enc", who.workspace_id, who.user_id, row_id)
 
@@ -128,7 +129,7 @@ def _clock(row: dict[str, Any], ends_on: date, today: date, now: datetime) -> St
         act=rule["act"] if acting else None,
         warning=warning_for(days_left, rule["warn_at"]),
         source=rule["source"],
-        needs_confirm=row["confirmed_at"] <= now - timedelta(days=rules()["confirm_days"]),
+        needs_confirm=needs_confirm(row["confirmed_at"], now),
         confirmed_at=row["confirmed_at"],
         version=row["version"],
     )
@@ -373,7 +374,7 @@ async def _unemployment(
         warning=_warning(used, limit),
         note=rule["note"],
         source=rule["source"],
-        needs_confirm=row["confirmed_at"] <= now - timedelta(days=rules()["confirm_days"]),
+        needs_confirm=needs_confirm(row["confirmed_at"], now),
         confirmed_at=row["confirmed_at"],
         version=row["version"],
     )

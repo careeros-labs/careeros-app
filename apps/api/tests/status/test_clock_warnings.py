@@ -3,7 +3,8 @@ person's clocks is compared with the dated "typical search" value to offer deadl
 
 from datetime import timedelta
 
-from careeros_api.status.clocks import deadline_offer, rules, warning_for
+from careeros_api.status.clocks import deadline_offer, warning_for
+from careeros_api.status.rules_file import rules
 from tests.conftest import World
 from tests.status.test_status_clocks import fresh_email, today
 from tests.support.client import signed_in_client

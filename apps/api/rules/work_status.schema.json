@@ -123,6 +123,20 @@
             ],
             "title": "State",
             "type": "string"
+          },
+          "state_since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "When the rule took its current state, when that is not `date`",
+            "title": "State Since"
           }
         },
         "required": [

@@ -12,9 +12,9 @@ from careeros_api.status.clocks import (
     in_force_value,
     not_in_force_notes,
     rule_notices,
-    rules,
 )
 from careeros_api.status.grace import grace
+from careeros_api.status.rules_file import rules
 
 GRACE = "h1b_grace_days"
 

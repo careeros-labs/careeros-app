@@ -28,6 +28,9 @@ class Rule(Strict):
         default=None, description="Published or blocked; not in force only"
     )
     note: str | None = Field(default=None, description="The dated sentence shown as an info card")
+    state_since: dt.date | None = Field(
+        default=None, description="When the rule took its current state, when that is not `date`"
+    )
 
     @model_validator(mode="after")
     def dated_when_not_in_force(self) -> Self:
