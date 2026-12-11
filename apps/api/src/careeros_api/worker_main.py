@@ -42,7 +42,7 @@ import httpx2
 import psycopg
 
 from careeros_api.account import tasks as account_tasks
-from careeros_api.jobs import re_enrich
+from careeros_api.jobs import job_vectors, re_enrich
 from careeros_api.jobs.saved import alerts
 from careeros_api.live import repo as live_events
 from careeros_api.mail import pages as alert_pages
@@ -65,6 +65,8 @@ from careeros_api.tailor.ai import AnthropicModel
 
 SCHEDULER_EVERY = timedelta(seconds=10)
 LEADER_LEASE = timedelta(seconds=30)
+# New jobs get a vector within about this long; a run that finds nothing costs one query.
+EMBED_EVERY = timedelta(minutes=5)
 # Live events reach open pages within about this long after their transaction commits.
 RELAY_EVERY = timedelta(milliseconds=250)
 FORGET_EVERY = timedelta(hours=1)
@@ -105,6 +107,10 @@ async def run_worker() -> None:
             handlers[tailoring.TASK_KIND] = tailoring.make_run_tailoring(
                 app_pool, kek, model, settings
             )
+        if embed.ready(settings.embed_model_dir):
+            handlers[job_vectors.TASK_KIND] = job_vectors.make_handler(
+                ingest_pool, queue_pool, embed.load(settings.embed_model_dir)
+            )
         try:
             await work(queue_pool, handlers)
         finally:
@@ -123,6 +129,8 @@ async def run_scheduler() -> None:
         make_pool(settings.database_url) as app_pool,
     ):
         re_enrich_queued = False
+        embeds = embed.ready(settings.embed_model_dir)
+        next_embed = monotonic()
         while True:
             try:
                 if not re_enrich_queued:
@@ -140,6 +148,9 @@ async def run_scheduler() -> None:
                     # deletes only for a person who chose a keep time, and only their own mail.
                     await mail_sync.forget_old(queue_pool)
                     await alert_pages.enqueue_due(queue_pool)
+                    if embeds and monotonic() >= next_embed:
+                        await job_vectors.enqueue(queue_pool)
+                        next_embed = monotonic() + EMBED_EVERY.total_seconds()
                     async with queue_pool.connection() as conn:
                         await queue.sweep(conn)
                         await queue.beat(conn, "scheduler")
