@@ -37,6 +37,10 @@ NAME = "dice"
 MCP = "https://mcp.dice.com/mcp"
 ACCEPT = "application/json, text/event-stream"
 MISSING_GRACE = timedelta(days=30)
+# Owner, 10 Dec 2026: contract work first. A search with no type reads contract and third-party
+# (C2C through a vendor) jobs, every 2 hours whatever the board's tier; Dice answers 429 when busy.
+CONTRACT_TYPES = ("CONTRACTS", "THIRD_PARTY")
+READ_EVERY = timedelta(hours=2)
 PAGE_SIZE = 100  # the most Dice gives in one page
 MAX_PAGES = 5  # the 500 newest jobs of a search
 MAX_COMPANY = 200
@@ -52,7 +56,7 @@ def search_of(url: str) -> str:
     parts = urlsplit(url.strip())
     query = {key: values[0].strip() for key, values in parse_qs(parts.query).items()}
     words = " ".join(query.get("q", "").split())
-    kinds = [kind for kind in query.get("types", "").split(",") if kind]
+    kinds = [kind for kind in query.get("types", "").split(",") if kind] or list(CONTRACT_TYPES)
     places = [place for place in query.get("where", "").split(",") if place]
     if (
         f"{parts.scheme}://{parts.netloc}{parts.path}" != MCP
@@ -166,4 +170,5 @@ READER = Reader(
     paged=read,
     missing_grace=MISSING_GRACE,
     accept=ACCEPT,
+    read_every=READ_EVERY,
 )
