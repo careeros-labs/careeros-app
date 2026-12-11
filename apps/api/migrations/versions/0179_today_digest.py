@@ -12,7 +12,7 @@ the person's own time, one digest of what waits for a decision, its title saying
 from alembic import op
 
 revision = "0179"
-down_revision = "0168"
+down_revision = "0080"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
