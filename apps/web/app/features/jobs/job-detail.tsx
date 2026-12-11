@@ -27,6 +27,7 @@ import { KnowYourRights } from "./know-your-rights";
 import { LikelyFirstCopy } from "./likely-first-copy";
 import { HowWeEstimate, RateEstimate } from "./rate-estimate";
 import { PassButton } from "./pass-button";
+import { PostingNotices } from "./posting-notices";
 import { SameOpening } from "./same-opening";
 import { SaveButton } from "./save-button";
 import { Skeleton } from "./skeleton";
@@ -188,6 +189,7 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
       <Glance job={job} />
       <Honesty job={job} now={now} />
       <ApplyAtSource source={job.apply_at_source} />
+      <PostingNotices notices={job.posting_notices} />
       {!job.closed && <TailorSection key={job.id} jobId={job.id} />}
       <WarningList flags={job.quality_flags} />
       <TrustScore jobId={job.id} />

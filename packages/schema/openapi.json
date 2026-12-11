@@ -10001,6 +10001,16 @@
             ],
             "title": "Posted At"
           },
+          "posting_notices": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PostingNoticesOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "quality": {
             "anyOf": [
               {
@@ -14818,6 +14828,63 @@
         "title": "PostedWithin",
         "type": "integer"
       },
+      "PostingAiUseFact": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "source_field",
+                  "rules",
+                  "ai",
+                  "user"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "const": "disclosed",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "title": "PostingAiUseFact",
+        "type": "object"
+      },
       "PostingChangeOut": {
         "properties": {
           "after": {
@@ -14951,6 +15018,94 @@
           "changes"
         ],
         "title": "PostingChangesOut",
+        "type": "object"
+      },
+      "PostingNoticesOut": {
+        "description": "What the posting says about the opening itself (Ontario 2026 job-posting rules). null = the\nposting does not say.",
+        "properties": {
+          "ai_used_disclosed": {
+            "$ref": "#/components/schemas/PostingAiUseFact",
+            "description": "quote = the posting's AI notice"
+          },
+          "expected_hire_by": {
+            "$ref": "#/components/schemas/TextFact",
+            "description": "ISO date: the closing or hire-by date"
+          },
+          "jurisdiction": {
+            "$ref": "#/components/schemas/TextFact",
+            "description": "Where the posting rules come from"
+          },
+          "vacancy_status": {
+            "$ref": "#/components/schemas/PostingVacancyFact"
+          }
+        },
+        "required": [
+          "vacancy_status",
+          "expected_hire_by",
+          "ai_used_disclosed",
+          "jurisdiction"
+        ],
+        "title": "PostingNoticesOut",
+        "type": "object"
+      },
+      "PostingVacancyFact": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "source_field",
+                  "rules",
+                  "ai",
+                  "user"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "enum": [
+                  "current",
+                  "pipeline_only"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "title": "PostingVacancyFact",
         "type": "object"
       },
       "PredictorsOut": {
