@@ -1,6 +1,12 @@
-import type { ProfileSnapshot } from "@careeros/fill-core";
+import {
+  PROFILE_LABELS,
+  actionWord,
+  type FillStep,
+  type ProfileSnapshot,
+} from "@careeros/fill-core";
 import { copyList } from "./copy-list";
-import { fillSure, type PlannedField } from "./fill-page";
+import { attachResume, fillChoice, fillSure, resumeInputs, type PlannedField } from "./fill-page";
+import type { ResumeFile } from "./fill-snapshot";
 import { seenByUser } from "./visibility";
 
 const TAG = "careeros-fill-panel";
@@ -22,13 +28,16 @@ function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, text =
 /**
  * The plan in a small panel; page text is only ever set with textContent. The shadow root is closed,
  * so the job page's scripts cannot read the profile values shown in it; only we hold the root.
- * `label` warns when the profile is a made-up sample (development builds).
+ * `label` warns when the profile is a made-up sample (development builds). `onConfirm` saves "this
+ * question is my First name" for a Check row (CO-APP-14); it never fills anything.
  */
 export function showPanel(
   doc: Document,
   plan: PlannedField[],
   profile: ProfileSnapshot,
   label?: string,
+  onConfirm?: (step: FillStep) => Promise<boolean>,
+  resume?: ResumeFile,
 ): ShadowRoot {
   doc.querySelector(TAG)?.remove();
   const host = doc.createElement(TAG);
@@ -37,27 +46,61 @@ export function showPanel(
   const box = el(doc, "section");
   box.setAttribute("aria-label", "CareerOS fill plan");
   const list = el(doc, "ul");
-  for (const { step } of plan) {
+  const status = el(doc, "p");
+  status.setAttribute("role", "status");
+  for (const planned of plan) {
+    const { step } = planned;
     const row = el(doc, "li");
     row.className = step.confidence;
     const question = step.field.label || step.field.ariaLabel || step.field.name || "Question";
-    row.append(el(doc, "b", step.confidence), ` ${question.slice(0, 80)}: ${step.reason}`);
+    row.append(
+      el(doc, "b", step.confidence),
+      ` ${question.slice(0, 80)}: ${step.reason}. ${actionWord(step.confidence).todo}.`,
+    );
+    for (const option of step.choices ?? []) {
+      const pick = el(doc, "button", option);
+      pick.addEventListener("click", () => {
+        void seenByUser(doc.defaultView, pick).then((seen) => {
+          if (!seen) return;
+          status.textContent = fillChoice(planned, option)
+            ? `Filled: ${option}. Check the page.`
+            : "Could not fill that. Choose it on the page.";
+        });
+      });
+      row.append(" ", pick);
+    }
+    const key = step.key;
+    if (onConfirm && step.confidence === "Check" && key) {
+      const yes = el(doc, "button", `Yes, this is my ${PROFILE_LABELS[key]}: remember it`);
+      yes.addEventListener("click", () => {
+        // Like Fill: a hidden or covered frame cannot trick the user into saving a wrong key.
+        void seenByUser(doc.defaultView, yes).then(async (seen) => {
+          if (!seen) return;
+          yes.disabled = true;
+          const saved = await onConfirm(step);
+          yes.disabled = saved;
+          status.textContent = saved
+            ? `Saved: next time this question is your ${PROFILE_LABELS[key]}.`
+            : "Could not save that. Try again.";
+        });
+      });
+      row.append(" ", yes);
+    }
     list.append(row);
   }
-  const status = el(doc, "p");
-  status.setAttribute("role", "status");
   const fill = el(doc, "button", "Fill");
   fill.addEventListener("click", () => {
     // In an embedded form, the button must be fully visible and not covered at the moment of the
     // click, so a hidden or covered frame cannot trick the user into filling it.
-    void seenByUser(doc.defaultView, fill).then((seen) => {
+    void seenByUser(doc.defaultView, fill).then(async (seen) => {
       if (!seen) {
         status.textContent = "This form is hidden or covered, so CareerOS won't fill it.";
         return;
       }
       const filled = fillSure(plan);
       const fields = filled === 1 ? "field" : "fields";
-      status.textContent = `Filled ${filled} ${fields}. Check the page, then submit it yourself.`;
+      const attached = await attachResume(plan, resume);
+      status.textContent = `Filled ${filled} ${fields}. ${attached ? `${attached} ` : ""}Check the page, then submit it yourself.`;
     });
   });
   const close = el(doc, "button", "Close");
@@ -65,7 +108,8 @@ export function showPanel(
   box.append(el(doc, "h2", "Fill this page"));
   if (label) box.append(el(doc, "p", label));
   box.append(list, status);
-  if (plan.some(({ step }) => step.confidence === "Sure")) box.append(fill);
+  if (plan.some(({ step }) => step.confidence === "Sure") || (resume && resumeInputs(plan).length))
+    box.append(fill);
   else
     box.append(
       el(doc, "p", "Nothing here is Sure, so nothing is filled. Copy your answers and paste them:"),

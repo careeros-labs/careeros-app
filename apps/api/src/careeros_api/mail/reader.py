@@ -24,16 +24,16 @@ from careeros_api.mailjobs import Message
 from careeros_api.settings import Settings
 
 API = "https://gmail.googleapis.com/gmail/v1/users/me"
-FIRST_SYNC = "newer_than:12m -in:drafts"
 BACKOFF = (1, 2, 4, 8)
 _BUSY = frozenset({"rateLimitExceeded", "userRateLimitExceeded"})
 # A part bigger than this is not a job mail worth reading; the parser cuts text far shorter anyway.
 _MAX_PART = 2_000_000
 DRAFT = "DRAFT"
 SENT = "SENT"
-# A Gmail listing gives ids only, newest first, so past this many the oldest of the 12 months are
-# left unread: which of them are job mail is not known without reading each one.
-# shortcut: newest 20,000 mails of any kind (55 a day for a year); list with a job-mail search
+# A Gmail listing gives ids only, newest first, so past this many the oldest mails of the window
+# are left unread (a partial read, not resumable: the newest 20,000 are read, the rest are never
+# listed): which of them are job mail is not known without reading each one.
+# shortcut: newest 20,000 mails of any kind (27 a day for two years); list with a job-mail search
 # query first if real mailboxes get near that.
 MAX_LISTED = 20_000
 
@@ -123,11 +123,11 @@ class Gmail:
         profile = await self.get("/profile", {})
         return str((profile or {}).get("historyId", ""))[:40]
 
-    async def recent(self) -> list[str]:
-        """Ids of the last 12 months' mail, received and sent (drafts left out), oldest first;
-        the newest MAX_LISTED when there are more."""
+    async def recent(self, months: int) -> list[str]:
+        """Ids of the last `months` months of mail, received and sent (drafts left out), oldest
+        first; the newest MAX_LISTED when there are more."""
         ids: list[str] = []
-        params: Params = {"q": FIRST_SYNC, "maxResults": 500}
+        params: Params = {"q": f"newer_than:{months}m -in:drafts", "maxResults": 500}
         while len(ids) < MAX_LISTED:
             page = await self.get("/messages", params) or {}
             ids += _ids(page.get("messages"))

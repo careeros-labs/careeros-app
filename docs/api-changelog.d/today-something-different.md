@@ -1,0 +1,1 @@
+- 2026-12-10 Today: new `GET /api/v1/today/something-different` (`getTodayDifferent`) returns `TodayDifferentSlot` (one new job that is not a strong fit and where to put it among `new_matches`, the same all day) or null. Asking it counts as showing it; a page with the switch off never asks. `GET /today` does not change.

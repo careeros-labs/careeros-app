@@ -16,6 +16,7 @@ from careeros_api.applications.schemas import (
     ApplicationJobOut,
     ApplicationListOut,
     ApplicationOut,
+    ApplicationSubmittedOut,
     ApplicationViewIn,
     ApplicationViewOut,
     BulkResult,
@@ -41,6 +42,7 @@ from careeros_api.platform.errors import (
 from careeros_api.platform.pagination import read_cursor, write_cursor
 from careeros_api.platform.spreadsheet import safe_cell
 from careeros_api.receipts import service as receipts
+from careeros_api.tailor import repo as tailor_repo
 
 
 async def save_job(
@@ -492,3 +494,23 @@ def _by_mail(row: dict[str, Any], category: str) -> str:
         return f"Moved by mail: {category}"
     at = row["mail_at"]
     return f"Moved by mail from {row['mail_from']} on {at.day} {at:%b %Y}: {category}"
+
+
+async def submitted(
+    pool: AsyncConnectionPool, who: Principal, job_id: UUID, document_id: UUID | None
+) -> ApplicationSubmittedOut:
+    """ "Did you submit it?" → Yes: no application or a saved one becomes applied (today's date);
+    a later stage stays. The resume version sent is marked sent. Only ever on the person's click.
+    404 for a job they cannot see or a named version that is not theirs for this job."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        if not await repo.job_is_visible(conn, job_id):
+            raise NotFoundError
+        resume = await tailor_repo.mark_resume_sent(
+            conn, who.workspace_id, who.user_id, job_id, document_id
+        )
+        if document_id is not None and resume is None:
+            raise NotFoundError
+        await mark_applied(conn, who.workspace_id, who.user_id, job_id)
+        application_id, _ = await repo.create(conn, who.workspace_id, who.user_id, job_id)
+        application = await _load(conn, who.workspace_id, application_id)
+    return ApplicationSubmittedOut(application=application, resume_document_id=resume)

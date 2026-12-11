@@ -32,6 +32,7 @@ import { SaveButton } from "./save-button";
 import { Skeleton } from "./skeleton";
 import { TailorSection } from "./tailor-section";
 import { Glance, Honesty, StillUnknown } from "./job-glance";
+import { TrustScore } from "./trust-score";
 import { SponsorHistory } from "./sponsor-history";
 import { WorkAuthorization } from "./work-authorization";
 
@@ -44,7 +45,7 @@ const TAX_TERM_WORDS: Record<TaxTerm, GlossaryWord> = {
   corp_to_corp_ok: "C2C",
 };
 
-function ContractFacts({ job }: { job: Job }) {
+export function ContractFacts({ job }: { job: Job }) {
   const employment = job.employment_type.value;
   const tax = job.tax_terms.value;
   const pay = job.pay?.min || job.pay?.max ? formatPay(job.pay) : null;
@@ -187,7 +188,12 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
       <ApplyAtSource source={job.apply_at_source} />
       {!job.closed && <TailorSection key={job.id} jobId={job.id} />}
       <WarningList flags={job.quality_flags} />
-      {fit ? <WhyThisJob fit={fit} /> : <PreferencesHint job={job} />}
+      <TrustScore jobId={job.id} />
+      {fit ? (
+        <WhyThisJob fit={fit} />
+      ) : (
+        job.open_to_you?.state === "not_open" && <PreferencesHint job={job} />
+      )}
       <EligibilityRule job={job} />
       <SkillCoverage job={job} />
       <JobRubric key={job.id} jobId={job.id} />

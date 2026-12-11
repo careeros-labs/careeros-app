@@ -263,7 +263,7 @@ def sections(lines: list[str]) -> list[int]:
     A bullet with a year in it may start a part too; that only drops more changes.
     shortcut: a job written with no year at all stays in the part above it; parse the resume
     into jobs once that parser exists."""
-    starts = [_is_heading(line) or is_job_line(line) for line in lines]
+    starts = [is_heading(line) or is_job_line(line) for line in lines]
     for i in range(1, len(lines)):
         above = lines[i - 1].strip()
         if is_job_line(lines[i]) and not starts[i - 1] and _is_employer(above):
@@ -490,7 +490,7 @@ def _holds(e: Edit, lines: list[str], locked: set[int]) -> bool:
     return supported_by(e.text, " ".join(lines[n - 1] for n in e.evidence))
 
 
-def _is_heading(line: str) -> bool:
+def is_heading(line: str) -> bool:
     words = line.strip().rstrip(":").strip()
     return words.lower() in _HEADINGS or (
         0 < len(words.split()) <= 4 and words.isupper() and "," not in words

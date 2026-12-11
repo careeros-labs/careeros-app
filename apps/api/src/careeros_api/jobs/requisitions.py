@@ -31,8 +31,28 @@ _REQ_ID = re.compile(
     r"([a-z]{0,5}[-_]?\d[a-z0-9_-]{0,30})",
     re.IGNORECASE,
 )
+# "End client: X", "End client is X", "Direct client: X", and "Client: X" only at the start of a
+# line ("Email client: Outlook" is a skill). A dot inside a name ("N.A") is kept.
 _END_CLIENT = re.compile(
-    r"\bend[ -]client\s{0,3}(?::|-|is)\s{0,3}([^.\n,;|<>]{2,60})", re.IGNORECASE
+    r"(?:\b(?:end|direct)[ -]client\s{0,3}(?::|-|is)|^[ \t]{0,3}client\s{0,3}:)\s{0,3}"
+    r"((?:[^.\n,;|<>]|\.(?=[a-z])){2,60})",
+    re.IGNORECASE | re.MULTILINE,
+)
+# Words that hide the client instead of naming it (CO-RTR-03): never read as a name. A safe miss
+# (a real name with one of these words) only keeps the "ask before any RTR" note.
+_HIDDEN_CLIENT = re.compile(
+    r"confidential|disclos|\bshar(?:e|ed|es|ing)\b|\bnda\b|\bprivate\b|withheld|\btb[ad]\b"
+    r"|\blater\b|\bupon\b|cannot|can'?t|will be|to be\b|fortune[\s-]*\d+|\bdirect client\b|:"
+    r"|^(?:a|an|one of|some|our|top|leading|major|big)\b",
+    re.IGNORECASE,
+)
+_NOT_NAMES = {"n/a", "na", "tbd", "tba", "none", "unknown", "not applicable", "various", "multiple"}
+# A sector or field, not a company.
+_SECTORS = re.compile(
+    r"^(?:banking|healthcare|health care|finance|financial(?: services)?|retail|insurance"
+    r"|telecom(?:munications)?|pharma(?:ceutical)?s?|government|public sector|energy|utilities"
+    r"|manufacturing|technology|automotive|media|education)$|\b(?:domain|sector|industry)$",
+    re.IGNORECASE,
 )
 # The board's own posting id in a job link: Greenhouse /jobs/<digits>, Lever and Ashby /<uuid>.
 _POSTING_ID = re.compile(
@@ -51,8 +71,19 @@ def norm_company(name: str | None) -> str:
 
 def end_client(text: str | None) -> str | None:
     """'End client: Example Bank.' -> 'Example Bank'; None when the posting names none."""
+    said = end_client_said(text)
+    return said[0] if said else None
+
+
+def end_client_said(text: str | None) -> tuple[str, str] | None:
+    """(the end client, the posting's words that name it), or None."""
     found = _END_CLIENT.search(text or "")
-    return found[1].strip() if found else None
+    if not found:
+        return None
+    name = found[1].strip()
+    if name.casefold() in _NOT_NAMES or _HIDDEN_CLIENT.search(name) or _SECTORS.search(name):
+        return None
+    return name, " ".join(found[0].split()).rstrip(" .,;")
 
 
 def norm_title(title: str | None) -> str:

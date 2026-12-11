@@ -10,7 +10,8 @@ import {
   problem,
   silentFrame,
 } from "./fake-api";
-import { FILL_MESSAGES, fillReply, profileFromSnapshot } from "./fill-snapshot";
+import { confirmReply, FILL_MESSAGES, fillReply, profileFromSnapshot } from "./fill-snapshot";
+import type { FrameTarget } from "./fill-frames";
 import { seenByUser } from "./visibility";
 
 const MEERA = {
@@ -50,7 +51,8 @@ describe("profileFromSnapshot", () => {
 
 describe("filling on the user's click", () => {
   let server: ReturnType<typeof fakeApi>;
-  const FRAME = { frameId: 3, documentId: "doc-a" };
+  const FRAME: FrameTarget = { frameId: 3, documentId: "doc-a", ats: null };
+  const LEVER_FRAME: FrameTarget = { ...FRAME, ats: "lever" };
   const findFrame = vi.fn<(tabId: number) => Promise<typeof FRAME | "ask" | null>>();
   const checkVisible = vi.fn<(tabId: number, frame: unknown) => Promise<boolean>>();
   const sendToFrame =
@@ -63,6 +65,8 @@ describe("filling on the user's click", () => {
       sendToFrame,
       ...(sample ? { sample: { profile: sample, label: "Sample data" } } : {}),
     });
+  const mapCalls = () =>
+    server.api.calls.filter((c) => c.url.startsWith(`${API}/api/v1/fill/question-map`));
   const snapshotCalls = () =>
     server.api.calls.filter((c) => c.url === `${API}/api/v1/profiles/default/fill-snapshot`);
 
@@ -82,6 +86,81 @@ describe("filling on the user's click", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it("co_app_14_sends_the_question_map_keys_for_that_ats_with_the_profile", async () => {
+    await server.ask("sign-in");
+    findFrame.mockResolvedValue(LEVER_FRAME);
+    await expect(fill()).resolves.toEqual({ ok: true });
+    expect(mapCalls().map((c) => c.url)).toEqual([`${API}/api/v1/fill/question-map?ats=lever`]);
+    // Yours and other people's stay apart (theirs is only "Check"); your own question is never
+    // in theirs; a key the filler has no value for, or a bad hash, is left out.
+    expect(sendToFrame).toHaveBeenCalledWith(7, LEVER_FRAME, {
+      type: "fill-page",
+      profile: MEERA,
+      questions: [["lever|q_17|0a1b2c3d", "firstName"]],
+      shared: [["lever|q_20|33334444", "city"]],
+    });
+  });
+
+  it("co_app_14_fills_without_the_map_when_it_fails_and_never_asks_without_an_ats", async () => {
+    await server.ask("sign-in");
+    findFrame.mockResolvedValue(LEVER_FRAME);
+    server.api.questionMapAnswers.push(problem(500, "internal"));
+    await expect(fill()).resolves.toEqual({ ok: true });
+    expect(sendToFrame).toHaveBeenLastCalledWith(7, LEVER_FRAME, {
+      type: "fill-page",
+      profile: MEERA,
+    });
+    findFrame.mockResolvedValue(FRAME);
+    await fill();
+    expect(mapCalls()).toHaveLength(1);
+    // Sample data in development builds: no sign-in, so no map either.
+    findFrame.mockResolvedValue(LEVER_FRAME);
+    await fill({ tabId: 7 }, popup, MEERA);
+    expect(mapCalls()).toHaveLength(1);
+  });
+
+  const pdf = (bytes: Uint8Array, headers: Record<string, string>) =>
+    new Response(bytes as BodyInit, { headers });
+  const resumeCalls = () =>
+    server.api.calls.filter((c) => c.url === `${API}/api/v1/profiles/default/fill-resume`);
+
+  it("co_app_02_sends_the_resume_bytes_with_the_header_name_only_on_the_click", async () => {
+    await server.ask("sign-in");
+    await server.ask("auth-status");
+    expect(resumeCalls()).toEqual([]);
+    const bytes = Uint8Array.from([37, 80, 68, 70, 0, 255, 128]);
+    server.api.resumeAnswers.push(
+      pdf(bytes, {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": 'attachment; filename="ravi-kumar.pdf"',
+      }),
+    );
+    await expect(fill()).resolves.toEqual({ ok: true });
+    expect(resumeCalls()).toHaveLength(1);
+    expect(sendToFrame).toHaveBeenCalledWith(7, FRAME, {
+      type: "fill-page",
+      profile: MEERA,
+      resume: { name: "ravi-kumar.pdf", type: "application/pdf", base64: btoa("%PDF\0\xff\x80") },
+    });
+    expect(storageSet).not.toHaveBeenCalled();
+  });
+
+  it("co_app_02_fills_without_a_resume_on_404_sample_mode_and_files_over_10_mb", async () => {
+    await server.ask("sign-in");
+    await expect(fill()).resolves.toEqual({ ok: true });
+    expect(sendToFrame).toHaveBeenLastCalledWith(7, FRAME, { type: "fill-page", profile: MEERA });
+    server.api.resumeAnswers.push(new Response("boom", { status: 500 }));
+    await expect(fill()).resolves.toEqual({ ok: true });
+    expect(sendToFrame).toHaveBeenLastCalledWith(7, FRAME, { type: "fill-page", profile: MEERA });
+    server.api.resumeAnswers.push(pdf(new Uint8Array(10 * 1024 * 1024 + 1), {}));
+    await expect(fill()).resolves.toEqual({ ok: true });
+    expect(sendToFrame).toHaveBeenLastCalledWith(7, FRAME, { type: "fill-page", profile: MEERA });
+    const before = resumeCalls().length;
+    server.api.resumeAnswers.push(pdf(new Uint8Array(3), {}));
+    await fill({ tabId: 7 }, popup, MEERA);
+    expect(resumeCalls()).toHaveLength(before);
   });
 
   it("fetches the snapshot only on the click and sends it to that one tab", async () => {
@@ -219,5 +298,71 @@ describe("filling on the user's click", () => {
       }),
     ).resolves.toBe(undefined);
     expect(snapshotCalls()).toEqual([]);
+  });
+});
+
+describe("remembering a question on the user's click (CO-APP-14)", () => {
+  let server: ReturnType<typeof fakeApi>;
+  const LEVER_PAGE = { ...contentScript, url: "https://jobs.lever.co/examplebank/1234/apply" };
+  const CONFIRM = {
+    type: "fill-confirm",
+    field_path: "q_17",
+    question_hash: "0a1b2c3d",
+    answer_key: "firstName",
+  };
+  const confirm = (message: object = CONFIRM, sender: object = LEVER_PAGE) =>
+    confirmReply(message, sender, contentScript.id, server.auth);
+  const puts = () => server.api.calls.filter((c) => c.method === "PUT");
+
+  beforeEach(() => {
+    server = fakeApi();
+    vi.stubGlobal("fetch", server.fetch);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("co_app_14_saves_the_key_with_the_ats_from_the_browser_s_address", async () => {
+    await server.ask("sign-in");
+    // The page's frame cannot choose the ATS: the browser-given address decides.
+    await expect(confirm({ ...CONFIRM, ats: "workday" })).resolves.toEqual({ ok: true });
+    expect(puts().map((c) => [c.url, c.json])).toEqual([
+      [
+        `${API}/api/v1/fill/question-map`,
+        { ats: "lever", field_path: "q_17", question_hash: "0a1b2c3d", answer_key: "firstName" },
+      ],
+    ]);
+  });
+
+  it("co_app_14_a_dpop_sign_in_proves_the_put_itself", async () => {
+    server.api.tokenType = "DPoP";
+    await server.ask("sign-in");
+    // The fake server checks the proof's method: a proof made for POST would be refused (401).
+    await expect(confirm()).resolves.toEqual({ ok: true });
+    expect(puts()[0]?.headers.get("authorization")).toMatch(/^DPoP /);
+  });
+
+  it("co_app_14_never_sends_an_answer_or_a_message_from_anywhere_else", async () => {
+    await server.ask("sign-in");
+    const refused: [object, object][] = [
+      [{ ...CONFIRM, answer_key: "Meera Iyer" }, LEVER_PAGE],
+      [{ ...CONFIRM, answer_key: "notice_period" }, LEVER_PAGE],
+      [{ ...CONFIRM, question_hash: "meera" }, LEVER_PAGE],
+      [{ ...CONFIRM, field_path: "x".repeat(201) }, LEVER_PAGE],
+      [CONFIRM, popup],
+      [CONFIRM, { ...LEVER_PAGE, id: "other" }],
+      [CONFIRM, { ...LEVER_PAGE, url: "https://careers.example.com/apply" }],
+      // An ATS with no question map yet.
+      [CONFIRM, { ...LEVER_PAGE, url: "https://jobs.ashbyhq.com/acme/1/application" }],
+    ];
+    for (const [message, sender] of refused)
+      await expect(confirm(message, sender)).resolves.toBe(undefined);
+    expect(puts()).toEqual([]);
+  });
+
+  it("co_app_14_says_not_saved_when_signed_out_or_the_api_fails", async () => {
+    await expect(confirm()).resolves.toEqual({ ok: false });
+    expect(puts()).toEqual([]);
+    await server.ask("sign-in");
+    server.api.confirmAnswers.push(problem(422, "validation_failed"));
+    await expect(confirm()).resolves.toEqual({ ok: false });
   });
 });

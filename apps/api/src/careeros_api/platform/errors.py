@@ -106,12 +106,22 @@ class LinkExpiredError(AppError):
     message = "This sign-in link was already used or has expired. Ask for a new one."
 
 
+class ResumeRequiredError(AppError):
+    status = 409
+    code = "resume_required"
+    message = "Upload a resume with text first: jobs are matched to it."
+
+
 class NotConfiguredError(AppError):
     """This server was started without the settings this feature needs."""
 
     status = 503
     code = "not_configured"
     message = "This sign-in option is not set up on this server."
+
+
+class MatchNotConfiguredError(NotConfiguredError):
+    message = "Matching jobs to your resume is not set up on this server."
 
 
 class MailNotConfiguredError(NotConfiguredError):
@@ -288,6 +298,14 @@ class UsageLimitReachedError(AppError):
     message = "You have used your limit for this. Settings shows when it starts again."
 
 
+class AiNotAllowedForJobError(AppError):
+    """This job's board does not allow its text in AI tools (Remote OK: the owner's rule)."""
+
+    status = 409
+    code = "ai_not_allowed_for_job"
+    message = "This job's board does not allow its text in AI tools. Apply to it yourself."
+
+
 class AiPausedError(AppError):
     """The person paused AI; nothing calls the AI until they turn it back on."""
 
@@ -416,3 +434,19 @@ class ReplyNotHeldError(AppError):
     status = 409
     code = "reply_not_held"
     message = "This reply is no longer waiting, so it cannot be undone. Reload to see it."
+
+
+class UnknownTimeZoneError(AppError):
+    """The zone is a real name, but the database cannot use it (its list differs a little)."""
+
+    status = 422
+    code = "validation_failed"
+    message = "CareerOS cannot use this time zone. Pick another one."
+
+
+class PageNotReadableError(AppError):
+    """A link alone gave no job: not a job page, blocked, behind a sign-in, or gone."""
+
+    status = 422
+    code = "page_not_readable"
+    message = "We could not read that page. Paste the job text instead."

@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Annotated
 from uuid import UUID
 
@@ -12,6 +13,7 @@ from careeros_api.referrals.schemas import (
     ReferralListOut,
     ReferralOut,
     ReferralUpdateIn,
+    RepeatCheckOut,
 )
 
 router = APIRouter(
@@ -43,6 +45,15 @@ async def create_referral(
     made = await service.ask(state.pool, state.kek, who, contact_id, body)
     response.headers["ETag"] = f'"{made.version}"'
     return made
+
+
+@router.get("/contacts/{contact_id}/referral-check", operation_id="checkReferralRepeat")
+async def check_referral_repeat(
+    contact_id: UUID, request: Request, who: Reader, on: date | None = None
+) -> RepeatCheckOut:
+    """Warns before asking the same person twice in 30 days (on defaults to today). The ask is
+    still allowed; the user decides."""
+    return await service.repeat_check(request.app.state.pool, who, contact_id, on)
 
 
 @router.get("/referrals", operation_id="listReferrals")

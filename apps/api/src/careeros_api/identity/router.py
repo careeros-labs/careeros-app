@@ -23,6 +23,8 @@ from careeros_api.identity.schemas import (
     EmailVerifyIn,
     MeOut,
     MeUpdateIn,
+    OnboardingIn,
+    OnboardingOut,
 )
 from careeros_api.identity.service import Principal
 from careeros_api.identity.tokens import csrf_token, csrf_valid
@@ -364,10 +366,29 @@ async def get_me(
 async def update_me(
     body: MeUpdateIn, request: Request, principal: Annotated[Principal, Depends(signed_in_write)]
 ) -> MeOut:
-    """Saves the person's time zone (an IANA name such as "America/Chicago"; null clears it).
-    422 validation_failed for anything else, such as "UTC+5" or "CST"."""
+    """Saves what is sent, keeps what is left out: the time zone (an IANA name such as
+    "America/Chicago"; null clears it), and the locale and currency (CO-FND-13). 422
+    validation_failed for an empty body, a made-up zone such as "UTC+5" or "CST", a locale or
+    currency the app cannot format yet, or a null locale or currency."""
     settings = request.app.state.settings
-    return await service.set_time_zone(_pool(request), settings, principal, body.timezone)
+    return await service.update_me(_pool(request), settings, principal, body)
+
+
+@router.get("/api/v1/onboarding", operation_id="getOnboarding", responses={429: RATE_LIMITED})
+async def get_onboarding(
+    request: Request, principal: Annotated[Principal, Depends(signed_in)]
+) -> OnboardingOut:
+    """CO-UX-02: the welcome steps this person has done, so the welcome resumes where they left."""
+    return await service.onboarding(_pool(request), principal)
+
+
+@router.patch("/api/v1/onboarding", operation_id="updateOnboarding", responses={429: RATE_LIMITED})
+async def update_onboarding(
+    body: OnboardingIn, request: Request, principal: Annotated[Principal, Depends(signed_in_write)]
+) -> OnboardingOut:
+    """Adds steps to the done list; a step stays done. 422 validation_failed for an empty list or a
+    step name the welcome does not have."""
+    return await service.onboarding(_pool(request), principal, body.done)
 
 
 @router.post("/api/v1/me/acceptance", operation_id="acceptTerms", status_code=204)

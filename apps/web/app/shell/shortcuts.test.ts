@@ -8,6 +8,7 @@ function setup() {
     openPalette: vi.fn<() => void>(),
     foldSidebar: vi.fn<() => void>(),
     go: vi.fn<(path: string) => void>(),
+    openHelp: vi.fn<() => void>(),
   };
   let now = 0;
   const handle = createShortcuts(actions, () => now);
@@ -105,5 +106,15 @@ describe("keyboard shortcuts", () => {
     setLetterKeys(true);
     expect(actions.go).not.toHaveBeenCalled();
     expect(actions.openPalette).toHaveBeenCalledTimes(1);
+  });
+
+  it("? opens the shortcut list, but not while typing, with Ctrl or Alt, or with a dialog open", () => {
+    const { actions, press } = setup();
+    expect(press("?", { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(actions.openHelp).toHaveBeenCalledTimes(1);
+    press("?", { shiftKey: true }, document.createElement("input"));
+    press("?", { shiftKey: true, ctrlKey: true });
+    press("?", { shiftKey: true, altKey: true });
+    expect(actions.openHelp).toHaveBeenCalledTimes(1);
   });
 });

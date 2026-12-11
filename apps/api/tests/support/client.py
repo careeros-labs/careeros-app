@@ -13,6 +13,7 @@ from pydantic import SecretStr
 
 from careeros_api.main import create_app
 from careeros_api.platform.mail import MemoryMailer
+from careeros_api.platform.net.fetch import Resolver, resolve
 from careeros_api.settings import Settings
 from tests.conftest import ADMIN_URL, DATA_KEY, LEGAL_LOG_KEY, TEST_DB, as_role
 
@@ -24,6 +25,8 @@ def signed_in_client(
     *,
     accept: bool = True,
     google_http: httpx2.AsyncClient | None = None,
+    page_http: httpx2.AsyncClient | None = None,
+    page_resolver: Resolver = resolve,
     **changes: Any,
 ) -> Iterator[TestClient]:
     """accept=False leaves a new person at the 18+ / terms question, for the gate's own tests.
@@ -44,7 +47,8 @@ def signed_in_client(
     with psycopg.connect(make_conninfo(ADMIN_URL, dbname=TEST_DB), autocommit=True) as conn:
         conn.execute("DELETE FROM magic_link_tokens WHERE email = %s", (email,))
     with TestClient(
-        create_app(settings, mailer, google_http), base_url="https://testserver"
+        create_app(settings, mailer, google_http, page_http, page_resolver),
+        base_url="https://testserver",
     ) as client:
         client.post("/auth/email/start", json={"email": email})
         token = re.search(r"#token=(\S+)", mailer.sent[-1].body)

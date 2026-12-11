@@ -44,6 +44,32 @@ for (const ats of ATS_CASES) {
   });
 }
 
+test("Fill attaches the resume, checks the page shows its name, and never clicks Autofill", async ({
+  api,
+  context,
+  popup,
+}) => {
+  await signIn(popup);
+  const page = await openInFront(context, ATS_CASES[0]?.url ?? "");
+  await waitForFormFrames(context);
+  expect(api.seen.resumes).toBe(0);
+  await popup.getByRole("button", { name: "Fill this page" }).click();
+  await expect.poll(() => panelText(page)).toContain("Sure");
+  await clickInPanel(page, "Fill");
+  await expect.poll(() => panelText(page)).toContain("Attached ravi-kumar.pdf.");
+  expect(api.seen.resumes).toBe(1);
+  const names = await page
+    .locator("#resume")
+    .evaluate((el) =>
+      el instanceof HTMLInputElement ? [...(el.files ?? [])].map((f) => f.name) : [],
+    );
+  expect(names).toEqual(["ravi-kumar.pdf"]);
+  await expect(page.locator("#resume-name")).toHaveText("ravi-kumar.pdf");
+  await page.waitForTimeout(500);
+  await expect(page.locator("body")).not.toHaveAttribute("data-autofilled");
+  await expect(page.locator("body")).not.toHaveAttribute("data-clicked");
+});
+
 test("shows a preview of the job on the page", async ({ context, popup }) => {
   await openInFront(context, JOB_PAGE.url);
   await popup.getByRole("button", { name: "Save this job" }).click();
@@ -155,6 +181,10 @@ test("embedded form: fills only the ATS iframe; the company page and other frame
     await expect(form.locator(`[id="${id}"]`)).toHaveValue(value);
   }
   expect(api.seen.snapshots).toBe(1);
+  // The form's ATS has a question map (CO-APP-14); asking for it never ends the sign-in.
+  expect(api.seen.paths).toContain("GET /api/v1/fill/question-map");
+  await popup.reload();
+  await expect(popup.getByText("Signed in as ravi@example.com")).toBeVisible();
 
   // The company page and the chat widget: no panel, no values.
   await expect(page.locator("careeros-fill-panel")).toHaveCount(0);

@@ -12,7 +12,7 @@ ASK_AFTER = timedelta(hours=2)
 ASK_FOR = timedelta(days=7)  # after a week without a list, the reminder goes away
 
 
-def _end(one: RoundOut) -> datetime:
+def end_of(one: RoundOut) -> datetime:
     return one.ends_at or one.starts_at + timedelta(hours=1)  # no end = one hour, as elsewhere
 
 
@@ -20,7 +20,7 @@ def asks_for_questions(one: RoundOut, now: datetime) -> bool:
     """Ended 2 hours to 7 days ago, and no questions written down yet."""
     if one.debrief is not None and one.debrief.questions:
         return False
-    return _end(one) + ASK_AFTER <= now < _end(one) + ASK_FOR
+    return end_of(one) + ASK_AFTER <= now < end_of(one) + ASK_FOR
 
 
 def reviews_due(rounds: list[InterviewOut], now: datetime, zone: ZoneInfo) -> list[QuestionReview]:
@@ -29,7 +29,7 @@ def reviews_due(rounds: list[InterviewOut], now: datetime, zone: ZoneInfo) -> li
     today = now.astimezone(zone).date()
     found = []
     for one in rounds:
-        day = _end(one).astimezone(zone).date()
+        day = end_of(one).astimezone(zone).date()
         for mark in one.debrief.marks if one.debrief else []:
             if not mark.weak or mark.reviews >= len(REVIEW_DAYS):
                 continue

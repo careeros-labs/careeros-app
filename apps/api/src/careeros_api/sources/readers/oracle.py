@@ -2,7 +2,8 @@
 
 GET .../hcmRestApi/resources/latest/recruitingCEJobRequisitions (finder findReqs) lists 25 jobs a
 page, newest first; recruitingCEJobRequisitionDetails (finder ById) gives one job's text.
-A board is <tenant>.fa.<region>.oraclecloud.com and one career site number, e.g. CX_1.
+A board is <tenant>.fa.<region>.oraclecloud.com and one career site number, e.g. CX_1, or the same
+career site served on the company's own host (slug "<host>/<site>"), seen with the same paths.
 """
 
 import re
@@ -32,30 +33,42 @@ PAGE_SIZE = 25
 MAX_PAGES = 8  # 200 jobs a read
 DOMAIN = ".oraclecloud.com"
 _HOST = re.compile(r"([a-z0-9][a-z0-9-]{0,62})\.fa\.([a-z0-9]{2,12})\.oraclecloud\.com")
+# A company's own host: dotted labels ending in a letters-only top level, so never an IP address.
+_OWN_HOST = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}")
 _LOCALE = re.compile(r"[a-z]{2}(-[A-Z]{2})?", re.I)
 _SITE = re.compile(r"[A-Za-z0-9_]{1,40}")
 _JOB_ID = re.compile(r"[0-9]{1,20}")  # anything else could change the finder query
 _API = "hcmRestApi/resources/latest"
 
 
+def is_career_site_path(path: list[str]) -> bool:
+    """The path every Oracle Recruiting Cloud career site starts with, on any host."""
+    return [p.lower() for p in path[:2]] == ["hcmui", "candidateexperience"]
+
+
 def slug_for(host: str, path: list[str]) -> str | None:
     """'acme.fa.us2.oraclecloud.com', ['hcmUI', 'CandidateExperience', 'en', 'sites', 'CX_1']
-    -> 'acme/us2/CX_1'."""
-    found = _HOST.fullmatch(host)
-    if (
-        not found
-        or len(path) < 5
-        or [p.lower() for p in path[:2]] != ["hcmui", "candidateexperience"]
-    ):
+    -> 'acme/us2/CX_1'; on a company's own host, 'careers.acme.com/CX_1'."""
+    if len(path) < 5 or not is_career_site_path(path):
         return None
     locale, sites, site = path[2:5]
     if not _LOCALE.fullmatch(locale) or sites.lower() != "sites" or not _SITE.fullmatch(site):
         return None
-    return f"{found[1]}/{found[2]}/{site}"
+    if found := _HOST.fullmatch(host):
+        return f"{found[1]}/{found[2]}/{site}"
+    # Oracle's own domain, or a host made to look like it, is never a company's own host.
+    if "oraclecloud." in host or not _OWN_HOST.fullmatch(host):
+        return None
+    return f"{host}/{site}"
 
 
 def _parts(slug: str) -> tuple[str, str, str]:
-    tenant, region, site = slug.split("/")
+    """(https://host, the job id prefix, the site number)."""
+    parts = slug.split("/")
+    if len(parts) == 2:  # the company's own host
+        host, site = parts
+        return f"https://{host}", host, site
+    tenant, region, site = parts
     return f"https://{tenant}.fa.{region}{DOMAIN}", tenant, site
 
 
@@ -90,6 +103,7 @@ async def read(fetch: Fetch, slug: str, known: frozenset[str], now: datetime) ->
     listed, complete = await _list(fetch, slug)
     seen = tuple(job.source_job_id for job in listed if job.source_job_id in known)
     postings: list[RawJob] = []
+    waiting = False
     try:
         for job in listed:
             if job.source_job_id in known:
@@ -102,8 +116,10 @@ async def read(fetch: Fetch, slug: str, known: frozenset[str], now: datetime) ->
                 raise
             postings.append(_with_detail(job, load_json(body)))
     except ReadBudgetSpentError:
-        pass  # new jobs not read yet wait for the next read; the list itself was read
-    return BoardRead(postings, seen, complete)
+        # New jobs not read yet wait for the next read, which comes soon while reads still
+        # bring jobs; the list itself was read.
+        waiting = bool(postings)
+    return BoardRead(postings, seen, complete, waiting=waiting)
 
 
 async def _list(fetch: Fetch, slug: str) -> tuple[list[RawJob], bool]:

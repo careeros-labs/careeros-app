@@ -12,6 +12,7 @@ KEPT_DEFAULT = {
     "CAREEROS_MAIL_SYNC_MINUTES",
     "CAREEROS_MAIL_QUICK_CHECK_SECONDS",
     "CAREEROS_AUTO_REPLY_ALLOWED_EMAILS",
+    "CAREEROS_MAIL_WINDOW_MONTHS",
     "CAREEROS_MAIL_SKIP_ALERT_RUNS",
     "CAREEROS_LIMIT_READS_PER_USER",
     "CAREEROS_LIMIT_WRITES_PER_USER",
@@ -25,9 +26,13 @@ KEPT_DEFAULT = {
     "CAREEROS_LIMIT_MAIL_SYNC_PER_USER",
     "CAREEROS_LIMIT_TAILORINGS_PER_DAY",
     "CAREEROS_LIMIT_AI_RUNS_PER_MONTH",
+    "CAREEROS_AI_PROVIDER",  # "local" is for a Mac with Ollama, never the cloud (docs/local-ai.md)
+    "CAREEROS_LOCAL_AI_URL",
+    "CAREEROS_LOCAL_AI_MODEL",
     "CAREEROS_TAILOR_DRAFT_MODEL",
     "CAREEROS_TAILOR_CHECK_MODEL",
     "CAREEROS_WEB_DIR",  # set in the image (infra/docker/api.Dockerfile)
+    "CAREEROS_EMBED_MODEL_DIR",  # the image fetches the model into the default folder
     "CAREEROS_MIGRATE_DATABASE_URL",  # set on the migrate service only
 }
 

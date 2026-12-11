@@ -248,6 +248,26 @@ async def sync_mail_now(
     return Response(status_code=202)
 
 
+@router.post(
+    "/backfill",
+    operation_id="readOlderMail",
+    status_code=202,
+    responses={409: {"model": ErrorOut}},
+)
+async def read_older_mail(
+    request: Request, who: Annotated[Principal, Depends(signed_in_write)]
+) -> Response:
+    """Read the whole mail window again (24 months by default, received and sent, no drafts): a
+    new listing, then a few hundred mails a run, shown as older_mail in the status. Mail already
+    kept is skipped, so pressing it twice adds nothing, and mail this old never moves a stage by
+    itself. Same limit and answers as sync (429 rate_limited, 409 mail_not_connected or
+    mail_paused)."""
+    limit = request.app.state.settings.limit_mail_sync_per_user
+    await limits.enforce(request, "mail_backfill:user", str(who.user_id), limit, limits.MINUTE)
+    await service.request_sync(_pool(request), who, older=True)
+    return Response(status_code=202)
+
+
 @router.patch(
     "", operation_id="updateMail", responses={403: {"model": ErrorOut}, 409: {"model": ErrorOut}}
 )

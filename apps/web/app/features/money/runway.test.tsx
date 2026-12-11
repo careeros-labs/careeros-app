@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { makeContract, moneyApi } from "../../mocks/money";
 import { renderScreens, server } from "../../mocks/test-server";
 import Today from "../../routes/today";
-import { ContractPage } from "./contract-page";
+import { ContractPage } from "../../mocks/money-pages";
 
 const inDays = (days: number) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
 

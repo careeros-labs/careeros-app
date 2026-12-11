@@ -213,6 +213,7 @@ def test_co_rtr_03_check_flags_an_unknown_client(world: World) -> None:
         "blocked": False,
         "vendor_avoided": False,
         "avoid_reason": None,
+        "same_job_hints": [],
     }
     assert trust["level"] in {"known", "unknown"}
     assert trust["summary"].startswith(f"Trust: {trust['level']} — ")

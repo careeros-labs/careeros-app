@@ -2,6 +2,9 @@ from datetime import datetime, timedelta
 from uuid import UUID
 
 from psycopg import AsyncConnection
+from psycopg.types.json import Jsonb
+
+from careeros_api.identity.schemas import MeUpdateIn
 
 
 async def issue_magic_link(
@@ -70,6 +73,12 @@ async def revoke_session(conn: AsyncConnection, session_hash: bytes) -> None:
     await conn.execute("UPDATE sessions SET revoked_at = now() WHERE id = %s", (session_hash,))
 
 
+async def locale_of(conn: AsyncConnection, user_id: UUID) -> tuple[str, str]:
+    cur = await conn.execute("SELECT locale, currency FROM users WHERE id = %s", (user_id,))
+    row = await cur.fetchone()
+    return (row[0], row[1]) if row else ("en-US", "USD")
+
+
 async def get_user(
     conn: AsyncConnection, user_id: UUID
 ) -> tuple[UUID, str, str | None, str, str | None] | None:
@@ -80,8 +89,20 @@ async def get_user(
     return (row[0], row[1], row[2], row[3], row[4]) if row else None
 
 
-async def set_time_zone(conn: AsyncConnection, user_id: UUID, zone: str | None) -> None:
-    await conn.execute("UPDATE users SET time_zone = %s WHERE id = %s", (zone, user_id))
+async def update_me(conn: AsyncConnection, user_id: UUID, changes: MeUpdateIn) -> None:
+    """One UPDATE: a field left out keeps its saved value (a null time zone clears it)."""
+    await conn.execute(
+        "UPDATE users SET time_zone = CASE WHEN %(zone_sent)s THEN %(zone)s ELSE time_zone END,"
+        " locale = coalesce(%(locale)s, locale), currency = coalesce(%(currency)s, currency)"
+        " WHERE id = %(id)s",
+        {
+            "zone_sent": "timezone" in changes.model_fields_set,
+            "zone": changes.timezone,
+            "locale": changes.locale,
+            "currency": changes.currency,
+            "id": user_id,
+        },
+    )
 
 
 async def has_accepted(conn: AsyncConnection, user_id: UUID, terms: str, privacy: str) -> bool:
@@ -226,3 +247,23 @@ async def jobs_visit_since(conn: AsyncConnection, user_id: UUID) -> datetime | N
     cur = await conn.execute("SELECT previous_feed_visit_at FROM users WHERE id = %s", (user_id,))
     row = await cur.fetchone()
     return row[0] if row else None
+
+
+async def onboarding_done(conn: AsyncConnection, user_id: UUID, lock: bool = False) -> list[str]:
+    """The saved welcome steps (users.settings -> onboarding -> done). lock: before a change, so two
+    saves at once never lose a step."""
+    query = "SELECT settings->'onboarding'->'done' FROM users WHERE id = %s"
+    cur = await conn.execute(query + (" FOR UPDATE" if lock else ""), (user_id,))
+    row = await cur.fetchone()
+    done = row[0] if row else None
+    return [step for step in done if isinstance(step, str)] if isinstance(done, list) else []
+
+
+async def set_onboarding_done(conn: AsyncConnection, user_id: UUID, done: list[str]) -> None:
+    # || keeps every other settings key (mail_auto_move, ...).
+    await conn.execute(
+        "UPDATE users SET settings = settings"
+        " || jsonb_build_object('onboarding', jsonb_build_object('done', %s::jsonb))"
+        " WHERE id = %s",
+        (Jsonb(done), user_id),
+    )

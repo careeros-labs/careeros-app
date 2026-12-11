@@ -86,10 +86,10 @@ class MailPauseIn(BaseModel):
 
 
 class MailOlderOut(BaseModel):
-    """Reading the last 12 months of mail, a few hundred mails a run."""
+    """Reading the mail of the whole window (24 months by default), a few hundred mails a run."""
 
-    read: int = Field(description="Mails of the 12-month listing looked at so far")
-    total: int = Field(description="Mails in the 12-month listing (at most the newest 20,000)")
+    read: int = Field(description="Mails of the window listing looked at so far")
+    total: int = Field(description="Mails in the window listing (at most the newest 20,000)")
 
 
 class MailAutoRepliesOut(BaseModel):
@@ -149,6 +149,11 @@ class MailStatusOut(BaseModel):
     keep_mail: KeepMail = Field(
         description="How long kept job mail stays: until the person deletes it (default), or 90"
         " days or 1 year after CareerOS stored it"
+    )
+    window_months: int = Field(description="How many months back older mail is read")
+    check_every_minutes: int = Field(
+        description="How often CareerOS checks for new mail; the next check is last_sync_at"
+        " plus this"
     )
     older_mail: MailOlderOut | None = Field(
         description="Set while older mail is still being read; null when there is none left"
@@ -287,6 +292,10 @@ class MailMessageDetailOut(MailMessageOut):
         description="An interview mail whose time CareerOS could not read clearly: why, in plain"
         " words. CareerOS never guesses a time, so such a mail proposes no round. Null otherwise",
     )
+    end_client_unknown: bool = Field(
+        False,
+        description="A vendor requirement that names no end client: ask before any RTR (CO-RTR-03)",
+    )
 
 
 class MailDraftIn(BaseModel):
@@ -306,6 +315,28 @@ class DraftRtrHolder(BaseModel):
     sure: bool = Field(description="True: the same job or opening; false: it only looks the same")
 
 
+class ReplyFullSourceOut(BaseModel):
+    line: str = Field(description="A line of the draft, exactly as it reads there")
+    source: str = Field(description="Where it comes from: the mail, or a field the person saved")
+    quote: str | None = Field(description="The mail's own words for it, when it has them")
+
+
+class ReplyFullOut(BaseModel):
+    """The whole reply to a vendor requirement. Every fact in it comes from the mail or from what
+    the person confirmed; any other fact is a {placeholder} the person fills before copying."""
+
+    subject: str = Field(description="Quotes the vendor's own title and city")
+    text: str
+    placeholders: list[str] = Field(
+        description="Names of the {placeholders} still in subject and text, in order"
+    )
+    sources: list[ReplyFullSourceOut]
+    gaps: list[str] = Field(
+        description="Skills the mail names that the person has no confirmed story for; never"
+        " claimed in the draft"
+    )
+
+
 class MailDraftOut(BaseModel):
     """A reply to copy; CareerOS never sends it and does not keep it. Plain text."""
 
@@ -322,6 +353,11 @@ class MailDraftOut(BaseModel):
         default_factory=list,
         description="Active RTRs the person gave for this job or one that looks the same; the mail"
         " may come from one of these vendors, so the person decides",
+    )
+    full: ReplyFullOut | None = Field(
+        default=None,
+        description="The whole reply to copy, for a vendor requirement the person is interested in;"
+        " null for other mail",
     )
 
 
