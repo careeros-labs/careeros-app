@@ -144,6 +144,14 @@ class MailNotConnectedError(AppError):
     message = "Connect Gmail first (or connect it again) in Settings."
 
 
+class MailScopeMissingError(AppError):
+    """Drafts to Gmail are off, or Google has not given CareerOS the permission to make drafts."""
+
+    status = 409
+    code = "mail_scope_missing"
+    message = "Turn on Save reply drafts to Gmail in Settings first."
+
+
 class MailPausedError(AppError):
     """The person paused mail reading."""
 
@@ -428,6 +436,20 @@ class UpstreamUnavailableError(AppError):
     status = 502
     code = "upstream_unavailable"
     message = "Gmail did not answer. Try again in a minute."
+
+
+class MailSendScopeMissingError(MailScopeMissingError):
+    """Automatic replies need Google's send permission (gmail.send) first."""
+
+    message = "Allow CareerOS to send replies in Google first (Settings, Mail)."
+
+
+class ReplyNotHeldError(AppError):
+    """The automatic reply is no longer waiting: it was sent, undone or refused already."""
+
+    status = 409
+    code = "reply_not_held"
+    message = "This reply is no longer waiting, so it cannot be undone. Reload to see it."
 
 
 class UnknownTimeZoneError(AppError):

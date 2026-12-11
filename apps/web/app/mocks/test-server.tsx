@@ -33,8 +33,10 @@ export const NO_MAILBOX: MailStatusOut = {
   scopes: [],
   connected_at: null,
   last_sync_at: null,
+  last_checked_at: null,
   needs_reconnect: false,
   paused: false,
+  drafts_enabled: false,
   keep_mail: "until_deleted",
   window_months: 24,
   check_every_minutes: 15,
@@ -48,6 +50,7 @@ export const NO_MAILBOX: MailStatusOut = {
   counts: { messages: 0, jobs: 0, by_category: [] },
   unknown_share: null,
   accuracy: { mails: 0, categories: [] },
+  auto_replies: { allowed: false, send_granted: false, types: [], hold_minutes: 10 },
 };
 // No AI used yet, and AI is on.
 export const NO_AI_USE: UsageOut = {

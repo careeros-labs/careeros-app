@@ -28,6 +28,7 @@ import {
 import { ApproveAll } from "./approve-all";
 import { MailCard } from "./mail-card";
 import { MailView } from "./mail-view";
+import { OutboxList } from "./outbox-list";
 import { useDoneMail } from "./use-done-mail";
 
 const inbox = placeById("inbox");
@@ -300,12 +301,15 @@ export function InboxPage() {
     body = <NotConnected canConnect={status.data.can_connect} />;
   } else {
     body = (
-      <Mailbox
-        counts={new Map(status.data.counts.by_category.map((c) => [c.category, c.messages]))}
-        category={category}
-        open={open}
-        withParams={withParams}
-      />
+      <>
+        {status.data.auto_replies.allowed && !open && <OutboxList />}
+        <Mailbox
+          counts={new Map(status.data.counts.by_category.map((c) => [c.category, c.messages]))}
+          category={category}
+          open={open}
+          withParams={withParams}
+        />
+      </>
     );
   }
   return (

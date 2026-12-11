@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { MailAccuracyOut } from './mailAccuracyOut';
+import type { MailAutoRepliesOut } from './mailAutoRepliesOut';
 import type { MailCountsOut } from './mailCountsOut';
 import type { MailOlderOut } from './mailOlderOut';
 import type { MailRunOut } from './mailRunOut';
@@ -16,6 +17,7 @@ export interface MailStatusOut {
   address: string | null;
   /** Move stages automatically when sure (off by default): a receipt, interview, offer or rejection in a thread already linked to an application, from a sender with no warnings, moves it forward with an Undo; anything else stays a suggestion. Only categories whose accuracy.categories[].moves_on_its_own is true move */
   auto_move: boolean;
+  auto_replies: MailAutoRepliesOut;
   /** This server has a Google client and this person may connect Gmail */
   can_connect: boolean;
   /** How often CareerOS checks for new mail; the next check is last_sync_at plus this */
@@ -23,8 +25,12 @@ export interface MailStatusOut {
   connected: boolean;
   connected_at: string | null;
   counts: MailCountsOut;
+  /** Save reply drafts to Gmail is on and Google allowed it (gmail.compose) */
+  drafts_enabled: boolean;
   /** How long kept job mail stays: until the person deletes it (default), or 90 days or 1 year after CareerOS stored it */
   keep_mail: MailStatusOutKeepMail;
+  /** When CareerOS last asked Gmail for new mail (a quick check every couple of minutes, or a sync); null until mail is read for the first time */
+  last_checked_at: string | null;
   last_run: MailRunOut | null;
   /** null until mail is read for the first time */
   last_sync_at: string | null;

@@ -370,6 +370,8 @@ export * from "./model/compareOutVerdict";
 
 export * from "./model/compareSide";
 
+export * from "./model/connectGmailParams";
+
 export * from "./model/contactDetails";
 
 export * from "./model/contactRef";
@@ -788,6 +790,8 @@ export * from "./model/listMailMessagesCategory";
 
 export * from "./model/listMailMessagesParams";
 
+export * from "./model/listMailOutboxParams";
+
 export * from "./model/listOffersParams";
 
 export * from "./model/listPassedJobsParams";
@@ -816,6 +820,10 @@ export * from "./model/listVendorsParams";
 
 export * from "./model/mailAccuracyOut";
 
+export * from "./model/mailAutoRepliesOut";
+
+export * from "./model/mailAutoRepliesOutTypesItem";
+
 export * from "./model/mailCategoryAccuracy";
 
 export * from "./model/mailCategoryAccuracyCategory";
@@ -833,6 +841,10 @@ export * from "./model/mailDraftHint";
 export * from "./model/mailDraftIn";
 
 export * from "./model/mailDraftOut";
+
+export * from "./model/mailGmailDraftIn";
+
+export * from "./model/mailGmailDraftOut";
 
 export * from "./model/mailLinkIn";
 
@@ -861,6 +873,14 @@ export * from "./model/mailMoveOutFromStage";
 export * from "./model/mailMoveOutToStage";
 
 export * from "./model/mailOlderOut";
+
+export * from "./model/mailOutboxListOut";
+
+export * from "./model/mailOutboxOut";
+
+export * from "./model/mailOutboxOutReplyType";
+
+export * from "./model/mailOutboxOutStatus";
 
 export * from "./model/mailPauseIn";
 

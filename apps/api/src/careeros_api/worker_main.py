@@ -46,6 +46,7 @@ from careeros_api.account import tasks as account_tasks
 from careeros_api.jobs import job_vectors, re_enrich
 from careeros_api.jobs.saved import alerts
 from careeros_api.live import repo as live_events
+from careeros_api.mail import outbox
 from careeros_api.mail import pages as alert_pages
 from careeros_api.mail import sync as mail_sync
 from careeros_api.notify.messages import render
@@ -101,7 +102,13 @@ async def run_worker() -> None:
             **account_tasks.handlers(app_pool, crypto.load_kek(settings), google_http),
             re_enrich.TASK_KIND: re_enrich.make_handler(ingest_pool, queue_pool),
             mail_sync.TASK_KIND: sync_mail,
+            mail_sync.CHECK_KIND: mail_sync.make_check_mail(
+                app_pool, queue_pool, crypto.load_kek(settings), settings, google_http
+            ),
             alert_pages.TASK_KIND: alert_pages.make_read_alert_pages(app_pool),
+            outbox.TASK_KIND: outbox.make_send_replies(
+                app_pool, queue_pool, crypto.load_kek(settings), settings, google_http
+            ),
             award_reading.TASK_KIND: award_reading.make_read_awards(ingest_pool),
             **today_digest.handlers(app_pool, crypto.load_kek(settings)),
         }
@@ -163,10 +170,14 @@ async def run_scheduler() -> None:
                     await account_tasks.enqueue_due(queue_pool)
                     await today_digest.enqueue_due(queue_pool)
                     await mail_sync.enqueue_due_syncs(queue_pool, settings.mail_sync_minutes)
+                    await mail_sync.enqueue_due_checks(
+                        queue_pool, settings.mail_quick_check_seconds
+                    )
                     # Kept job mail stays until the person deletes it (owner rule 9 Dec). This
                     # deletes only for a person who chose a keep time, and only their own mail.
                     await mail_sync.forget_old(queue_pool)
                     await alert_pages.enqueue_due(queue_pool)
+                    await outbox.enqueue_due(queue_pool)
                     if embeds and monotonic() >= next_embed:
                         await job_vectors.enqueue(queue_pool)
                         next_embed = monotonic() + EMBED_EVERY.total_seconds()

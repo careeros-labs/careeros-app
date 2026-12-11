@@ -127,6 +127,7 @@ EXPORTED = {
     "mail_messages": "mail.messages",
     "mail_job_sources": "mail.job_sources",
     "mail_suggestions": "mail.suggestions",
+    "mail_outbox": "mail.outbox",
     "autopilot_settings": "autopilot.settings",
     "autopilot_runs": "autopilot.runs",
     "autonomy_levels": "autopilot.levels",

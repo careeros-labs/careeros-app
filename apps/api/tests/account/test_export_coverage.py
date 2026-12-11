@@ -113,7 +113,13 @@ async def test_co_adm_01_export_holds_money_and_mail_rows_opened(
         ("professional_liability", "2000000.00")
     ]
     assert contract["id"] in [i["contract_id"] for i in money["invoices"]]
-    assert set(data["mail"]) == {"mailbox", "messages", "job_sources", "suggestions"}
+    assert set(data["mail"]) == {
+        "mailbox",
+        "messages",
+        "job_sources",
+        "suggestions",
+        "outbox",
+    }
 
 
 def test_co_adm_01_one_unreadable_mail_field_does_not_stop_the_export() -> None:

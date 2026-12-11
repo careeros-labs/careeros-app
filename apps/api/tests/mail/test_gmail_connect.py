@@ -330,8 +330,10 @@ def test_co_mail_01_status_when_not_connected(ravi: TestClient) -> None:
         "scopes": [],
         "connected_at": None,
         "last_sync_at": None,
+        "last_checked_at": None,
         "needs_reconnect": False,
         "paused": False,
+        "drafts_enabled": False,
         "keep_mail": "until_deleted",
         "window_months": 24,
         "check_every_minutes": 15,
@@ -343,6 +345,7 @@ def test_co_mail_01_status_when_not_connected(ravi: TestClient) -> None:
         "skip_streak": 0,
         "reading_broken": False,
         "counts": {"messages": 0, "jobs": 0, "by_category": []},
+        "auto_replies": {"allowed": False, "send_granted": False, "types": [], "hold_minutes": 10},
         "unknown_share": None,
         "accuracy": service.accuracy().model_dump(),
     }

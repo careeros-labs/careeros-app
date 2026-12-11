@@ -82,7 +82,7 @@ async def access_token(settings: Settings, http: httpx2.AsyncClient, refresh_tok
         "client_secret": secret.get_secret_value() if secret else "",
     }
     answer = await http.post(TOKEN_URL, data=form)
-    body = _json(answer)
+    body = json_of(answer)
     if answer.status_code in (400, 401) and body.get("error") in (
         "invalid_grant",
         "unauthorized_client",
@@ -107,8 +107,8 @@ class Gmail:
                 API + path, params=params, headers={"Authorization": f"Bearer {self.token}"}
             )
             if answer.status_code == 200:
-                return _json(answer)
-            if not _busy(answer):
+                return json_of(answer)
+            if not busy(answer):
                 break
             if wait is None:
                 raise GmailBusyError
@@ -270,19 +270,19 @@ def _ids(items: object) -> list[str]:
     ]
 
 
-def _busy(answer: httpx2.Response) -> bool:
+def busy(answer: httpx2.Response) -> bool:
     if answer.status_code == 429:
         return True
     if answer.status_code != 403:
         return False
-    error = _json(answer).get("error")
+    error = json_of(answer).get("error")
     errors = error.get("errors") if isinstance(error, dict) else None
     return isinstance(errors, list) and any(
         isinstance(e, dict) and e.get("reason") in _BUSY for e in errors
     )
 
 
-def _json(answer: httpx2.Response) -> dict[str, Any]:
+def json_of(answer: httpx2.Response) -> dict[str, Any]:
     try:
         body = answer.json()
     except ValueError:

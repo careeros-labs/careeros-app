@@ -11,7 +11,7 @@ a hint shown next to the draft.
 """
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal
@@ -20,6 +20,17 @@ from careeros_api.matching.eligibility import rules
 from careeros_api.profile.schemas import RateFloor
 
 Kind = Literal["vendor", "outreach", "interview"]
+# Replies that may go out on their own once the person turns them on: each states no fact about
+# the person (no rate, work status, availability or profile fact), only thanks and a question.
+SimpleReply = Literal["not_interested", "will_review", "ask_details"]
+SIMPLE_REPLIES: tuple[SimpleReply, ...] = ("not_interested", "will_review", "ask_details")
+_SIMPLE: dict[SimpleReply, str] = {
+    "not_interested": "Thank you for your email about {}. I am not interested in this role at this"
+    " time, but please keep me in mind for similar roles.",
+    "will_review": "Thank you for your email about {}. I will review it and get back to you soon.",
+    "ask_details": "Thank you for your email about {}. Could you please send the full job"
+    " description and the rate?",
+}
 GAP = "[please fill: {}]"
 ASKS = {
     "rate": re.compile(r"\b(?:rate|salary|compensation|pay|ctc)\b", re.I),
@@ -89,17 +100,42 @@ class Draft:
     hints: list[Hint]  # shown next to the draft, never in it
 
 
+def simple_kind(on: Collection[str], mail_text: str) -> SimpleReply | None:
+    """The turned-on simple reply that fits the mail: "not interested" to every mail (it is never
+    on with another type); else asking for the description and rate when the mail lacks either;
+    else "I will review"."""
+    if "not_interested" in on:
+        return "not_interested"
+    has_details = _DESCRIBES.search(mail_text) and ASKS["rate"].search(mail_text)
+    if "ask_details" in on and not has_details:
+        return "ask_details"
+    return "will_review" if "will_review" in on else None
+
+
+def simple_reply(
+    kind: SimpleReply, title: str | None, end_client: str | None, name: str | None
+) -> str | None:
+    """The fixed text of a simple reply, signed with the person's account name; None without a
+    name, because a reply with a gap is never sent."""
+    sign = (name or "").strip()
+    if not sign:
+        return None
+    line = _SIMPLE[kind].format(_about(_plain(title), _plain(end_client)))
+    return f"Hello,\n\n{line}\n\nBest regards,\n{sign}"
+
+
+def _about(title: str | None, client: str | None) -> str:
+    about = f"the {title} role" if title else "this role"
+    return about + (f" with {client}" if client else "")
+
+
 def reply_draft(f: ReplyFacts) -> Draft:
     title, client = _plain(f.title), _plain(f.end_client)
-    about = f"the {title} role" if title else "this role"
-    about += f" with {client}" if client else ""
+    about = _about(title, client)
     used = [f"the job: {title}" + (f" with {client}" if client else "")] if title else []
     hints: list[Hint] = []
     if not f.interested:
-        lines = [
-            f"Thank you for your email about {about}. I am not interested in this role at this"
-            " time, but please keep me in mind for similar roles."
-        ]
+        lines = [_SIMPLE["not_interested"].format(about)]
     else:
         lines = [f"Thank you for your email about {about}. I am interested."]
         if f.kind == "interview":

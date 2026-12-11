@@ -162,6 +162,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "action_events": frozenset({"SELECT", "INSERT"}),
         # UPDATE is a column grant (not listed here): confirming or dismissing only.
         "mail_suggestions": frozenset({"SELECT", "INSERT"}),
+        # UPDATE is a column grant (not listed here), and a policy lets it only stop a held reply.
+        "mail_outbox": frozenset({"SELECT", "INSERT"}),
         # Written in the same transaction as the change it announces; the relay numbers it.
         "live_events": frozenset({"SELECT", "INSERT"}),
         # INSERT and UPDATE are column grants (not listed here): the app never writes a team reply.
@@ -284,8 +286,12 @@ QUEUE_FUNCTIONS: dict[str, str] = {
     "account_work_due": AUTH_ROLE,
     "account_exports_expire": AUTH_ROLE,
     "mail_syncs_due": NOTIFY_ROLE,
+    "mail_checks_due": NOTIFY_ROLE,
     "today_digests_due": NOTIFY_ROLE,
     "mail_forget_old": NOTIFY_ROLE,  # deletes nothing since 0154
     "mail_forget_by_keep_time": NOTIFY_ROLE,
     "alert_pages_due": NOTIFY_ROLE,
+    "mail_replies_due": NOTIFY_ROLE,
+    "mail_reply_claim": NOTIFY_ROLE,
+    "mail_reply_finish": NOTIFY_ROLE,
 }

@@ -23,6 +23,7 @@ from careeros_api.platform.errors import RateLimitedError
 # start of the next); switch to a sliding window if a limit ever needs to be exact.
 MINUTE = 60
 HOUR = 3600
+DAY = 24 * HOUR
 
 type Network = ipaddress.IPv4Network | ipaddress.IPv6Network
 

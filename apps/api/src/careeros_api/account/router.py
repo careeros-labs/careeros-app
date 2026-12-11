@@ -19,7 +19,6 @@ router = APIRouter(
 
 Reader = Annotated[Principal, Depends(signed_in)]
 Writer = Annotated[Principal, Depends(signed_in_write)]
-DAY = 24 * limits.HOUR
 
 
 @router.post(
@@ -34,7 +33,7 @@ async def request_export(request: Request, who: Writer) -> ExportOut:
     state = request.app.state
     await service.require_recent_sign_in(state.pool, who, datetime.now(UTC))
     limit = state.settings.limit_account_export_per_user
-    await limits.enforce(request, "account_export:user", str(who.user_id), limit, DAY)
+    await limits.enforce(request, "account_export:user", str(who.user_id), limit, limits.DAY)
     return await service.request_export(state.pool, who, datetime.now(UTC))
 
 

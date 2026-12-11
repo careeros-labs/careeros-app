@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import PositiveInt, SecretStr, field_validator
+from pydantic import Field, PositiveInt, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -57,6 +57,9 @@ class Settings(BaseSettings):
     google_client_secret: SecretStr | None = None
     # Who may connect Gmail (comma list). Empty = nobody. For now only the founders.
     gmail_allowed_emails: str = ""
+    # Who may turn on automatic simple replies (comma list). Empty = nobody. Founders only until a
+    # lawyer and Google have reviewed sending.
+    auto_reply_allowed_emails: str = ""
     # The terms and privacy notice people accept at sign-up. A new version asks everyone again.
     terms_version: str = "draft-2026-12"
     privacy_version: str = "draft-2026-12"
@@ -90,8 +93,12 @@ class Settings(BaseSettings):
     limit_account_export_per_user: PositiveInt = 3
     # "Sync now" presses per person a minute.
     limit_mail_sync_per_user: PositiveInt = 1
+    limit_gmail_drafts_per_user: PositiveInt = 50  # a day
     # How often the scheduler syncs each connected mailbox, in minutes.
     mail_sync_minutes: PositiveInt = 15
+    # How often the scheduler asks Gmail's history whether each mailbox has new mail, in seconds.
+    # At least a minute: a typo like 1 would check every mailbox every round and burn Gmail quota.
+    mail_quick_check_seconds: int = Field(default=120, ge=60)
     # How far back the first read of a mailbox, and "Read older mail again", look.
     mail_window_months: PositiveInt = 24
     # After this many syncs in a row left out a mail they could not read, log mail.skips_repeat
@@ -124,6 +131,10 @@ class Settings(BaseSettings):
     @property
     def gmail_allowed_set(self) -> frozenset[str]:
         return _emails(self.gmail_allowed_emails)
+
+    @property
+    def auto_reply_allowed_set(self) -> frozenset[str]:
+        return _emails(self.auto_reply_allowed_emails)
 
     @property
     def google_sign_in(self) -> bool:

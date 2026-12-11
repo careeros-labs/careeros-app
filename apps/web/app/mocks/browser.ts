@@ -1745,6 +1745,7 @@ export const worker = setupWorker(
           }
         : { messages: 0, jobs: 0, by_category: [] },
       unknown_share: null,
+      auto_replies: { allowed: false, send_granted: false, types: [], hold_minutes: 10 },
     }),
   ),
   http.post("/api/v1/mail/backfill", () => new HttpResponse(null, { status: 202 })),
