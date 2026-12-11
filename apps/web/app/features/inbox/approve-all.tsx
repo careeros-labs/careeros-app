@@ -4,14 +4,22 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { SecondaryButton } from "../../components/button";
 import { refreshMail } from "./suggestion-row";
 
+const LIVE = new Set(["interview", "offer", "negotiating"]);
+
 /** "Approve all" for the stage moves waiting in the list (CO-TRK-07). Each move is confirmed on
  * its own with the application version the list showed, so one that changed since gets 409 and is
- * left for the person; nothing is overwritten. Rounds and links still need their own answer. */
+ * left for the person; nothing is overwritten. Rounds, links and a rejection after an interview
+ * still need their own answer. */
 export function ApproveAll({ mails }: { mails: MailMessageOut[] }) {
   const queryClient = useQueryClient();
-  const moves = mails.flatMap((mail) =>
+  const all = mails.flatMap((mail) =>
     mail.suggestions.filter((s) => s.kind === "stage" && s.application),
   );
+  // A rejection after an interview may hide a live job: the person looks at each one alone.
+  const risky = (s: (typeof all)[number]) =>
+    s.proposed_stage === "rejected" && LIVE.has(s.application?.stage ?? "");
+  const moves = all.filter((s) => !risky(s));
+  const kept = all.length - moves.length;
   const approve = useMutation({
     mutationFn: async () => {
       let moved = 0;
@@ -27,7 +35,7 @@ export function ApproveAll({ mails }: { mails: MailMessageOut[] }) {
     },
     onSettled: () => refreshMail(queryClient),
   });
-  if (moves.length < 2 && !approve.data) return null;
+  if (moves.length < 2 && !approve.data && kept === 0) return null;
   const result = approve.data;
   return (
     <div className="mb-2 flex flex-wrap items-center gap-3 px-2">
@@ -35,6 +43,12 @@ export function ApproveAll({ mails }: { mails: MailMessageOut[] }) {
         <SecondaryButton busy={approve.isPending} onClick={() => approve.mutate()}>
           Approve all {moves.length} moves
         </SecondaryButton>
+      )}
+      {kept > 0 && (
+        <p className="text-small">
+          {kept} {kept === 1 ? "rejection" : "rejections"} after an interview{" "}
+          {kept === 1 ? "is" : "are"} left for you.
+        </p>
       )}
       {result && (
         <output className="text-small">

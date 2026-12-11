@@ -8,8 +8,13 @@ import { renderScreens, server } from "../../mocks/test-server";
 import { InboxPage } from "./inbox-page";
 
 /** A mail that suggests moving its application to a stage (CO-TRK-07). */
-function suggesting(id: string, version: number, stage: "rejected" | "interview") {
-  const application = makeApplication({ id: `app-${id}`, stage: "applied", version });
+function suggesting(
+  id: string,
+  version: number,
+  stage: "rejected" | "interview",
+  now: "applied" | "interview" = "applied",
+) {
+  const application = makeApplication({ id: `app-${id}`, stage: now, version });
   return makeMail({
     id: `mail-${id}`,
     suggestions: [{ id, kind: "stage", application, proposed_stage: stage, interview: null }],
@@ -23,7 +28,12 @@ describe("Approve all (CO-TRK-07)", () => {
       http.get("/api/v1/mail/status", () => HttpResponse.json(CONNECTED)),
       http.get("/api/v1/mail/messages", () =>
         HttpResponse.json({
-          items: [suggesting("s1", 4, "rejected"), suggesting("s2", 7, "interview")],
+          items: [
+            suggesting("s1", 4, "rejected"),
+            suggesting("s2", 7, "interview"),
+            // A rejection after an interview may hide a live job: never in Approve all (CO-TRK-07).
+            suggesting("s3", 9, "rejected", "interview"),
+          ],
           next_cursor: null,
         }),
       ),
@@ -36,6 +46,7 @@ describe("Approve all (CO-TRK-07)", () => {
     );
     renderScreens({ "/inbox": InboxPage }, "/inbox?needs=1");
 
+    expect(await screen.findByText("1 rejection after an interview is left for you.")).toBeTruthy();
     fireEvent.click(await screen.findByRole("button", { name: "Approve all 2 moves" }));
 
     await waitFor(() =>
