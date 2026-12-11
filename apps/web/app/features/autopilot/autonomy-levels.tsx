@@ -49,7 +49,7 @@ export function AutonomyLevels() {
                 onChange={(event) =>
                   set.mutate({ task: t.task, data: { level: Number(event.target.value) } })
                 }
-                className="min-h-9 rounded-full border border-line-strong bg-surface px-3"
+                className="min-h-11 rounded-full border border-line-strong bg-surface px-3"
               >
                 {WORDS.slice(0, Math.max(t.allowed, t.level) + 1).map((words, level) => (
                   <option key={level} value={level}>
