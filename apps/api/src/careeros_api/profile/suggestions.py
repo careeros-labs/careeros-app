@@ -10,7 +10,10 @@ from pydantic import BaseModel, ValidationError
 
 from careeros_api.matching.skills import known_skills, written
 from careeros_api.profile.contract_lines import _DATE_TAIL, _SPLIT
-from careeros_api.tailor.ai import AiFailedError, Call, Model
+from careeros_api.tailor.ai import AiFailedError, Call
+from careeros_api.tailor.ai import (
+    Model as Model,
+)  # re-exported: profile/service.py may not import tailor
 from careeros_api.tailor.drafting import BULLET, as_data, is_heading, is_job_line
 
 Kind = Literal["title", "skill", "location"]
