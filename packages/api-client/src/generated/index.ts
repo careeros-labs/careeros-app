@@ -280,6 +280,8 @@ export * from "./model/channelRow";
 
 export * from "./model/channelRowChannel";
 
+export * from "./model/channelShare";
+
 export * from "./model/channelsOut";
 
 export * from "./model/channelsOutSuggestion";
@@ -306,7 +308,19 @@ export * from "./model/companyOut";
 
 export * from "./model/companyOutKind";
 
+export * from "./model/compareInsightsBy";
+
+export * from "./model/compareInsightsParams";
+
 export * from "./model/compareOffersParams";
+
+export * from "./model/compareOut";
+
+export * from "./model/compareOutBy";
+
+export * from "./model/compareOutVerdict";
+
+export * from "./model/compareSide";
 
 export * from "./model/contactDetails";
 
@@ -530,9 +544,13 @@ export * from "./model/getInterviewPrepMinutes";
 
 export * from "./model/getInterviewPrepParams";
 
+export * from "./model/getMetricsParams";
+
 export * from "./model/getOAuthTokenBody";
 
 export * from "./model/getPlanParams";
+
+export * from "./model/getPredictorsParams";
 
 export * from "./model/getSignalOutcomesParams";
 
@@ -824,6 +842,12 @@ export * from "./model/meUpdateInLocale";
 
 export * from "./model/metric";
 
+export * from "./model/metricDefOut";
+
+export * from "./model/metricDictionaryOut";
+
+export * from "./model/metricsOut";
+
 export * from "./model/money";
 
 export * from "./model/moneyDueItem";
@@ -957,6 +981,8 @@ export * from "./model/postingChangeOut";
 export * from "./model/postingChangeOutField";
 
 export * from "./model/postingChangesOut";
+
+export * from "./model/predictorsOut";
 
 export * from "./model/preferencesInput";
 
@@ -1119,6 +1145,8 @@ export * from "./model/resumeDateChecksOut";
 export * from "./model/resumeEngagementOut";
 
 export * from "./model/resumeEngagementsOut";
+
+export * from "./model/resumeGroup";
 
 export * from "./model/resumeLine";
 
@@ -1315,6 +1343,10 @@ export * from "./model/sourceUpdateInStatus";
 export * from "./model/sourceUpdateInTier";
 
 export * from "./model/sourcesSummary";
+
+export * from "./model/speedBucket";
+
+export * from "./model/speedBucketKey";
 
 export * from "./model/sponsorHistoryOut";
 
@@ -1518,6 +1550,8 @@ export * from "./model/vendorScreenCard";
 
 export * from "./model/vendorScreenCardRtr";
 
+export * from "./model/vendorSpeed";
+
 export * from "./model/vendorTrust";
 
 export * from "./model/vendorTrustLevel";
@@ -1555,6 +1589,8 @@ export * from "./model/watchOut";
 export * from "./model/watchOutKind";
 
 export * from "./model/weekCount";
+
+export * from "./model/weekInterviews";
 
 export * from "./model/weekOut";
 

@@ -1,0 +1,1 @@
+- 2026-12-10 `GET /api/v1/insights/metrics`: `by_resume[].key` is now the resume's id (two files can share a file name) and `label` is the file name (with the day added when names clash). Additive field `label`; the metrics endpoint is new in this release, so no released client changes.
