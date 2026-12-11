@@ -200,6 +200,8 @@ export * from "./model/authOptionsOut";
 
 export * from "./model/authServerMetadata";
 
+export * from "./model/autopilotEvidenceOut";
+
 export * from "./model/autopilotOfferOut";
 
 export * from "./model/autopilotSettingsIn";
@@ -217,6 +219,8 @@ export * from "./model/autopilotSettingsOutMinFit";
 export * from "./model/autopilotSettingsOutMode";
 
 export * from "./model/autopilotSettingsOutTaxTermsItem";
+
+export * from "./model/autopilotTaskEvidenceOut";
 
 export * from "./model/availability";
 

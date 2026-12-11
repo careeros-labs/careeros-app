@@ -12,14 +12,17 @@ from uuid import UUID
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api import activity
 from careeros_api.applications import mark_applied
 from careeros_api.autopilot import repo
 from careeros_api.autopilot.policy import blocked, eligible, first_step, pick
 from careeros_api.autopilot.schemas import (
     ApplyMetricsOut,
     ApplyMetricsRow,
+    AutopilotEvidenceOut,
     AutopilotSettingsIn,
     AutopilotSettingsOut,
+    AutopilotTaskEvidenceOut,
     PrepareOut,
     ReasonCode,
     ReviewAnswerOut,
@@ -243,6 +246,10 @@ async def undo_skip(
             raise RunClosedError
         reason = row["reason_before_skip"] or "Back in your list: you undid the skip."
         await repo.set_state(conn, who.workspace_id, run_id, row["skipped_from"], reason)
+        # The evidence counters never count a run whose skip was undone as clean.
+        await activity.record(
+            conn, "autopilot.undo_skip", job_id=row["job_id"], data={"run_id": str(run_id)}
+        )
         changed = await repo.run(conn, who.workspace_id, who.user_id, run_id)
     if changed is None:
         raise RuntimeError("run vanished during its undo")
@@ -371,6 +378,56 @@ def _run(row: dict[str, Any]) -> RunOut:
         version=row["version"],
         created_at=row["created_at"],
         updated_at=row["updated_at"],
+    )
+
+
+# A promotion of an irreversible task (submitting an application) needs 30 clean runs (CO-AUTO-03).
+CLEAN_NEEDED = 30
+DROP_AFTER = 2  # undos or edits in DROP_WINDOW would drop a level (CO-AUTO-04)
+DROP_WINDOW = timedelta(days=7)
+UNUSED = timedelta(days=30)
+EVIDENCE_NOTE = "Nothing moves above L1 until the owner decides."
+
+
+async def evidence(pool: AsyncConnectionPool, who: Principal) -> AutopilotEvidenceOut:
+    """Read-only counters for the apply task; nothing here changes a level (D34)."""
+    keys = [f"answer.{key}" for key in REVIEW_QUESTIONS]
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        runs = await repo.evidence_runs(conn, who.workspace_id, who.user_id, keys)
+    return AutopilotEvidenceOut(
+        tasks=[_apply_evidence(runs, datetime.now(UTC))], note=EVIDENCE_NOTE
+    )
+
+
+def _apply_evidence(runs: list[dict[str, Any]], now: datetime) -> AutopilotTaskEvidenceOut:
+    submitted = [run for run in runs if run["state"] == "submitted"]
+    undone = [run for run in runs if run["undone_at"] is not None]
+    edited = [run for run in submitted if run["edited"]]
+    clean = [run for run in submitted if not run["edited"] and run["undone_at"] is None]
+    # In time order: a clean submit adds one; an edited or undone one, or an undo, starts again.
+    events = [(run["updated_at"], run in clean) for run in submitted]
+    events += [(run["undone_at"], False) for run in undone]
+    streak = 0
+    for _, was_clean in sorted(events, key=lambda event: event[0]):
+        streak = streak + 1 if was_clean else 0
+    recent = sum(run["updated_at"] >= now - DROP_WINDOW for run in edited)
+    recent += sum(run["undone_at"] >= now - DROP_WINDOW for run in undone)
+    would_drop = None
+    if recent >= DROP_AFTER:
+        would_drop = f"Would drop one level: {recent} runs needed you to undo or edit this week."
+    elif runs and max(run["created_at"] for run in runs) < now - UNUSED:
+        would_drop = "Would drop one level: not used for 30 days."
+    return AutopilotTaskEvidenceOut(
+        task="apply",
+        submitted=len(submitted),
+        clean=len(clean),
+        edited=len(edited),
+        undone=len(undone),
+        clean_in_a_row=streak,
+        needed=CLEAN_NEEDED,
+        text=f"{streak} of {CLEAN_NEEDED} clean in a row · {len(edited)} edited · "
+        f"{len(undone)} undone",
+        would_drop=would_drop,
     )
 
 
