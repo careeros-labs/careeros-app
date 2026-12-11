@@ -229,31 +229,33 @@ async def evidence_runs(
     conn: AsyncConnection, workspace_id: UUID, user_id: UUID, answer_keys: list[str]
 ) -> list[dict[str, Any]]:
     """The person's runs: state, when prepared, when last changed (the submit time for a submitted
-    run), whether one of its review answers was saved between the two, and when its skip was
-    undone (or null)."""
+    run), when one of its review answers was last saved between the two (edited_at), and when its
+    skip was undone (or null)."""
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
-            "SELECT r.id, r.state, r.created_at, r.updated_at,"
-            " EXISTS (SELECT 1 FROM profile_facts f JOIN profiles p ON p.id = f.profile_id"
+            "SELECT *, edited_at IS NOT NULL AS edited FROM (SELECT r.id, r.state, r.created_at,"
+            " r.updated_at,"
+            " (SELECT max(f.created_at) FROM profile_facts f JOIN profiles p ON p.id = f.profile_id"
             "  WHERE p.user_id = r.user_id AND p.workspace_id = r.workspace_id"
             "  AND f.key = ANY(%(keys)s) AND f.created_at > r.created_at"
-            "  AND f.created_at <= r.updated_at) AS edited,"
+            "  AND f.created_at <= r.updated_at) AS edited_at,"
             " (SELECT max(e.occurred_at) FROM action_events e WHERE e.user_id = r.user_id"
             "  AND e.workspace_id = r.workspace_id AND e.type = 'autopilot.undo_skip'"
             "  AND e.data->>'run_id' = r.id::text) AS undone_at"
-            " FROM autopilot_runs r WHERE r.workspace_id = %(ws)s AND r.user_id = %(user)s",
+            " FROM autopilot_runs r WHERE r.workspace_id = %(ws)s AND r.user_id = %(user)s) runs",
             {"keys": answer_keys, "ws": workspace_id, "user": user_id},
         )
         return await cur.fetchall()
 
 
 async def levels(conn: AsyncConnection, user_id: UUID) -> dict[str, tuple[Any, ...]]:
-    """task -> (level, dropped_at, dropped_reason)."""
+    """task -> (level, dropped_at, dropped_reason, updated_at)."""
     cur = await conn.execute(
-        "SELECT task, level, dropped_at, dropped_reason FROM autonomy_levels WHERE user_id = %s",
+        "SELECT task, level, dropped_at, dropped_reason, updated_at FROM autonomy_levels"
+        " WHERE user_id = %s",
         (user_id,),
     )
-    return {task: (level, at, why) for task, level, at, why in await cur.fetchall()}
+    return {row[0]: row[1:] for row in await cur.fetchall()}
 
 
 async def drop_level(
