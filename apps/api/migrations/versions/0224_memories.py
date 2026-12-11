@@ -7,7 +7,7 @@ also in a shared workspace (person_only, as in 0118).
 from alembic import op
 
 revision = "0224"
-down_revision = "0190"
+down_revision = "0191"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
