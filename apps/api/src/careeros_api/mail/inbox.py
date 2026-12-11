@@ -78,6 +78,7 @@ from careeros_api.profile import default_preferences
 from careeros_api.profile.schemas import Preferences
 from careeros_api.rtr import service as rtr_service
 from careeros_api.settings import Settings
+from careeros_api.trust import screener
 
 MAX_LINK_QUESTIONS = 3
 
@@ -209,16 +210,19 @@ async def messages(
     category: str | None,
     cursor: str | None,
     limit: int,
+    include_muted: bool = False,
 ) -> MailMessageListOut:
     """Newest first; never a body."""
     after = read_cursor(cursor) if cursor else None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        rows = await repo.page(conn, _scope(who), category, after, limit + 1)
+        rows = await repo.page(conn, _scope(who), category, after, limit + 1, include_muted)
         items = await _outs(conn, kek, who, rows[:limit])
+        muted = await screener.muted_count(conn, who.workspace_id, who.user_id)
     last = rows[limit - 1] if len(rows) > limit else None
     return MailMessageListOut(
         items=items,
         next_cursor=write_cursor(last["received_at"], last["id"]) if last else None,
+        muted_count=muted,
     )
 
 
@@ -548,6 +552,7 @@ async def _outs(
 ) -> list[MailMessageOut]:
     found = await repo.open_suggestions(conn, _scope(who), [r["id"] for r in rows])
     moved = {m["mail_id"]: m for m in await repo.moves(conn, _scope(who), [r["id"] for r in rows])}
+    screens = await screener.for_mails(conn, who.workspace_id, who.user_id, rows)
     wanted = {r["application_id"] for r in [*rows, *found] if r["application_id"]}
     apps = await applications_by_id(conn, who.workspace_id, list(wanted))
     by_mail: dict[UUID, list[MailSuggestionOut]] = {}
@@ -578,6 +583,7 @@ async def _outs(
             suggestions=by_mail.get(r["id"], []),
             moved=MailMoveOut.model_validate(moved[r["id"]]) if r["id"] in moved else None,
             understood=_understood(r["vendor_facts"]),
+            screener=screens[r["id"]],
         )
         for r in rows
     ]

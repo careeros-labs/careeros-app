@@ -56,6 +56,7 @@ const makeMail = (o: Partial<MailMessageOut>): MailMessageOut => ({
   application: null,
   suggestions: [],
   moved: null,
+  screener: { vendor_key: null, ask: false, answer: null, muted_until: null },
   ...o,
 });
 

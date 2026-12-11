@@ -76,6 +76,7 @@ from careeros_api.status.money import export_money_clock
 from careeros_api.support_tickets.service import export_tickets
 from careeros_api.tailor.export import export_tailoring
 from careeros_api.today import digest
+from careeros_api.trust import screener
 from careeros_api.watches import list_watches
 from careeros_api.weeks.service import every_week
 
@@ -125,6 +126,7 @@ EXPORTED = {
     "project_briefs": "project_briefs",
     "hiring_signals": "hiring_signals",
     "search_excludes": "search_excludes",
+    "vendor_screens": "vendor_screens",
     "events": "events",
     "mail_accounts": "mail.mailbox",
     "mail_messages": "mail.messages",
@@ -284,6 +286,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "hiring_signals": await export_signals(pool, who),
         "support_tickets": await export_tickets(pool, who),
         "search_excludes": await export_excludes(pool, who),
+        "vendor_screens": await screener.export(pool, who),
         "events": await export_events(pool, who),
         "mail": await export_mail(pool, kek, who),
         "activity": await export_activity(pool, who),

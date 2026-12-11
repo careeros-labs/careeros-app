@@ -127,7 +127,13 @@ function Mailbox({
   const go = (to: string) => void navigate(to);
   const { done, last, markDone, undo, clearLast } = useDoneMail();
   // "All" sends no category: the generated client would send the text "null", which the API refuses.
-  const mails = useListMailMessages({ category: category ?? undefined, limit: SHOWN });
+  const showMuted = useSearchParams()[0].get("muted") === "1";
+  const mails = useListMailMessages({
+    category: category ?? undefined,
+    limit: SHOWN,
+    include_muted: showMuted || undefined,
+  });
+  const mutedCount = mails.data?.muted_count ?? 0;
   const left = mails.data?.items.filter((mail) => !done.has(mail.id)) ?? [];
   // Group and terms are read from the loaded mail (the API filters by category only).
   const shown = left.filter(
@@ -234,6 +240,16 @@ function Mailbox({
               {label}
             </Chip>
           ))}
+        {(mutedCount > 0 || showMuted) && (
+          <Chip
+            kind="choice"
+            large
+            selected={showMuted}
+            onClick={() => go(withParams({ muted: showMuted ? null : "1" }))}
+          >
+            {showMuted ? "Hide muted" : `${mutedCount} muted`}
+          </Chip>
+        )}
         {/* The kind is the one filter the API does, so it is a select and stays in the address. */}
         <select
           aria-label="Kind"

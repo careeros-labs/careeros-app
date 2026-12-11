@@ -17,6 +17,7 @@ from careeros_api.mailjobs import MailJob
 from careeros_api.mailjobs.message import sender_of
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
+from careeros_api.trust.screener import MUTED_MAIL
 
 MAIL_SOURCE = jobs_repo.MAIL_SOURCE
 # Alert jobs made from mail received longer ago than this start closed (read late, by a backfill).
@@ -477,11 +478,13 @@ async def page(
     category: str | None,
     after: tuple[datetime, UUID] | None,
     limit: int,
+    include_muted: bool = False,
 ) -> list[dict[str, Any]]:
-    """Newest first."""
+    """Newest first. Mail from a vendor the person said No to is left out unless asked for."""
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(
             _MAIL + " FROM mail_messages WHERE workspace_id = %(ws)s AND user_id = %(user)s"
+            f" AND (%(muted)s OR NOT {MUTED_MAIL})"
             " AND (%(category)s::text IS NULL OR coalesce(category, 'unknown') = %(category)s)"
             " AND (%(at)s::timestamptz IS NULL OR (received_at, id) < (%(at)s, %(id)s))"
             " ORDER BY received_at DESC, id DESC LIMIT %(limit)s",
@@ -489,6 +492,7 @@ async def page(
                 "ws": who.workspace_id,
                 "user": who.user_id,
                 "category": category,
+                "muted": include_muted,
                 "at": after[0] if after else None,
                 "id": after[1] if after else None,
                 "limit": limit,

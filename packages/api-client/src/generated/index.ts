@@ -86,6 +86,8 @@ export * from "./api/tasks/tasks";
 
 export * from "./api/today/today";
 
+export * from "./api/trust/trust";
+
 export * from "./api/usage/usage";
 
 export * from "./api/watches/watches";
@@ -887,6 +889,10 @@ export * from "./model/mailPauseInKeepMail";
 export * from "./model/mailRunOut";
 
 export * from "./model/mailRunOutResult";
+
+export * from "./model/mailScreenerOut";
+
+export * from "./model/mailScreenerOutAnswer";
 
 export * from "./model/mailStatusOut";
 
@@ -1765,6 +1771,14 @@ export * from "./model/vendorScorecard";
 export * from "./model/vendorScreenCard";
 
 export * from "./model/vendorScreenCardRtr";
+
+export * from "./model/vendorScreenIn";
+
+export * from "./model/vendorScreenInAnswer";
+
+export * from "./model/vendorScreenOut";
+
+export * from "./model/vendorScreenOutAnswer";
 
 export * from "./model/vendorSpeed";
 

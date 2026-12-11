@@ -24,6 +24,7 @@ class Facts:
     scam_posts: int  # the vendor's jobs (by RTR or by mail) with a scam-shield sign
     flagged_mails: int  # mails from the vendor's domain with a sender warning
     domain: str | None
+    said_yes: date | None = None  # the day the person answered Yes on the screener card
 
 
 def _count(n: int, word: str) -> str:
@@ -66,7 +67,7 @@ def judge(facts: Facts, registered: date | None, today: date) -> VendorTrust:
         reasons.append(TrustReason(code="answers", sign=sign, text=text))
     reasons.sort(key=lambda r: _ORDER[r.sign])
     # A warning wins over your own history: a scam sign matters even from a vendor you know.
-    level: TrustLevel = "known" if facts.rtrs or facts.replies else "unknown"
+    level: TrustLevel = "known" if facts.rtrs or facts.replies or facts.said_yes else "unknown"
     if reasons[0].sign == "warning":
         level = "risky"
     return VendorTrust(
@@ -75,6 +76,7 @@ def judge(facts: Facts, registered: date | None, today: date) -> VendorTrust:
         reasons=reasons,
         domain=facts.domain,
         registered_on=registered,
+        said_yes_on=facts.said_yes,
     )
 
 

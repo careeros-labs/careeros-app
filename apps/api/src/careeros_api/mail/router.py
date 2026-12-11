@@ -263,11 +263,13 @@ async def list_mail_messages(
     category: MailCategory | None = None,
     cursor: Annotated[str | None, Query(max_length=200)] = None,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
+    include_muted: bool = False,
 ) -> MailMessageListOut:
     """The person's kept job mail, newest first, with each mail's open suggestions; never a
-    body. 429 rate_limited with Retry-After when over the per-minute reads."""
+    body. Mail from a vendor you said No to is hidden unless include_muted is true (muted_count
+    says how many). 429 rate_limited with Retry-After when over the per-minute reads."""
     state = request.app.state
-    return await inbox.messages(state.pool, state.kek, who, category, cursor, limit)
+    return await inbox.messages(state.pool, state.kek, who, category, cursor, limit, include_muted)
 
 
 @router.get(
