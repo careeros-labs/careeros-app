@@ -24,6 +24,7 @@ from psycopg_pool import AsyncConnectionPool
 from careeros_api.identity import Principal
 from careeros_api.jobs import repo as jobs
 from careeros_api.jobs.requisitions import SUGGEST_AT, Opening, norm_company, norm_title, similarity
+from careeros_api.mail import repo as mail
 from careeros_api.matching.coverage import job_skills
 from careeros_api.network import repo as vendors
 from careeros_api.platform import crypto
@@ -309,6 +310,10 @@ async def create_rtr(
             if earlier["request_mac"] != mac:
                 raise IdempotencyKeyReusedError
             return await opener.out(who.workspace_id, earlier)
+        if want.mail_message_id is not None and not await _own_mail(
+            conn, who, want.mail_message_id
+        ):
+            raise NotFoundError
         holders = await _holders(conn, who.workspace_id, want)
         if holders and (holders[0][1] == "block" or want.override_reason is None):
             first, how = holders[0]
@@ -349,6 +354,10 @@ async def create_rtr(
         if saved is None:
             raise RuntimeError("rtr vanished after insert")
         return await opener.out(who.workspace_id, saved)
+
+
+async def _own_mail(conn: AsyncConnection, who: Principal, mail_id: UUID) -> bool:
+    return await mail.one(conn, mail.Scope(who.workspace_id, who.user_id), mail_id) is not None
 
 
 async def list_rtrs(
@@ -404,23 +413,66 @@ async def update_rtr(
         return await opener.out(who.workspace_id, row)
 
 
+def _indented(value: str | None, empty: str) -> list[str]:
+    """Every user line is indented so none can look like a header line of the proof file."""
+    if value and value.strip():
+        return ["  " + line for line in value.splitlines()]
+    return [f"  {empty}"]
+
+
+async def _mail_section(
+    conn: AsyncConnection, opener: Opener, who: Principal, mail_id: UUID | None
+) -> list[str]:
+    """The linked vendor mail as text lines, or the line saying none is attached. Mail text is
+    data: it is only written into the file, indented, never run or rendered."""
+    row = (
+        await mail.one(conn, mail.Scope(who.workspace_id, who.user_id), mail_id)
+        if mail_id
+        else None
+    )
+    if row is None:
+        return ["Vendor email: No vendor email is attached to this RTR."]
+    body = None
+    if row["body_enc"]:
+        dek = await opener.key(who.user_id)
+        body = mail.unseal(
+            dek,
+            row["body_enc"],
+            mail.Scope(who.workspace_id, who.user_id),
+            "mail_messages",
+            "body_enc",
+            row["id"],
+        )
+
+    def one(value: object) -> str:
+        return " ".join(str(value).split())
+
+    return [
+        "Vendor email:",
+        f"  From: {one(row['from_address'])}",
+        f"  Received: {row['received_at'].astimezone(UTC).strftime('%Y-%m-%d %H:%M UTC')}",
+        f"  Subject: {one(row['subject'])}",
+        "  Body:",
+        # one step deeper than "Body:" so a body line "Received: x" cannot look like a header
+        *["  " + x for x in _indented(body, "(CareerOS kept no body for this mail)")],
+    ]
+
+
 async def proof_text(pool: AsyncConnectionPool, kek: Kek, who: Principal, rtr_id: UUID) -> str:
     """One RTR as a plain-text file for the user's own records. Stored data only, no mail text."""
-    rtr = await get_rtr(pool, kek, who, rtr_id)
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        row = await repo.get(conn, who.workspace_id, rtr_id)
+        if row is None:
+            raise NotFoundError
+        opener = Opener(conn, kek)
+        rtr = await opener.out(who.workspace_id, row)
+        email = await _mail_section(conn, opener, who, rtr.mail_message_id)
 
     def utc(moment: datetime) -> str:
         return moment.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
 
     def one(value: str | None) -> str:
         return " ".join(value.split()) if value else ""
-
-    def block(value: str | None, empty: str) -> list[str]:
-        # Every user line is indented so none can look like a header line of this file.
-        return (
-            ["  " + line for line in value.splitlines()]
-            if value and value.strip()
-            else [f"  {empty}"]
-        )
 
     lines = [
         "CareerOS copy of your own records; times are UTC; CareerOS cannot sign or notarise this.",
@@ -439,12 +491,12 @@ async def proof_text(pool: AsyncConnectionPool, kek: Kek, who: Principal, rtr_id
         f"Status: {rtr.status.capitalize()}",
         "",
         "RTR text:",
-        *block(rtr.rtr_text, "(none saved)"),
+        *_indented(rtr.rtr_text, "(none saved)"),
         "",
         "Your notes:",
-        *block(rtr.notes, "(none)"),
+        *_indented(rtr.notes, "(none)"),
         "",
-        "Vendor email: No vendor email is attached to this RTR.",
+        *email,
         "",
     ]
     return "\n".join(lines)

@@ -18508,6 +18508,19 @@
             ],
             "title": "Job Id"
           },
+          "mail_message_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The vendor mail this RTR was logged from; its text joins the proof",
+            "title": "Mail Message Id"
+          },
           "notes": {
             "anyOf": [
               {
@@ -18700,6 +18713,18 @@
             ],
             "title": "Job Id"
           },
+          "mail_message_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mail Message Id"
+          },
           "notes": {
             "anyOf": [
               {
@@ -18802,6 +18827,7 @@
           "client_unknown",
           "title",
           "job_id",
+          "mail_message_id",
           "rate_per_hour",
           "tax_term",
           "signed_at",
