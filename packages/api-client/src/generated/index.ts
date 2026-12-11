@@ -252,6 +252,8 @@ export * from "./model/backgroundCheckValueSource";
 
 export * from "./model/backgroundCheckWarning";
 
+export * from "./model/barrierReportIn";
+
 export * from "./model/benchCardOut";
 
 export * from "./model/benchCase";
@@ -1584,13 +1586,19 @@ export * from "./model/supportReplyOut";
 
 export * from "./model/supportTicketDetailOut";
 
+export * from "./model/supportTicketDetailOutKind";
+
 export * from "./model/supportTicketDetailOutState";
 
 export * from "./model/supportTicketIn";
 
+export * from "./model/supportTicketInKind";
+
 export * from "./model/supportTicketListOut";
 
 export * from "./model/supportTicketOut";
+
+export * from "./model/supportTicketOutKind";
 
 export * from "./model/supportTicketOutState";
 

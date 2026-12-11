@@ -1,6 +1,6 @@
 import { useGetAuthOptions, useGetMe, useStartEmailSignIn } from "@careeros/api-client";
 import { type FormEvent, useRef, useState } from "react";
-import { Navigate, useSearchParams } from "react-router";
+import { Link, Navigate, useSearchParams } from "react-router";
 
 import { AuthPage, pillButton } from "./auth-page";
 import { errorCode } from "./query-client";
@@ -152,6 +152,11 @@ export function SignInForm() {
           {formError}
         </p>
       </form>
+      <p className="mt-6 text-small">
+        <Link to="/accessibility" className="underline">
+          Trouble using this page? Tell us about it
+        </Link>
+      </p>
     </AuthPage>
   );
 }
