@@ -262,6 +262,8 @@ export * from "./model/channelRow";
 
 export * from "./model/channelRowChannel";
 
+export * from "./model/channelShare";
+
 export * from "./model/channelsOut";
 
 export * from "./model/channelsOutSuggestion";
@@ -513,6 +515,8 @@ export * from "./model/getMetricsParams";
 export * from "./model/getOAuthTokenBody";
 
 export * from "./model/getPlanParams";
+
+export * from "./model/getPredictorsParams";
 
 export * from "./model/getSignalOutcomesParams";
 
@@ -897,6 +901,8 @@ export * from "./model/postingChangeOut";
 export * from "./model/postingChangeOutField";
 
 export * from "./model/postingChangesOut";
+
+export * from "./model/predictorsOut";
 
 export * from "./model/preferencesInput";
 

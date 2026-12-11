@@ -52,6 +52,10 @@ import type {
 } from '../../model/getMetricsParams';
 
 import type {
+  GetPredictorsParams
+} from '../../model/getPredictorsParams';
+
+import type {
   GetSignalOutcomesParams
 } from '../../model/getSignalOutcomesParams';
 
@@ -74,6 +78,10 @@ import type {
 import type {
   PlanOut
 } from '../../model/planOut';
+
+import type {
+  PredictorsOut
+} from '../../model/predictorsOut';
 
 import type {
   SignalOutcomesOut
@@ -953,6 +961,136 @@ export function useGetMetricDictionary<TData = Awaited<ReturnType<typeof getMetr
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetMetricDictionaryQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetPredictorsUrl = (params?: GetPredictorsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/insights/predictors?${stringifiedParams}` : `/api/v1/insights/predictors`
+}
+
+/**
+ * What predicts hiring, for your own search: interviews and applications per week, your
+ * channel mix, role breadth and days since your last interview. They describe your search and
+ * prove no cause.
+ * @summary Get Predictors
+ */
+export const getPredictors = async (params?: GetPredictorsParams, options?: Parameters<typeof apiFetch>[1]): Promise<PredictorsOut> => {
+
+  return apiFetch<PredictorsOut>(getGetPredictorsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPredictorsQueryKey = (params?: GetPredictorsParams,) => {
+    return [
+    `/api/v1/insights/predictors`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetPredictorsQueryOptions = <TData = Awaited<ReturnType<typeof getPredictors>>, TError = ErrorOut>(params?: GetPredictorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPredictors>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPredictorsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPredictors>>> = ({ signal }) => getPredictors(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPredictors>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPredictorsQueryResult = NonNullable<Awaited<ReturnType<typeof getPredictors>>>
+export type GetPredictorsQueryError = ErrorOut
+
+
+/**
+ * What predicts hiring, for your own search: interviews and applications per week, your
+ * channel mix, role breadth and days since your last interview. They describe your search and
+ * prove no cause.
+ * @summary Get Predictors
+ */
+export function useGetPredictors<TData = Awaited<ReturnType<typeof getPredictors>>, TError = ErrorOut>(
+ params: undefined |  GetPredictorsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPredictors>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPredictors>>,
+          TError,
+          Awaited<ReturnType<typeof getPredictors>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What predicts hiring, for your own search: interviews and applications per week, your
+ * channel mix, role breadth and days since your last interview. They describe your search and
+ * prove no cause.
+ * @summary Get Predictors
+ */
+export function useGetPredictors<TData = Awaited<ReturnType<typeof getPredictors>>, TError = ErrorOut>(
+ params?: GetPredictorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPredictors>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPredictors>>,
+          TError,
+          Awaited<ReturnType<typeof getPredictors>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What predicts hiring, for your own search: interviews and applications per week, your
+ * channel mix, role breadth and days since your last interview. They describe your search and
+ * prove no cause.
+ * @summary Get Predictors
+ */
+export function useGetPredictors<TData = Awaited<ReturnType<typeof getPredictors>>, TError = ErrorOut>(
+ params?: GetPredictorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPredictors>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What predicts hiring, for your own search: interviews and applications per week, your
+ * channel mix, role breadth and days since your last interview. They describe your search and
+ * prove no cause.
+ * @summary Get Predictors
+ */
+export function useGetPredictors<TData = Awaited<ReturnType<typeof getPredictors>>, TError = ErrorOut>(
+ params?: GetPredictorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPredictors>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPredictorsQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
