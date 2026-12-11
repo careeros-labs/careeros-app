@@ -10,7 +10,7 @@ app can add to a counter but never read, lower or empty one. p_max NULL adds wit
 from alembic import op
 
 revision = "0193"
-down_revision = "0166"
+down_revision = "0194"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
