@@ -175,6 +175,24 @@ class ConflictError(AppError):
     message = "This changed in another tab or device. Reload to see the latest."
 
 
+class RunAlreadyOpenError(AppError):
+    status = 409
+    code = "run_already_open"
+    message = "This application already has a run waiting. Finish or cancel it first."
+
+
+class AlreadyAppliedError(AppError):
+    status = 409
+    code = "already_applied"
+    message = "You already applied to this job. Open that application instead."
+
+
+class RunFinishedError(AppError):
+    status = 409
+    code = "run_finished"
+    message = "This run has already ended."
+
+
 class AlertCapReachedError(AppError):
     status = 409
     code = "alert_cap_reached"

@@ -116,6 +116,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "promises": frozenset({"SELECT", "INSERT"}),
         # UPDATE is a column grant (not listed here); an ask goes only with its contact.
         "referral_asks": frozenset({"SELECT", "INSERT"}),
+        # UPDATE is a column grant (not listed here): the state and the proof, never the owner.
+        "apply_runs": frozenset({"SELECT", "INSERT"}),
         # UPDATE is a column grant (not listed here): status and progress, never the owner.
         **{t: frozenset({"SELECT", "INSERT"}) for t in ("documents", "document_changes")},
         "tailor_runs": frozenset({"SELECT", "INSERT"}),

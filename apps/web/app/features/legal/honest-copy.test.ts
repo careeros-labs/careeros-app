@@ -5,9 +5,13 @@ import { describe, expect, it } from "vitest";
 const BANNED = [
   /\bwe guarantee/i,
   /guarantee[sd]? (a |an |your )?(job|interview|offer|hire|placement)/i,
+  /\bguaranteed\b/i,
   /undetectable/i,
   /\d+\s?%\s?(accura|success|interview|hire)/i,
 ];
+// Files that may quote a banned phrase to say we do not do it. Empty today: add a path here only
+// with a reason, and only for a line that names the rule itself.
+const QUOTES_THE_RULE: string[] = [];
 const copy = import.meta.glob(["../../**/*.{ts,tsx}", "!../../**/*.test.{ts,tsx}"], {
   query: "?raw",
   import: "default",
@@ -26,14 +30,19 @@ describe("Honest marketing and no fees (CO-LEGAL-05, CO-LEGAL-06)", () => {
     const promises = (text: string) => BANNED.some((word) => word.test(text));
     expect(promises("We guarantee you a job in 30 days")).toBe(true);
     expect(promises("Guaranteed interview!")).toBe(true);
+    expect(promises("Your reply is guaranteed")).toBe(true);
+    expect(promises("An undetectable bot with 100% success")).toBe(true);
+    expect(promises("97% accuracy on every resume")).toBe(true);
     expect(promises("CareerOS cannot promise a job, and gives no guarantee.")).toBe(false);
   });
 
   it("no screen text promises a job, claims to be undetectable or quotes a made-up rate", () => {
     expect(Object.keys(copy).length).toBeGreaterThan(100);
-    const found = Object.entries(copy).flatMap(([file, text]) =>
-      BANNED.filter((word) => word.test(text)).map((word) => `${file}: ${word}`),
-    );
+    const found = Object.entries(copy)
+      .filter(([file]) => !QUOTES_THE_RULE.some((allowed) => file.endsWith(allowed)))
+      .flatMap(([file, text]) =>
+        BANNED.filter((word) => word.test(text)).map((word) => `${file}: ${word}`),
+      );
     expect(found).toEqual([]);
   });
 

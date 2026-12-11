@@ -263,6 +263,21 @@ describe("Why this job", () => {
     expect(await screen.findByRole("heading", { name: job.title })).toBeTruthy();
     expect(screen.queryByText(/copies open/)).toBeNull();
   });
+
+  it("never says Not reposted: the reposts line shows only when the opening came back", async () => {
+    const quality = {
+      score: 90,
+      parts: [{ code: "reposts", points: 0, reason: "Not reposted" }],
+    };
+    showJob({
+      ...job,
+      quality,
+      requisition: { id: "x", copies: 1, first_seen_at: "", repost_count: 0 },
+    });
+    openJobs(`/jobs/${job.id}`);
+    expect(await screen.findByRole("heading", { name: job.title })).toBeTruthy();
+    expect(screen.queryByText(/eposted/)).toBeNull();
+  });
 });
 
 describe("Company, warnings and work authorization", () => {

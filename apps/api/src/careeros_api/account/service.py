@@ -29,6 +29,7 @@ from careeros_api.account.schemas import (
 )
 from careeros_api.activity import export_activity
 from careeros_api.applications import ListFilters, list_applications, list_views, timeline
+from careeros_api.apply_runs import service as apply_runs
 from careeros_api.autopilot import get_levels as autopilot_levels
 from careeros_api.autopilot import get_settings as autopilot_settings
 from careeros_api.autopilot import list_runs as autopilot_runs
@@ -93,6 +94,7 @@ EXPORTED = {
     "applications": "applications",
     "application_events": "applications",
     "interview_rounds": "applications",
+    "apply_runs": "applications",
     "saved_searches": "saved_searches",
     "consents": "consents",
     "jobs": "captured_jobs",
@@ -302,10 +304,12 @@ async def _applications(
             for application in page.items:
                 rounds = await rounds_of_application(pool, kek, who, application.id)
                 events = await timeline(pool, kek, who, application.id)
+                runs = await apply_runs.of_application(pool, who, application.id)
                 found.append(
                     application.model_dump(mode="json")
                     | {"interview_rounds": rounds.model_dump(mode="json")["items"]}
                     | {"timeline": events.model_dump(mode="json")["items"]}
+                    | {"apply_runs": runs.model_dump(mode="json")["items"]}
                 )
             if page.next_cursor is None:
                 break

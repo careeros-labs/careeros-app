@@ -110,8 +110,9 @@ export function honestyLine(
   return (glance ?? []).map((p) => p.reason).join(" · ");
 }
 
-/** "Reposted 3 times" or "Not reposted": the API's own words for the reposts fact. */
-export function repostsText(job: Pick<JobCard, "quality">): string | null {
+/** "Reposted 3 times" in the API's own words, only when the opening really came back; "Not reposted" is noise. */
+export function repostsText(job: Pick<JobCard, "quality" | "requisition">): string | null {
+  if (!job.requisition || job.requisition.repost_count < 1) return null;
   return job.quality?.parts.find((p) => p.code === "reposts")?.reason ?? null;
 }
 

@@ -77,6 +77,8 @@ async def delete_saved(
         " AND NOT EXISTS (SELECT 1 FROM contact_applications ca WHERE ca.application_id = a.id)"
         " AND NOT EXISTS (SELECT 1 FROM call_applications cl WHERE cl.application_id = a.id)"
         " AND NOT EXISTS (SELECT 1 FROM referral_asks ra WHERE ra.application_id = a.id)"
+        " AND NOT EXISTS (SELECT 1 FROM apply_runs ar WHERE ar.application_id = a.id"
+        "   AND ar.state NOT IN ('failed', 'cancelled'))"
         " RETURNING a.id",
         {"id": application_id, "ws": workspace_id, "user": user_id},
     )
