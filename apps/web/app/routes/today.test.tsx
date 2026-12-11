@@ -1,5 +1,5 @@
 import type { MeOut, TodayOut } from "@careeros/api-client";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
@@ -9,6 +9,7 @@ import { CONNECTED, makeMail } from "../mocks/mail";
 import { PREFERENCES, PROFILE } from "../mocks/profile";
 import { NO_MAILBOX, renderScreens, server } from "../mocks/test-server";
 import { makeInterview, makeToday, makeTodayApplication } from "../mocks/today";
+import { NO_RHYTHM } from "../mocks/weeks";
 import Today from "./today";
 
 function job(n: number) {
@@ -157,6 +158,26 @@ describe("Today", () => {
     expect(answered?.textContent).toContain("Fairly sure");
     // No interviews are coming, so that tile is left out.
     expect(within(tiles).queryByText(/Interviews/)).toBeNull();
+  });
+
+  it("shows one small line with the weekly rhythm, and nothing before the first review", async () => {
+    api();
+    open();
+    await screen.findByRole("heading", { level: 1 });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText(/weeks reviewed/)).toBeNull();
+
+    server.use(
+      http.get("/api/v1/weeks/rhythm", () =>
+        HttpResponse.json({ ...NO_RHYTHM, reviewed: 3, counted: 4, text: "3 of 4 weeks reviewed" }),
+      ),
+    );
+    cleanup();
+    open();
+    expect(await screen.findByText(/3 of 4 weeks reviewed/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Weekly review" }).getAttribute("href")).toBe(
+      "/autopilot",
+    );
   });
 
   it("keeps the #legal-reconfirm anchor other pages link to", async () => {

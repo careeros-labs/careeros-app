@@ -70,6 +70,7 @@ import { makeEvent, timelineApi } from "./timeline";
 import { PIPELINE_APPS, PIPELINE_MAIL, pipelineToday } from "./pipeline";
 import { demoLegal, makeToday, makeTodayApplication } from "./today";
 import { watchesApi } from "./watches";
+import { NO_RHYTHM } from "./weeks";
 import {
   CONTRACT_JOB,
   JOB_RUBRIC,
@@ -823,6 +824,8 @@ export const worker = setupWorker(
     return HttpResponse.json(next);
   }),
   // shortcut: new matches are the jobs the mock fit calls excellent; follow-ups and saved jobs stay empty.
+  // No weekly review yet, unless a test says otherwise.
+  http.get("/api/v1/weeks/rhythm", () => HttpResponse.json(NO_RHYTHM)),
   http.get("/api/v1/today/something-different", () => HttpResponse.json(null)),
   http.get("/api/v1/today", () => {
     if (PIPELINE) return HttpResponse.json(pipelineToday());

@@ -23784,6 +23784,66 @@
         "title": "WeeklyWindow",
         "type": "object"
       },
+      "WeeksRhythmOut": {
+        "properties": {
+          "counted": {
+            "description": "Weeks that count: not paused, and not the open one",
+            "title": "Counted",
+            "type": "integer"
+          },
+          "reviewed": {
+            "title": "Reviewed",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "weeks": {
+            "description": "The last 4 weeks, oldest first",
+            "items": {
+              "$ref": "#/components/schemas/WeeksRhythmWeek"
+            },
+            "title": "Weeks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "weeks",
+          "reviewed",
+          "counted",
+          "text"
+        ],
+        "title": "WeeksRhythmOut",
+        "type": "object"
+      },
+      "WeeksRhythmWeek": {
+        "properties": {
+          "state": {
+            "description": "open: this week, not reviewed yet. before: earlier than the first review. Neither is counted.",
+            "enum": [
+              "reviewed",
+              "paused",
+              "missed",
+              "open",
+              "before"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "state"
+        ],
+        "title": "WeeksRhythmWeek",
+        "type": "object"
+      },
       "WhatIfChange": {
         "properties": {
           "examples": {
@@ -53588,6 +53648,200 @@
         "summary": "Delete Watch",
         "tags": [
           "watches"
+        ]
+      }
+    },
+    "/api/v1/weeks/rhythm": {
+      "get": {
+        "description": "The last 4 weeks: which the person reviewed. A paused week never counts against.",
+        "operationId": "getWeeksRhythm",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeksRhythmOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Rhythm",
+        "tags": [
+          "weeks"
+        ]
+      }
+    },
+    "/api/v1/weeks/{week_start}/paused": {
+      "post": {
+        "description": "A week the person chose to skip (a holiday, a break). It never counts against.",
+        "operationId": "markWeekPaused",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "week_start",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Week Start",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeksRhythmOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mark Paused",
+        "tags": [
+          "weeks"
+        ]
+      }
+    },
+    "/api/v1/weeks/{week_start}/reviewed": {
+      "post": {
+        "description": "The person opened the weekly review and pressed Done. week_start is that week's Monday.",
+        "operationId": "markWeekReviewed",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "week_start",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Week Start",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeksRhythmOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mark Reviewed",
+        "tags": [
+          "weeks"
         ]
       }
     },

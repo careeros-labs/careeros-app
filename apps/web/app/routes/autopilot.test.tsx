@@ -1,11 +1,12 @@
 import type { InsightsOut } from "@careeros/api-client";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { autopilotApi } from "../mocks/autopilot";
 import { EMPTY_INSIGHTS, INSIGHTS } from "../mocks/insights";
 import { renderScreens, server } from "../mocks/test-server";
+import { NO_RHYTHM } from "../mocks/weeks";
 import Autopilot from "./autopilot";
 
 /** Answers with the fixture for the days asked; returns the days asked, in order. */
@@ -126,5 +127,26 @@ describe("Weekly review", () => {
     expect(await screen.findByRole("button", { name: "Prepare today's list" })).toBeTruthy();
     expect(await screen.findByRole("button", { name: "Save settings" })).toBeTruthy();
     expect(screen.getByRole("status", { name: "Address" }).textContent).toBe("/autopilot?tab=runs");
+  });
+
+  it("Done saves this week as reviewed, using the week the server calls current", async () => {
+    api();
+    const posted: string[] = [];
+    server.use(
+      http.post("/api/v1/weeks/:week/reviewed", ({ params }) => {
+        posted.push(String(params.week));
+        return HttpResponse.json({
+          ...NO_RHYTHM,
+          weeks: [...NO_RHYTHM.weeks.slice(0, 3), { week_start: "2026-12-14", state: "reviewed" }],
+          reviewed: 1,
+          counted: 1,
+          text: "1 of 1 weeks reviewed",
+        });
+      }),
+    );
+    open();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Done with this week's review" }));
+    await waitFor(() => expect(posted).toEqual(["2026-12-14"]));
   });
 });

@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeAll } from "vitest";
 
 import { moneyClockApi } from "./money-clock";
 import { makePlan } from "./plan";
+import { NO_RHYTHM } from "./weeks";
 
 // Fake API for screen tests: Ravi is signed in; each test adds the handlers it needs. Fictional data only.
 const ravi: MeOut = {
@@ -63,6 +64,8 @@ export const server = setupServer(
   ...moneyClockApi().handlers,
   http.get("/api/v1/me", () => HttpResponse.json(ravi)),
   // No "something different" job, unless a test says otherwise.
+  // No weekly review yet, unless a test says otherwise.
+  http.get("/api/v1/weeks/rhythm", () => HttpResponse.json(NO_RHYTHM)),
   http.get("/api/v1/today/something-different", () => HttpResponse.json(null)),
   http.get("/api/v1/onboarding", () => HttpResponse.json({ steps_done: [] })),
   http.patch("/api/v1/onboarding", async ({ request }) =>
