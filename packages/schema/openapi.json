@@ -20444,6 +20444,25 @@
                 "type": "null"
               }
             ]
+          },
+          "work_status_needs_confirm": {
+            "default": false,
+            "description": "A rule that touches your work status changed state after you last saved or confirmed it: ask again. Fillers and matching keep using the status meanwhile",
+            "title": "Work Status Needs Confirm",
+            "type": "boolean"
+          },
+          "work_status_rule_changed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The date of that change; set only with work_status_needs_confirm",
+            "title": "Work Status Rule Changed On"
           }
         },
         "required": [

@@ -5,12 +5,14 @@ import {
   type StatusReportingReminder,
   type StatusRuleNotice,
   getGetStatusClocksQueryKey,
+  useConfirmLegalCore,
   useDeleteStatusDates,
   useGetStatusClocks,
   usePutStatusDate,
 } from "@careeros/api-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type RefObject, useId, useRef, useState } from "react";
+import { Link } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { Checkbox } from "../../components/checkbox";
@@ -160,6 +162,46 @@ function ReportingCard({ reminder }: { reminder: StatusReportingReminder }) {
         </a>
       </p>
     </article>
+  );
+}
+
+/** A rule that touches the work status changed state after it was saved: ask again. Nothing is
+ * blanked meanwhile. */
+function StatusAskAgain({ changedOn }: { changedOn: string | null | undefined }) {
+  const id = useId();
+  const queryClient = useQueryClient();
+  const confirm = useConfirmLegalCore({
+    mutation: {
+      onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetStatusClocksQueryKey() }),
+    },
+  });
+  return (
+    <section
+      aria-labelledby={id}
+      className="flex flex-col gap-2 rounded-2xl border border-line p-4"
+    >
+      <h2 id={id} className="font-semibold">
+        Is your work status still true?
+      </h2>
+      <p>
+        A rule that touches your work status changed on{" "}
+        {changedOn ? dateText(changedOn) : "a recent day"}. Check that your status in your profile
+        is still right.
+      </p>
+      {confirm.isError && (
+        <p role="alert" className="text-small text-danger">
+          Could not save. Try again.
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-4">
+        <PrimaryButton disabled={confirm.isPending} onClick={() => confirm.mutate()}>
+          Still true
+        </PrimaryButton>
+        <Link to="/me" className="inline-flex min-h-11 items-center font-medium underline">
+          Change it in your profile
+        </Link>
+      </div>
+    </section>
   );
 }
 
@@ -314,6 +356,9 @@ export function StatusPage() {
           <p>{data.note}</p>
           <p>Rules checked {dateText(data.checked)}.</p>
         </div>
+        {data.work_status_needs_confirm && (
+          <StatusAskAgain changedOn={data.work_status_rule_changed_on} />
+        )}
         {data.deadline_offer && <DeadlineOffer offer={data.deadline_offer} />}
         {data.h1b_grace && <GraceCard grace={data.h1b_grace} />}
         {data.reporting?.map((reminder) => (
