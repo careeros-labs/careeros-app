@@ -82,7 +82,11 @@ _NEVER_RULES = (
         r"social security|\bssn\b|date of birth|birth ?date|birthday|\bdob\b|passport"
         r"|driv\w* licen[cs]e|licen[cs]e number|\bbank\b|routing|account number|tax ?id"
         r"|taxpayer|\b(itin|ein|tin)\b|alien (registration )?number|uscis|\bi 94\b|\bid number"
-        r"|national insurance|marital|religio|sexual orientation|transgender",
+        r"|national insurance|marital|religio|sexual orientation|transgender"
+        # Identity and other questions an employer should not ask: never stored or learned.
+        r"|lgbt|lesbian|\bgay\b|bisexual|queer|gender identity|pronoun|pregnan"
+        r"|how old are you|\byour age\b|year of birth|national origin|nationality"
+        r"|(country|place) of (birth|origin)",
     ),
     ("criminal_history", r"criminal|convict|felon|misdemeanou?r|arrest"),
     (
