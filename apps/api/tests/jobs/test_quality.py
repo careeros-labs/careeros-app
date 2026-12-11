@@ -10,7 +10,7 @@ import pytest
 from careeros_api.jobs.facts import to_facts
 from careeros_api.jobs.quality import FREE_MAIL, quality_flags
 from careeros_api.jobs.schemas import RawJob
-from careeros_api.jobs.service import _quality_flags
+from careeros_api.jobs.service import stored_quality_flags
 from tests.support.timing import best_cpu_seconds
 
 # A made-up free-mail domain, so no test names a real mailbox.
@@ -181,8 +181,8 @@ def test_facts_carry_flags_from_the_text_and_the_apply_link() -> None:
 def test_cards_leave_out_stored_flags_this_api_does_not_know() -> None:
     known = {"code": "chat_app", "level": "high", "reason": "Chat app.", "quote": "on Telegram"}
     stored = [known, {**known, "code": "new_rule"}, {**known, "level": "info"}, "junk"]
-    assert [f.model_dump() for f in _quality_flags(stored)] == [known]
-    assert _quality_flags(None) == []
+    assert [f.model_dump() for f in stored_quality_flags(stored)] == [known]
+    assert stored_quality_flags(None) == []
 
 
 HOSTILE = [
@@ -230,3 +230,44 @@ def test_gold_set_finds_every_scam_posting() -> None:
     scams = [p for p in POSTINGS if p["labels"]["scam"]]
     assert scams
     assert [p["id"] for p in scams if not _high(p)] == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "There is a one-time marketing fee of $300 before we start your resume marketing.",
+        "A placement fee of $500 is due before we submit you to the client.",
+        "You pay us 10% of your salary for the first 6 months after placement.",
+        "We deduct 15% of your monthly salary as our marketing charges.",
+        "Resume marketing fees apply once we start submitting you.",
+        "Please clear the placement charges before the client interview.",
+        "You must pay 10% of your first month's salary to our agency.",
+    ],
+)
+def test_co_trust_03_marketing_placement_fees_and_a_share_of_salary_are_scam_signs(
+    text: str,
+) -> None:
+    """The 3rd-pass patterns (careeros-architecture product/requirements.md CO-TRUST-03)."""
+    flags = quality_flags(text)
+    assert [f["code"] for f in flags if f["level"] == "high"] == ["asks_fee"]
+    assert flags[0]["quote"] in text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Annual bonus of up to 10% of salary, paid every March.",
+        "401(k) match up to 5% of your salary.",
+        "The marketing fee is paid by the company.",
+        "Our placement team will call you next week.",
+        # The employer pays a share, or the client pays the fee (81's review of the patterns).
+        "Annual bonus: we pay up to 15% of annual salary based on performance.",
+        "We pay 10% of your salary into your 401(k) plan.",
+        "This is a direct hire role; the placement fee is paid by the client.",
+        "You will never pay us 10% of your salary.",
+        "As a 1099 contractor you pay about 15% of your earnings in self-employment tax.",
+        "Our clients pay 100% of the placement fee; you never pay us.",
+    ],
+)
+def test_co_trust_03_a_bonus_or_a_match_is_never_a_fee(text: str) -> None:
+    assert [f for f in quality_flags(text) if f["level"] == "high"] == []

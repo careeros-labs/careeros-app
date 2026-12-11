@@ -42,6 +42,7 @@ from careeros_api.mail.reader import (
     access_token,
 )
 from careeros_api.mail.replies import ReplyFacts, reply_draft
+from careeros_api.mail.reply_full import full_draft
 from careeros_api.mail.repo import Scope
 from careeros_api.mail.schemas import (
     DraftRtrHolder,
@@ -269,9 +270,17 @@ async def draft(
         )
         _, name = await account_of(conn, who.user_id)
         holders = await _rtr_holders(conn, who, job)
-    found = reply_draft(replace(_reply_facts(row, mail, job, prefs, name), interested=interested))
+    facts = replace(_reply_facts(row, mail, job, prefs, name), interested=interested)
+    found = reply_draft(facts)
     hints = [MailDraftHint(field=h.field, text=h.text) for h in found.hints]
-    return MailDraftOut(text=found.text, used=found.used, hints=hints, rtr_holders=holders)
+    full = (
+        await full_draft(pool, kek, who, mail, prefs)
+        if interested and facts.kind == "vendor"
+        else None
+    )
+    return MailDraftOut(
+        text=found.text, used=found.used, hints=hints, rtr_holders=holders, full=full
+    )
 
 
 async def _rtr_holders(

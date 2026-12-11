@@ -8,7 +8,7 @@ EXT_API := WXT_API_BASE=https://api.careeros.example
 UV := env -u VIRTUAL_ENV uv --directory $(API)
 PG_PORT ?= 5433
 
-.PHONY: setup db api web gen fit-accuracy fit-calibration mail-accuracy mail-accuracy-unseen mail-accuracy-gate fabrication local-ai-quality check check-api check-web check-packages check-extension check-contract check-licenses audit report e2e e2e-extension migrate
+.PHONY: setup db model api web gen fit-accuracy fit-calibration mail-accuracy mail-accuracy-unseen mail-accuracy-gate fabrication local-ai-quality check check-api check-web check-packages check-extension check-contract check-licenses audit report e2e e2e-extension migrate
 
 setup:            ## install everything and turn on the git hooks in .githooks
 	$(UV) sync
@@ -20,6 +20,9 @@ db:               ## create roles + the local dev database (Homebrew Postgres 18
 	createdb -p $(PG_PORT) -O careeros_owner careeros 2>/dev/null || true
 	psql -p $(PG_PORT) -d careeros -qc "create extension if not exists vector"
 	$(MAKE) migrate
+
+model:            ## fetch the pinned job-vector model into apps/api/.models (once; the worker then makes job vectors)
+	$(UV) run python -m careeros_api.worker_main fetch-model
 
 migrate:          ## apply database migrations (forward-only)
 	$(UV) run alembic upgrade head
