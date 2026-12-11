@@ -79,7 +79,9 @@ export default function Accessibility() {
               {problem ??
                 (errorCode(failed) === "rate_limited"
                   ? "Too many reports from here. Wait an hour, then try again."
-                  : "The report was not sent. Check the email address and try again.")}
+                  : me.data
+                    ? "The report was not sent. Try again."
+                    : "The report was not sent. Check the email address and try again.")}
             </p>
           )}
           <button
