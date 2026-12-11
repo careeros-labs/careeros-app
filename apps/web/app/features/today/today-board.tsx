@@ -12,6 +12,7 @@ import { hueOf, initialsOf } from "../../components/logo-tile";
 import { ScrollBox } from "../../components/scroll-box";
 import { LoadError } from "../../lib/load-error";
 import { CHECKLIST_LABELS } from "../applications/day-checklist";
+import { RoundLinks } from "../applications/round-summary";
 import { useTrackerToday } from "../applications/waiting-applications";
 import { chipsOf, shortWhen } from "../inbox/inbox-words";
 import {
@@ -378,7 +379,10 @@ function NextInterviewCard({ round }: { round: InterviewOut }) {
         <span className="text-small font-normal text-muted">{inHours(round.starts_at)}</span>
       </p>
       <p className="font-medium">
-        {round.job.title} · <bdi>{round.job.company_name}</bdi>
+        <Link to={`/jobs/${round.job.id}`} dir="auto" className="underline">
+          {round.job.title}
+        </Link>{" "}
+        · <bdi>{round.job.company_name}</bdi>
       </p>
       <p className="text-small text-muted">
         {[FORMAT[round.format ?? ""], round.with_whom && `with ${round.with_whom}`, minutes(round)]
@@ -403,6 +407,7 @@ function NextInterviewCard({ round }: { round: InterviewOut }) {
           )}
         </p>
       )}
+      <RoundLinks round={round} />
       <Link to="/applications?tab=interviews" className={`${filled} mt-3`}>
         Open prep
       </Link>
@@ -410,7 +415,8 @@ function NextInterviewCard({ round }: { round: InterviewOut }) {
   );
 }
 
-/** The next interview, for the right-hand column. Same Today answer as the board, so no extra request. */
+/** The next interview, for the right-hand column. Same Today answer as the board, so no extra request.
+ * Its one home: Coming up lists the rounds after it. */
 export function NextInterview() {
   const { off, today } = useTrackerToday();
   const round = today.data?.interviews_soon[0];
