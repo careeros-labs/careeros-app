@@ -209,6 +209,13 @@ async def store_export(
             await publish(conn, who.workspace_id, who.user_id, "task.done", done)
 
 
+GRACE_DATES_NOTE = (
+    "For a TN or E-3 status (work_status_detail), h1b_last_work_day and h1b_i94_end in "
+    "preferences are the last day of work and the I-94 end date for the grace period. The key "
+    "names say H-1B only because they were first used for H-1B."
+)
+
+
 async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now: datetime) -> bytes:
     """Everything the person owns, through each module's own read functions."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
@@ -220,9 +227,11 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
     for profile in await list_profiles(pool, who):
         preferences = await get_preferences(pool, kek, who, profile.id)
         contact = await get_contact(pool, kek, who, profile.id)
+        note = {"grace_dates_note": GRACE_DATES_NOTE} if preferences.work_status_detail else {}
         profiles.append(
             profile.model_dump(mode="json")
             | {"preferences": preferences.model_dump(mode="json")}
+            | note
             | {"contact": contact.model_dump(mode="json")}
         )
     resumes = []

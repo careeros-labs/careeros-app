@@ -266,6 +266,31 @@ describe("Work status", () => {
     expect(sent[0]).toMatchObject({ work_status: "h1b", h1b_last_work_day: "2026-12-01" });
   });
 
+  it("asks TN or E-3 only under Other, and sends it with the last day of work", async () => {
+    const sent = savedProfile();
+    open();
+
+    fireEvent.click(await screen.findByRole("checkbox", { name: CONSENT }));
+    const status = screen.getByRole("combobox", { name: "Your work status" });
+    expect(screen.queryByLabelText("Is it a TN or E-3 visa? (optional)")).toBeNull();
+    fireEvent.change(status, { target: { value: "other" } });
+    expect(screen.queryByLabelText("Your last day of work")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Is it a TN or E-3 visa? (optional)"), {
+      target: { value: "tn" },
+    });
+    fireEvent.change(screen.getByLabelText("Your last day of work"), {
+      target: { value: "2026-12-01" },
+    });
+    save();
+
+    expect(await screen.findByText("Saved. Jobs now show how well they fit you.")).toBeTruthy();
+    expect(sent[0]).toMatchObject({
+      work_status: "other",
+      work_status_detail: "tn",
+      h1b_last_work_day: "2026-12-01",
+    });
+  });
+
   it("asks why first: the status question comes only after the opt-in (CO-PRIV-06)", async () => {
     savedProfile();
     open();

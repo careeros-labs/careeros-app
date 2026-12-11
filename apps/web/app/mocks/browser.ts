@@ -211,6 +211,43 @@ const WELCOME_STEPS = [
 let stepsDone: string[] = [];
 const statusDates = new Map<string, { kind: string; ends_on: string }>();
 let optStart: string | null = null;
+let cptDates: { cpt_start: string; cpt_end: string | null } | null = null;
+// Like the API: whole months to today (or the end date), the 12-month mark, our own reminder.
+function cptClock({ cpt_start, cpt_end }: { cpt_start: string; cpt_end: string | null }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const counted = cpt_end && cpt_end < today ? cpt_end : today;
+  const a = new Date(cpt_start);
+  const b = new Date(counted);
+  const months = Math.max(
+    0,
+    (b.getUTCFullYear() - a.getUTCFullYear()) * 12 +
+      b.getUTCMonth() -
+      a.getUTCMonth() -
+      (b.getUTCDate() < a.getUTCDate() ? 1 : 0),
+  );
+  const mark = new Date(Date.UTC(a.getUTCFullYear() + 1, a.getUTCMonth(), a.getUTCDate()));
+  const over = counted >= mark.toISOString().slice(0, 10);
+  const running = !cpt_end || cpt_end > today;
+  const left = Math.round((mark.getTime() - Date.parse(today)) / 86_400_000);
+  return {
+    cpt_start,
+    cpt_end,
+    months_used: over ? Math.max(12, months) : months,
+    limit_months: 12,
+    reaches_limit_on: mark.toISOString().slice(0, 10),
+    over_limit: over,
+    days_left: running ? left : null,
+    warning:
+      running && left >= 0 && left <= 90
+        ? "90 days or fewer left (a CareerOS reminder, not a legal deadline)."
+        : null,
+    eligibility_note: over
+      ? "12 months or more of full-time CPT makes you ineligible for OPT. Part-time CPT does not count. Ask your DSO before you start or extend CPT."
+      : null,
+    source: "ICE Student and Exchange Visitor Program, Practical Training",
+    source_url: "https://www.ice.gov/sevis/practical-training",
+  };
+}
 // Like the API without contracts: every day from the start counts, the start day is day 1.
 function optCounter(start: string) {
   const today = Date.parse(new Date().toISOString().slice(0, 10));
@@ -867,6 +904,8 @@ export const worker = setupWorker(
     HttpResponse.json({
       clocks: [...statusDates.values()].map(statusClock),
       unemployment: optStart ? optCounter(optStart) : null,
+      cpt: cptDates ? cptClock(cptDates) : null,
+      visa_grace: null,
       checked: "2026-12-09",
       rules_may_have_changed: false,
       note: "General information, not legal advice. Your school's DSO or an immigration lawyer decides your case.",
@@ -876,6 +915,25 @@ export const worker = setupWorker(
     const body = (await request.json()) as { opt_start: string; consent: boolean };
     optStart = body.opt_start;
     return HttpResponse.json(optCounter(body.opt_start));
+  }),
+  http.put("/api/v1/me/status/cpt", async ({ request }) => {
+    const body = (await request.json()) as {
+      cpt_start: string;
+      cpt_end?: string | null;
+      consent: boolean;
+    };
+    if (!body.consent) {
+      return HttpResponse.json(
+        { error: { code: "consent_required", message: "", details: { field: "consent" } } },
+        { status: 422 },
+      );
+    }
+    cptDates = { cpt_start: body.cpt_start, cpt_end: body.cpt_end ?? null };
+    return HttpResponse.json(cptClock(cptDates));
+  }),
+  http.delete("/api/v1/me/status/cpt", () => {
+    cptDates = null;
+    return new HttpResponse(null, { status: 204 });
   }),
   http.put("/api/v1/me/status/:kind", async ({ request, params }) => {
     const body = (await request.json()) as { ends_on: string; consent: boolean };
@@ -895,6 +953,7 @@ export const worker = setupWorker(
   http.delete("/api/v1/me/status", () => {
     statusDates.clear();
     optStart = null;
+    cptDates = null;
     return new HttpResponse(null, { status: 204 });
   }),
   // Fixed demo numbers; the API scores the week's jobs with a looser copy of the preferences.

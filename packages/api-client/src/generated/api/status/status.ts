@@ -32,6 +32,14 @@ import type {
 } from '../../model/statusClock';
 
 import type {
+  StatusCptIn
+} from '../../model/statusCptIn';
+
+import type {
+  StatusCptOut
+} from '../../model/statusCptOut';
+
+import type {
   StatusDateIn
 } from '../../model/statusDateIn';
 
@@ -277,7 +285,155 @@ export function useGetStatusClocks<TData = Awaited<ReturnType<typeof getStatusCl
 
 
 
-export const getDeleteOptUnemploymentUrl = () => {
+export const getDeleteCptDatesUrl = () => {
+
+
+
+
+  return `/api/v1/me/status/cpt`
+}
+
+/**
+ * @summary Delete Cpt
+ */
+export const deleteCptDates = async ( options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeleteCptDatesUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteCptDatesMutationKey = () => ['deleteCptDates'] as const;
+
+export const getDeleteCptDatesMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCptDates>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCptDates>>, TError,void, TContext> => {
+
+const mutationKey = getDeleteCptDatesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCptDates>>, void> = () => {
+
+
+          return  deleteCptDates(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCptDatesMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCptDates>>>
+
+    export type DeleteCptDatesMutationError = ErrorOut
+
+
+    /** @summary Delete Cpt */
+export const useDeleteCptDates = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCptDates>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCptDates>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getDeleteCptDatesMutationOptions(options), queryClient);
+    }
+    export const getPutCptDatesUrl = () => {
+
+
+
+
+  return `/api/v1/me/status/cpt`
+}
+
+/**
+ * The start of full-time CPT and, once it stopped, its end. 422 consent_required unless
+ * consent is true. Months used are worked out on read.
+ * @summary Put Cpt
+ */
+export const putCptDates = async (statusCptIn: StatusCptIn, options?: Parameters<typeof apiFetch>[1]): Promise<StatusCptOut> => {
+
+  return apiFetch<StatusCptOut>(getPutCptDatesUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(statusCptIn)
+  }
+);}
+
+
+
+
+
+export const getPutCptDatesMutationKey = () => ['putCptDates'] as const;
+
+export const getPutCptDatesMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putCptDates>>, TError,PutCptDatesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putCptDates>>, TError,PutCptDatesMutationVariables, TContext> => {
+
+const mutationKey = getPutCptDatesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putCptDates>>, PutCptDatesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  putCptDates(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutCptDatesMutationResult = NonNullable<Awaited<ReturnType<typeof putCptDates>>>
+    export type PutCptDatesMutationBody = StatusCptIn
+    export type PutCptDatesMutationError = ErrorOut
+    export type PutCptDatesMutationVariables = {data: StatusCptIn}
+
+    /**
+ * The start of full-time CPT and, once it stopped, its end. 422 consent_required unless
+ * consent is true. Months used are worked out on read.
+ * @summary Put Cpt
+ */
+export const usePutCptDates = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putCptDates>>, TError,PutCptDatesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putCptDates>>,
+        TError,
+        PutCptDatesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPutCptDatesMutationOptions(options), queryClient);
+    }
+    export const getDeleteOptUnemploymentUrl = () => {
 
 
 

@@ -10,6 +10,7 @@ import type { PreferencesInputLevelFloor } from './preferencesInputLevelFloor';
 import type { PreferencesInputTaxTermsItem } from './preferencesInputTaxTermsItem';
 import type { PreferencesInputWorkplace } from './preferencesInputWorkplace';
 import type { PreferencesInputWorkStatus } from './preferencesInputWorkStatus';
+import type { PreferencesInputWorkStatusDetail } from './preferencesInputWorkStatusDetail';
 import type { RateFloorInput } from './rateFloorInput';
 
 export interface PreferencesInput {
@@ -43,5 +44,6 @@ export interface PreferencesInput {
   titles?: string[];
   work_status?: PreferencesInputWorkStatus;
   work_status_consent?: boolean;
+  work_status_detail?: PreferencesInputWorkStatusDetail;
   workplace?: PreferencesInputWorkplace;
 }
