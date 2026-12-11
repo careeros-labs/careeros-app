@@ -66,6 +66,8 @@ export * from "./api/saved-searches/saved-searches";
 
 export * from "./api/signals/signals";
 
+export * from "./api/skill-plans/skill-plans";
+
 export * from "./api/sources/sources";
 
 export * from "./api/status/status";
@@ -689,6 +691,8 @@ export * from "./model/jobPriorityKind";
 export * from "./model/jobPriorityNeed";
 
 export * from "./model/jobPriorityProof";
+
+export * from "./model/jobPrioritySkillPlan";
 
 export * from "./model/jobQualityOut";
 
@@ -1395,6 +1399,16 @@ export * from "./model/signalRowSignal";
 export * from "./model/skillAsked";
 
 export * from "./model/skillIn";
+
+export * from "./model/skillPlanIn";
+
+export * from "./model/skillPlanInPlan";
+
+export * from "./model/skillPlanList";
+
+export * from "./model/skillPlanOut";
+
+export * from "./model/skillPlanOutPlan";
 
 export * from "./model/skillProof";
 

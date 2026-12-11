@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from careeros_api.evidence.schemas import Name, ProofLevel, Text
+from careeros_api.skill_plans.schemas import SkillPlan
 
 BriefStatus = Literal["planned", "in_progress", "done"]
 
@@ -89,6 +90,11 @@ class JobPriority(BaseModel):
         description='Where a "mentioned" proof comes from, e.g. "mentioned on your resume'
         " (line 6)\": a tool on a confirmed entry's Environment line (CO-PARSE-05). Never makes"
         " it proven",
+    )
+    skill_plan: SkillPlan | None = Field(
+        default=None,
+        description='The person\'s answer on this gap row, "Learn later" or "Not for me"'
+        " (CO-EVAL-06); the same for the skill on every posting. Null when not answered",
     )
 
 

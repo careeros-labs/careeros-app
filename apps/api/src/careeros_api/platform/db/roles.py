@@ -151,6 +151,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "hiring_signals": frozenset({"SELECT", "INSERT", "DELETE"}),
         "search_excludes": frozenset({"SELECT", "INSERT", "DELETE"}),
         "events": frozenset({"SELECT", "INSERT", "DELETE"}),
+        # UPDATE is a column grant (not listed here): answering again changes the plan.
+        "skill_plans": frozenset({"SELECT", "INSERT", "DELETE"}),
         # Append-only: never changed or deleted by the app; rows go with the account.
         "action_events": frozenset({"SELECT", "INSERT"}),
         # UPDATE is a column grant (not listed here): confirming or dismissing only.
