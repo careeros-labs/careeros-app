@@ -180,7 +180,7 @@ describe("Autopilot runs", () => {
       within(banner)
         .getByRole("link", { name: 'Answer "Still looking?" to restart' })
         .getAttribute("href"),
-    ).toBe("/money?tab=card");
+    ).toBe("/me#submit-card");
   });
 
   it("says plainly when the runs cannot load, with a retry", async () => {

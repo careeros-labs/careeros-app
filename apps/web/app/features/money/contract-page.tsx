@@ -5,20 +5,21 @@ import {
   useExtendContract,
   useGetContract,
   useGetContractTerms,
+  useListReminders,
   useUpdateContract,
   useUpdateContractTerms,
 } from "@careeros/api-client";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { Link, useParams } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { NoAccess, isForbidden } from "../../lib/no-access";
 import { serverReason } from "../../lib/server-reason";
-import { PageHeader } from "../../shell/page-header";
 import { InsuranceSection } from "./insurance-section";
+import { InvoicesTab } from "./invoices-tab";
 import { RunwaySection } from "./runway";
 import { StartCheck } from "./start-check";
 import { TimesheetsSection } from "./timesheets-section";
+import { WarmContacts } from "./warm-contacts";
 import {
   CONTRACT_STATUS_LABELS,
   OVER_STATUSES,
@@ -248,10 +249,11 @@ function EndForm({ contract }: { contract: ContractOut }) {
   );
 }
 
-/** One contract: its facts, the term checklist, extending it and ending it. */
-export function ContractPage() {
-  const { contractId = "" } = useParams();
+/** One contract: its facts, the term checklist, extending it and ending it. Lives in the
+ * Contract tab of its application. */
+export function ContractDetail({ contractId }: { contractId: string }) {
   const contract = useGetContract(contractId);
+  const reminders = useListReminders();
   if (contract.isPending) {
     return (
       <div aria-busy="true" className="h-40 rounded-card bg-soft">
@@ -263,6 +265,7 @@ export function ContractPage() {
   if (contract.isError) return <p role="alert">This contract could not be loaded.</p>;
   const c = contract.data;
   const rate = c.rate_history.at(-1);
+  const coming = (reminders.data?.items ?? []).filter((r) => r.contract_id === c.id);
   const over = OVER_STATUSES.includes(c.status);
   const facts = [
     c.vendor_chain.length ? c.vendor_chain.join(" → ") : null,
@@ -272,49 +275,57 @@ export function ContractPage() {
     c.net_days != null && `paid net ${c.net_days}`,
   ].filter(Boolean);
   return (
-    <>
-      <Link to="/money?tab=contracts" className="font-medium text-primary underline">
-        All contracts
-      </Link>
-      <PageHeader
-        title={c.client ?? "Client unknown"}
-        purpose="One contract: terms, timesheets, end date and rate."
-      />
-      <div className="flex max-w-2xl flex-col gap-6">
-        <section aria-label="Facts" className="flex flex-col gap-1">
+    <div className="flex max-w-2xl flex-col gap-6">
+      <h3 className="text-h2 font-semibold">
+        <bdi>{c.client ?? "Client unknown"}</bdi>
+      </h3>
+      <section aria-label="Facts" className="flex flex-col gap-1">
+        <p>
+          <span className="rounded-full bg-soft px-2 font-medium">
+            {CONTRACT_STATUS_LABELS[c.status]}
+          </span>
+        </p>
+        <p>
+          <bdi>{facts.join(" · ")}</bdi>
+        </p>
+        {c.end_reason && (
           <p>
-            <span className="rounded-full bg-soft px-2 font-medium">
-              {CONTRACT_STATUS_LABELS[c.status]}
-            </span>
+            Reason: <bdi>{c.end_reason}</bdi>
           </p>
-          <p>
-            <bdi>{facts.join(" · ")}</bdi>
+        )}
+        {c.rate_history.length > 1 && (
+          <p className="text-small text-muted">
+            Rate history:{" "}
+            {c.rate_history
+              .map(
+                (r) =>
+                  `${payText(r.amount, r.period)}${r.from_date ? ` from ${dateText(r.from_date)}` : ""}`,
+              )
+              .join(", ")}
           </p>
-          {c.end_reason && (
-            <p>
-              Reason: <bdi>{c.end_reason}</bdi>
-            </p>
-          )}
-          {c.rate_history.length > 1 && (
-            <p className="text-small text-muted">
-              Rate history:{" "}
-              {c.rate_history
-                .map(
-                  (r) =>
-                    `${payText(r.amount, r.period)}${r.from_date ? ` from ${dateText(r.from_date)}` : ""}`,
-                )
-                .join(", ")}
-            </p>
-          )}
+        )}
+      </section>
+      {coming.length > 0 && (
+        <section aria-label="Coming up" className="rounded-2xl bg-soft p-4">
+          <h4 className="font-semibold">Coming up</h4>
+          <ul className="list-disc pl-5">
+            {coming.map((r) => (
+              <li key={`${r.contract_id}-${r.days_before}`}>
+                {dateText(r.due_on)}: <bdi>{r.message}</bdi>
+              </li>
+            ))}
+          </ul>
         </section>
-        {!over && <StartCheck contractId={c.id} />}
-        {!over && <RunwaySection contractId={c.id} />}
-        <TermsSection contractId={c.id} version={c.version} />
-        <TimesheetsSection contractId={c.id} />
-        <InsuranceSection contractId={c.id} />
-        {!over && <ExtendForm contract={c} />}
-        {!over && <EndForm contract={c} />}
-      </div>
-    </>
+      )}
+      {!over && <StartCheck contractId={c.id} />}
+      {!over && <RunwaySection contractId={c.id} />}
+      <TermsSection contractId={c.id} version={c.version} />
+      <TimesheetsSection contractId={c.id} />
+      <InvoicesTab contractId={c.id} />
+      <WarmContacts contract={c} />
+      <InsuranceSection contractId={c.id} />
+      {!over && <ExtendForm contract={c} />}
+      {!over && <EndForm contract={c} />}
+    </div>
   );
 }

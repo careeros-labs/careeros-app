@@ -10,12 +10,16 @@ import { OfferForm } from "./offer-form";
 const MAX_COMPARE = 4;
 
 /** Offers you are weighing: add them, compare up to 4, accept one into a contract. */
-export function OffersTab() {
+export function OffersTab({ applicationId }: { applicationId?: string }) {
   const [adding, setAdding] = useState(false);
   const [chosen, setChosen] = useState<string[]>([]);
   const [shown, setShown] = useState<string[] | null>(null);
   // shortcut: the first page (25 newest offers); add "Show more" when people keep more offers.
   const offers = useListOffers();
+  // With an application, only its offers (the list API has no filter, so the page is cut here).
+  const items = (offers.data?.items ?? []).filter(
+    (o) => !applicationId || o.application_id === applicationId,
+  );
 
   function choose(id: string, on: boolean) {
     setChosen((old) => (on ? [...old, id].slice(0, MAX_COMPARE) : old.filter((x) => x !== id)));
@@ -36,12 +40,12 @@ export function OffersTab() {
         <SecondaryButton onClick={() => void offers.refetch()}>Try again</SecondaryButton>
       </div>
     );
-  } else if (offers.data.items.length === 0) {
+  } else if (items.length === 0) {
     list = <p className="py-6">No offers yet. Add one to compare it and keep track of it.</p>;
   } else {
     list = (
       <div className="flex flex-col gap-3">
-        {offers.data.items.map((offer) => (
+        {items.map((offer) => (
           <OfferCard
             key={offer.id}
             offer={offer}
@@ -67,7 +71,7 @@ export function OffersTab() {
           </SecondaryButton>
         )}
       </div>
-      {adding && <OfferForm onDone={() => setAdding(false)} />}
+      {adding && <OfferForm applicationId={applicationId} onDone={() => setAdding(false)} />}
       {shown && <OfferCompare ids={shown} />}
       {list}
     </section>

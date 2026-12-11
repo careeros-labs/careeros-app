@@ -8,7 +8,6 @@ const placesWithAScreen = new Set([
   "saved-searches",
   "applications",
   "network",
-  "money",
   "inbox",
   "me",
   "settings",
@@ -42,6 +41,7 @@ export default [
       route("applications", "routes/applications.tsx"),
       route("applications/import", "routes/import-applications.tsx"),
       route("network", "routes/network.tsx"),
+      // Old Money addresses: they only redirect (to Applications).
       route("money", "routes/money.tsx"),
       route("money/contracts/:contractId", "routes/contract.tsx"),
       route("network/contacts", "routes/contacts.tsx"),

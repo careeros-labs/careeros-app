@@ -167,12 +167,12 @@ function InvoiceCard({ invoice }: { invoice: InvoiceOut }) {
   );
 }
 
-function InvoiceForm({ onDone }: { onDone: () => void }) {
+function InvoiceForm({ onDone, contractId }: { onDone: () => void; contractId?: string }) {
   const titleId = useId();
   const reload = useReloadMoney();
   const contracts = useListContracts();
   const [f, setF] = useState({
-    contract: "",
+    contract: contractId ?? "",
     number: "",
     from: "",
     to: "",
@@ -250,13 +250,14 @@ function InvoiceForm({ onDone }: { onDone: () => void }) {
   );
 }
 
-/** Invoices for C2C and 1099 contracts: totals per month, each invoice, and reminders to copy. */
-export function InvoicesTab() {
+/** Invoices for C2C and 1099 contracts: totals per month, each invoice, and reminders to copy.
+ * With a contract, only that contract's invoices (the month totals stay for all contracts). */
+export function InvoicesTab({ contractId }: { contractId?: string }) {
   const captionId = useId();
   const [adding, setAdding] = useState(false);
   // shortcut: the first page (25 newest invoices); add "Show more" when people keep more.
-  const invoices = useListInvoices();
-  const summary = useSummarizeInvoices();
+  const invoices = useListInvoices(contractId ? { contract_id: contractId } : undefined);
+  const summary = useSummarizeInvoices({ query: { enabled: !contractId } });
   let list;
   if (invoices.isPending) {
     list = (
@@ -296,9 +297,9 @@ export function InvoicesTab() {
           Download invoices (CSV)
         </a>
       </div>
-      {adding && <InvoiceForm onDone={() => setAdding(false)} />}
+      {adding && <InvoiceForm contractId={contractId} onDone={() => setAdding(false)} />}
       {summary.isError && <p role="alert">Monthly totals could not be loaded.</p>}
-      {months.length > 0 && (
+      {!contractId && months.length > 0 && (
         <table aria-labelledby={captionId} className="w-full text-left">
           <caption id={captionId} className="text-left font-semibold">
             Money by month
