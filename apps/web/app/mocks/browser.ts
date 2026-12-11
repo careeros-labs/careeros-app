@@ -503,7 +503,8 @@ export const worker = setupWorker(
         ?.split("\n")
         .find((line) => line.trim())
         ?.trim() ?? new URL(url).pathname.split("/").filter(Boolean).pop();
-    if (!title || url.includes("unreadable")) {
+    // like the server: pasted text is used as it is; only a link alone is read (and may fail)
+    if (!title || (!text && url.includes("unreadable"))) {
       const error = { code: "page_not_readable", message: "We could not read that page." };
       return HttpResponse.json({ error }, { status: 422 });
     }
