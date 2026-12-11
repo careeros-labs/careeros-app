@@ -67,6 +67,10 @@ export const server = setupServer(
   // No weekly review yet, unless a test says otherwise.
   http.get("/api/v1/weeks/rhythm", () => HttpResponse.json(NO_RHYTHM)),
   http.get("/api/v1/today/something-different", () => HttpResponse.json(null)),
+  http.get("/api/v1/notifications", () =>
+    HttpResponse.json({ unread: 0, quiet: false, items: [] }),
+  ),
+  http.post("/api/v1/notifications/read", () => new HttpResponse(null, { status: 204 })),
   http.get("/api/v1/onboarding", () => HttpResponse.json({ steps_done: [] })),
   http.patch("/api/v1/onboarding", async ({ request }) =>
     HttpResponse.json({ steps_done: ((await request.json()) as { done: string[] }).done }),

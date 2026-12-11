@@ -48,6 +48,8 @@ from careeros_api.live.service import Hub
 from careeros_api.mail.router import router as mail_router
 from careeros_api.matching.eligibility import rules as eligibility_rules
 from careeros_api.network.router import router as vendors_router
+from careeros_api.notifications.router import router as notifications_router
+from careeros_api.notifications.router import settings_router as notification_settings_router
 from careeros_api.offers.due_router import router as money_due_router
 from careeros_api.offers.insurance_router import policies_router, requirements_router
 from careeros_api.offers.invoice_router import router as invoices_router
@@ -57,7 +59,7 @@ from careeros_api.offers.timesheet_router import router as timesheets_router
 from careeros_api.openingorigin.router import router as opening_origin_router
 from careeros_api.paste.router import router as paste_router
 from careeros_api.plan.router import router as plan_router
-from careeros_api.platform import clock, crypto, errors, legal_log
+from careeros_api.platform import clock, crypto, embed, errors, legal_log
 from careeros_api.platform.db import make_pool
 from careeros_api.platform.logs import drop_query_strings
 from careeros_api.platform.mail import Mailer, mailer_for
@@ -162,6 +164,7 @@ def create_app(
         app.state.page_http = page_http or make_client()
         app.state.page_resolver = page_resolver
         app.state.google_keys = KeyCache()
+        app.state.embedder = embed.OnDemand(settings.embed_model_dir)
         app.state.pool = make_pool(settings.database_url)
         # Only tailoring queues work from the API; no connection is made until it does.
         app.state.queue_pool = make_pool(settings.queue_database_url, min_size=0, max_size=2)
@@ -212,6 +215,8 @@ def create_app(
     app.include_router(insights_router, responses=errors.COUNTED)
     app.include_router(today_router, responses=errors.COUNTED)
     app.include_router(weeks_router, responses=errors.COUNTED)
+    app.include_router(notifications_router, responses=errors.COUNTED)
+    app.include_router(notification_settings_router, responses=errors.COUNTED)
     app.include_router(activity_router, responses=errors.COUNTED)
     app.include_router(autopilot_router, responses=errors.COUNTED)
     app.include_router(export_router, responses=errors.COUNTED)

@@ -235,7 +235,7 @@ function CardView({ card }: { card: Card }) {
       <bdi className="block text-small text-muted">{card.company}</bdi>
       <p className="mt-2 flex items-center gap-2">
         <span
-          className={`rounded px-1.5 text-small font-bold tracking-wide uppercase ${card.who === "you" ? "bg-primary text-surface" : "border border-line-strong text-ink"}`}
+          className={`rounded px-1.5 text-small font-semibold tracking-wide uppercase ${card.who === "you" ? "bg-primary text-surface" : "border border-line-strong text-ink"}`}
         >
           {card.who === "you" ? "Your move" : "Their move"}
         </span>

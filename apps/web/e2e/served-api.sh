@@ -25,10 +25,14 @@ psql "$admin" -q -v ON_ERROR_STOP=1 -c "\\connect $db" -c "CREATE EXTENSION IF N
 
 CAREEROS_MIGRATE_DATABASE_URL=$(as_role careeros_migrator) $uv run alembic upgrade head
 
+# The CSP walk-through opens every screen inside one minute, each with the bell feed: more than
+# 120 reads (the real default), so the test server allows 600.
 CAREEROS_ENV=dev \
   CAREEROS_DATABASE_URL=$(as_role careeros_app) \
   CAREEROS_DATA_KEY=$(openssl rand -base64 32) \
   CAREEROS_ALLOWED_EMAILS=ravi@example.com \
+  CAREEROS_LIMIT_READS_PER_USER=600 \
+  CAREEROS_LIMIT_WRITES_PER_USER=200 \
   CAREEROS_PUBLIC_URL="http://localhost:$1" \
   CAREEROS_WEB_DIR="$root/apps/web/build/client" \
   $uv run uvicorn careeros_api.main:app --port "$1"

@@ -30,6 +30,7 @@ when CareerOS stored the mail, so mail a year old read today gets the whole time
 """
 
 import logging
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -39,6 +40,7 @@ import httpx2
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api import mailrules
+from careeros_api.identity import Principal
 from careeros_api.mail import inbox, repo, signals
 from careeros_api.mail.inbox import Kept
 from careeros_api.mail.reader import (
@@ -51,17 +53,23 @@ from careeros_api.mail.reader import (
     access_token,
 )
 from careeros_api.mail.repo import Scope
-from careeros_api.mailjobs import is_hotlist, jobs_from_mail, might_hold_jobs
+from careeros_api.mailjobs import Message, is_hotlist, jobs_from_mail, might_hold_jobs
+from careeros_api.mailjobs.message import body_text
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.queue import NewTask, Task
 from careeros_api.platform.worker.runner import task_tx
+from careeros_api.profile import service as profile_service
 from careeros_api.settings import Settings
 
 __all__ = ["TASK_KIND", "GmailBusyError", "enqueue_due_syncs", "forget_old", "make_sync_mail"]
 
 TASK_KIND = "mail.sync"
 MAX_MESSAGES = 200
+HOTLIST_NAME = (
+    "Your name is on this vendor's hotlist. Vendors mass-mail hotlists to clients. "
+    "If you did not agree to this, ask the vendor to remove you."
+)
 MAX_SKIPPED_IDS = 50
 SKIP_ALERT_EVERY = 10
 
@@ -97,6 +105,7 @@ class Run:
     kept: list[Kept] = field(default_factory=list)
     threads: set[str] = field(default_factory=set)  # of job mail kept before or in this run
     senders: set[str] = field(default_factory=set)  # who sent the person job mail before
+    name: tuple[str, str] | None = None  # the person's first and last name, when both are known
     done: int = 0
     skipped: list[str] = field(default_factory=list)
     skip_errors: set[str] = field(default_factory=set)
@@ -143,7 +152,7 @@ def make_sync_mail(
                 gmail, account, settings.mail_window_months
             )
             first = new[:cap]
-            run = await _read(gmail, app_pool, task, who, first + backfill[: cap - len(first)])
+            run = await _read(gmail, app_pool, kek, task, who, first + backfill[: cap - len(first)])
         except ReconnectNeededError:
             async with task_tx(app_pool, task) as conn:
                 await repo.needs_reconnect(
@@ -210,12 +219,20 @@ async def _to_read(
 
 
 async def _read(
-    gmail: Gmail, app_pool: AsyncConnectionPool, task: Task, who: Scope, ids: list[str]
+    gmail: Gmail,
+    app_pool: AsyncConnectionPool,
+    kek: Kek,
+    task: Task,
+    who: Scope,
+    ids: list[str],
 ) -> Run:
     async with task_tx(app_pool, task) as conn:
         seen = await repo.known(conn, who, ids)
         threads, senders = await repo.known_contacts(conn, who)
-    run = Run(threads=threads, senders=senders)
+    me = await profile_service.fill_snapshot(
+        app_pool, kek, Principal(who.user_id, who.workspace_id, b"")
+    )
+    run = Run(threads=threads, senders=senders, name=_name(me.first_name, me.last_name))
     for provider_id in ids:
         try:
             if provider_id not in seen:
@@ -250,7 +267,9 @@ async def _read_one(gmail: Gmail, provider_id: str, run: Run) -> None:
     found = signals.read(mail.rules)
     # A vendor's hotlist offers consultants, not a job, whatever words it uses.
     job_mail = bool(jobs) or (found.category != "unknown" and not is_hotlist(mail.message))
-    if not job_mail:
+    if not jobs and run.name and is_hotlist(mail.message) and _names_me(mail.message, run.name):
+        found = replace(found, category="unknown", reason=HOTLIST_NAME)
+    elif not job_mail:
         if mail.thread_id is None or mail.thread_id not in run.threads:
             return  # not job mail: never stored
         found = replace(found, category="unknown", reason=signals.THREAD_REPLY)
@@ -258,6 +277,20 @@ async def _read_one(gmail: Gmail, provider_id: str, run: Run) -> None:
     if mail.thread_id:
         run.threads.add(mail.thread_id)
     run.senders.add(mailrules.address_of(mail.message.sender)[1])
+
+
+def _name(first: str | None, last: str | None) -> tuple[str, str] | None:
+    """Both names, or None: a short or half name would match too much."""
+    first, last = (first or "").strip(), (last or "").strip()
+    return (first, last) if first and last and len(first) + len(last) >= 4 else None
+
+
+def _names_me(msg: Message, name: tuple[str, str]) -> bool:
+    """A hotlist that lists the person: "First Last" or "Last, First" as whole words, in the
+    subject or the first 20,000 characters of the body. The text is only searched, never obeyed."""
+    first, last = (re.escape(n) for n in name)
+    pattern = rf"(?<!\w)(?:{first}[\s|]+{last}|{last}\s*,\s*{first})(?!\w)"
+    return re.search(pattern, f"{msg.subject}\n{body_text(msg)}"[:20_000], re.I) is not None
 
 
 def _read_sent(mail: Fetched, run: Run) -> None:

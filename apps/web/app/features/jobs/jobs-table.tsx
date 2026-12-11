@@ -1,6 +1,8 @@
 import type { JobCard } from "@careeros/api-client";
 import { Fragment, useEffect, useState } from "react";
 
+import { LogoTile } from "../../components/logo-tile";
+
 import { FIT_LABELS, formatPay, honestyLine, kindLabel, shownFit } from "./format";
 
 // Jobs v3 (design-v3/jobs.html): a sortable table of the deal, real API data only. No vendor
@@ -232,6 +234,7 @@ function Row({
 }) {
   const fit = shownFit(job);
   const vendor = vendorOf(job);
+  const company = job.company?.name ?? job.company_as_given.value;
   const ghost = job.quality_flags.find((f) => f.code === "ghost_evergreen");
   const client = job.end_client.value;
   return (
@@ -272,7 +275,10 @@ function Row({
           )}
         </td>
         <td className="px-2 py-1">
-          <bdi>{vendor.name}</bdi>
+          <span className="flex items-center gap-2">
+            {company && <LogoTile name={company} small />}
+            <bdi>{vendor.name}</bdi>
+          </span>
           {vendor.note && <span className="block text-muted">{vendor.note}</span>}
         </td>
         <td className="px-2 py-1">
