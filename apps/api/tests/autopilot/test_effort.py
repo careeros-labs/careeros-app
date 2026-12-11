@@ -72,6 +72,11 @@ async def test_nfr_12_the_day_is_the_persons_own_day(
     late = datetime(2026, 3, 10, 4, 45, tzinfo=UTC)  # 23:45 on 9 March in Chicago (CDT)
     assert (await effort(app_pool, who, late)).today_minutes == 1
 
+    # A saved name this server's zone data lacks reads as UTC days, not a 500 (review of 7809a40e).
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute("UPDATE users SET time_zone = 'US/Pacific-New' WHERE email = %s", (email,))
+    assert (await effort(app_pool, who, late)).today_minutes == 0  # 23:30 UTC was 9 March
+
 
 def test_nfr_12_needs_sign_in(admin_db: str) -> None:
     with signed_in_client(fresh_email()) as client:
