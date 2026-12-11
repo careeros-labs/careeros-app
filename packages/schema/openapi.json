@@ -76,6 +76,32 @@
         "title": "ActivityOut",
         "type": "object"
       },
+      "AfterRoundOut": {
+        "properties": {
+          "follow_up": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoundDraft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "thank_you": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoundDraft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "AfterRoundOut",
+        "type": "object"
+      },
       "AiPauseIn": {
         "additionalProperties": false,
         "properties": {
@@ -110,6 +136,18 @@
               }
             ],
             "title": "Answer"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
           },
           "consent": {
             "default": false,
@@ -224,6 +262,65 @@
           "updated_at"
         ],
         "title": "AnswerOut",
+        "type": "object"
+      },
+      "AnswerSuggestIn": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The job this form is for: its company becomes {company}",
+            "title": "Job Id"
+          },
+          "question": {
+            "$ref": "#/components/schemas/FormQuestion"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "AnswerSuggestIn",
+        "type": "object"
+      },
+      "AnswerSuggestOut": {
+        "description": "Where a typed answer would be saved if the person says yes to \"Save this answer?\". Nothing\nis saved here.",
+        "properties": {
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The answer-bank key to save under; null for a legal question or one the person always answers (never learned from typing)",
+            "title": "Key"
+          },
+          "legal": {
+            "title": "Legal",
+            "type": "boolean"
+          },
+          "normalised": {
+            "description": "Lower case, no punctuation, the company as {company}",
+            "title": "Normalised",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "normalised",
+          "legal"
+        ],
+        "title": "AnswerSuggestOut",
         "type": "object"
       },
       "ApplicationCreateIn": {
@@ -2648,6 +2745,30 @@
         "title": "CardLink",
         "type": "object"
       },
+      "CardRate": {
+        "properties": {
+          "tax_term": {
+            "enum": [
+              "c2c",
+              "w2",
+              "1099"
+            ],
+            "title": "Tax Term",
+            "type": "string"
+          },
+          "text": {
+            "description": "Your lowest rate for this term, e.g. 85.00 USD per hour",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tax_term",
+          "text"
+        ],
+        "title": "CardRate",
+        "type": "object"
+      },
       "CareerPathsOut": {
         "properties": {
           "best": {
@@ -4234,6 +4355,17 @@
         "additionalProperties": false,
         "description": "Written after the round: what went well, the questions asked (one per line), one topic\nfor the thank-you note, and the promises made.",
         "properties": {
+          "follow_ups_sent": {
+            "default": [],
+            "description": "The days you sent a follow-up yourself; at most two",
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "maxItems": 2,
+            "title": "Follow Ups Sent",
+            "type": "array"
+          },
           "interviewer": {
             "anyOf": [
               {
@@ -4277,6 +4409,25 @@
               }
             ],
             "title": "Questions"
+          },
+          "reply_by": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day the recruiter said you would hear back",
+            "title": "Reply By"
+          },
+          "thank_you_sent": {
+            "default": false,
+            "description": "You sent the thank-you note yourself; CareerOS sends nothing",
+            "title": "Thank You Sent",
+            "type": "boolean"
           },
           "topic": {
             "anyOf": [
@@ -8201,6 +8352,18 @@
             "title": "Title",
             "type": "string"
           },
+          "via": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A board whose terms ask us to name it as the source (e.g. Remote OK); show it next to the posted line",
+            "title": "Via"
+          },
           "watching": {
             "default": [],
             "description": "Your watched companies and skills this job matches (search and job detail)",
@@ -8507,6 +8670,18 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "via": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A board whose terms ask us to name it as the source (e.g. Remote OK); show it next to the posted line",
+            "title": "Via"
           },
           "watching": {
             "default": [],
@@ -8910,6 +9085,148 @@
           "next_cursor"
         ],
         "title": "JournalListOut",
+        "type": "object"
+      },
+      "KeywordCheckOut": {
+        "description": "CO-ATS-01/02: the job's skills against the document. Parts, label first; never a pass.",
+        "properties": {
+          "coverage_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0-100: must and listed skills shown; null when the posting names none",
+            "title": "Coverage Score"
+          },
+          "fixes": {
+            "description": "What to do, one plain sentence per missing skill",
+            "items": {
+              "type": "string"
+            },
+            "title": "Fixes",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/KeywordItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "label": {
+            "description": "e.g. \"Good \u00b7 7 of 9 must-haves shown\"",
+            "title": "Label",
+            "type": "string"
+          },
+          "listed": {
+            "$ref": "#/components/schemas/KeywordCount"
+          },
+          "must": {
+            "$ref": "#/components/schemas/KeywordCount"
+          },
+          "nice": {
+            "$ref": "#/components/schemas/KeywordCount"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "coverage_score",
+          "must",
+          "listed",
+          "nice",
+          "items",
+          "fixes",
+          "note"
+        ],
+        "title": "KeywordCheckOut",
+        "type": "object"
+      },
+      "KeywordCount": {
+        "properties": {
+          "shown": {
+            "title": "Shown",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "shown",
+          "total"
+        ],
+        "title": "KeywordCount",
+        "type": "object"
+      },
+      "KeywordItem": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "need": {
+            "enum": [
+              "must",
+              "nice",
+              "listed"
+            ],
+            "title": "Need",
+            "type": "string"
+          },
+          "proof": {
+            "anyOf": [
+              {
+                "enum": [
+                  "proven",
+                  "mentioned",
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proof"
+          },
+          "quote": {
+            "description": "The posting's own words it came from",
+            "title": "Quote",
+            "type": "string"
+          },
+          "status": {
+            "description": "shown: the document names it (synonyms count); missing_with_evidence: you have proof, tailor again; missing: no proof, add it only if true (I have this)",
+            "enum": [
+              "shown",
+              "missing_with_evidence",
+              "missing"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "stories": {
+            "title": "Stories",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "need",
+          "quote",
+          "status",
+          "proof",
+          "stories"
+        ],
+        "title": "KeywordItem",
         "type": "object"
       },
       "LegalReconfirmOut": {
@@ -9747,15 +10064,15 @@
         "type": "object"
       },
       "MailOlderOut": {
-        "description": "Reading the last 12 months of mail, a few hundred mails a run.",
+        "description": "Reading the mail of the whole window (24 months by default), a few hundred mails a run.",
         "properties": {
           "read": {
-            "description": "Mails of the 12-month listing looked at so far",
+            "description": "Mails of the window listing looked at so far",
             "title": "Read",
             "type": "integer"
           },
           "total": {
-            "description": "Mails in the 12-month listing (at most the newest 20,000)",
+            "description": "Mails in the window listing (at most the newest 20,000)",
             "title": "Total",
             "type": "integer"
           }
@@ -9894,6 +10211,11 @@
             "title": "Can Connect",
             "type": "boolean"
           },
+          "check_every_minutes": {
+            "description": "How often CareerOS checks for new mail; the next check is last_sync_at plus this",
+            "title": "Check Every Minutes",
+            "type": "integer"
+          },
           "connected": {
             "title": "Connected",
             "type": "boolean"
@@ -10020,6 +10342,11 @@
             ],
             "description": "Share of kept job mail (0 to 1) the rules could not sort (category unknown; a job site's alert is sorted by its kind and does not count); null when none is kept",
             "title": "Unknown Share"
+          },
+          "window_months": {
+            "description": "How many months back older mail is read",
+            "title": "Window Months",
+            "type": "integer"
           }
         },
         "required": [
@@ -10033,6 +10360,8 @@
           "needs_reconnect",
           "paused",
           "keep_mail",
+          "window_months",
+          "check_every_minutes",
           "older_mail",
           "auto_move",
           "rejections_to_confirm",
@@ -10246,6 +10575,17 @@
               }
             ],
             "title": "Value"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning"
           }
         },
         "required": [
@@ -11580,6 +11920,139 @@
           "vendor"
         ],
         "title": "OpeningOriginRateOut",
+        "type": "object"
+      },
+      "ParserViewFields": {
+        "properties": {
+          "dates": {
+            "title": "Dates",
+            "type": "integer"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "links": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "sections": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "phone",
+          "links",
+          "sections",
+          "dates"
+        ],
+        "title": "ParserViewFields",
+        "type": "object"
+      },
+      "ParserViewOut": {
+        "description": "CO-ATS-03: what a parser reads back from the exported Word file. A parse check only: it\nnever says the resume passes an ATS.",
+        "properties": {
+          "columns": {
+            "title": "Columns",
+            "type": "integer"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/ParserViewFields"
+          },
+          "label": {
+            "description": "Good, Fair or Check; or why there is no score",
+            "title": "Label",
+            "type": "string"
+          },
+          "lines": {
+            "description": "The text read back, in reading order",
+            "items": {
+              "type": "string"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "over_size_limit": {
+            "description": "Over 2.5 MB: Greenhouse cannot parse it",
+            "title": "Over Size Limit",
+            "type": "boolean"
+          },
+          "parse_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0-100 for the fields and order that survived; null when it cannot be read",
+            "title": "Parse Score"
+          },
+          "readable": {
+            "title": "Readable",
+            "type": "boolean"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "unreadable_lines": {
+            "description": "Lines of the document not found in the read-back",
+            "title": "Unreadable Lines",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "readable",
+          "parse_score",
+          "label",
+          "lines",
+          "fields",
+          "columns",
+          "unreadable_lines",
+          "size_bytes",
+          "over_size_limit"
+        ],
+        "title": "ParserViewOut",
         "type": "object"
       },
       "PassIn": {
@@ -13015,6 +13488,15 @@
             "title": "Skills",
             "type": "array"
           },
+          "star": {
+            "default": [],
+            "description": "Per skill the job names: the confirmed story in STAR parts, or a gap",
+            "items": {
+              "$ref": "#/components/schemas/PrepStar"
+            },
+            "title": "Star",
+            "type": "array"
+          },
           "steps": {
             "items": {
               "$ref": "#/components/schemas/PrepStep"
@@ -13030,6 +13512,17 @@
             },
             "title": "Stories",
             "type": "array"
+          },
+          "vendor_card": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VendorScreenCard"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for a vendor screen or prime screen round"
           }
         },
         "required": [
@@ -13062,6 +13555,84 @@
           "level"
         ],
         "title": "PrepSkill",
+        "type": "object"
+      },
+      "PrepStar": {
+        "description": "CO-INT-06: one skill the job names, with the confirmed story that shows it. The words are\nthe person's own; with no confirmed story `gap` is true and nothing is written for them.",
+        "properties": {
+          "action": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Action"
+          },
+          "evidence_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The confirmed story it comes from",
+            "title": "Evidence Id"
+          },
+          "gap": {
+            "title": "Gap",
+            "type": "boolean"
+          },
+          "missing": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What to do about a gap, in plain words",
+            "title": "Missing"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "situation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Situation"
+          },
+          "skill": {
+            "title": "Skill",
+            "type": "string"
+          }
+        },
+        "required": [
+          "skill",
+          "gap",
+          "evidence_id"
+        ],
+        "title": "PrepStar",
         "type": "object"
       },
       "PrepStep": {
@@ -13587,6 +14158,57 @@
           "step"
         ],
         "title": "QuestionReviewIn",
+        "type": "object"
+      },
+      "RankingQualityOut": {
+        "description": "CO-EVAL-03, read only: of the jobs shown to you in a top 25 in the last `days`, the share\nyou saved or applied to, weighted for how likely each place was seen. Null below `needed`.",
+        "properties": {
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "enough_data": {
+            "title": "Enough Data",
+            "type": "boolean"
+          },
+          "needed": {
+            "title": "Needed",
+            "type": "integer"
+          },
+          "precision_at_25": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precision At 25"
+          },
+          "saved_or_applied": {
+            "title": "Saved Or Applied",
+            "type": "integer"
+          },
+          "shown": {
+            "title": "Shown",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "days",
+          "shown",
+          "saved_or_applied",
+          "needed",
+          "enough_data",
+          "precision_at_25",
+          "text"
+        ],
+        "title": "RankingQualityOut",
         "type": "object"
       },
       "Rate": {
@@ -15134,6 +15756,31 @@
         "title": "RoundClashOut",
         "type": "object"
       },
+      "RoundDraft": {
+        "properties": {
+          "body": {
+            "description": "A draft to edit and send yourself; it holds only your own facts",
+            "title": "Body",
+            "type": "string"
+          },
+          "due_on": {
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "body",
+          "due_on"
+        ],
+        "title": "RoundDraft",
+        "type": "object"
+      },
       "RoundIn": {
         "additionalProperties": false,
         "description": "Times need their offset (\"2027-03-16T10:00:00-05:00\" or \"\u2026Z\"): a time without one is\nrefused, because nobody could tell whose 10 am it is.",
@@ -15271,6 +15918,40 @@
           "items"
         ],
         "title": "RoundListOut",
+        "type": "object"
+      },
+      "RoundNudge": {
+        "description": "CO-INT-08: a thank-you or follow-up note the person should send after a round.",
+        "properties": {
+          "due_on": {
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          },
+          "job": {
+            "$ref": "#/components/schemas/ApplicationJobOut"
+          },
+          "kind": {
+            "enum": [
+              "thank_you",
+              "follow_up"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "round_id": {
+            "format": "uuid",
+            "title": "Round Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "round_id",
+          "kind",
+          "due_on",
+          "job"
+        ],
+        "title": "RoundNudge",
         "type": "object"
       },
       "RoundOut": {
@@ -19461,6 +20142,15 @@
             "title": "Reviews Due",
             "type": "array"
           },
+          "round_nudges": {
+            "default": [],
+            "description": "Thank-you and follow-up notes to send after a round (CO-INT-08); oldest first; at most 7. The drafts are at getAfterRoundDrafts; you send them yourself",
+            "items": {
+              "$ref": "#/components/schemas/RoundNudge"
+            },
+            "title": "Round Nudges",
+            "type": "array"
+          },
           "saved_not_applied": {
             "description": "Saved 3 or more days ago and still saved; oldest first; at most 7",
             "items": {
@@ -20404,6 +21094,104 @@
           "reply_rate"
         ],
         "title": "VendorScorecard",
+        "type": "object"
+      },
+      "VendorScreenCard": {
+        "description": "CO-INT-09: your own saved facts, to have open for a vendor or prime screen.",
+        "properties": {
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "missing": {
+            "description": "Facts you have not saved yet; never guessed",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "rates": {
+            "items": {
+              "$ref": "#/components/schemas/CardRate"
+            },
+            "title": "Rates",
+            "type": "array"
+          },
+          "rtr": {
+            "description": "Whether a vendor holds your right to represent for this job",
+            "enum": [
+              "active",
+              "none"
+            ],
+            "title": "Rtr",
+            "type": "string"
+          },
+          "rtr_expires_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rtr Expires On"
+          },
+          "rtr_vendor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rtr Vendor"
+          },
+          "start_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Date"
+          },
+          "work_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only as you stored it, with your OK",
+            "title": "Work Status"
+          }
+        },
+        "required": [
+          "rates",
+          "work_status",
+          "start_date",
+          "location",
+          "rtr",
+          "rtr_vendor",
+          "rtr_expires_on",
+          "missing"
+        ],
+        "title": "VendorScreenCard",
         "type": "object"
       },
       "VendorSpeed": {
@@ -21794,6 +22582,116 @@
           }
         },
         "summary": "Match Answers",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/api/v1/answers/suggest": {
+      "post": {
+        "description": "CO-PROF-10: where a typed answer would be saved if the person says yes to \"Save this\nanswer?\" (save it with putAnswer under `key`). Never saves; null key for a legal question.",
+        "operationId": "suggestAnswerKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerSuggestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerSuggestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Suggest Answer Key",
         "tags": [
           "profile"
         ]
@@ -29280,6 +30178,244 @@
         ]
       }
     },
+    "/api/v1/documents/{document_id}/keyword-check": {
+      "post": {
+        "description": "CO-ATS-01/02 parse and keyword check: the job's skills against the document, as parts,\nlabel first (\"Good \u00b7 7 of 9 must-haves shown\"); missing skills split into \"you have proof,\ntailor again\" and \"add only if true\". Rules only; never \"passes the ATS\".",
+        "operationId": "checkDocumentKeywords",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeywordCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Document Keyword Check",
+        "tags": [
+          "tailor"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/parser-view": {
+      "get": {
+        "description": "CO-ATS-03 \"What an ATS reads\": the document exported in the same layout as the Word download\nand read back by our parser, with the fields and order that survived. A parse check, never a\npass or fail.",
+        "operationId": "getDocumentParserView",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "layout",
+            "required": false,
+            "schema": {
+              "default": "plain",
+              "enum": [
+                "plain",
+                "consultant"
+              ],
+              "title": "Layout",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParserViewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Document Parser View",
+        "tags": [
+          "tailor"
+        ]
+      }
+    },
     "/api/v1/documents/{document_id}/pin": {
       "put": {
         "description": "Use this version for its company (or end client) from now on; it replaces an older pin.\n409 for a draft, a cover letter, or a posting that names no end client.",
@@ -31468,6 +32604,76 @@
           }
         },
         "summary": "Get Metric Dictionary",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/api/v1/insights/ranking": {
+      "get": {
+        "description": "How good the job lists are for you (CO-EVAL-03): of the jobs shown to you in a top 25 in\nthe last 30 days, the share you saved or applied to, weighted because lower places are seen\nless. Read only; \"not enough data yet\" below 100 shown jobs.",
+        "operationId": "getRankingQuality",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RankingQualityOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Ranking Quality",
         "tags": [
           "insights"
         ]
@@ -35196,6 +36402,64 @@
           }
         },
         "summary": "Update Mail",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/api/v1/mail/backfill": {
+      "post": {
+        "description": "Read the whole mail window again (24 months by default, received and sent, no drafts): a\nnew listing, then a few hundred mails a run, shown as older_mail in the status. Mail already\nkept is skipped, so pressing it twice adds nothing, and mail this old never moves a stage by\nitself. Same limit and answers as sync (429 rate_limited, 409 mail_not_connected or\nmail_paused).",
+        "operationId": "readOlderMail",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Read Older Mail",
         "tags": [
           "mail"
         ]
@@ -43686,6 +44950,210 @@
           }
         },
         "summary": "Update Round",
+        "tags": [
+          "interviews"
+        ]
+      }
+    },
+    "/api/v1/rounds/{round_id}/calendar.ics": {
+      "get": {
+        "description": "The round as a calendar file (.ics) to add to any calendar. Holds the times, the job, who\nyou meet, the place and the link you entered; never your notes or debrief.",
+        "operationId": "getRoundCalendarFile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "round_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Round Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Calendar File",
+        "tags": [
+          "interviews"
+        ]
+      }
+    },
+    "/api/v1/rounds/{round_id}/drafts": {
+      "get": {
+        "description": "The thank-you (from the moment the round ends, for a week) and the follow-up (when due;\nat most two) as drafts. Nothing is sent: you send them. Mark one sent in the debrief.",
+        "operationId": "getAfterRoundDrafts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "round_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Round Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AfterRoundOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Drafts",
         "tags": [
           "interviews"
         ]

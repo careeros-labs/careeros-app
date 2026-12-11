@@ -6,11 +6,11 @@
  */
 
 /**
- * Reading the last 12 months of mail, a few hundred mails a run.
+ * Reading the mail of the whole window (24 months by default), a few hundred mails a run.
  */
 export interface MailOlderOut {
-  /** Mails of the 12-month listing looked at so far */
+  /** Mails of the window listing looked at so far */
   read: number;
-  /** Mails in the 12-month listing (at most the newest 20,000) */
+  /** Mails in the window listing (at most the newest 20,000) */
   total: number;
 }

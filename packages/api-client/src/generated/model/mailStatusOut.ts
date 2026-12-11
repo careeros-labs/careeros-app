@@ -18,6 +18,8 @@ export interface MailStatusOut {
   auto_move: boolean;
   /** This server has a Google client and this person may connect Gmail */
   can_connect: boolean;
+  /** How often CareerOS checks for new mail; the next check is last_sync_at plus this */
+  check_every_minutes: number;
   connected: boolean;
   connected_at: string | null;
   counts: MailCountsOut;
@@ -45,4 +47,6 @@ export interface MailStatusOut {
   skip_streak: number;
   /** Share of kept job mail (0 to 1) the rules could not sort (category unknown; a job site's alert is sorted by its kind and does not count); null when none is kept */
   unknown_share: number | null;
+  /** How many months back older mail is read */
+  window_months: number;
 }

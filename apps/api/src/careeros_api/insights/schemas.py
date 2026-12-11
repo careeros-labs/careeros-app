@@ -209,3 +209,16 @@ class CompareOut(BaseModel):
     b: CompareSide
     p_a_better: float | None = Field(description="Null until both sides have 20 applications")
     verdict: Literal["a_better", "b_better", "no_clear_winner", "not_enough_data"]
+
+
+class RankingQualityOut(BaseModel):
+    """CO-EVAL-03, read only: of the jobs shown to you in a top 25 in the last `days`, the share
+    you saved or applied to, weighted for how likely each place was seen. Null below `needed`."""
+
+    days: int
+    shown: int  # different jobs shown in a top 25
+    saved_or_applied: int  # of those, saved or applied to after they were shown
+    needed: int  # shown jobs needed before a share is given
+    enough_data: bool
+    precision_at_25: float | None
+    text: str

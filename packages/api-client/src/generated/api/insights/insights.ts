@@ -76,6 +76,10 @@ import type {
 } from '../../model/planOut';
 
 import type {
+  RankingQualityOut
+} from '../../model/rankingQualityOut';
+
+import type {
   SignalOutcomesOut
 } from '../../model/signalOutcomesOut';
 
@@ -953,6 +957,129 @@ export function useGetMetricDictionary<TData = Awaited<ReturnType<typeof getMetr
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetMetricDictionaryQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetRankingQualityUrl = () => {
+
+
+
+
+  return `/api/v1/insights/ranking`
+}
+
+/**
+ * How good the job lists are for you (CO-EVAL-03): of the jobs shown to you in a top 25 in
+ * the last 30 days, the share you saved or applied to, weighted because lower places are seen
+ * less. Read only; "not enough data yet" below 100 shown jobs.
+ * @summary Get Ranking Quality
+ */
+export const getRankingQuality = async ( options?: Parameters<typeof apiFetch>[1]): Promise<RankingQualityOut> => {
+
+  return apiFetch<RankingQualityOut>(getGetRankingQualityUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetRankingQualityQueryKey = () => {
+    return [
+    `/api/v1/insights/ranking`
+    ] as const;
+    }
+
+
+export const getGetRankingQualityQueryOptions = <TData = Awaited<ReturnType<typeof getRankingQuality>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRankingQuality>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRankingQualityQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRankingQuality>>> = ({ signal }) => getRankingQuality({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRankingQuality>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetRankingQualityQueryResult = NonNullable<Awaited<ReturnType<typeof getRankingQuality>>>
+export type GetRankingQualityQueryError = ErrorOut
+
+
+/**
+ * How good the job lists are for you (CO-EVAL-03): of the jobs shown to you in a top 25 in
+ * the last 30 days, the share you saved or applied to, weighted because lower places are seen
+ * less. Read only; "not enough data yet" below 100 shown jobs.
+ * @summary Get Ranking Quality
+ */
+export function useGetRankingQuality<TData = Awaited<ReturnType<typeof getRankingQuality>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRankingQuality>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRankingQuality>>,
+          TError,
+          Awaited<ReturnType<typeof getRankingQuality>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * How good the job lists are for you (CO-EVAL-03): of the jobs shown to you in a top 25 in
+ * the last 30 days, the share you saved or applied to, weighted because lower places are seen
+ * less. Read only; "not enough data yet" below 100 shown jobs.
+ * @summary Get Ranking Quality
+ */
+export function useGetRankingQuality<TData = Awaited<ReturnType<typeof getRankingQuality>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRankingQuality>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRankingQuality>>,
+          TError,
+          Awaited<ReturnType<typeof getRankingQuality>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * How good the job lists are for you (CO-EVAL-03): of the jobs shown to you in a top 25 in
+ * the last 30 days, the share you saved or applied to, weighted because lower places are seen
+ * less. Read only; "not enough data yet" below 100 shown jobs.
+ * @summary Get Ranking Quality
+ */
+export function useGetRankingQuality<TData = Awaited<ReturnType<typeof getRankingQuality>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRankingQuality>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * How good the job lists are for you (CO-EVAL-03): of the jobs shown to you in a top 25 in
+ * the last 30 days, the share you saved or applied to, weighted because lower places are seen
+ * less. Read only; "not enough data yet" below 100 shown jobs.
+ * @summary Get Ranking Quality
+ */
+export function useGetRankingQuality<TData = Awaited<ReturnType<typeof getRankingQuality>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRankingQuality>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetRankingQualityQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

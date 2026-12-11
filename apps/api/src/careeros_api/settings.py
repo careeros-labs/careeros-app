@@ -82,6 +82,8 @@ class Settings(BaseSettings):
     limit_mail_sync_per_user: PositiveInt = 1
     # How often the scheduler syncs each connected mailbox, in minutes.
     mail_sync_minutes: PositiveInt = 15
+    # How far back the first read of a mailbox, and "Read older mail again", look.
+    mail_window_months: PositiveInt = 24
     # After this many syncs in a row left out a mail they could not read, log mail.skips_repeat
     # (an error) and warn the person in Settings; the log repeats every 10 runs after that.
     mail_skip_alert_runs: PositiveInt = 3
