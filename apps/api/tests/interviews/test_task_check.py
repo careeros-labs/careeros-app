@@ -66,6 +66,11 @@ def test_co_int_10_a_scam_sign_is_careful_a_softer_one_is_check() -> None:
         "Keep your API keys in environment variables, not in the code.",
         "The exercise mirrors our production stack.",
         "Give the password field a label.",
+        "Enter the password twice to confirm.",
+        "Send the reset password link by email.",
+        "Provide credentials for the demo user you create.",
+        "What is your password policy design?",
+        "Payments are due monthly in the invoice app you build.",
     ],
 )
 def test_co_int_10_normal_tasks_stay_fine(text: str) -> None:

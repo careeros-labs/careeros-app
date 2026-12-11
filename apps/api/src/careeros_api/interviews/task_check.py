@@ -32,6 +32,11 @@ _ASKED_WORDS = (
     r"passwords?|passcode|logins?|api keys?|ssh keys?|secret keys?|private keys?"
     r"|access tokens?|2fa code|otp|verification code|credentials"
 )
+# Words after the secret that make it a screen or a rule, not an ask.
+_NOT_ASKED = (
+    r"field|input|box|label|form|page|screen|reset|hash\w*|policy|link|twice|again|rules?"
+    r"|strength|manager|validation"
+)
 
 
 class _Rule(NamedTuple):
@@ -48,10 +53,12 @@ _RULES = (
         True,
         "Asks for a password, key or login. A real task never needs your accounts.",
         re.compile(
-            r"\b(?:share|send|give|provide|email|enter|tell us)\s+(?:(?:us|me)\s+)?"
-            r"(?:(?:your|the)\s+(?:[\w-]+\s+){0,2}(?:@)|credentials)\b"
-            r"(?!\s+(?:field|input|box|label|form|page|screen|reset|hash\w*))"
-            r"|\bwhat(?:'s|\s+is)\s+your\s+(?:[\w-]+\s+){0,2}(?:@)\b".replace("@", _ASKED_WORDS),
+            r"\b(?:share|send|give|provide|email|enter|tell us)\s+(?:"
+            r"(?:(?:us|me)\s+(?:your|the)|your)\s+(?:[\w-]+\s+){0,2}(?:@)"
+            r"|(?:us|me)\s+credentials|credentials\s+for\s+your)\b"
+            r"(?!\s+(?:@@))"
+            r"|\bwhat(?:'s|\s+is)\s+your\s+(?:[\w-]+\s+){0,2}(?:@)\b(?!\s+(?:@@))"
+            r"".replace("@@", _NOT_ASKED).replace("@", _ASKED_WORDS),
             re.I,
         ),
     ),
@@ -64,7 +71,7 @@ _RULES = (
             r"pay\s+(?:(?:a|the|an)\s+)?(?:\$\s?\d[\d,]*\s+)?(?:[\w-]+\s+){0,3}fees?\b"
             r"|(?:^|\b(?:please|must|to)\s+|\byou(?:\s+(?:will|must|need to|have to))?\s+)"
             r"pay\s+\$\s?\d[\d,]*\s+(?:for|to)\b"
-            r"|\bpayments?\s+(?:of\s+\$\s?\d[\d,]*\s+)?(?:is|are)\s+(?:required|due|needed)\b",
+            r"|\bpayments?\s+of\s+\$\s?\d[\d,]*\s+(?:is|are)\s+(?:required|needed)\b",
             re.I,
         ),
     ),
