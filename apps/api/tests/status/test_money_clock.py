@@ -2,7 +2,7 @@
 private, in the export, gone with the account; deadline mode offered from the runway."""
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import psycopg
@@ -11,6 +11,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.account.service import build_export
 from careeros_api.identity import Principal
+from careeros_api.platform.db import scoped_tx
 from tests.account.test_export_coverage import KEK
 from tests.conftest import World
 from tests.status.test_status_clocks import fresh_email
@@ -118,3 +119,35 @@ async def test_co_usr_07_export_holds_it_opened(
     who = Principal(world.ravi.user_id, world.ravi.workspace_id, b"")
     data = json.loads(await build_export(app_pool, KEK, who, datetime.now(UTC)))
     assert (data["money_clock"]["savings"], data["money_clock"]["runway_months"]) == (9000, 3.0)
+
+
+@pytest.mark.anyio
+async def test_co_usr_07_the_app_role_cannot_read_or_change_another_persons_row(
+    app_pool: AsyncConnectionPool, world: World
+) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        assert client.put(URL, json={"mode": "range", "range": "lt1"}).status_code == 200
+    async with scoped_tx(
+        app_pool, user_id=world.meera.user_id, workspace_id=world.meera.workspace_id
+    ) as conn:
+        seen = await conn.execute(
+            "SELECT count(*) FROM money_profile WHERE user_id = %s", (world.ravi.user_id,)
+        )
+        changed = await conn.execute(
+            "UPDATE money_profile SET runway_mode = 'off' WHERE user_id = %s",
+            (world.ravi.user_id,),
+        )
+        assert await seen.fetchone() == (0,)
+        assert changed.rowcount == 0
+
+
+def test_co_usr_07_a_short_legal_clock_offers_deadline_mode_with_runway_off(world: World) -> None:
+    soon = (datetime.now(UTC) + timedelta(days=40)).date().isoformat()
+    with signed_in_client(fresh_email()) as client:
+        client.put("/api/v1/me/status/ead_end", json={"ends_on": soon, "consent": True})
+        client.put(URL, json={"mode": "range", "range": "6plus"})
+        offered = client.get(URL).json()["deadline_offer"]
+        client.put(URL, json={"mode": "off"})
+        off = client.get(URL).json()["deadline_offer"]
+    assert offered is True
+    assert off is False
