@@ -1,9 +1,10 @@
 @import "tailwindcss";
 
-/* Colour tokens: palette A "Linen + Iris" (design v3), 10 Dec 2026. No green, no dark fills, no bright colours.
-   shortcut: light only by owner's choice (10 Dec); dark theme later if he asks. (The Appearance setting still stores a
-   choice, but nothing reads it.)
-   app/lib/contrast.test.ts checks the main pairs from these exact values. */
+/* Colour tokens: set B "mist + sky" (owner, 10 Dec 2026), light and dark. No green, no bright colours.
+   Every token is light-dark(light, dark): the theme comes from color-scheme, set by data-theme on <html>
+   (app/lib/theme.ts; none = follow the Mac). app/lib/contrast.test.ts checks the main pairs in both themes.
+   Colour rules (reports/ui-ux/Colour research 2026-12-10.md in the careeros repo): about 3 meaning colours per
+   view, each always with a word; identity colours (a company's tile) mean nothing; a fact gets colour once. */
 @font-face {
   font-family: "Atkinson Hyperlegible Next";
   font-style: normal;
@@ -35,80 +36,134 @@
   line-gap-override: 0%;
 }
 :root {
-  color-scheme: light;
-  --page: #efebe4;
-  --surface: #fffdf9;
-  --soft: #f6f2eb;
-  --sidebar: #f6f2eb;
-  --primary-soft: #e6e8f5; /* active nav, chips, hover */
-  --ink: #262a3a;
-  --muted: #585c6b;
-  --line: #ddd5c7;
-  --line-strong: #857f72; /* input border: 3:1 on page and white (WCAG 1.4.11) */
-  --primary: #4f5aa3; /* links, buttons and emphasis text */
-  --focus: #3e4888;
-  --bar: #6f7ab8; /* progress bar, switch "on" */
+  color-scheme: light dark;
+  --page: light-dark(#f4f6f9, #15191f);
+  --surface: light-dark(#ffffff, #1c2129);
+  --soft: light-dark(#eef2f6, #242a34); /* row hover */
+  --sidebar: light-dark(#f4f6f9, #15191f);
+  --primary-soft: light-dark(#e9f1fa, #1b2a3a); /* active nav, chips, "needs you" */
+  --ink: light-dark(#2e333b, #e6e9ee);
+  --muted: light-dark(#5c6370, #a3acb8);
+  --line: light-dark(#e1e5eb, #2c333d);
+  --line-strong: light-dark(
+    #78848f,
+    #6e7a88
+  ); /* input border: 3:1 on page and surface (WCAG 1.4.11) */
+  --primary: light-dark(#3f6a93, #8dbbe8); /* links, buttons and emphasis text */
+  --focus: light-dark(#2f5c88, #8dbbe8);
+  --bar: light-dark(#56687d, #8dbbe8); /* progress bar, switch "on" */
   /* Main button: the only place to change it. */
-  --button-primary-bg: #4f5aa3;
-  --button-primary-fg: #ffffff;
-  --button-primary-border: #4f5aa3;
-  --button-secondary-bg: #fffdf9;
-  --button-secondary-fg: #3e4888;
-  --button-secondary-border: #ddd5c7;
+  --button-primary-bg: light-dark(#3f6a93, #8dbbe8);
+  --button-primary-fg: light-dark(#ffffff, #15191f);
+  --button-primary-border: light-dark(#3f6a93, #8dbbe8);
+  --button-secondary-bg: light-dark(#ffffff, #1c2129);
+  --button-secondary-fg: light-dark(#2f5c88, #8dbbe8);
+  --button-secondary-border: light-dark(#e1e5eb, #2c333d);
+  /* Eight soft hues, each a text colour and a tint (AA on the tint and on surface, both themes).
+     Dark values are lighter and softer so they do not glow on dark grey (Material dark theme). */
+  --h-blue: light-dark(#2d5f8f, #8dbbe8);
+  --h-blue-bg: light-dark(#e3eef9, #1b2a3a);
+  --h-peri: light-dark(#4a589c, #a9b4ec);
+  --h-peri-bg: light-dark(#e8ebf8, #222740);
+  --h-lav: light-dark(#6a54a0, #c2b0e8);
+  --h-lav-bg: light-dark(#efeaf8, #2a2340);
+  --h-plum: light-dark(#874782, #e0a8da);
+  --h-plum-bg: light-dark(#f6e8f3, #33202f);
+  --h-rose: light-dark(#a04a5d, #efa3b3);
+  --h-rose-bg: light-dark(#fae7eb, #351f26);
+  --h-coral: light-dark(#a14d35, #f0ac93);
+  --h-coral-bg: light-dark(#fbe9e2, #36231c);
+  --h-honey: light-dark(#805810, #e3bd70);
+  --h-honey-bg: light-dark(#f8edd4, #2e2615);
+  --h-slate: light-dark(#52657a, #aebccd);
+  --h-slate-bg: light-dark(#eaeff4, #242b34);
   /* Status: always an icon and a word as well. ok and info share the blue on purpose. */
-  --ok: #3a6a93;
-  --ok-bg: #e4eef5;
-  --warn: #7f530e;
-  --warn-bg: #f6e6c3;
-  --danger: #8a4640; /* only for below-floor money and real errors */
-  --danger-bg: #f2deda;
-  --info: #3a6a93;
-  --info-bg: #e4eef5;
-  --neutral: #5e5d59; /* closed */
-  --neutral-bg: #e7e3da;
-  --tag-c2c: #85598a;
-  --tag-c2c-bg: #f1e8f1;
-  --tag-w2: #3a6a93;
-  --tag-w2-bg: #e4eef5;
-  --tag-1099: #895310;
-  --tag-1099-bg: #f6ead6;
-  /* Stage hues (steel, iris, mauve, denim, bronze): always shown with the stage word, never colour alone. */
-  --stage-saved: #53668a;
-  --stage-saved-bg: #e8ecf1;
-  --stage-applied: #4f5aa3;
-  --stage-applied-bg: #e7e8f5;
-  --stage-screen: #85598a;
-  --stage-screen-bg: #f1e8f1;
-  --stage-interview: #3a6a93;
-  --stage-interview-bg: #e4eef5;
-  --stage-offer: #895310;
-  --stage-offer-bg: #f6ead6;
+  --ok: var(--h-blue);
+  --ok-bg: var(--h-blue-bg);
+  --warn: var(--h-honey);
+  --warn-bg: var(--h-honey-bg);
+  --danger: var(--h-rose); /* only for below-floor money and real errors */
+  --danger-bg: var(--h-rose-bg);
+  --info: var(--h-blue);
+  --info-bg: var(--h-blue-bg);
+  --neutral: var(--h-slate); /* closed */
+  --neutral-bg: var(--h-slate-bg);
+  --tag-c2c: var(--h-blue);
+  --tag-c2c-bg: var(--h-blue-bg);
+  --tag-w2: var(--h-slate);
+  --tag-w2-bg: var(--h-slate-bg);
+  --tag-1099: var(--h-honey);
+  --tag-1099-bg: var(--h-honey-bg);
+  /* Stages: saved waits for you (honey, like Today), then blue, lavender, coral, plum. Always with the stage word. */
+  --stage-saved: var(--h-honey);
+  --stage-saved-bg: var(--h-honey-bg);
+  --stage-applied: var(--h-blue);
+  --stage-applied-bg: var(--h-blue-bg);
+  --stage-screen: var(--h-lav);
+  --stage-screen-bg: var(--h-lav-bg);
+  --stage-interview: var(--h-coral);
+  --stage-interview-bg: var(--h-coral-bg);
+  --stage-offer: var(--h-plum);
+  --stage-offer-bg: var(--h-plum-bg);
+}
+html[data-theme="light"] {
+  color-scheme: light;
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
 }
 
-/* Pastel card tones: the body colour and a slightly darker footer. The names are old; none is green any more. */
+/* One soft hue per place: the icon tile in the sidebar (shell/nav.tsx). Identity only, no meaning. */
+[data-place="today"] {
+  --pc: var(--h-honey);
+  --pb: var(--h-honey-bg);
+}
+[data-place="jobs"] {
+  --pc: var(--h-blue);
+  --pb: var(--h-blue-bg);
+}
+[data-place="applications"] {
+  --pc: var(--h-lav);
+  --pb: var(--h-lav-bg);
+}
+[data-place="inbox"] {
+  --pc: var(--h-rose);
+  --pb: var(--h-rose-bg);
+}
+[data-place="me"] {
+  --pc: var(--h-plum);
+  --pb: var(--h-plum-bg);
+}
+[data-place="network"],
+[data-place="settings"] {
+  --pc: var(--h-slate);
+  --pb: var(--h-slate-bg);
+}
+
+/* Pastel card tones: the body colour (a hue tint) and a slightly deeper footer. The names are old; none is green. */
 [data-tone="mint"] {
-  --tone: #e4eef5;
-  --tone-footer: #d4e3ee;
+  --tone: var(--h-blue-bg);
+  --tone-footer: light-dark(#d3e3f3, #223447);
 }
 [data-tone="rose"] {
-  --tone: #f2deda;
-  --tone-footer: #ead0cb;
+  --tone: var(--h-rose-bg);
+  --tone-footer: light-dark(#f3d8de, #41262e);
 }
 [data-tone="butter"] {
-  --tone: #f6ead6;
-  --tone-footer: #eddcbc;
+  --tone: var(--h-honey-bg);
+  --tone-footer: light-dark(#f0e2c2, #3a301a);
 }
 [data-tone="peach"] {
-  --tone: #f6e6c3;
-  --tone-footer: #ecd8a8;
+  --tone: var(--h-coral-bg);
+  --tone-footer: light-dark(#f5dccf, #432b22);
 }
 [data-tone="lavender"] {
-  --tone: #e7e8f5;
-  --tone-footer: #d9dbee;
+  --tone: var(--h-lav-bg);
+  --tone-footer: light-dark(#e3dcf2, #352c4f);
 }
 [data-tone="sky"] {
-  --tone: #e8ecf1;
-  --tone-footer: #d8dee7;
+  --tone: var(--h-slate-bg);
+  --tone-footer: light-dark(#dde4ec, #2d3540);
 }
 
 /* The main button look in one class; the three --button-primary-* tokens above decide the colours. */
@@ -166,8 +221,10 @@
 
 @theme {
   --spacing: 4px;
-  --radius-card: 20px;
-  --font-sans: "Atkinson Hyperlegible Next", "Atkinson Fallback", system-ui, sans-serif;
+  --radius-card: 16px;
+  /* Avenir Next is on every Mac (the owner's choice); other systems get the self-hosted Atkinson. */
+  --font-sans:
+    "Avenir Next", "Atkinson Hyperlegible Next", "Atkinson Fallback", system-ui, sans-serif;
   /* Never under 13 px (13b). small = tags and counts; body = secondary lines; body-l = body text. */
   --text-caption: 13px;
   --text-caption--line-height: 18px;
@@ -196,7 +253,7 @@
     outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
-  /* Links were the browser's bright blue; now indigo. */
+  /* Links were the browser's bright blue; now the soft primary blue. */
   a {
     color: var(--primary);
   }
@@ -226,7 +283,7 @@
     --text-h2--line-height: 24px;
     --text-h1: 22px;
     --text-h1--line-height: 28px;
-    --radius-card: 14px;
+    --radius-card: 12px;
   }
   .gap-6 {
     gap: 1rem;

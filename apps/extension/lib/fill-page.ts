@@ -64,6 +64,13 @@ export function fillSure(plan: PlannedField[]): number {
   return filled;
 }
 
+/** Sets one answer the person picked from a Check row's choices (CO-UX-15). */
+export function fillChoice({ step, elements }: PlannedField, option: string): boolean {
+  const target =
+    step.field.type === "radio" ? elements[step.field.options?.indexOf(option) ?? -1] : elements[0];
+  return !!target && isEmpty(target) && setAnswer(target, option);
+}
+
 /** The planned resume file inputs, whether or not there is a file to attach. */
 export const resumeInputs = (plan: PlannedField[]): HTMLInputElement[] =>
   plan.flatMap(({ step, elements }) => {

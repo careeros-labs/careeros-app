@@ -63,6 +63,7 @@ class Reader:
     # A feed of only the newest jobs: a job missing from full reads closes after this long unseen.
     missing_grace: timedelta = timedelta(0)
     accept: str | None = None  # an Accept header the board insists on (Dice: 406 without it)
+    read_every: timedelta | None = None  # its own read interval, over the board's tier
 
 
 def load_json(body: bytes) -> Any:

@@ -17,6 +17,8 @@ async function checkPage(page: Page) {
 }
 
 test("the main pages fit a small screen and pass the accessibility check", async ({ page }) => {
+  // Seven pages with an axe run each: about 9 s here, near the 30 s limit on a CI runner.
+  test.slow();
   const phone = (page.viewportSize()?.width ?? 0) < 768;
 
   // A new user lands on the welcome steps first.

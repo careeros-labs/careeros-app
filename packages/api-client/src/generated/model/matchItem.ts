@@ -4,6 +4,7 @@
  * CareerOS API
  * OpenAPI spec version: 0.1.0
  */
+import type { MatchItemEeo } from './matchItemEeo';
 import type { MatchItemReason } from './matchItemReason';
 import type { MatchItemStatus } from './matchItemStatus';
 
@@ -15,9 +16,12 @@ import type { MatchItemStatus } from './matchItemStatus';
  * no_matching_option = no option is exactly the saved answer.
  */
 export interface MatchItem {
+  eeo?: MatchItemEeo;
   key: string | null;
   legal: boolean;
   needs_reconfirm?: boolean;
+  /** "Worked here before" only: the confirmed resume entry behind a filled Yes, or "Check: …" for work at the client through a vendor (the person chooses) */
+  proof?: string | null;
   reason: MatchItemReason;
   status: MatchItemStatus;
   value: string | null;

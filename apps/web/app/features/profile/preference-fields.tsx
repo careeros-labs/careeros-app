@@ -22,7 +22,7 @@ export type FieldProps = {
 };
 
 type Workplace = NonNullable<Draft["workplace"]>;
-const WORKPLACES: [Workplace | null, string][] = [
+export const WORKPLACES: [Workplace | null, string][] = [
   ["onsite_or_remote", "Onsite or remote"],
   ["onsite_preferred", "Onsite preferred"],
   ["remote_preferred", "Remote preferred"],

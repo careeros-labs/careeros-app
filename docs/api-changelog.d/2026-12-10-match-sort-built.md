@@ -1,0 +1,1 @@
+- 2026-12-10 Jobs (B18): `searchJobs` `sort=match` is built. It no longer answers 501 `not_built`; it answers 409 `resume_required` also for a resume with no text (a scanned one), and 503 `not_configured` when the server has no model files. Its page links work only in the match sort.

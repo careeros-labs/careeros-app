@@ -82,7 +82,11 @@ _NEVER_RULES = (
         r"social security|\bssn\b|date of birth|birth ?date|birthday|\bdob\b|passport"
         r"|driv\w* licen[cs]e|licen[cs]e number|\bbank\b|routing|account number|tax ?id"
         r"|taxpayer|\b(itin|ein|tin)\b|alien (registration )?number|uscis|\bi 94\b|\bid number"
-        r"|national insurance|marital|religio|sexual orientation|transgender",
+        r"|national insurance|marital|religio|sexual orientation|transgender"
+        # Identity and other questions an employer should not ask: never stored or learned.
+        r"|lgbt|lesbian|\bgay\b|bisexual|queer|gender identity|pronoun|pregnan"
+        r"|how old are you|\byour age\b|year of birth|national origin|nationality"
+        r"|(country|place) of (birth|origin)",
     ),
     ("criminal_history", r"criminal|convict|felon|misdemeanou?r|arrest"),
     (
@@ -262,6 +266,13 @@ def suggest(question: str, company: str | None = None) -> tuple[str | None, str,
     return key or learned_key(normalised), normalised, False
 
 
+def is_legal_question(question: str, company: str | None = None) -> bool:
+    """CO-TLR-08 (H2): a legal, work-status or self-ID question, which no AI and no evidence
+    search may answer; a question the rules cannot read but that names such a topic counts."""
+    normalised = normalise(question, company)
+    return is_legal(classify(normalised)) or _LEGAL_TOPIC.search(normalised) is not None
+
+
 def learnable(question: str, company: str | None = None) -> bool:
     """A question the rules do not know and that is not legal: a learned answer may fill it."""
     normalised = normalise(question, company)
@@ -308,3 +319,15 @@ def pick(answer: str | bool | float, options: list[str]) -> str | None:
 def _clean(text: str) -> str:
     """Lower case, + and # kept (C++, C#), any other run of punctuation or space one space."""
     return " ".join(re.sub(r"[^a-z0-9+#]+", " ", text.casefold()).split())
+
+
+_DECLINE = re.compile(
+    r"decline|don.?t wish|do not wish|prefer not|not to (say|answer|disclose)|choose not"
+    r"|do(?:n.?t| not) want to (?:answer|say|disclose)",  # CC-305: "I do not want to answer"
+    re.I,
+)
+
+
+def decline_option(options: list[str]) -> str | None:
+    """The form's own "Decline To Self Identify" or "I don't wish to answer" option, if any."""
+    return next((option for option in options if _DECLINE.search(option)), None)

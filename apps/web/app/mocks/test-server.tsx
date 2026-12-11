@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeAll } from "vitest";
 
 import { moneyClockApi } from "./money-clock";
 import { makePlan } from "./plan";
+import { NO_RHYTHM } from "./weeks";
 
 // Fake API for screen tests: Ravi is signed in; each test adds the handlers it needs. Fictional data only.
 const ravi: MeOut = {
@@ -62,6 +63,14 @@ export const NO_AI_USE: UsageOut = {
 export const server = setupServer(
   ...moneyClockApi().handlers,
   http.get("/api/v1/me", () => HttpResponse.json(ravi)),
+  // No "something different" job, unless a test says otherwise.
+  // No weekly review yet, unless a test says otherwise.
+  http.get("/api/v1/weeks/rhythm", () => HttpResponse.json(NO_RHYTHM)),
+  http.get("/api/v1/today/something-different", () => HttpResponse.json(null)),
+  http.get("/api/v1/notifications", () =>
+    HttpResponse.json({ unread: 0, quiet: false, items: [] }),
+  ),
+  http.post("/api/v1/notifications/read", () => new HttpResponse(null, { status: 204 })),
   http.get("/api/v1/onboarding", () => HttpResponse.json({ steps_done: [] })),
   http.patch("/api/v1/onboarding", async ({ request }) =>
     HttpResponse.json({ steps_done: ((await request.json()) as { done: string[] }).done }),
@@ -71,11 +80,46 @@ export const server = setupServer(
   http.get("/api/v1/profiles/:id/answers", () => HttpResponse.json({ items: [] })),
   // No interviews, follow-ups or job boards, unless a test says otherwise.
   http.get("/api/v1/interviews", () => HttpResponse.json({ items: [] })),
+  // A fake full reply to a vendor requirement (fictional).
+  http.post("/api/v1/mail/messages/:id/draft", () =>
+    HttpResponse.json({
+      text: "Hello,\n\nThank you for your email about this role. I am interested.\n\nBest regards,\nRavi",
+      used: [],
+      hints: [],
+      rtr_holders: [],
+      full: {
+        subject: "Re: Java Developer - Austin, TX",
+        text: "Hi {vendor_first},\nThanks for the Java Developer role in Austin, TX. I am interested.\nFit: Java (Wrote Java services); {fit_2}; {fit_3}.\nRate: $65/hr on C2C.\nAvailable: {date}.\nWork status: Green card holder (US permanent resident).\nResume attached.\nCould you share the end client and the contract length?",
+        placeholders: ["vendor_first", "fit_2", "fit_3", "date"],
+        sources: [
+          {
+            line: "Rate: $65/hr on C2C.",
+            source: "Your rate floor for this tax term (Profile)",
+            quote: "Tax term: C2C",
+          },
+        ],
+        gaps: ["Kafka"],
+      },
+    }),
+  ),
   http.get("/api/v1/follow-ups", () => HttpResponse.json({ items: [] })),
   http.get("/api/v1/rounds/:id/drafts", () => HttpResponse.json({})),
+  // A clean take-home task, unless a test says otherwise.
+  http.post("/api/v1/rounds/:id/task-check", () =>
+    HttpResponse.json({
+      verdict: "fine",
+      line: "No warning signs found in this task. Still read it with care.",
+      signals: [],
+    }),
+  ),
   http.get("/api/v1/follow-ups/settings", () =>
     HttpResponse.json({ follow_up_days: 7, ghost_days: 21 }),
   ),
+  // The daily digest is off and none was made, unless a test says otherwise.
+  http.get("/api/v1/today/digest/settings", () =>
+    HttpResponse.json({ on: false, time: "08:30", time_zone: null }),
+  ),
+  http.get("/api/v1/today/digest", () => HttpResponse.json(null)),
   http.get("/api/v1/sources/health", () => HttpResponse.json([])),
   http.get("/api/v1/availability", () =>
     HttpResponse.json({ time_zone: "UTC", weekly: [], dates: [] }),
@@ -260,6 +304,10 @@ export const server = setupServer(
   http.get("/api/v1/mail/status", () => HttpResponse.json(NO_MAILBOX)),
   // No pinned resume versions, unless a test says otherwise.
   http.get("/api/v1/jobs/:jobId/resume-pins", () => HttpResponse.json([])),
+  // EEO questions: "always decline" unless a test says otherwise (CO-ANS-05).
+  http.get("/api/v1/profiles/:profileId/eeo-policy", () =>
+    HttpResponse.json({ share_policy: "always_decline" }),
+  ),
   http.get("/api/v1/fill/question-map/sharing", () =>
     HttpResponse.json({
       share: true,
@@ -268,6 +316,7 @@ export const server = setupServer(
     }),
   ),
   http.get("/api/v1/usage", () => HttpResponse.json(NO_AI_USE)),
+  http.get("/api/v1/usage/today", () => HttpResponse.json({ items: [] })),
   // No resumes, so a job shows "Add a resume" instead of "Tailor my resume".
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
   // A first visit to the jobs list: nothing new, unless a test says otherwise.

@@ -1,11 +1,12 @@
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from careeros_api.applications import ApplicationStage
 from careeros_api.interviews.schemas import InterviewOut, QuestionReview, RoundNudge
 from careeros_api.jobs.schemas import JobCard
+from careeros_api.platform.clock import TimeZone
 from careeros_api.profile.schemas import LegalReconfirmOut
 
 
@@ -37,6 +38,14 @@ class TodayCounts(BaseModel):
     )
     debriefs_due: int = 0
     reviews_due: int = 0
+
+
+class TodayDifferentSlot(BaseModel):
+    """One new job that is not a strong fit, so CareerOS can learn whether a job's place in the
+    list changes what you do with it. Always shown marked 'something different' (CO-EVAL-04)."""
+
+    job: JobCard
+    position: int = Field(ge=1, description="Where to put it among new_matches (1 = top)")
 
 
 class TodayOut(BaseModel):
@@ -77,3 +86,31 @@ class TodayOut(BaseModel):
         " (confirmLegalCore). null when all are fresh (CO-ANS-09)",
     )
     counts: TodayCounts
+
+
+class DigestSettingsIn(BaseModel):
+    """The daily digest: on or off, the time and the person's own time zone. Off by default: it is
+    made only once the person turns it on. Shown in the app only, never mailed or pushed."""
+
+    model_config = ConfigDict(extra="forbid")
+    on: bool
+    time: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$", description="24-hour HH:MM")
+    time_zone: TimeZone
+
+
+class DigestSettingsOut(BaseModel):
+    on: bool
+    time: str = Field(description="24-hour HH:MM")
+    time_zone: str | None = Field(description="Null until the person saves the settings")
+
+
+class TodayDigestOut(BaseModel):
+    """One day's digest: how many things wait for a decision, with the cost in the title (about
+    45 seconds each, an estimate). Made once a day after the person's digest time."""
+
+    local_date: date = Field(description="The person's own day it was made for")
+    title: str
+    decisions: int
+    counts: TodayCounts
+    legal_due: bool = Field(description="The legal answers wait to be re-confirmed")
+    made_at: datetime

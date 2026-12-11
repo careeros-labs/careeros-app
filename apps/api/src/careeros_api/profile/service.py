@@ -19,6 +19,7 @@ from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal, account_of
+from careeros_api.jobs.requisitions import end_client
 from careeros_api.platform import crypto, legal_log
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
@@ -30,7 +31,14 @@ from careeros_api.platform.errors import (
     TooManySkillsError,
 )
 from careeros_api.platform.net import site_link
-from careeros_api.profile import answers, contract_lines, how_heard, legal_core, repo
+from careeros_api.profile import (
+    answers,
+    contract_lines,
+    how_heard,
+    legal_core,
+    repo,
+    worked_before,
+)
 from careeros_api.profile.resume_text import file_type, text_lines
 from careeros_api.profile.schemas import (
     CHOICE_FIELDS,
@@ -41,6 +49,7 @@ from careeros_api.profile.schemas import (
     AnswerSuggestIn,
     AnswerSuggestOut,
     ContactDetails,
+    EeoPolicy,
     EngagementConfirmedOut,
     EngagementIn,
     FillSnapshot,
@@ -74,6 +83,7 @@ LINK_SITES = {"linkedin_url": "linkedin.com", "github_url": "github.com", "websi
 RATE_ORDER = ("c2c", "w2", "1099", "full_time")
 # The answer bank: every value is sealed (answers can hold work status and EEO facts).
 ANSWER = "answer."
+EEO = "eeo."
 MAX_TEXT = 2000
 MAX_YEARS = 60
 
@@ -403,6 +413,17 @@ async def open_resume_lines(
     return text.split("\n") if text else []
 
 
+async def newest_resume_text(
+    conn: AsyncConnection, kek: Kek, workspace_id: UUID, user_id: UUID
+) -> str:
+    """The person's own newest resume as plain text; "" without one, or for a scanned one."""
+    resume_id = await repo.newest_resume_id(conn, workspace_id, user_id)
+    if resume_id is None:
+        return ""
+    found = await open_resume_lines(conn, kek, workspace_id, resume_id)
+    return "\n".join(found or ()).strip()
+
+
 def _resume(row: dict[str, Any]) -> ResumeOut:
     return ResumeOut(**row, scanned=row["line_count"] == 0)
 
@@ -444,6 +465,21 @@ async def _stale_core(conn: AsyncConnection, workspace_id: UUID, profile_id: UUI
         confirmed[LEGAL_CONFIRMED][4] if LEGAL_CONFIRMED in confirmed else None,
         datetime.now(UTC),
     )
+
+
+async def work_status_trusted_at(conn: AsyncConnection, who: Principal) -> datetime | None:
+    """When the person last saved or confirmed their work status ("still true"); None when the
+    default profile is not theirs or has none."""
+    found = await repo.default_profile(conn, who.workspace_id)
+    if found is None or found[1] != who.user_id:
+        return None
+    status = (await repo.current_facts(conn, who.workspace_id, found[0], "pref.work_status")).get(
+        "pref.work_status"
+    )
+    if status is None:
+        return None
+    confirmed = await repo.current_facts(conn, who.workspace_id, found[0], LEGAL_CONFIRMED)
+    return max(status[4], confirmed[LEGAL_CONFIRMED][4]) if confirmed else status[4]
 
 
 def _fresh_status(prefs: dict[str, Any], stale: list[str]) -> dict[str, Any]:
@@ -505,6 +541,31 @@ async def get_contact(
             raise NotFoundError
         facts = await _open_facts(conn, kek, who.workspace_id, profile_id, owner, CONTACT)
     return ContactDetails.model_validate(_values(facts, CONTACT))
+
+
+async def get_eeo_policy(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, profile_id: UUID
+) -> EeoPolicy:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        owner = await repo.profile_owner(conn, who.workspace_id, profile_id)
+        if owner is None:
+            raise NotFoundError
+        facts = await _open_facts(conn, kek, who.workspace_id, profile_id, owner, EEO)
+    return EeoPolicy.model_validate(_values(facts, EEO))
+
+
+async def put_eeo_policy(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, profile_id: UUID, wanted: EeoPolicy
+) -> EeoPolicy:
+    """A choice, not EEO data: kept plain, as a new version only when it changes."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        owner = await repo.profile_owner(conn, who.workspace_id, profile_id)
+        if owner is None:
+            raise NotFoundError
+        await _write_facts(
+            conn, kek, who, (profile_id, owner), EEO, wanted.model_dump(), frozenset()
+        )
+    return wanted
 
 
 async def put_contact(
@@ -645,10 +706,18 @@ async def match_answers(
     company: str | None = None
     stale: list[str] = []
     source: how_heard.Source | None = None
+    policy = EeoPolicy()
+    poster: str | None = None
+    client: str | None = None
+    entries: list[tuple[int, EngagementIn]] = []
+    asks_worked = any(answers.classify(q.text) == "worked_here_before" for q in questions)
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         if job_id is not None:
             source = await _job_source(conn, job_id)
             company = await _job_company(conn, job_id)
+            if asks_worked:
+                poster, client = await _job_employers(conn, job_id)
+                entries = await _confirmed_entries(conn, kek, who) if poster or client else []
         found = await repo.default_profile(conn, who.workspace_id)
         if found is not None:
             profile_id, owner = found
@@ -659,6 +728,7 @@ async def match_answers(
             saved = {k: v["answer"] for k, v in values.items() if k not in stale}
             # CO-PROF-10: learned answers are never legal, so never on hold.
             learned = {k: v for k, v in values.items() if k.startswith(answers.LEARNED_PREFIX)}
+            policy = EeoPolicy.model_validate(_values(await _open_facts(*where, EEO), EEO))
             years = _values(await _open_facts(*where, "contact.years_experience"), CONTACT)
             if years.get(answers.YEARS_TOTAL) is not None:
                 saved[answers.YEARS_TOTAL] = years[answers.YEARS_TOTAL]
@@ -666,10 +736,39 @@ async def match_answers(
         items=[
             how_heard.fill(source, q)
             if source is not None and answers.classify(q.text) == "how_heard"
-            else _learned(q, learned, company) or _match(q, saved, stale)
+            else worked_before.worked_before(
+                _match(q, saved, stale, policy), q, poster, client, entries
+            )
+            if answers.classify(q.text) == "worked_here_before"
+            else _learned(q, learned, company) or _match(q, saved, stale, policy)
             for q in questions
         ]
     )
+
+
+async def _job_employers(conn: AsyncConnection, job_id: UUID) -> tuple[str | None, str | None]:
+    """(the job's own company, the end client its posting names), as written; (None, None) when
+    the job is not one this person can see."""
+    cur = await conn.execute(
+        "SELECT c.name, left(j.raw_text, 20000) FROM jobs j"
+        " LEFT JOIN companies c ON c.id = j.company_id WHERE j.id = %s",
+        (job_id,),
+    )
+    row = await cur.fetchone()
+    if row is None:
+        return None, None
+    return row[0], end_client(row[1])
+
+
+async def _confirmed_entries(
+    conn: AsyncConnection, kek: Kek, who: Principal
+) -> list[tuple[int, EngagementIn]]:
+    """Every experience entry the person confirmed (CO-PARSE-02), with its line."""
+    rows = await repo.engagements(conn, who.workspace_id, who.user_id)
+    if not rows:
+        return []
+    dek = await crypto.data_key(conn, kek, who.user_id)
+    return [(row["line"], _open_engagement(dek, who, row)) for row in rows]
 
 
 async def suggest_answer(
@@ -771,7 +870,12 @@ async def _job_source(conn: AsyncConnection, job_id: UUID) -> how_heard.Source |
     return ("company_site", None) if public else None
 
 
-def _match(question: FormQuestion, saved: dict[str, Any], stale: Collection[str] = ()) -> MatchItem:
+def _match(
+    question: FormQuestion,
+    saved: dict[str, Any],
+    stale: Collection[str] = (),
+    policy: EeoPolicy | None = None,
+) -> MatchItem:
     key = answers.classify(question.text)
     item = MatchItem(
         key=key, status="needs_answer", value=None, legal=answers.is_legal(key), reason=None
@@ -780,6 +884,17 @@ def _match(question: FormQuestion, saved: dict[str, Any], stale: Collection[str]
         return item.model_copy(update={"reason": "unknown_question"})
     if key in answers.NEVER:
         return item.model_copy(update={"reason": "never_filled"})
+    if key.startswith("eeo_"):
+        share = (policy or EeoPolicy()).share_policy
+        if share == "ask_me_each_time":
+            return item.model_copy(update={"reason": "never_filled", "eeo": "ask"})
+        if share == "always_decline":
+            decline = answers.decline_option(question.options)
+            if decline is None:
+                # No decline option, so nothing was declined: the person answers it.
+                return item.model_copy(update={"reason": "no_matching_option", "eeo": "ask"})
+            return item.model_copy(update={"status": "filled", "value": decline, "eeo": "declined"})
+        item = item.model_copy(update={"eeo": "mine"})
     if key not in saved:
         return item.model_copy(
             update={"reason": "no_saved_answer", "needs_reconfirm": key in stale}
