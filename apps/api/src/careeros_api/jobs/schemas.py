@@ -374,7 +374,7 @@ class JobCard(BaseModel):
         " (real jobs fall about 0.4 to 0.9). Only for ordering jobs against each other: not a"
         " percentage, not a chance of an interview and not the fit score. Set only in"
         " searchJobs with sort=match, for a job that has a vector; null everywhere else (other"
-        " sorts, job detail, Today) and until the match sort is built.",
+        " sorts, job detail, Today).",
     )
 
 

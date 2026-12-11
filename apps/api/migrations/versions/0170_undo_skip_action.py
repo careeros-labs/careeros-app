@@ -6,7 +6,7 @@ is re-created from the current list plus that one type. No data changes.
 from alembic import op
 
 revision = "0170"
-down_revision = "0187"
+down_revision = "0202"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';

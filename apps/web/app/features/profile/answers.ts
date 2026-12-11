@@ -112,3 +112,19 @@ export function checkAnswer(
   else answer = value;
   return Object.keys(errors).length > 0 ? { errors } : { answer, errors };
 }
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const DATED =
+  /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+((?:19|20)\d\d)\b|\b((?:19|20)\d\d)-(\d\d)-\d\d\b/gi;
+
+/** A learned answer (CO-PROF-10) that names a month and year already past; the person re-reads it. */
+export function passedDate(answer: AnswerOut["answer"], today = new Date()): string | null {
+  const now = today.getFullYear() * 12 + today.getMonth();
+  for (const m of String(answer).matchAll(DATED)) {
+    const when = m[2]
+      ? Number(m[2]) * 12 + MONTHS.indexOf(m[1]!.toLowerCase())
+      : Number(m[3]) * 12 + Number(m[4]) - 1;
+    if (when < now) return m[0];
+  }
+  return null;
+}

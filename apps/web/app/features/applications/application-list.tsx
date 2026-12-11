@@ -3,7 +3,9 @@ import { Link } from "react-router";
 
 import { daysAgo } from "../../lib/days-ago";
 import { STAGE_LABELS } from "../../lib/stages";
+import { LogoTile } from "../../components/logo-tile";
 import { STAGES } from "./stage-groups";
+import { StageHeading } from "./stage-heading";
 import { StageSelect } from "./stage-select";
 
 type Stage = ApplicationOut["stage"];
@@ -75,10 +77,10 @@ export function ApplicationsList({ items, openHref, followUps, onMoved, now }: L
   return (
     <div className="flex flex-col gap-6">
       {STAGES.filter((stage) => items.some((a) => a.stage === stage)).map((stage) => (
-        <section key={stage} aria-labelledby={`stage-${stage}`}>
-          <h2 id={`stage-${stage}`} className="mb-2 font-semibold">
+        <section key={stage} aria-labelledby={`stage-${stage}`} className="flex flex-col gap-2">
+          <StageHeading stage={stage} id={`stage-${stage}`}>
             {STAGE_LABELS[stage]}
-          </h2>
+          </StageHeading>
           <ul className="flex flex-col gap-2">
             {items
               .filter((a) => a.stage === stage)
@@ -113,34 +115,37 @@ function Row({
   return (
     <li
       data-list-item={application.id}
-      className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4 sm:flex-row sm:items-center sm:justify-between"
+      className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3 sm:flex-row sm:items-center sm:justify-between"
     >
-      <div className="flex min-w-0 flex-col gap-1">
-        <span>
-          <Link
-            to={openHref}
-            aria-label={`Open ${job.title}`}
-            className="font-semibold underline-offset-2 hover:underline"
-          >
-            <bdi>{job.title}</bdi>
-          </Link>
-          <span className="text-small text-muted">
-            {" · "}
-            <bdi>{job.company_name ?? "Company not stated"}</bdi>
+      <div className="flex min-w-0 items-center gap-3">
+        {job.company_name && <LogoTile name={job.company_name} />}
+        <div className="flex min-w-0 flex-col gap-1">
+          <span>
+            <Link
+              to={openHref}
+              aria-label={`Open ${job.title}`}
+              className="font-semibold underline-offset-2 hover:underline"
+            >
+              <bdi>{job.title}</bdi>
+            </Link>
+            <span className="text-small text-muted">
+              {" · "}
+              <bdi>{job.company_name ?? "Company not stated"}</bdi>
+            </span>
           </span>
-        </span>
-        <span className="text-small text-muted">
-          {next.step === "Closed" ? (
-            <>
-              <span className="mr-1 rounded-full bg-neutral-bg px-2 font-semibold text-neutral">
-                Closed
-              </span>
-              {next.reason}
-            </>
-          ) : (
-            `Next: ${next.step} · ${next.reason}`
-          )}
-        </span>
+          <span className="text-small text-muted">
+            {next.step === "Closed" ? (
+              <>
+                <span className="mr-1 rounded-full bg-neutral-bg px-2 font-semibold text-neutral">
+                  Closed
+                </span>
+                {next.reason}
+              </>
+            ) : (
+              `Next: ${next.step} · ${next.reason}`
+            )}
+          </span>
+        </div>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <Link
