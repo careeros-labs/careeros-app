@@ -10,7 +10,7 @@ import hashlib
 import json
 import re
 from collections.abc import Collection
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -38,7 +38,10 @@ from careeros_api.profile.schemas import (
     AnswerIn,
     AnswerListOut,
     AnswerOut,
+    AnswerSuggestIn,
+    AnswerSuggestOut,
     ContactDetails,
+    EeoPolicy,
     EngagementConfirmedOut,
     EngagementIn,
     FillSnapshot,
@@ -72,6 +75,7 @@ LINK_SITES = {"linkedin_url": "linkedin.com", "github_url": "github.com", "websi
 RATE_ORDER = ("c2c", "w2", "1099", "full_time")
 # The answer bank: every value is sealed (answers can hold work status and EEO facts).
 ANSWER = "answer."
+EEO = "eeo."
 MAX_TEXT = 2000
 MAX_YEARS = 60
 
@@ -102,6 +106,15 @@ async def rename_profile(
 ) -> ProfileOut:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         row = await repo.rename_profile(conn, who.workspace_id, profile_id, name)
+    if row is None:
+        raise NotFoundError
+    return ProfileOut(**row)
+
+
+async def make_default(pool: AsyncConnectionPool, who: Principal, profile_id: UUID) -> ProfileOut:
+    """CO-PROF-04: the profile forms, matching and the extension use from now on."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        row = await repo.make_default(conn, who.workspace_id, who.user_id, profile_id)
     if row is None:
         raise NotFoundError
     return ProfileOut(**row)
@@ -360,6 +373,23 @@ def _engagement_ad(who: Principal, row_id: UUID) -> bytes:
     )
 
 
+async def fill_resume(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal
+) -> tuple[str, str, bytes]:
+    """CO-APP-02: the person's own newest resume file (name, type, bytes) for the extension to
+    attach to a job form. NotFoundError when they have not uploaded one."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        newest = await repo.newest_resume(conn, who.workspace_id, who.user_id)
+        if newest is None:
+            raise NotFoundError
+        body = newest["body"]
+        if newest["body_enc"] is not None:
+            dek = await crypto.data_key(conn, kek, who.user_id)
+            ad = _resume_ad("body", who.workspace_id, who.user_id, newest["id"])
+            body = crypto.unseal(dek, newest["body_enc"], ad)
+    return newest["filename"], newest["content_type"], bytes(body)
+
+
 async def open_resume_lines(
     conn: AsyncConnection, kek: Kek, workspace_id: UUID, resume_id: UUID
 ) -> list[str] | None:
@@ -479,6 +509,31 @@ async def get_contact(
     return ContactDetails.model_validate(_values(facts, CONTACT))
 
 
+async def get_eeo_policy(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, profile_id: UUID
+) -> EeoPolicy:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        owner = await repo.profile_owner(conn, who.workspace_id, profile_id)
+        if owner is None:
+            raise NotFoundError
+        facts = await _open_facts(conn, kek, who.workspace_id, profile_id, owner, EEO)
+    return EeoPolicy.model_validate(_values(facts, EEO))
+
+
+async def put_eeo_policy(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, profile_id: UUID, wanted: EeoPolicy
+) -> EeoPolicy:
+    """A choice, not EEO data: kept plain, as a new version only when it changes."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        owner = await repo.profile_owner(conn, who.workspace_id, profile_id)
+        if owner is None:
+            raise NotFoundError
+        await _write_facts(
+            conn, kek, who, (profile_id, owner), EEO, wanted.model_dump(), frozenset()
+        )
+    return wanted
+
+
 async def put_contact(
     pool: AsyncConnectionPool, kek: Kek, who: Principal, profile_id: UUID, wanted: ContactDetails
 ) -> ContactDetails:
@@ -579,6 +634,8 @@ async def put_answer(
     if legal and not body.consent:
         raise ConsentRequiredError(field="consent")
     value = {"answer": body.answer, "question_text_example": body.question_text_example}
+    if body.company and key.startswith(answers.LEARNED_PREFIX):
+        value["company"] = body.company
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         owner = await repo.profile_owner(conn, who.workspace_id, profile_id)
         if owner is None:
@@ -611,22 +668,26 @@ async def match_answers(
     """The default profile's saved answers for a form's questions; never an invented one.
     With the job, "How did you hear" comes from the job's real source (CO-ANS-07)."""
     saved: dict[str, Any] = {}
+    learned: dict[str, Any] = {}
+    company: str | None = None
     stale: list[str] = []
     source: how_heard.Source | None = None
+    policy = EeoPolicy()
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         if job_id is not None:
             source = await _job_source(conn, job_id)
+            company = await _job_company(conn, job_id)
         found = await repo.default_profile(conn, who.workspace_id)
         if found is not None:
             profile_id, owner = found
             where = (conn, kek, who.workspace_id, profile_id, owner)
             # CO-ANS-09: a legal answer waiting for "still true" is not used.
             stale = await _stale_core(conn, who.workspace_id, profile_id)
-            saved = {
-                k: v["answer"]
-                for k, v in _values(await _open_facts(*where, ANSWER), ANSWER).items()
-                if k not in stale
-            }
+            values = _values(await _open_facts(*where, ANSWER), ANSWER)
+            saved = {k: v["answer"] for k, v in values.items() if k not in stale}
+            # CO-PROF-10: learned answers are never legal, so never on hold.
+            learned = {k: v for k, v in values.items() if k.startswith(answers.LEARNED_PREFIX)}
+            policy = EeoPolicy.model_validate(_values(await _open_facts(*where, EEO), EEO))
             years = _values(await _open_facts(*where, "contact.years_experience"), CONTACT)
             if years.get(answers.YEARS_TOTAL) is not None:
                 saved[answers.YEARS_TOTAL] = years[answers.YEARS_TOTAL]
@@ -634,10 +695,82 @@ async def match_answers(
         items=[
             how_heard.fill(source, q)
             if source is not None and answers.classify(q.text) == "how_heard"
-            else _match(q, saved, stale)
+            else _learned(q, learned, company) or _match(q, saved, stale, policy)
             for q in questions
         ]
     )
+
+
+async def suggest_answer(
+    pool: AsyncConnectionPool, who: Principal, body: AnswerSuggestIn
+) -> AnswerSuggestOut:
+    """Where "Save this answer?" would save a typed answer (CO-PROF-10); nothing is saved."""
+    company = None
+    if body.job_id is not None:
+        async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+            company = await _job_company(conn, body.job_id)
+    key, normalised, legal = answers.suggest(body.question.text, company)
+    return AnswerSuggestOut(key=key, normalised=normalised, legal=legal)
+
+
+async def _job_company(conn: AsyncConnection, job_id: UUID) -> str | None:
+    cur = await conn.execute(
+        "SELECT c.name FROM jobs j JOIN companies c ON c.id = j.company_id WHERE j.id = %s",
+        (job_id,),
+    )
+    row = await cur.fetchone()
+    return row[0] if row else None
+
+
+def _learned(
+    question: FormQuestion, learned: dict[str, Any], company: str | None
+) -> MatchItem | None:
+    """A learned answer (CO-PROF-10) for exactly this normalised question, with a warning when
+    it names the company it was written for or a date that has passed."""
+    if not learned or not answers.learnable(question.text, company):
+        return None
+    key = answers.learned_key(answers.normalise(question.text, company))
+    found = learned.get(key)
+    if found is None:
+        return None
+    answer = found["answer"]
+    if question.options or question.field_type in CHOICE_FIELDS:
+        value = answers.pick(answer, question.options)
+    else:
+        value = answers.as_text(answer)
+    if value is None:
+        return None
+    warning = _warning(str(answer), found.get("company"), company, datetime.now(UTC).date())
+    return MatchItem(
+        key=key, status="filled", value=value, legal=False, reason=None, warning=warning
+    )
+
+
+_MONTH_NUMBER = {
+    m: n
+    for n, m in enumerate(
+        ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), 1
+    )
+}
+_DATED = re.compile(
+    r"\b(?P<month>jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(?P<year>(?:19|20)\d\d)\b"
+    r"|\b(?P<iso_year>(?:19|20)\d\d)-(?P<iso_month>\d\d)-\d\d\b",
+    re.IGNORECASE,
+)
+
+
+def _warning(answer: str, wrote_for: str | None, company: str | None, today: date) -> str | None:
+    other = wrote_for is not None and wrote_for.casefold() != (company or "").casefold()
+    if other and wrote_for and wrote_for.casefold() in answer.casefold():
+        return f"It names {wrote_for}, the company you wrote it for."
+    for m in _DATED.finditer(answer):
+        if m["year"]:
+            when = (int(m["year"]), _MONTH_NUMBER[m["month"][:3].lower()])
+        else:
+            when = (int(m["iso_year"]), int(m["iso_month"]))
+        if when < (today.year, today.month):
+            return f"It names a date that has passed: {m.group(0)}."
+    return None
 
 
 async def _job_source(conn: AsyncConnection, job_id: UUID) -> how_heard.Source | None:
@@ -667,7 +800,12 @@ async def _job_source(conn: AsyncConnection, job_id: UUID) -> how_heard.Source |
     return ("company_site", None) if public else None
 
 
-def _match(question: FormQuestion, saved: dict[str, Any], stale: Collection[str] = ()) -> MatchItem:
+def _match(
+    question: FormQuestion,
+    saved: dict[str, Any],
+    stale: Collection[str] = (),
+    policy: EeoPolicy | None = None,
+) -> MatchItem:
     key = answers.classify(question.text)
     item = MatchItem(
         key=key, status="needs_answer", value=None, legal=answers.is_legal(key), reason=None
@@ -676,6 +814,17 @@ def _match(question: FormQuestion, saved: dict[str, Any], stale: Collection[str]
         return item.model_copy(update={"reason": "unknown_question"})
     if key in answers.NEVER:
         return item.model_copy(update={"reason": "never_filled"})
+    if key.startswith("eeo_"):
+        share = (policy or EeoPolicy()).share_policy
+        if share == "ask_me_each_time":
+            return item.model_copy(update={"reason": "never_filled", "eeo": "ask"})
+        if share == "always_decline":
+            decline = answers.decline_option(question.options)
+            if decline is None:
+                # No decline option, so nothing was declined: the person answers it.
+                return item.model_copy(update={"reason": "no_matching_option", "eeo": "ask"})
+            return item.model_copy(update={"status": "filled", "value": decline, "eeo": "declined"})
+        item = item.model_copy(update={"eeo": "mine"})
     if key not in saved:
         return item.model_copy(
             update={"reason": "no_saved_answer", "needs_reconfirm": key in stale}

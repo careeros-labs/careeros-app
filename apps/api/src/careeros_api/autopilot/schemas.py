@@ -10,6 +10,10 @@ MinFit = Literal["good", "excellent"]
 AllowedTaxTerm = Literal["w2", "c2c", "1099"]
 RunState = Literal["queued", "needs_you", "ready_for_you", "submitted", "failed", "skipped"]
 StopCode = Literal["off", "paused", "interview_soon", "no_profile"]
+# Why Prepare put a run where it did; "unknown" for runs from before codes were kept.
+ReasonCode = Literal[
+    "ready", "no_apply_link", "legal_question", "possible_scam", "hidden_company", "unknown"
+]
 
 
 class AutopilotSettingsIn(BaseModel):
@@ -98,6 +102,28 @@ class RunUpdateIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     state: Literal["submitted", "skipped"]
     reason: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = None
+
+
+class ApplyMetricsRow(BaseModel):
+    day: date = Field(description="By the day it was prepared (UTC), not the day you applied")
+    source: str = Field(description="Where the job came from: the ATS or board, e.g. lever")
+    prepared: int
+    submitted: int = Field(description="Marked submitted by you")
+    confirmed: int = Field(
+        description="Submitted, with a confirmation mail or a confirmation you pasted"
+    )
+    confirmed_text: str = Field(description='e.g. "2 of 3 confirmed"')
+    confirmation_rate: float | None = Field(description="confirmed / submitted, from 10 submitted")
+    needs_you: dict[ReasonCode, int] = Field(description="Runs that needed you, by reason")
+    skipped_for_safety: dict[ReasonCode, int]
+    unknown_reason: int = Field(description="Runs from before reasons were kept")
+
+
+class ApplyMetricsOut(BaseModel):
+    days: int
+    rows: list[ApplyMetricsRow] = Field(description="Newest day first, then by source")
+    auto_submits: str
+    not_counted: list[str] = Field(description="What these numbers do not include yet")
 
 
 class ReviewResumeOut(BaseModel):

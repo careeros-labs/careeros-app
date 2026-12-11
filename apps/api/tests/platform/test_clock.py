@@ -1,7 +1,9 @@
 """A person's "today" is the date on their own clock, not in London. Everyone is fictional."""
 
 import logging
+import sys
 from datetime import UTC, date, datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import psycopg
@@ -111,6 +113,29 @@ def test_co_adm_01_old_alias_names_are_not_accepted() -> None:
     one saved before this rule falls back to UTC (person_zone) instead of breaking a page."""
     assert not {"Africa/Asmera", "America/Fort_Wayne", "US/Central"} & accepted_zones()
     assert {"Africa/Asmara", "America/Indiana/Indianapolis", "Europe/Amsterdam"} <= accepted_zones()
+
+
+def test_co_adm_01_without_a_system_zone_tab_the_tzdata_package_tab_is_used(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A slim image has no zone.tab on disk, only the tzdata pip package: aliases stay refused."""
+    pkg = tmp_path / "tzdata" / "zoneinfo"
+    pkg.mkdir(parents=True)
+    (tmp_path / "tzdata" / "__init__.py").write_text("")
+    (pkg / "__init__.py").write_text("")
+    rows = ["Africa/Asmara", "America/Chicago", "America/Indiana/Indianapolis", "Europe/Amsterdam"]
+    (pkg / "zone.tab").write_text("# fake\n" + "".join(f"XX\t+0000+00000\t{z}\n" for z in rows))
+    monkeypatch.setattr(clock, "TZPATH", ())
+    monkeypatch.syspath_prepend(str(tmp_path))
+    accepted_zones.cache_clear()
+    try:
+        zones = accepted_zones()
+    finally:
+        for name in ("tzdata", "tzdata.zoneinfo"):
+            sys.modules.pop(name, None)
+        accepted_zones.cache_clear()
+    assert zones == {*rows, "UTC"}
+    assert not {"Africa/Asmera", "America/Fort_Wayne"} & zones
 
 
 def _no_zone_events(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:

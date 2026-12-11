@@ -37,14 +37,13 @@ const mine = (stage: MyApplication["stage"]): MyApplication => ({
 });
 
 describe("Job row, F3.1", () => {
-  it("f3_score_column_says_match_estimate_or_what_is_missing", () => {
+  it("f3_score_column_says_match_estimate_and_leaves_the_preferences_hint_to_the_page", () => {
     const scored = row(toCard(makeJob({ fit: { score: 82, label: "good", reasons: [] } })));
     expect(scored.textContent).toContain("82 · Good");
     expect(scored.textContent).toContain("match, estimate");
     cleanup();
-    expect(row(toCard(makeJob({ fit: null }))).textContent).toContain(
-      "Set preferences to see your match",
-    );
+    // Said once above the list (owner's screenshot: it repeated on every row and card).
+    expect(row(toCard(makeJob({ fit: null }))).textContent).not.toContain("Set preferences");
   });
 
   it("f3_an_application_replaces_the_score", () => {

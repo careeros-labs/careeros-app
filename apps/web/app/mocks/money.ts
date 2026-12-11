@@ -1,5 +1,9 @@
 import type {
+  ContractInsuranceOut,
   ContractOut,
+  InsurancePolicyIn,
+  InsurancePolicyOut,
+  InsuranceRequirementIn,
   InvoiceIn,
   InvoiceOut,
   InvoicePatch,
@@ -100,6 +104,48 @@ function settle(invoice: InvoiceOut): InvoiceOut {
   else if (due && day(due) < today) status = "overdue";
   const late = status === "overdue" && due ? today - day(due) : 0;
   return { ...invoice, due_on: due, status, days_late: late };
+}
+
+/** Status and days left from the expiry date, like the API (UTC days, 30 = expiring). */
+function policyOut(policy: InsurancePolicyOut): InsurancePolicyOut {
+  const left = Math.round(
+    (Date.parse(`${policy.expires_on}T00:00:00Z`) -
+      Date.parse(new Date().toISOString().slice(0, 10))) /
+      864e5,
+  );
+  const status = left < 0 ? "expired" : left <= 30 ? "expiring" : "ok";
+  return { ...policy, days_left: left, status };
+}
+
+function insuranceOut(
+  contractId: string,
+  needs: {
+    id: string;
+    contract_id: string;
+    kind: InsurancePolicyOut["kind"];
+    minimum_amount: string;
+  }[],
+  policies: InsurancePolicyOut[],
+): ContractInsuranceOut {
+  // shortcut: a simpler pick than the API's (highest cover only); the API decides for real.
+  const requirements = needs
+    .filter((n) => n.contract_id === contractId)
+    .map((n) => {
+      const best =
+        policies
+          .filter((p) => p.kind === n.kind)
+          .sort((a, b) => Number(b.limit_amount) - Number(a.limit_amount))[0] ?? null;
+      let status: ContractInsuranceOut["requirements"][number]["status"] = "ok";
+      let message = "Covered.";
+      if (!best) [status, message] = ["missing", "No policy of this kind on file."];
+      else if (best.status === "expired") [status, message] = ["expired", "Your policy expired."];
+      else if (Number(best.limit_amount) < Number(n.minimum_amount))
+        [status, message] = ["too_low", "The contract asks more than your policy covers."];
+      else if (best.status === "expiring")
+        [status, message] = ["expiring", "Your policy ends soon."];
+      return { ...n, status, message, policy: best ? policyOut(best) : null };
+    });
+  return { contract_id: contractId, requirements };
 }
 
 export function makeOffer(overrides: Partial<OfferOut> = {}): OfferOut {
@@ -231,6 +277,13 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
     };
   }
   const invoices: InvoiceOut[] = [];
+  const policies: InsurancePolicyOut[] = [];
+  const needs: {
+    id: string;
+    contract_id: string;
+    kind: InsurancePolicyOut["kind"];
+    minimum_amount: string;
+  }[] = [];
   const accepted: { offerId: string; key: string | null }[] = [];
   const undone: string[] = [];
   const handlers = [
@@ -301,10 +354,25 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
             ? String(Math.round((yearly(4) * offer.duration_months) / 12))
             : null,
           flags,
+          cash_gap:
+            offer.net_days != null && ["c2c", "1099"].includes(offer.tax_term)
+              ? String(Math.round((Number(offer.rate_amount) * 1744 * (20 + offer.net_days)) / 365))
+              : null,
         };
       });
       return json({ items, note: "An estimate, not tax advice." } as OfferCompareOut);
     }),
+    http.get("/api/v1/rules/freshness", () => json({ files: [], banner: false, note: "" })),
+    http.get("/api/v1/offers/:id/after-accept", () =>
+      json({
+        autopilot: {
+          paused: false,
+          suggested_until: null,
+          pause_path: "/api/v1/autopilot/pause",
+        },
+        withdrawals: [],
+      }),
+    ),
     http.post("/api/v1/offers/:id/accept", ({ request, params }) => {
       const offer = offers.find((o) => o.id === params.id);
       if (!offer) return error(404, "not_found");
@@ -322,9 +390,14 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
       contracts.splice(at, 1);
       return new HttpResponse(null, { status: 204 });
     }),
-    http.get("/api/v1/contracts", () =>
-      json({ items: [...contracts].reverse(), next_cursor: null }),
-    ),
+    http.get("/api/v1/contracts", ({ request }) => {
+      const only = new URL(request.url).searchParams.getAll("application_id");
+      const items = [...contracts].reverse();
+      return json({
+        items: only.length ? items.filter((c) => only.includes(c.application_id ?? "")) : items,
+        next_cursor: null,
+      });
+    }),
     http.get("/api/v1/contracts/:id", ({ params }) => {
       const contract = contracts.find((c) => c.id === params.id);
       return contract ? json(contract) : error(404, "not_found");
@@ -537,9 +610,11 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
       timesheets[at] = next;
       return json(next);
     }),
-    http.delete("/api/v1/timesheets/:id", ({ params }) => {
+    http.delete("/api/v1/timesheets/:id", ({ request, params }) => {
       const at = timesheets.findIndex((t) => t.id === params.id);
-      if (at < 0) return error(404, "not_found");
+      const current = timesheets[at];
+      if (!current) return error(404, "not_found");
+      if (stale(request, current.version)) return error(409, "conflict");
       timesheets.splice(at, 1);
       return new HttpResponse(null, { status: 204 });
     }),
@@ -615,6 +690,67 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
         note: "A draft for you to copy. CareerOS never sends it.",
       });
     }),
+    http.get("/api/v1/insurance/policies", () =>
+      // Like the API: a list shows only the last 4 of a policy number.
+      json({
+        items: [...policies]
+          .sort((x, y) => x.expires_on.localeCompare(y.expires_on))
+          .map((p) => ({
+            ...p,
+            // Like the API: the last 4 only when the number has 8 or more characters.
+            policy_number:
+              p.policy_number &&
+              (p.policy_number.length >= 8 ? `•••• ${p.policy_number.slice(-4)}` : "••••"),
+          })),
+      }),
+    ),
+    http.post("/api/v1/insurance/policies", async ({ request }) => {
+      const body = (await request.json()) as InsurancePolicyIn;
+      const policy = policyOut({
+        id: crypto.randomUUID(),
+        kind: body.kind,
+        insurer: body.insurer,
+        policy_number: body.policy_number ?? null,
+        limit_amount: Number(body.limit_amount).toFixed(2),
+        currency: "USD",
+        expires_on: body.expires_on,
+        status: "ok",
+        days_left: 0,
+        created_at: new Date().toISOString(),
+      });
+      policies.push(policy);
+      return json(policy, 201);
+    }),
+    http.delete("/api/v1/insurance/policies/:id", ({ params }) => {
+      const at = policies.findIndex((p) => p.id === params.id);
+      if (at < 0) return error(404, "not_found");
+      policies.splice(at, 1);
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.get("/api/v1/contracts/:id/insurance", ({ params }) => {
+      if (!contracts.some((c) => c.id === params.id)) return error(404, "not_found");
+      return json(insuranceOut(String(params.id), needs, policies));
+    }),
+    http.post("/api/v1/contracts/:id/insurance", async ({ request, params }) => {
+      const id = String(params.id);
+      if (!contracts.some((c) => c.id === id)) return error(404, "not_found");
+      const body = (await request.json()) as InsuranceRequirementIn;
+      if (needs.some((n) => n.contract_id === id && n.kind === body.kind))
+        return error(409, "conflict");
+      needs.push({
+        id: crypto.randomUUID(),
+        contract_id: id,
+        kind: body.kind,
+        minimum_amount: Number(body.minimum_amount).toFixed(2),
+      });
+      return json(insuranceOut(id, needs, policies), 201);
+    }),
+    http.delete("/api/v1/contracts/:id/insurance/:needId", ({ params }) => {
+      const at = needs.findIndex((n) => n.id === params.needId && n.contract_id === params.id);
+      if (at < 0) return error(404, "not_found");
+      needs.splice(at, 1);
+      return new HttpResponse(null, { status: 204 });
+    }),
   ];
   return {
     handlers,
@@ -626,6 +762,8 @@ export function moneyApi(start: OfferOut[] = [], startContracts: ContractOut[] =
     reminders,
     timesheets,
     invoices,
+    policies,
+    needs,
     startSwitch,
   };
 }

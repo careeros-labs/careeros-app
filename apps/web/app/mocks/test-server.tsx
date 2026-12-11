@@ -7,6 +7,7 @@ import type { ComponentType } from "react";
 import { createRoutesStub, useLocation } from "react-router";
 import { afterAll, afterEach, beforeAll } from "vitest";
 
+import { moneyClockApi } from "./money-clock";
 import { makePlan } from "./plan";
 
 // Fake API for screen tests: Ravi is signed in; each test adds the handlers it needs. Fictional data only.
@@ -19,6 +20,8 @@ const ravi: MeOut = {
   flags: { jobs: true, tracker: true, profile: true },
   needs_acceptance: false,
   timezone: "America/New_York",
+  locale: "en-US",
+  currency: "USD",
 };
 // No mailbox connected, and this person may not connect one, unless a test says otherwise.
 export const NO_MAILBOX: MailStatusOut = {
@@ -32,6 +35,8 @@ export const NO_MAILBOX: MailStatusOut = {
   needs_reconnect: false,
   paused: false,
   keep_mail: "until_deleted",
+  window_months: 24,
+  check_every_minutes: 15,
   older_mail: null,
   auto_move: false,
   rejections_to_confirm: 10,
@@ -46,22 +51,36 @@ export const NO_MAILBOX: MailStatusOut = {
 // No AI used yet, and AI is on.
 export const NO_AI_USE: UsageOut = {
   ai_paused: false,
+  ai_provider: "anthropic",
+  ai_label: "Claude",
+  ai_reachable: null,
   items: [
     { feature: "tailor", period: "day", used: 0, limit: 5, resets_at: "2026-12-10T00:00:00Z" },
     { feature: "tailor", period: "month", used: 0, limit: 100, resets_at: "2027-01-01T00:00:00Z" },
   ],
 };
 export const server = setupServer(
+  ...moneyClockApi().handlers,
   http.get("/api/v1/me", () => HttpResponse.json(ravi)),
+  http.get("/api/v1/onboarding", () => HttpResponse.json({ steps_done: [] })),
+  http.patch("/api/v1/onboarding", async ({ request }) =>
+    HttpResponse.json({ steps_done: ((await request.json()) as { done: string[] }).done }),
+  ),
   // No profile yet, unless a test says otherwise.
   http.get("/api/v1/profiles", () => HttpResponse.json([])),
   http.get("/api/v1/profiles/:id/answers", () => HttpResponse.json({ items: [] })),
   // No interviews, follow-ups or job boards, unless a test says otherwise.
   http.get("/api/v1/interviews", () => HttpResponse.json({ items: [] })),
   http.get("/api/v1/follow-ups", () => HttpResponse.json({ items: [] })),
+  http.get("/api/v1/rounds/:id/drafts", () => HttpResponse.json({})),
   http.get("/api/v1/follow-ups/settings", () =>
     HttpResponse.json({ follow_up_days: 7, ghost_days: 21 }),
   ),
+  // The daily digest is off and none was made, unless a test says otherwise.
+  http.get("/api/v1/today/digest/settings", () =>
+    HttpResponse.json({ on: false, time: "08:30", time_zone: null }),
+  ),
+  http.get("/api/v1/today/digest", () => HttpResponse.json(null)),
   http.get("/api/v1/sources/health", () => HttpResponse.json([])),
   http.get("/api/v1/availability", () =>
     HttpResponse.json({ time_zone: "UTC", weekly: [], dates: [] }),
@@ -160,6 +179,10 @@ export const server = setupServer(
   http.get("/api/v1/jobs/:jobId/likely-first-copy", () =>
     HttpResponse.json({ copies: 0, likely_first: null, reasons: [], highest_rates: [], note: "" }),
   ),
+  // Nothing known about the job's trust, unless a test says otherwise.
+  http.get("/api/v1/jobs/:jobId/trust", () =>
+    HttpResponse.json({ rough_estimate: null, weights_set: false, note: "", inputs: [] }),
+  ),
   // No project briefs yet, unless a test says otherwise.
   http.get("/api/v1/projects/briefs", () => HttpResponse.json({ items: [] })),
   // No stories and no tracked jobs yet, unless a test says otherwise.
@@ -242,6 +265,10 @@ export const server = setupServer(
   http.get("/api/v1/mail/status", () => HttpResponse.json(NO_MAILBOX)),
   // No pinned resume versions, unless a test says otherwise.
   http.get("/api/v1/jobs/:jobId/resume-pins", () => HttpResponse.json([])),
+  // EEO questions: "always decline" unless a test says otherwise (CO-ANS-05).
+  http.get("/api/v1/profiles/:profileId/eeo-policy", () =>
+    HttpResponse.json({ share_policy: "always_decline" }),
+  ),
   http.get("/api/v1/fill/question-map/sharing", () =>
     HttpResponse.json({
       share: true,

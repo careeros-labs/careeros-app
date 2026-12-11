@@ -84,7 +84,7 @@ export function StageSelect({ application, onMoved }: StageSelectProps) {
           if (stage && !move.isPending)
             move.mutate({ applicationId: application.id, data: { stage } });
         }}
-        className="min-h-9 rounded-full border border-line-strong bg-surface px-3"
+        className="min-h-11 rounded-full border border-line-strong bg-surface px-3"
       >
         {!known && (
           <option value="unknown" disabled>

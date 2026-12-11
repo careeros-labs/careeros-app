@@ -11,13 +11,15 @@ from openpyxl import load_workbook
 from openpyxl.workbook import Workbook
 from psycopg_pool import AsyncConnectionPool
 
-from careeros_api.export.service import dashboard
+from careeros_api.export.service import CELL_LIMIT, _cell, _whole_or_cut, dashboard
 from tests.applications.test_export import private_job
 from tests.applications.test_tracker import job_ids, move
 from tests.conftest import World
 from tests.interviews.test_rounds import ROUND
 from tests.support.client import signed_in_client
 from tests.support.jobs import seed
+from tests.tailor.test_tailoring import KEY
+from tests.tailor.test_versions import approved, client_name, job, listed
 
 pytestmark = pytest.mark.anyio
 
@@ -38,6 +40,12 @@ APPLICATION_HEADER = [
     "Tax terms",
     "Job link",
     "Apply link",
+    "Source",
+    "Posted at (UTC)",
+    "Employment type",
+    "Place",
+    "Resume version",
+    "Job description",
 ]
 
 
@@ -96,6 +104,13 @@ async def test_co_xls_01_workbook_has_every_sheet_with_real_dates_and_numbers(
     assert isinstance(row[3], datetime)
     assert row[6:12] == ["hybrid", 70, 85, "USD", "hour", "c2c, w2"]
     assert book["Applications"].cell(row=2, column=8).number_format == "#,##0.00"
+    # CO-XLS-01: where the job came from, when it was posted, its type and place, and its text.
+    assert row[14] == "lever"
+    assert isinstance(row[15], datetime)
+    assert row[16] == "contract"
+    assert row[17] == "Dallas, TX"
+    assert row[18] is None  # no tailored resume for this job
+    assert row[19] == "Spring Boot. C2C or W2."
 
     rounds = table(book, "Interview rounds")
     assert rounds[0][:6] == [
@@ -189,3 +204,43 @@ async def test_h7_workbook_needs_sign_in(world: World) -> None:
         client.cookies.clear()
         response = client.get(WORKBOOK)
     assert response.status_code == 401
+
+
+async def test_co_xls_01_a_long_job_description_is_cut_to_what_excel_holds(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = await seed(ingest_pool, java_text="Spring Boot and Kafka. " * 2000)
+    with signed_in_client("ravi@example.com") as client:
+        java = job_ids(client, marker)[2]
+        assert client.post("/api/v1/applications", json={"job_id": java}).status_code == 201
+        book = opened(client)
+    (row,) = [r for r in table(book, "Applications")[1:] if r[0] == f"Java Developer {marker}"]
+    assert len(row[19]) <= 32_767  # Excel's limit for one cell
+    assert row[19].startswith("Spring Boot and Kafka.")
+    assert row[19].endswith("(cut: a cell holds 32,767 characters; the job page has it all)")
+
+
+async def test_co_xls_01_the_resume_column_names_the_version_for_that_job(
+    ingest_pool: AsyncConnectionPool,
+    app_pool: AsyncConnectionPool,
+    queue_pool: AsyncConnectionPool,
+    world: World,
+) -> None:
+    with signed_in_client("ravi@example.com", **KEY) as client:
+        s = await job(client, (ingest_pool, app_pool, queue_pool), client_name())
+        document = await approved(client, (ingest_pool, app_pool, queue_pool), s)
+        assert client.post("/api/v1/applications", json={"job_id": s.job_id}).status_code == 201
+        title = client.get(f"/api/v1/jobs/{s.job_id}").json()["title"]
+        day = listed(client)[document["id"]]["approved_at"][:10]
+        book = opened(client)
+    rows = [r for r in table(book, "Applications")[1:] if r[0] == title]
+    assert [r[18] for r in rows] == [f"approved {day}"]
+
+
+def test_co_xls_01_a_cut_cell_stays_in_excels_limit_after_the_formula_guard() -> None:
+    # safe_cell puts a ' before = + - @, so a cut text starting with "- " must leave room for it;
+    # one character over and Excel calls the whole file damaged.
+    for text in ("- " + "a" * 40_000, "-" + "a" * (CELL_LIMIT - 1), "=" * CELL_LIMIT):
+        shown = _cell(_whole_or_cut(text))
+        assert isinstance(shown, str)
+        assert len(shown) <= CELL_LIMIT, len(shown)

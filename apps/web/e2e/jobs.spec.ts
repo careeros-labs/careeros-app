@@ -38,11 +38,12 @@ test("Ravi searches, filters C2C and opens a job beside the list", async ({ page
   );
   await expectNoSeriousAccessibilityProblems(page);
 
+  await page.keyboard.press("Escape"); // the open job slides away, the full list is back
   await page.getByRole("button", { name: "Cards" }).click();
   await expect(page.getByRole("article").first()).toBeVisible();
   await expectNoSeriousAccessibilityProblems(page);
 
-  // A card's Details opens the job as its own page.
+  // A card's Details opens the same pane beside the narrow list.
   await page.getByRole("link", { name: "Details for Senior Data Engineer" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Senior Data Engineer" })).toBeVisible();
   await expectNoSeriousAccessibilityProblems(page);
@@ -65,6 +66,7 @@ test("Ravi sees the warnings on a staffing-agency job and can still open and app
   await expect(warnings).toContainText(
     "From the posting: “A $200 onboarding fee is due before you start.”",
   );
+  await page.getByRole("tab", { name: "Requirements" }).click();
   const workAuth = page.getByRole("region", { name: "Work authorization" });
   await expect(workAuth).toContainText("US citizens or green card holders");
   await expect(workAuth).toContainText("Not legal advice.");
@@ -72,6 +74,7 @@ test("Ravi sees the warnings on a staffing-agency job and can still open and app
   await expect(page.locator("body")).not.toContainText(/fraud|scam/i);
   await expectNoSeriousAccessibilityProblems(page);
 
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Cards" }).click();
   const card = page.getByRole("article", { name: "Java Backend Developer" });
   await expect(card.getByRole("list", { name: "Warnings" })).toContainText(

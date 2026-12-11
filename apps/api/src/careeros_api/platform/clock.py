@@ -5,8 +5,10 @@ In SQL: pass the zone name as a parameter, `(now() AT TIME ZONE %s)::date` with 
 """
 
 import logging
+from contextlib import suppress
 from datetime import date, datetime
 from functools import cache
+from importlib.resources import files
 from pathlib import Path
 from typing import Annotated
 from uuid import UUID
@@ -20,9 +22,12 @@ logger = logging.getLogger(__name__)
 
 def _zone_tab() -> frozenset[str]:
     """The zone names listed by country in zone.tab: one real name per place, none of the old
-    alias names (Africa/Asmera, America/Fort_Wayne) that some Postgres builds do not have."""
-    for folder in TZPATH:
-        path = Path(folder) / "zone.tab"
+    alias names (Africa/Asmera, America/Fort_Wayne) that some Postgres builds do not have.
+    Read from the system folders, else from the tzdata pip package (slim images have only that)."""
+    texts = [Path(folder) / "zone.tab" for folder in TZPATH]
+    with suppress(ModuleNotFoundError):  # tzdata not installed
+        texts.append(files("tzdata.zoneinfo") / "zone.tab")  # type: ignore[arg-type]
+    for path in texts:
         if path.is_file():
             lines = path.read_text().splitlines()
             return frozenset(
@@ -35,7 +40,7 @@ def _zone_tab() -> frozenset[str]:
 def accepted_zones() -> frozenset[str]:
     """The IANA names we accept, exact case: the zone.tab places and UTC. Postgres must know every
     one (it runs `AT TIME ZONE name`), and its list differs by build, so old aliases are left out.
-    shortcut: with no zone.tab here every name Python knows is accepted; install tzdata."""
+    shortcut: with no zone.tab (system or tzdata package) every name Python knows is accepted."""
     known = frozenset(available_timezones())
     places = _zone_tab()
     return ((places | {"UTC"}) & known) if places else known

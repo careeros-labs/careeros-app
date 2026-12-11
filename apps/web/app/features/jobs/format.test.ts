@@ -1,6 +1,7 @@
 import type { Money, PayOut } from "@careeros/api-client";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
+import { setLocale } from "../../lib/locale";
 import { formatPay, kindLabel, payLine, seenText } from "./format";
 
 const usd = (amount: string, period: Money["period"]): Money => ({
@@ -88,9 +89,39 @@ describe("seenText", () => {
     );
   });
 
+  it("says when a job on a paused board was last seen open, never that it closed", () => {
+    const seen = { posted_at: "2026-12-07T09:00:00Z", first_seen_at: "2026-12-09T00:00:00Z" };
+    expect(seenText({ ...seen, unchecked_since: "2026-12-09T12:00:00Z" }, now)).toBe(
+      "Posted 3 days ago · Not checked since Dec 9: its board is paused",
+    );
+    expect(seenText({ ...seen, unchecked_since: null }, now)).toBe("Posted 3 days ago");
+  });
+
+  it("names the board when its terms ask for it (via Remote OK)", () => {
+    const seen = { posted_at: "2026-12-07T09:00:00Z", first_seen_at: "2026-12-09T00:00:00Z" };
+    expect(seenText({ ...seen, via: "Remote OK" }, now)).toBe("Posted 3 days ago · via Remote OK");
+    expect(seenText({ ...seen, via: null }, now)).toBe("Posted 3 days ago");
+  });
+
   it("falls back to first_seen_at, and says so, when posted_at is missing", () => {
     expect(seenText({ posted_at: null, first_seen_at: "2026-12-09T10:00:00Z" }, now)).toBe(
       "Found yesterday",
     );
+  });
+});
+
+describe("pay in the person's own locale (CO-FND-13)", () => {
+  afterEach(() => setLocale("en-US"));
+
+  it("writes the same amount with the person's digit groups; the currency stays the job's", () => {
+    const big = pay(usd("1234567.5", "hour"), null);
+    expect(formatPay(big)).toBe("From $1,234,567.50/hr");
+    setLocale("en-IN");
+    expect(formatPay(big)).toBe("From $12,34,567.50/hr");
+  });
+
+  it("falls back to en-US for a locale the browser cannot use", () => {
+    setLocale("xx-invalid-");
+    expect(formatPay(pay(usd("70", "hour"), null))).toBe("From $70/hr");
   });
 });

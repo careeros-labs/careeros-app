@@ -52,6 +52,7 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
                 "award_signals",
                 "employer_lca_years",
                 "lca_loads",
+                "rules_release",
             )
         },
         # Private jobs only: row-level security limits inserts to the request's own workspace,
@@ -69,6 +70,9 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "application_views": frozenset({"SELECT", "INSERT", "DELETE"}),
         # UPDATE is a column grant: the two waits, never the owner.
         "follow_up_settings": frozenset({"SELECT", "INSERT"}),
+        # The daily digest: UPDATE on the settings is a column grant; a digest is never changed.
+        "digest_settings": frozenset({"SELECT", "INSERT"}),
+        "today_digests": frozenset({"SELECT", "INSERT"}),
         # Saving replaces the whole set, so no UPDATE.
         "availability_windows": frozenset({"SELECT", "INSERT", "DELETE"}),
         # UPDATE is a column grant: the text and its time, never the owner or the date.
@@ -125,11 +129,15 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "contract_extensions": frozenset({"SELECT", "INSERT"}),
         "invoices": frozenset({"SELECT", "INSERT", "DELETE"}),
         "timesheets": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "insurance_policies": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "contract_insurance": frozenset({"SELECT", "INSERT", "DELETE"}),
         # A tick is added or removed, never changed; a row in start_check_off means "off".
         "contract_start_steps": frozenset({"SELECT", "INSERT", "DELETE"}),
         "start_check_off": frozenset({"SELECT", "INSERT", "DELETE"}),
         "status_dates": frozenset({"SELECT", "INSERT", "DELETE"}),
         "status_unemployment": frozenset({"SELECT", "INSERT", "DELETE"}),
+        # UPDATE is a column grant (not listed here); off clears the numbers, no row is deleted.
+        "money_profile": frozenset({"SELECT", "INSERT"}),
         "application_receipts": frozenset({"SELECT", "INSERT", "DELETE"}),
         "channel_plans": frozenset({"SELECT", "INSERT"}),
         # UPDATE is a column grant (not listed here): pinning again moves the pin.
@@ -168,6 +176,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         # Loading a fiscal year again deletes it and inserts it whole, so no UPDATE.
         "employer_lca_years": frozenset({"SELECT", "INSERT", "DELETE"}),
         "lca_loads": frozenset({"SELECT", "INSERT", "DELETE"}),
+        # Notes are moved on by an upsert and dropped when old.
+        "board_pages_without_job": frozenset({"SELECT", "INSERT", "UPDATE", "DELETE"}),
     },
     # Only through the admin_* functions it owns; no one logs in as it.
     "careeros_admin": {
@@ -203,7 +213,16 @@ ADMIN_COLUMN_GRANTS: dict[str, dict[str, frozenset[str]]] = {
 }
 # The only users columns the app may UPDATE (never role, email, id or age_confirmed_18).
 APP_UPDATABLE_USER_COLUMNS = frozenset(
-    {"name", "country", "settings", "last_feed_visit_at", "previous_feed_visit_at", "time_zone"}
+    {
+        "name",
+        "country",
+        "settings",
+        "last_feed_visit_at",
+        "previous_feed_visit_at",
+        "time_zone",
+        "locale",  # CO-FND-13: how numbers are written, and the person's currency
+        "currency",
+    }
 )
 # Functions the app may call, each run as a narrow role nobody can log in as. Nobody else may run
 # them.
@@ -232,6 +251,7 @@ APP_FUNCTIONS: dict[str, str] = {
     "plaintext_owners": KEYS_ROLE,
     # Counters are shared by everyone and used before sign-in; the app never reads them.
     "rate_hit": LIMITS_ROLE,
+    "budget_take": LIMITS_ROLE,
     # CO-APP-14: question mappings 10 or more people confirmed; counts only, never an id.
     "question_map_shared": POOLED_ROLE,
     # Each checks admin_only() first: only a person with users.role = 'admin' gets through.
@@ -248,6 +268,7 @@ QUEUE_FUNCTIONS: dict[str, str] = {
     "account_work_due": AUTH_ROLE,
     "account_exports_expire": AUTH_ROLE,
     "mail_syncs_due": NOTIFY_ROLE,
+    "today_digests_due": NOTIFY_ROLE,
     "mail_forget_old": NOTIFY_ROLE,  # deletes nothing since 0154
     "mail_forget_by_keep_time": NOTIFY_ROLE,
     "alert_pages_due": NOTIFY_ROLE,

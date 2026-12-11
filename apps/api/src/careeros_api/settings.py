@@ -1,6 +1,8 @@
 import ipaddress
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import PositiveInt, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -21,6 +23,9 @@ class Settings(BaseSettings):
     relay_database_url: str = "postgresql://careeros_relay@localhost:5433/careeros"
     # The built web app (apps/web/build/client), served at /. Unset in dev, where Vite serves it.
     web_dir: Path | None = None
+    # The embedding model's files (platform/embed.py), put there by `worker_main fetch-model`.
+    # Without them the worker makes no job vectors, and everything else works as before.
+    embed_model_dir: Path = Path(__file__).resolve().parents[2] / ".models"
     # Signs CSRF tokens. Required outside dev; dev falls back to a random key per process.
     secret_key: SecretStr | None = None
     # The master key (KEK) that locks each person's data key: 32 random bytes, base64. Required,
@@ -74,6 +79,11 @@ class Settings(BaseSettings):
     limit_ai_runs_per_month: PositiveInt = 100
     # Tailoring with Claude. Unset = tailoring answers 503 not_configured. Never logged.
     anthropic_api_key: SecretStr | None = None
+    # Which brain does the AI work: Claude, or a free model on this Mac (Ollama's /v1 endpoint).
+    # "local" needs no key. The local address must be this Mac (see check_local_url).
+    ai_provider: Literal["anthropic", "local"] = "anthropic"
+    local_ai_url: str = "http://127.0.0.1:11434"
+    local_ai_model: str = "qwen3.5:9b"
     # The writer, and a different, cheaper checker: a model should not judge its own text.
     tailor_draft_model: str = "claude-sonnet-5-5"
     tailor_check_model: str = "claude-haiku-4-5-20251001"
@@ -82,9 +92,21 @@ class Settings(BaseSettings):
     limit_mail_sync_per_user: PositiveInt = 1
     # How often the scheduler syncs each connected mailbox, in minutes.
     mail_sync_minutes: PositiveInt = 15
+    # How far back the first read of a mailbox, and "Read older mail again", look.
+    mail_window_months: PositiveInt = 24
     # After this many syncs in a row left out a mail they could not read, log mail.skips_repeat
     # (an error) and warn the person in Settings; the log repeats every 10 runs after that.
     mail_skip_alert_runs: PositiveInt = 3
+
+    @field_validator("local_ai_url")
+    @classmethod
+    def check_local_url(cls, value: str) -> str:
+        # Nothing leaves the Mac: "local" means a loopback address only.
+        parts = urlsplit(value)
+        loopback = parts.hostname in ("127.0.0.1", "localhost", "::1")
+        if parts.scheme not in ("http", "https") or not loopback:
+            raise ValueError("CAREEROS_LOCAL_AI_URL must be on this Mac (127.0.0.1 or localhost)")
+        return value.rstrip("/")
 
     @field_validator("trusted_proxies")
     @classmethod

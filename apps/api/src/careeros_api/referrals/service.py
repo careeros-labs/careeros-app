@@ -5,7 +5,7 @@ and opened only here.
 """
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -27,10 +27,12 @@ from careeros_api.referrals.schemas import (
     ReferralListOut,
     ReferralOut,
     ReferralUpdateIn,
+    RepeatCheckOut,
 )
 
 # shortcut: the newest 200 asks; page them when someone asks more people than that.
 SHOWN = 200
+REPEAT_DAYS = 30
 
 
 class ReferralNotValidError(AppError):
@@ -66,6 +68,21 @@ async def ask(
         }
         await repo.insert(conn, values)
         return await _one(conn, kek, who, referral_id)
+
+
+async def repeat_check(
+    pool: AsyncConnectionPool, who: Principal, contact_id: UUID, on: date | None
+) -> RepeatCheckOut:
+    """Was this person asked in the 30 days up to `on` (default today)? A warning only."""
+    day = on or datetime.now(UTC).date()
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        if await contact_owner(conn, who.workspace_id, contact_id) is None:
+            raise NotFoundError
+        since = day - timedelta(days=REPEAT_DAYS - 1)
+        recent = await repo.newest_ask_between(conn, who.workspace_id, contact_id, since, day)
+    return RepeatCheckOut(
+        recent_ask_on=recent, ask_again_on=recent and recent + timedelta(days=REPEAT_DAYS)
+    )
 
 
 async def referrals(

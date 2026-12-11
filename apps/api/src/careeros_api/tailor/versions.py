@@ -11,10 +11,12 @@ from contextlib import AbstractAsyncContextManager
 from typing import Any, Literal
 from uuid import UUID
 
+import anyio
 import docx
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.evidence.service import list_evidence, skill_names
 from careeros_api.identity import Principal
 from careeros_api.jobs.repo import get_job
 from careeros_api.jobs.requisitions import end_client, norm_company
@@ -25,9 +27,26 @@ from careeros_api.platform.errors import ConflictError, NotFoundError
 from careeros_api.platform.pagination import read_cursor, write_cursor
 from careeros_api.profile.resume_text import without_controls
 from careeros_api.profile.schemas import Preferences
-from careeros_api.profile.service import confirmed_clients, default_preferences, fill_snapshot
+from careeros_api.profile.service import (
+    confirmed_clients,
+    default_preferences,
+    export_engagements,
+    fill_snapshot,
+)
+from careeros_api.roles.rubric import resume_tools, with_resume_tools
+from careeros_api.roles.schemas import JobPriority
 from careeros_api.tailor import consultant, repo, service
-from careeros_api.tailor.schemas import PinnedFor, PinOut, VersionListOut, VersionOut
+from careeros_api.tailor.keyword_check import check, skills_of
+from careeros_api.tailor.parser_view import read_back
+from careeros_api.tailor.schemas import (
+    DocumentOut,
+    KeywordCheckOut,
+    ParserViewOut,
+    PinnedFor,
+    PinOut,
+    VersionListOut,
+    VersionOut,
+)
 
 Layout = Literal["plain", "consultant"]
 DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -57,24 +76,67 @@ async def word_file(
     lines and work status of consultant.layout, and names the file First_Last_Role."""
     async with _tx(pool, who) as conn:
         found = await _mine(conn, who, document_id)
-        prefs = await default_preferences(conn, kek, who.workspace_id) if layout != "plain" else {}
-        clients = (
-            await confirmed_clients(conn, kek, who, found["resume_id"]) if layout != "plain" else {}
-        )
     document = await service.get_document(pool, kek, who, document_id)
-    lines = [line.text for line in document.lines]
     words = f"{found['company'] or ''} {found['job_title']} {document.kind.replace('_', ' ')}"
     name = "-".join(re.findall(r"[A-Za-z0-9]+", words))
+    _, content = await export_file(pool, kek, who, document, layout)
     if layout == "plain":
-        return name[:120] + ".docx", as_docx(lines)
-    saved = Preferences.model_validate(prefs or {})
-    status = saved.work_status if saved.work_status_consent else None
-    label = rules()["statuses"].get(status or "") if status != "other" else None
-    content = consultant_docx(lines, [*saved.skills, *consultant.KNOWN_SKILLS], label, clients)
+        return name[:120] + ".docx", content
     person = re.findall(r"[A-Za-z0-9]+", (await fill_snapshot(pool, kek, who)).full_name or "")
     role = "".join(re.findall(r"[A-Za-z0-9]+", found["job_title"]))
     name = "_".join([*person, role]) if person else name
     return name[:120] + ".docx", content
+
+
+async def export_file(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, document: DocumentOut, layout: Layout
+) -> tuple[list[str], bytes]:
+    """(the paragraphs written, the .docx bytes) of a document in a layout: the Word download and
+    the parser view use the very same file."""
+    lines = [without_controls(line.text) for line in document.lines]
+    if layout == "plain":
+        return lines, as_docx(lines)
+    async with _tx(pool, who) as conn:
+        prefs = await default_preferences(conn, kek, who.workspace_id)
+        clients = await confirmed_clients(conn, kek, who, document.resume_id)
+    saved = Preferences.model_validate(prefs or {})
+    status = saved.work_status if saved.work_status_consent else None
+    label = rules()["statuses"].get(status or "") if status != "other" else None
+    return consultant_docx(lines, [*saved.skills, *consultant.KNOWN_SKILLS], label, clients)
+
+
+async def keyword_check(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, document_id: UUID
+) -> KeywordCheckOut:
+    """CO-ATS-01/02: the person's own document against its job's skills (matching/coverage)."""
+    document = await service.get_document(pool, kek, who, document_id)
+    async with _tx(pool, who) as conn:
+        row = await get_job(conn, document.job_id)
+        prefs = await default_preferences(conn, kek, who.workspace_id) or {}
+    if row is None:
+        raise NotFoundError
+    bank = await list_evidence(pool, kek, who)
+    own = [s for s in prefs.get("skills") or [] if isinstance(s, str)]
+    mine = skill_names(own, bank.items)
+    text, company = row["raw_text"] or "", row["company_name"]
+    entries = await export_engagements(pool, kek, who)
+
+    # The rubric's own steps, so a tool on a confirmed resume entry is "mentioned" on both panels.
+    def found() -> list[JobPriority]:
+        return with_resume_tools(skills_of(text, company, mine, bank.items), resume_tools(entries))
+
+    # Pure CPU: off the event loop, so other requests keep moving.
+    return check([line.text for line in document.lines], await anyio.to_thread.run_sync(found))
+
+
+async def parser_view(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, document_id: UUID, layout: Layout = "plain"
+) -> ParserViewOut:
+    """CO-ATS-03: the person's own document (a draft too) exported in the layout they download and
+    read back by our parser, in a worker thread."""
+    document = await service.get_document(pool, kek, who, document_id)
+    texts, exported = await export_file(pool, kek, who, document, layout)
+    return await anyio.to_thread.run_sync(read_back, texts, exported)
 
 
 def as_docx(lines: list[str], bold: Collection[int] = ()) -> bytes:
@@ -98,13 +160,13 @@ def consultant_docx(
     skills: list[str],
     work_status: str | None,
     clients: Mapping[str, str] | None = None,
-) -> bytes:
-    """The consultant layout of consultant.layout, read from clean lines and written like
+) -> tuple[list[str], bytes]:
+    """(the paragraphs, the .docx) of consultant.layout, read from clean lines and written like
     as_docx, so a control character neither splits a job line nor breaks the file."""
     clean = list(map(without_controls, lines))
     paragraphs = consultant.layout(clean, skills, work_status, clients)
-    bold = [n for n, (_, is_bold) in enumerate(paragraphs) if is_bold]
-    return as_docx([text for text, _ in paragraphs], bold)
+    texts = [without_controls(text) for text, _ in paragraphs]
+    return texts, as_docx(texts, [n for n, (_, bold) in enumerate(paragraphs) if bold])
 
 
 async def pin(

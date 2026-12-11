@@ -21,7 +21,13 @@ from tests.support.jobs import seed
 pytestmark = pytest.mark.anyio
 
 FAST = {"name": "Fast", "filters": {"q": "data"}, "notify": True, "fast_lane": True}
-SAMS = ("Ask about the end client.", "Lina will call on Friday.", "Sam's RTR note", "Sam's offer")
+SAMS = (
+    "Ask about the end client.",
+    "Lina will call on Friday.",
+    "Sam's RTR note",
+    "Sam's offer",
+    "Sam's Mutual",
+)
 
 
 @pytest.fixture
@@ -61,6 +67,9 @@ def sams_records(client: Any, marker: str) -> dict[str, Any]:
     assert client.post("/api/v1/saved-searches", json=FAST).status_code == 201
     vendor = client.post("/api/v1/network/vendors", json={"name": "Example Staffing"})
     assert vendor.status_code == 201, vendor.text
+    cover = {"kind": "cyber", "insurer": "Sam's Mutual", "limit_amount": "50000"}
+    policy = client.post("/api/v1/insurance/policies", json=cover | {"expires_on": "2027-06-30"})
+    assert policy.status_code == 201, policy.text
     rounds = client.get(f"/api/v1/applications/{filled['application']['id']}/rounds").json()
     contact = client.get("/api/v1/contacts").json()["items"][0]
     return {
@@ -69,6 +78,7 @@ def sams_records(client: Any, marker: str) -> dict[str, Any]:
         "rtr": rtr.json(),
         "offer": offer,
         "contact_id": contact["id"],
+        "policy_id": policy.json()["id"],
     }
 
 
@@ -123,6 +133,8 @@ async def test_a_teammate_never_sees_or_opens_your_personal_rows(
         referrals = client.get("/api/v1/referrals")
         sams_contact = client.get(f"/api/v1/contacts/{sams['contact_id']}")
         sams_calls = client.get(f"/api/v1/contacts/{sams['contact_id']}/calls")
+        policies = client.get("/api/v1/insurance/policies")
+        sams_policy = client.get(f"/api/v1/insurance/policies/{sams['policy_id']}")
     assert ids(rounds) == {added.json()["id"]}
     assert ids(applications) == {mine.json()["id"]}
     assert (timeline.status_code, sams_round.status_code) == (404, 404)
@@ -135,6 +147,7 @@ async def test_a_teammate_never_sees_or_opens_your_personal_rows(
     assert ids(contacts) == set()
     assert ids(referrals) == set()
     assert (sams_contact.status_code, sams_calls.status_code) == (404, 404)
+    assert (ids(policies), sams_policy.status_code) == (set(), 404)
 
 
 async def test_download_everything_holds_only_your_own_rows(

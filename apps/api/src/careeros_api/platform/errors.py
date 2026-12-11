@@ -280,6 +280,14 @@ class UsageLimitReachedError(AppError):
     message = "You have used your limit for this. Settings shows when it starts again."
 
 
+class AiNotAllowedForJobError(AppError):
+    """This job's board does not allow its text in AI tools (Remote OK: the owner's rule)."""
+
+    status = 409
+    code = "ai_not_allowed_for_job"
+    message = "This job's board does not allow its text in AI tools. Apply to it yourself."
+
+
 class AiPausedError(AppError):
     """The person paused AI; nothing calls the AI until they turn it back on."""
 
@@ -394,3 +402,19 @@ class UpstreamUnavailableError(AppError):
     status = 502
     code = "upstream_unavailable"
     message = "Gmail did not answer. Try again in a minute."
+
+
+class UnknownTimeZoneError(AppError):
+    """The zone is a real name, but the database cannot use it (its list differs a little)."""
+
+    status = 422
+    code = "validation_failed"
+    message = "CareerOS cannot use this time zone. Pick another one."
+
+
+class PageNotReadableError(AppError):
+    """A link alone gave no job: not a job page, blocked, behind a sign-in, or gone."""
+
+    status = 422
+    code = "page_not_readable"
+    message = "We could not read that page. Paste the job text instead."
