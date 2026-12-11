@@ -91,7 +91,10 @@ def test_co_usr_03_the_h1b_cap_fee_is_a_proposal_with_the_books_source() -> None
     [fee] = [r for r in file()["rules"] if r["id"] == "us.h1b.cap_fee_proposed"]
     assert fee["state"] == "proposed"
     assert "$103,265" in fee["note"]
-    assert fee["note"].endswith("Not in force.")
+    assert "Not in force; comments closed 24 Sep 2026." in fee["note"]
+    # the source does not say when it could start or name F-1 change of status: we do not either
+    assert "2027" not in fee["note"]
+    assert "change of status" not in fee["note"]
     assert fee["source_url"] == (
         "https://www.govinfo.gov/content/pkg/FR-2026-08-25/html/2026-17324.htm"
     )
