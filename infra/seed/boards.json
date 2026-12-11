@@ -42,6 +42,11 @@
   "reader": "careers_page_text"
  },
  {
+  "company": "UnitedHealth Group",
+  "url": "https://careers.unitedhealthgroup.com",
+  "reader": "careers_site"
+ },
+ {
   "company": "Applied Materials",
   "url": "https://amat.wd1.myworkdayjobs.com/External"
  },
