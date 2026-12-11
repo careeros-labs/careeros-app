@@ -1,4 +1,5 @@
 import { Moon, Search, Sun } from "lucide-react";
+import { useSyncExternalStore } from "react";
 import { Link } from "react-router";
 
 import { setTheme, useTheme } from "../lib/theme";
@@ -6,14 +7,26 @@ import { AutopilotPill } from "./autopilot-pill";
 
 const icon = { size: 16, "aria-hidden": true } as const;
 
-const systemDark = () =>
-  typeof window !== "undefined" &&
-  (window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false);
+const darkQuery = () =>
+  typeof window === "undefined" ? undefined : window.matchMedia?.("(prefers-color-scheme: dark)");
+const watchSystem = (onChange: () => void) => {
+  const q = darkQuery();
+  q?.addEventListener("change", onChange);
+  return () => q?.removeEventListener("change", onChange);
+};
+// Follows the Mac while the page is open, so the icon never goes stale.
+const useSystemDark = () =>
+  useSyncExternalStore(
+    watchSystem,
+    () => darkQuery()?.matches ?? false,
+    () => false,
+  );
 
 // One click flips light and dark; Settings > Appearance still offers "follow the Mac".
 function ThemeButton() {
   const theme = useTheme();
-  const dark = theme === "dark" || (theme === "system" && systemDark());
+  const systemDark = useSystemDark();
+  const dark = theme === "dark" || (theme === "system" && systemDark);
   return (
     <button
       type="button"

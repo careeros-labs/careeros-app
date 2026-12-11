@@ -8,6 +8,7 @@ describe("LogoTile", () => {
     expect(initialsOf("Capital One")).toBe("CO");
     expect(initialsOf("infosys")).toBe("I");
     expect(initialsOf("  Wells  Fargo Advisors ")).toBe("WF");
+    expect(initialsOf("😀 Labs")).toBe("😀L");
   });
 
   it("gives the same company the same colour everywhere, whatever the case", () => {

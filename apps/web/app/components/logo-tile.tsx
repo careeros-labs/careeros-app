@@ -12,7 +12,7 @@ export function initialsOf(name: string): string {
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
+    .map((w) => [...w][0]!.toUpperCase()) // whole character, so an emoji is not cut in half
     .join("");
 }
 
