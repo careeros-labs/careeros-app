@@ -207,7 +207,6 @@ SearchFilters = Annotated[JobFilters, Depends(search_filters)]
     operation_id="searchJobs",
     responses={
         409: {"model": ErrorOut, "description": "sort=match without a resume: resume_required"},
-        501: {"model": ErrorOut, "description": "sort=match before it is built: not_built"},
         503: {"model": ErrorOut, "description": "sort=match without the model: not_configured"},
     },
 )
@@ -231,7 +230,8 @@ async def search_jobs(
             " (compared by a model on CareerOS's own server; no resume text leaves it), then"
             f" newest, among the same newest {COUNT_CAP:,}; jobs not compared yet come last,"
             " newest first."
-            " match answers 409 resume_required without a resume, and 501 not_built for now."
+            " match answers 409 resume_required without a resume with text, and 503"
+            " not_configured when the server has no model files."
             " A page link from one sort does not work in another."
         ),
     ] = "newest",
@@ -247,6 +247,7 @@ async def search_jobs(
         limit,
         since == "last_visit",
         sort,
+        request.app.state.embedder.get,
     )
 
 

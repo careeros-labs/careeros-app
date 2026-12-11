@@ -106,12 +106,22 @@ class LinkExpiredError(AppError):
     message = "This sign-in link was already used or has expired. Ask for a new one."
 
 
+class ResumeRequiredError(AppError):
+    status = 409
+    code = "resume_required"
+    message = "Upload a resume with text first: jobs are matched to it."
+
+
 class NotConfiguredError(AppError):
     """This server was started without the settings this feature needs."""
 
     status = 503
     code = "not_configured"
     message = "This sign-in option is not set up on this server."
+
+
+class MatchNotConfiguredError(NotConfiguredError):
+    message = "Matching jobs to your resume is not set up on this server."
 
 
 class MailNotConfiguredError(NotConfiguredError):

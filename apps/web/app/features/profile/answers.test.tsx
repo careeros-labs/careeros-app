@@ -96,6 +96,25 @@ describe("Answer bank", () => {
     expect(section.getByText(/never filled automatically/)).toBeTruthy();
   });
 
+  it("co_prof_10_shows a learned answer under the question it was typed for, with a passed-date warning", async () => {
+    bank([
+      {
+        ...saved("q_0123456789abcdef", "text", false, "I can start in March 2020"),
+        question_text_example: "When could you begin?",
+      },
+      {
+        ...saved("q_fedcba9876543210", "text", false, "Two weeks"),
+        question_text_example: "Notice?",
+      },
+    ]);
+    const section = await answersSection();
+    const rows = await section.findAllByRole("listitem");
+    expect(rows[0]!.textContent).toMatch(/When could you begin\?.*I can start in March 2020/);
+    expect(rows[0]!.textContent).toMatch(/names a date that has passed: March 2020/);
+    expect(rows[0]!.textContent).not.toContain("q_0123");
+    expect(rows[1]!.textContent).not.toMatch(/passed/);
+  });
+
   it("h7_saves a legal answer only with the consent box ticked", async () => {
     const { puts } = bank([]);
     const section = await answersSection();

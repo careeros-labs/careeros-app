@@ -1284,6 +1284,12 @@ export * from "./model/rtrCheckIn";
 
 export * from "./model/rtrCheckOut";
 
+export * from "./model/rtrFingerprintFact";
+
+export * from "./model/rtrFingerprintFactFact";
+
+export * from "./model/rtrFingerprintHit";
+
 export * from "./model/rtrIn";
 
 export * from "./model/rtrInTaxTerm";

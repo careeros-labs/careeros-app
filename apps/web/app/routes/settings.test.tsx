@@ -19,11 +19,15 @@ beforeEach(() => {
 });
 
 describe("Settings", () => {
-  it("does not show the Appearance control (light only by owner's choice, 10 Dec)", async () => {
+  it("offers System, Light and Dark under Appearance (dark theme added 10 Dec)", async () => {
     open();
     await screen.findByRole("heading", { name: "Settings" });
-    expect(screen.queryByRole("group", { name: "Appearance" })).toBeNull();
-    expect(screen.queryByRole("radio", { name: "Dark" })).toBeNull();
+    const group = screen.getByRole("group", { name: "Appearance" });
+    expect(
+      within(group)
+        .getAllByRole("radio")
+        .map((r) => r.closest("label")?.textContent),
+    ).toEqual(["System", "Light", "Dark"]);
   });
 
   it("turns single-letter keyboard shortcuts off and on with a labelled switch", async () => {
