@@ -1,11 +1,14 @@
 import {
+  type OnboardingInDoneItem,
   type PreferencesOutput,
   getCreateApplicationMutationKey,
   getPassJobMutationKey,
+  useGetOnboarding,
   usePutStatusDate,
+  useUpdateOnboarding,
 } from "@careeros/api-client";
 import { useMutationState } from "@tanstack/react-query";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
@@ -34,6 +37,16 @@ import { useSavePreferences } from "./use-save-preferences";
 import { DATE_FOR, NO_DATE, type PermitDate, WorkStatusStep } from "./work-status-step";
 
 const STEPS = 7;
+// CO-UX-02: the API's name for each step, 1 to 7, so a person can stop and come back.
+const STEP_KEYS: OnboardingInDoneItem[] = [
+  "path",
+  "work_status",
+  "titles",
+  "places",
+  "jobs_and_pay",
+  "skills",
+  "matches",
+];
 const DATE_NOTE = "Date not saved: tick the box to save it, or clear the date.";
 type Path = "contractor" | "student";
 
@@ -139,6 +152,29 @@ function Steps({ profileId, initial, matches }: StepsProps) {
   const [date, setDate] = useState<PermitDate>(NO_DATE);
   const putDate = usePutStatusDate();
   const heading = useRef<HTMLHeadingElement>(null);
+  const progress = useUpdateOnboarding();
+  const markDone = (done: number) => {
+    const key = STEP_KEYS[done - 1];
+    if (key) progress.mutate({ data: { done: [key] } });
+  };
+  // The last step is done with its one real action or Skip (once).
+  const finishedOnce = useRef(false);
+  useEffect(() => {
+    if (finishedAt === null || finishedOnce.current) return;
+    finishedOnce.current = true;
+    progress.mutate({ data: { done: ["matches"] } });
+  }, [finishedAt, progress]);
+  // Opened without a step: go on at the first step not done yet; a step in the address wins.
+  const saved = useGetOnboarding();
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (resumed.current || !saved.data) return;
+    resumed.current = true;
+    if (url.has("step")) return;
+    const first = STEP_KEYS.findIndex((key) => !saved.data.steps_done.includes(key));
+    const resume = first === -1 ? STEPS : first + 1;
+    if (resume > 1) setUrl({ step: String(resume) }, { replace: true });
+  }, [saved.data, url, setUrl]);
   const fields = {
     draft,
     errors,
@@ -150,6 +186,7 @@ function Steps({ profileId, initial, matches }: StepsProps) {
   };
 
   function goTo(next: number) {
+    if (next > step) markDone(step);
     setErrors({});
     setMessage("");
     // A new history entry per step, so the browser's Back button also steps back.

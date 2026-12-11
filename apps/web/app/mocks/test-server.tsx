@@ -57,6 +57,10 @@ export const NO_AI_USE: UsageOut = {
 };
 export const server = setupServer(
   http.get("/api/v1/me", () => HttpResponse.json(ravi)),
+  http.get("/api/v1/onboarding", () => HttpResponse.json({ steps_done: [] })),
+  http.patch("/api/v1/onboarding", async ({ request }) =>
+    HttpResponse.json({ steps_done: ((await request.json()) as { done: string[] }).done }),
+  ),
   // No profile yet, unless a test says otherwise.
   http.get("/api/v1/profiles", () => HttpResponse.json([])),
   http.get("/api/v1/profiles/:id/answers", () => HttpResponse.json({ items: [] })),

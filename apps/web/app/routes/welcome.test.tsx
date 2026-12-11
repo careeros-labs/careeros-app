@@ -378,3 +378,49 @@ describe("Welcome work status", () => {
     );
   });
 });
+
+describe("Welcome progress (CO-UX-02): stop and come back", () => {
+  function progress(done: string[] = []) {
+    const sent: string[][] = [];
+    server.use(
+      http.get("/api/v1/onboarding", () => HttpResponse.json({ steps_done: done })),
+      http.patch("/api/v1/onboarding", async ({ request }) => {
+        const body = (await request.json()) as { done: string[] };
+        sent.push(body.done);
+        return HttpResponse.json({ steps_done: [...done, ...body.done] });
+      }),
+    );
+    return sent;
+  }
+
+  it("saves each step as done when the person moves on", async () => {
+    const sent = progress();
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: /I look for contracts/ }));
+    await waitFor(() => expect(address()).toBe("/welcome?step=2"));
+    await waitFor(() => expect(sent).toEqual([["path"]]));
+    next();
+    await waitFor(() => expect(sent).toEqual([["path"], ["work_status"]]));
+  });
+
+  it("opened again without a step, it goes on at the first step not done", async () => {
+    progress(["path", "work_status"]);
+    open();
+    await waitFor(() => expect(address()).toBe("/welcome?step=3"));
+    expect(await screen.findByText("Step 3 of 7")).toBeTruthy();
+  });
+
+  it("a step in the address wins over the saved progress", async () => {
+    progress(["path", "work_status", "titles"]);
+    open("/welcome?step=2");
+    expect(await screen.findByText("Step 2 of 7")).toBeTruthy();
+    expect(address()).toBe("/welcome?step=2");
+  });
+
+  it("Skip on the matches step marks the last step done", async () => {
+    const sent = progress(["path", "work_status", "titles", "places", "jobs_and_pay", "skills"]);
+    open("/welcome?step=7");
+    fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
+    await waitFor(() => expect(sent).toEqual([["matches"]]));
+  });
+});
