@@ -15,6 +15,7 @@ from careeros_api.applications import ApplicationJobOut
 from careeros_api.evidence.schemas import CaseStudyOut, EvidenceOut, SkillProof
 from careeros_api.interviews.schemas import (
     AskedBefore,
+    InterviewQuestion,
     PrepSkill,
     PrepStar,
     PrepStep,
@@ -238,3 +239,34 @@ def asked_before(
                     )
                 )
     return found[:ASKED_MAX]
+
+
+QUESTIONS_MAX = 8
+QUESTIONS_FROM_SKILLS = 5
+
+
+def likely_questions(skills: list[PrepSkill], asked: list[AskedBefore]) -> list[InterviewQuestion]:
+    """CO-INT-01: a question per skill the posting names (a fixed sentence, not a claim about the
+    employer), then the person's own logged questions at this company. At most 8, skills first."""
+    found = [
+        InterviewQuestion(
+            text=f"Tell me about your work with {s.skill}.",
+            reason=f"Because the posting asks for {s.skill}.",
+            source="posting",
+        )
+        for s in skills[:QUESTIONS_FROM_SKILLS]
+    ]
+    seen = set()
+    for a in asked:
+        if a.question.casefold() in seen:
+            continue
+        seen.add(a.question.casefold())
+        day = f"{a.asked_at:%b} {a.asked_at.day}, {a.asked_at.year}"  # UTC day, no zone known here
+        found.append(
+            InterviewQuestion(
+                text=a.question,
+                reason=f"Asked at an earlier round there, on {day}.",
+                source="your_log",
+            )
+        )
+    return found[:QUESTIONS_MAX]

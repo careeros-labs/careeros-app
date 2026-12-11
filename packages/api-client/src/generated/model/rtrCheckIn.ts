@@ -8,6 +8,8 @@
 export interface RtrCheckIn {
   end_client?: string | null;
   job_id?: string | null;
+  rate_per_hour?: number | string | null;
+  rtr_text?: string | null;
   /**
      * @minLength 1
      * @maxLength 200

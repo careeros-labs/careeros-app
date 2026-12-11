@@ -75,9 +75,15 @@ export function Sidebar({ children }: { children?: ReactNode }) {
               <PlaceLink
                 id={id}
                 to={path}
-                className="group flex items-center gap-3 px-3 py-2.5 text-small md:gap-2 md:py-1.5"
+                className="group flex items-center gap-3 px-3 py-2 text-small md:gap-2 md:py-1"
               >
-                <Icon {...icon} />
+                {/* The place's own soft colour (app.css [data-place]); the word carries the meaning. */}
+                <span
+                  data-place={id}
+                  className="grid size-6.5 shrink-0 place-items-center rounded-lg bg-(--pb) text-(--pc)"
+                >
+                  <Icon size={16} aria-hidden />
+                </span>
                 <span className={collapsed ? collapsedLabel : undefined}>{label}</span>
               </PlaceLink>
             </li>

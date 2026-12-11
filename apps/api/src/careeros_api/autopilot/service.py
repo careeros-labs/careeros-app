@@ -51,12 +51,14 @@ from careeros_api.platform.errors import (
     LevelAboveCeilingError,
     LevelNeedsEvidenceError,
     NotFoundError,
+    UsageLimitReachedError,
 )
 from careeros_api.platform.pagination import read_cursor, write_cursor
 from careeros_api.profile import default_preferences, legal_reconfirm
 from careeros_api.profile.schemas import FormQuestion
 from careeros_api.profile.service import match_answers
 from careeros_api.tailor.versions import job_pins
+from careeros_api.usage.window import day_window, limit_for
 
 CAP_WINDOW = timedelta(hours=24)  # "a day" for the caps: any 24 hours, whatever the time zone
 INTERVIEW_PAUSE = timedelta(hours=48)
@@ -330,6 +332,15 @@ async def _add_runs(
 ) -> str | None:
     """Adds a run for each picked job and a skipped run for each blocked one; returns the cap
     note, if a cap held jobs back."""
+    # CO-ADM-02: the free service's own daily limit, on top of the person's daily_cap setting.
+    start, end = await day_window(conn, who.user_id, now)
+    cap = limit_for("auto_applies")
+    if await repo.counted_since(conn, who.workspace_id, who.user_id, start) >= cap:
+        wait = {"Retry-After": str(int((end - now).total_seconds()) + 1)}
+        raise UsageLimitReachedError(
+            headers=wait, key="auto_applies", limit=cap, resets_at=end.isoformat()
+        )
+    settings = settings.model_copy(update={"daily_cap": min(settings.daily_cap, cap)})
     history = await repo.run_history(conn, who.workspace_id, who.user_id, now - CAP_WINDOW)
     words = [word for title in prefs.get("titles") or [] for word in title.split()]
     rows = await jobs_to_apply(

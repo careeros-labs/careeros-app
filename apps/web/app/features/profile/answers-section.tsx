@@ -17,6 +17,7 @@ import {
   answerText,
   checkAnswer,
   draftKey,
+  passedDate,
   questionOf,
 } from "./answers";
 import { FIX_MESSAGE, fieldErrors } from "./preferences";
@@ -245,7 +246,12 @@ function AnswerRow({
   onDeleted: (text: string) => void;
 }) {
   const queryClient = useQueryClient();
-  const question = questionOf(saved.key);
+  // A learned answer has no fixed question; show the words it was typed for.
+  const question =
+    saved.key.startsWith("q_") && saved.question_text_example
+      ? saved.question_text_example
+      : questionOf(saved.key);
+  const old = saved.key.startsWith("q_") ? passedDate(saved.answer) : null;
   const remove = useDeleteAnswer({
     mutation: {
       onSuccess: () => onDeleted(`Deleted your answer to "${question}".`),
@@ -265,6 +271,11 @@ function AnswerRow({
         )}
       </div>
       <p>{answerText(saved)}</p>
+      {old && (
+        <p className="text-small text-danger">
+          This answer names a date that has passed: {old}. Check it before you use it again.
+        </p>
+      )}
       {saved.question_text_example && (
         <p className="text-small text-muted">Asked as: {saved.question_text_example}</p>
       )}
