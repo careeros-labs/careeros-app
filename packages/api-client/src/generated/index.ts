@@ -1420,6 +1420,12 @@ export * from "./model/trustReasonCode";
 
 export * from "./model/trustReasonSign";
 
+export * from "./model/trustScoreInputOut";
+
+export * from "./model/trustScoreInputOutCode";
+
+export * from "./model/trustScoreOut";
+
 export * from "./model/unemploymentIn";
 
 export * from "./model/unemploymentOut";
