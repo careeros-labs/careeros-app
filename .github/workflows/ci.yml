@@ -194,8 +194,9 @@ jobs:
         run: |
           docker run --rm careeros-api:ci python -c "
           from pathlib import Path
-          from careeros_api.matching import eligibility, fit, skills
-          files = [fit.WEIGHTS_FILE, eligibility.RULES_FILE, skills.RULES_FILE, Path('migrations/env.py')]
+          from careeros_api.matching import fit, skills
+          from careeros_api.status import work_rules
+          files = [fit.WEIGHTS_FILE, work_rules.RULES_FILE, skills.RULES_FILE, Path('migrations/env.py')]
           missing = [str(f) for f in files if not f.is_file()]
           assert not missing, missing"
       - name: Check the image has the time zone data

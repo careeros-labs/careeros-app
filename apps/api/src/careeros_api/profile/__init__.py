@@ -12,6 +12,7 @@ from careeros_api.profile.service import (
     newest_resume_text,
     own_preferences,
     resume_lines,
+    work_status_trusted_at,
     work_status_waiting,
 )
 
@@ -27,5 +28,6 @@ __all__ = [
     "newest_resume_text",
     "own_preferences",
     "resume_lines",
+    "work_status_trusted_at",
     "work_status_waiting",
 ]
