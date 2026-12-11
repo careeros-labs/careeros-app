@@ -5,8 +5,8 @@ also allows the new work-status detail key (TN or E-3), so withdrawing the statu
 
 from alembic import op
 
-revision = "0198"
-down_revision = "0188"
+revision = "0222"
+down_revision = "0187"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
