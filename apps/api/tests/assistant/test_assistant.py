@@ -254,7 +254,7 @@ async def test_certainty_words_come_from_code_and_never_from_the_model(
             use(client, brain)
             return ask(client).json()["certainty"]
 
-    assert await certainty(call("search_jobs", q="zzz-no-such-job")) == "Not stated"  # no rows: nothing to be sure of
+    assert await certainty(call("search_jobs", q="zzz-no-such-job")) == "Not stated"
     marker = await seed(ingest_pool)
     assert await certainty(call("search_jobs", q=marker)) == "Fairly sure"  # a public posting
     # The model may even claim "Sure" in its own words; the word is still set by code.
