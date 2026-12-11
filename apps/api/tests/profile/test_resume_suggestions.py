@@ -88,23 +88,22 @@ def test_another_persons_resume_is_not_found(world: World) -> None:
         assert other.get(f"/api/v1/resumes/{resume_id}/profile-suggestions").status_code == 404
 
 
-def answer(*facts: dict[str, Any]) -> str:
-    return json.dumps({"facts": list(facts)})
+def answer(titles: list[int], skills: list[int]) -> str:
+    return json.dumps({"titles": titles, "skills": skills})
 
 
-def test_the_local_model_adds_facts_but_only_ones_its_line_holds(world: World) -> None:
-    good = {"kind": "skill", "value": "Airflow pipelines", "line": 5}
-    invented = {"kind": "skill", "value": "Kubernetes", "line": 5}
-    wrong_line = {"kind": "title", "value": "Data Engineer", "line": 99}
-    model, sent = server(answer(good, invented, wrong_line))
+def test_the_local_model_names_lines_and_the_code_reads_the_values(world: World) -> None:
+    # Line 5 holds skills; line 99 does not exist; line 6 is a company, line 8 is a bullet.
+    model, sent = server(answer([99, 8], [5, 99]))
     with signed_in_client("ravi.sug4@example.com", ai_provider="local") as client:
         use_model(client, model)
         items = suggestions(client, upload(client))
-    assert ("skill", "Airflow pipelines", 5) in pairs(items, "local_model")
-    assert not [i for i in items if i["value"] in ("Kubernetes", "Data Engineer")]
+    assert not pairs(items, "local_model")  # Airflow, PostgreSQL were already found by the rules
     assert ("title", "Senior Data Engineer", 4) in pairs(items)  # rules facts stay
+    assert not [i for i in items if i["line"] == 99]
     assert len(sent) == 1
     assert "Example Bank" in sent[0]["messages"][1]["content"]
+    assert sent[0]["response_format"]["json_schema"]["schema"]["required"] == ["titles", "skills"]
 
 
 def test_a_failing_or_garbled_model_returns_the_rules_result(world: World) -> None:
@@ -116,7 +115,7 @@ def test_a_failing_or_garbled_model_returns_the_rules_result(world: World) -> No
 
 
 def test_without_the_local_provider_the_model_is_never_asked(world: World) -> None:
-    model, sent = server(answer({"kind": "skill", "value": "Python", "line": 12}))
+    model, sent = server(answer([], [12]))
     with signed_in_client("ravi.sug6@example.com") as client:  # provider is the default
         use_model(client, model)
         suggestions(client, upload(client))
@@ -148,11 +147,10 @@ def test_each_fact_has_a_sureness_a_quote_and_the_city_is_found(world: World) ->
 
 
 def test_a_model_fact_is_an_estimate_with_its_line_quote(world: World) -> None:
-    good = {"kind": "skill", "value": "Airflow pipelines", "line": 5}
-    model, _ = server(answer(good))
+    model, _ = server(answer([], [10]))  # "BSc Computer Science, ..." names no known skill
     with signed_in_client("ravi.sug9@example.com", ai_provider="local") as client:
         use_model(client, model)
         items = suggestions(client, upload(client))
-    fact = next(i for i in items if i["source"] == "local_model")
-    assert fact["sureness"] == "estimate"
-    assert fact["quote"] == "- Built nightly Airflow pipelines into Postgres"
+    for fact in (i for i in items if i["source"] == "local_model"):
+        assert fact["sureness"] == "estimate"
+        assert fact["quote"] == next(line for n, line in enumerate(LINES, 1) if n == fact["line"])
