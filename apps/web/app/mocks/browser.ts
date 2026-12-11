@@ -1695,6 +1695,28 @@ export const worker = setupWorker(
         : [];
     return HttpResponse.json({ items, next_cursor: null });
   }),
+  // A fake full reply to a vendor requirement (fictional).
+  http.post("/api/v1/mail/messages/:id/draft", () =>
+    HttpResponse.json({
+      text: "Hello,\n\nThank you for your email about this role. I am interested.\n\nBest regards,\nRavi",
+      used: [],
+      hints: [],
+      rtr_holders: [],
+      full: {
+        subject: "Re: Java Developer - Austin, TX",
+        text: "Hi {vendor_first},\nThanks for the Java Developer role in Austin, TX. I am interested.\nFit: Java (Wrote Java services); {fit_2}; {fit_3}.\nRate: $65/hr on C2C.\nAvailable: {date}.\nWork status: Green card holder (US permanent resident).\nResume attached.\nCould you share the end client and the contract length?",
+        placeholders: ["vendor_first", "fit_2", "fit_3", "date"],
+        sources: [
+          {
+            line: "Rate: $65/hr on C2C.",
+            source: "Your rate floor for this tax term (Profile)",
+            quote: "Tax term: C2C",
+          },
+        ],
+        gaps: ["Kafka"],
+      },
+    }),
+  ),
   http.get("/api/v1/mail/messages/:id", ({ params }) => {
     const mail = (PIPELINE ? PIPELINE_MAIL : DEMO_MAIL).find((m) => m.id === params.id);
     if (!mail || !(PIPELINE || MAIL_ON)) {
