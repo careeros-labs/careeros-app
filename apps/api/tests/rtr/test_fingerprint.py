@@ -113,6 +113,15 @@ def test_co_rtr_07_top_skills_follow_the_order_the_text_names_them() -> None:
     assert top_skills("Nice to have Go. Must have Kafka and Docker.") == ["Kafka", "Docker", "Go"]
 
 
+def test_co_rtr_07_top_skills_match_whole_words_only() -> None:
+    from careeros_api.rtr.service import top_skills
+
+    # "Java" sits inside "JavaScript", so the text order is Go, JavaScript, Java
+    assert top_skills("Required: Go, JavaScript, Java, React") == ["Go", "JavaScript", "Java"]
+    # "Go" inside "Good" does not count; Python is named first
+    assert top_skills("Good team. Required: Python, Go") == ["Python", "Go"]
+
+
 def test_co_rtr_07_two_wordings_of_one_job_with_skills_in_another_order_still_match(
     world: World,
 ) -> None:

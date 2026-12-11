@@ -12,6 +12,7 @@ The RTR text, notes and override reason are sealed with the owner's data key and
 
 import csv
 import io
+import re
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -132,11 +133,11 @@ def top_skills(text: str | None) -> list[str]:
     first, then nice-to-have); [] when none."""
     text = text or ""
     found = job_skills(text, [])
-    low = text.casefold()
 
     def first(skill: dict[str, Any]) -> int:  # shortcut: an alias spelled differently sorts last
-        at = low.find(skill["name"].casefold())
-        return at if at >= 0 else len(low)
+        # whole word only: "Java" must not be found inside "JavaScript"
+        hit = re.search(r"\b" + re.escape(skill["name"]) + r"\b", text, re.IGNORECASE)
+        return hit.start() if hit else len(text)
 
     ordered = sorted(found["required"], key=first) + sorted(found["nice_to_have"], key=first)
     return [s["name"] for s in ordered[:3]]
