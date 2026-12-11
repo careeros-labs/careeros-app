@@ -23,6 +23,8 @@ export interface MailStatusOut {
   connected: boolean;
   connected_at: string | null;
   counts: MailCountsOut;
+  /** Save reply drafts to Gmail is on and Google allowed it (gmail.compose) */
+  drafts_enabled: boolean;
   /** How long kept job mail stays: until the person deletes it (default), or 90 days or 1 year after CareerOS stored it */
   keep_mail: MailStatusOutKeepMail;
   /** When CareerOS last asked Gmail for new mail (a quick check every couple of minutes, or a sync); null until mail is read for the first time */

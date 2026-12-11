@@ -342,6 +342,8 @@ export * from "./model/compareOutVerdict";
 
 export * from "./model/compareSide";
 
+export * from "./model/connectGmailParams";
+
 export * from "./model/contactDetails";
 
 export * from "./model/contactRef";
@@ -801,6 +803,10 @@ export * from "./model/mailDraftHint";
 export * from "./model/mailDraftIn";
 
 export * from "./model/mailDraftOut";
+
+export * from "./model/mailGmailDraftIn";
+
+export * from "./model/mailGmailDraftOut";
 
 export * from "./model/mailLinkIn";
 

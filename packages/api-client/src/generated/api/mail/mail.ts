@@ -24,6 +24,10 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ConnectGmailParams
+} from '../../model/connectGmailParams';
+
+import type {
   DisconnectMailParams
 } from '../../model/disconnectMailParams';
 
@@ -54,6 +58,14 @@ import type {
 import type {
   MailDraftOut
 } from '../../model/mailDraftOut';
+
+import type {
+  MailGmailDraftIn
+} from '../../model/mailGmailDraftIn';
+
+import type {
+  MailGmailDraftOut
+} from '../../model/mailGmailDraftOut';
 
 import type {
   MailLinkIn
@@ -388,9 +400,11 @@ export const useReadOlderMail = <TError = ErrorOut,
 
 /**
  * Google sends the browser here. Connected: the refresh token is stored sealed and the browser
- * goes to /settings?mail=connected. Otherwise /settings?mail_error= with one of not_configured,
- * unauthenticated, acceptance_required, rate_limited, denied, bad_state, wrong_person,
- * google_unavailable, bad_token, scope_missing, not_allowed, internal.
+ * goes to /settings?mail=connected, or mail=drafts_on when drafts were asked for and granted.
+ * Otherwise /settings?mail_error= with one of not_configured, unauthenticated,
+ * acceptance_required, rate_limited, denied, bad_state, wrong_person, google_unavailable,
+ * bad_token, scope_missing, not_allowed, internal, or drafts_not_granted (mail reading stays
+ * connected, drafts stay off).
  * @summary Finish Gmail Connect
  */
 export const finishGmailConnect = async (params?: FinishGmailConnectParams, options?: Parameters<typeof apiFetch>[1]): Promise<unknown> => {
@@ -439,9 +453,11 @@ export type FinishGmailConnectQueryError = void | ErrorOut | HTTPValidationError
 
 /**
  * Google sends the browser here. Connected: the refresh token is stored sealed and the browser
- * goes to /settings?mail=connected. Otherwise /settings?mail_error= with one of not_configured,
- * unauthenticated, acceptance_required, rate_limited, denied, bad_state, wrong_person,
- * google_unavailable, bad_token, scope_missing, not_allowed, internal.
+ * goes to /settings?mail=connected, or mail=drafts_on when drafts were asked for and granted.
+ * Otherwise /settings?mail_error= with one of not_configured, unauthenticated,
+ * acceptance_required, rate_limited, denied, bad_state, wrong_person, google_unavailable,
+ * bad_token, scope_missing, not_allowed, internal, or drafts_not_granted (mail reading stays
+ * connected, drafts stay off).
  * @summary Finish Gmail Connect
  */
 export function useFinishGmailConnect<TData = Awaited<ReturnType<typeof finishGmailConnect>>, TError = void | ErrorOut | HTTPValidationError>(
@@ -456,9 +472,11 @@ export function useFinishGmailConnect<TData = Awaited<ReturnType<typeof finishGm
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * Google sends the browser here. Connected: the refresh token is stored sealed and the browser
- * goes to /settings?mail=connected. Otherwise /settings?mail_error= with one of not_configured,
- * unauthenticated, acceptance_required, rate_limited, denied, bad_state, wrong_person,
- * google_unavailable, bad_token, scope_missing, not_allowed, internal.
+ * goes to /settings?mail=connected, or mail=drafts_on when drafts were asked for and granted.
+ * Otherwise /settings?mail_error= with one of not_configured, unauthenticated,
+ * acceptance_required, rate_limited, denied, bad_state, wrong_person, google_unavailable,
+ * bad_token, scope_missing, not_allowed, internal, or drafts_not_granted (mail reading stays
+ * connected, drafts stay off).
  * @summary Finish Gmail Connect
  */
 export function useFinishGmailConnect<TData = Awaited<ReturnType<typeof finishGmailConnect>>, TError = void | ErrorOut | HTTPValidationError>(
@@ -473,9 +491,11 @@ export function useFinishGmailConnect<TData = Awaited<ReturnType<typeof finishGm
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * Google sends the browser here. Connected: the refresh token is stored sealed and the browser
- * goes to /settings?mail=connected. Otherwise /settings?mail_error= with one of not_configured,
- * unauthenticated, acceptance_required, rate_limited, denied, bad_state, wrong_person,
- * google_unavailable, bad_token, scope_missing, not_allowed, internal.
+ * goes to /settings?mail=connected, or mail=drafts_on when drafts were asked for and granted.
+ * Otherwise /settings?mail_error= with one of not_configured, unauthenticated,
+ * acceptance_required, rate_limited, denied, bad_state, wrong_person, google_unavailable,
+ * bad_token, scope_missing, not_allowed, internal, or drafts_not_granted (mail reading stays
+ * connected, drafts stay off).
  * @summary Finish Gmail Connect
  */
 export function useFinishGmailConnect<TData = Awaited<ReturnType<typeof finishGmailConnect>>, TError = void | ErrorOut | HTTPValidationError>(
@@ -484,9 +504,11 @@ export function useFinishGmailConnect<TData = Awaited<ReturnType<typeof finishGm
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * Google sends the browser here. Connected: the refresh token is stored sealed and the browser
- * goes to /settings?mail=connected. Otherwise /settings?mail_error= with one of not_configured,
- * unauthenticated, acceptance_required, rate_limited, denied, bad_state, wrong_person,
- * google_unavailable, bad_token, scope_missing, not_allowed, internal.
+ * goes to /settings?mail=connected, or mail=drafts_on when drafts were asked for and granted.
+ * Otherwise /settings?mail_error= with one of not_configured, unauthenticated,
+ * acceptance_required, rate_limited, denied, bad_state, wrong_person, google_unavailable,
+ * bad_token, scope_missing, not_allowed, internal, or drafts_not_granted (mail reading stays
+ * connected, drafts stay off).
  * @summary Finish Gmail Connect
  */
 export function useFinishGmailConnect<TData = Awaited<ReturnType<typeof finishGmailConnect>>, TError = void | ErrorOut | HTTPValidationError>(
@@ -506,24 +528,32 @@ export function useFinishGmailConnect<TData = Awaited<ReturnType<typeof finishGm
 
 
 
-export const getConnectGmailUrl = () => {
+export const getConnectGmailUrl = (params?: ConnectGmailParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/v1/mail/connect/google`
+  return stringifiedParams.length > 0 ? `/api/v1/mail/connect/google?${stringifiedParams}` : `/api/v1/mail/connect/google`
 }
 
 /**
  * The Google page that asks to read this person's Gmail (gmail.readonly only, offline,
- * PKCE); the web app opens it as a full-page visit. 403 not_allowed when the person's address
- * is not on CAREEROS_GMAIL_ALLOWED_EMAILS (empty = nobody); 503 not_configured without a
- * Google client.
+ * PKCE); the web app opens it as a full-page visit. drafts=true also asks for gmail.compose,
+ * to put reply drafts in the person's Gmail Drafts (never to send). 403 not_allowed when the
+ * person's address is not on CAREEROS_GMAIL_ALLOWED_EMAILS (empty = nobody); 503
+ * not_configured without a Google client.
  * @summary Connect Gmail
  */
-export const connectGmail = async ( options?: Parameters<typeof apiFetch>[1]): Promise<MailConnectOut> => {
+export const connectGmail = async (params?: ConnectGmailParams, options?: Parameters<typeof apiFetch>[1]): Promise<MailConnectOut> => {
 
-  return apiFetch<MailConnectOut>(getConnectGmailUrl(),
+  return apiFetch<MailConnectOut>(getConnectGmailUrl(params),
   {
     ...options,
     method: 'POST'
@@ -538,9 +568,9 @@ export const connectGmail = async ( options?: Parameters<typeof apiFetch>[1]): P
 
 export const getConnectGmailMutationKey = () => ['connectGmail'] as const;
 
-export const getConnectGmailMutationOptions = <TError = ErrorOut,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectGmail>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof connectGmail>>, TError,void, TContext> => {
+export const getConnectGmailMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectGmail>>, TError,ConnectGmailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof connectGmail>>, TError,ConnectGmailMutationVariables, TContext> => {
 
 const mutationKey = getConnectGmailMutationKey();
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -552,10 +582,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof connectGmail>>, void> = () => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof connectGmail>>, ConnectGmailMutationVariables> = (props) => {
+          const {params} = props ?? {};
 
-
-          return  connectGmail(requestOptions)
+          return  connectGmail(params,requestOptions)
         }
 
 
@@ -567,22 +597,23 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type ConnectGmailMutationResult = NonNullable<Awaited<ReturnType<typeof connectGmail>>>
 
-    export type ConnectGmailMutationError = ErrorOut
-
+    export type ConnectGmailMutationError = ErrorOut | HTTPValidationError
+    export type ConnectGmailMutationVariables = {params?: ConnectGmailParams}
 
     /**
  * The Google page that asks to read this person's Gmail (gmail.readonly only, offline,
- * PKCE); the web app opens it as a full-page visit. 403 not_allowed when the person's address
- * is not on CAREEROS_GMAIL_ALLOWED_EMAILS (empty = nobody); 503 not_configured without a
- * Google client.
+ * PKCE); the web app opens it as a full-page visit. drafts=true also asks for gmail.compose,
+ * to put reply drafts in the person's Gmail Drafts (never to send). 403 not_allowed when the
+ * person's address is not on CAREEROS_GMAIL_ALLOWED_EMAILS (empty = nobody); 503
+ * not_configured without a Google client.
  * @summary Connect Gmail
  */
-export const useConnectGmail = <TError = ErrorOut,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectGmail>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+export const useConnectGmail = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectGmail>>, TError,ConnectGmailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof connectGmail>>,
         TError,
-        void,
+        ConnectGmailMutationVariables,
         TContext
       > => {
       return useMutation(getConnectGmailMutationOptions(options), queryClient);
@@ -1015,6 +1046,94 @@ export const useDraftMailReply = <TError = ErrorOut | HTTPValidationError,
         TContext
       > => {
       return useMutation(getDraftMailReplyMutationOptions(options), queryClient);
+    }
+    export const getSaveMailReplyToGmailUrl = (mailId: string,) => {
+
+
+
+
+  return `/api/v1/mail/messages/${mailId}/draft/gmail`
+}
+
+/**
+ * Put the reply into the person's Gmail Drafts folder (cookie + CSRF), as a reply in the
+ * mail's thread to the address it came from only, plain text, links taken out, no attachments.
+ * The person opens it in Gmail and sends it; CareerOS never sends and keeps nothing. Needs Save
+ * reply drafts to Gmail on (409 mail_scope_missing, also when Google refuses the draft). The
+ * reply rules decide again on the mail as it is now (409 draft_not_allowed with
+ * details.reason, as for draftMailReply). A daily limit per person (429 rate_limited with
+ * Retry-After); other errors as for getMailMessage.
+ * @summary Save Mail Reply To Gmail
+ */
+export const saveMailReplyToGmail = async (mailId: string,
+    mailGmailDraftIn: MailGmailDraftIn, options?: Parameters<typeof apiFetch>[1]): Promise<MailGmailDraftOut> => {
+
+  return apiFetch<MailGmailDraftOut>(getSaveMailReplyToGmailUrl(mailId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(mailGmailDraftIn)
+  }
+);}
+
+
+
+
+
+export const getSaveMailReplyToGmailMutationKey = () => ['saveMailReplyToGmail'] as const;
+
+export const getSaveMailReplyToGmailMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveMailReplyToGmail>>, TError,SaveMailReplyToGmailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveMailReplyToGmail>>, TError,SaveMailReplyToGmailMutationVariables, TContext> => {
+
+const mutationKey = getSaveMailReplyToGmailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveMailReplyToGmail>>, SaveMailReplyToGmailMutationVariables> = (props) => {
+          const {mailId,data} = props ?? {};
+
+          return  saveMailReplyToGmail(mailId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveMailReplyToGmailMutationResult = NonNullable<Awaited<ReturnType<typeof saveMailReplyToGmail>>>
+    export type SaveMailReplyToGmailMutationBody = MailGmailDraftIn
+    export type SaveMailReplyToGmailMutationError = ErrorOut | HTTPValidationError
+    export type SaveMailReplyToGmailMutationVariables = {mailId: string;data: MailGmailDraftIn}
+
+    /**
+ * Put the reply into the person's Gmail Drafts folder (cookie + CSRF), as a reply in the
+ * mail's thread to the address it came from only, plain text, links taken out, no attachments.
+ * The person opens it in Gmail and sends it; CareerOS never sends and keeps nothing. Needs Save
+ * reply drafts to Gmail on (409 mail_scope_missing, also when Google refuses the draft). The
+ * reply rules decide again on the mail as it is now (409 draft_not_allowed with
+ * details.reason, as for draftMailReply). A daily limit per person (429 rate_limited with
+ * Retry-After); other errors as for getMailMessage.
+ * @summary Save Mail Reply To Gmail
+ */
+export const useSaveMailReplyToGmail = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveMailReplyToGmail>>, TError,SaveMailReplyToGmailMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveMailReplyToGmail>>,
+        TError,
+        SaveMailReplyToGmailMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveMailReplyToGmailMutationOptions(options), queryClient);
     }
     export const getUndoMailMoveUrl = (eventId: string,) => {
 
