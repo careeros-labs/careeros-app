@@ -8389,6 +8389,35 @@
         "title": "InterviewProposalOut",
         "type": "object"
       },
+      "InterviewQuestion": {
+        "description": "CO-INT-01: a likely question and where it comes from. Never invented by CareerOS.",
+        "properties": {
+          "reason": {
+            "description": "Plain words on where the question comes from",
+            "title": "Reason",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "posting",
+              "your_log"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "reason",
+          "source"
+        ],
+        "title": "InterviewQuestion",
+        "type": "object"
+      },
       "InvoiceIn": {
         "additionalProperties": false,
         "properties": {
@@ -14536,6 +14565,15 @@
             "title": "Hidden",
             "type": "boolean"
           },
+          "likely_questions": {
+            "default": [],
+            "description": "At most 8: up to 5 from the skills the posting names, then questions from your own debriefs at this company",
+            "items": {
+              "$ref": "#/components/schemas/InterviewQuestion"
+            },
+            "title": "Likely Questions",
+            "type": "array"
+          },
           "minutes": {
             "title": "Minutes",
             "type": "integer"
@@ -20671,6 +20709,79 @@
           "resume_id"
         ],
         "title": "TailorIn",
+        "type": "object"
+      },
+      "TaskCheckIn": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "TaskCheckIn",
+        "type": "object"
+      },
+      "TaskCheckOut": {
+        "description": "CO-INT-10: a warning only; it never blocks. Nothing from the pasted text is stored.",
+        "properties": {
+          "line": {
+            "title": "Line",
+            "type": "string"
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/TaskCheckSignal"
+            },
+            "title": "Signals",
+            "type": "array"
+          },
+          "verdict": {
+            "enum": [
+              "fine",
+              "check",
+              "careful"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verdict",
+          "line",
+          "signals"
+        ],
+        "title": "TaskCheckOut",
+        "type": "object"
+      },
+      "TaskCheckSignal": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "quote": {
+            "description": "The task's own words",
+            "title": "Quote",
+            "type": "string"
+          },
+          "text": {
+            "description": "Why it matters, in plain words",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "text",
+          "quote"
+        ],
+        "title": "TaskCheckSignal",
         "type": "object"
       },
       "TaskError": {
@@ -49203,6 +49314,118 @@
           }
         },
         "summary": "Mark Question Reviewed",
+        "tags": [
+          "interviews"
+        ]
+      }
+    },
+    "/api/v1/rounds/{round_id}/task-check": {
+      "post": {
+        "description": "Read a pasted take-home task for scam signs (fees, cheques, chat apps, passwords, downloads,\nfree production work). A warning only, never a block. The text is not stored.",
+        "operationId": "checkTakeHomeTask",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "round_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Round Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskCheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Check Task",
         "tags": [
           "interviews"
         ]
