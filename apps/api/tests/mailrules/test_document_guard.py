@@ -6,6 +6,8 @@ import pytest
 from careeros_api.mailrules import Message, find_document_requests, may_draft
 
 ASKS = [
+    # Same rule as test_documents.py line 112: a "never ask ... by email" still counts as an ask.
+    "We never ask for a copy of your documents by email.",
     "Please send a scan of your passport so we can start the paperwork.",
     "Reply with the last 4 digits of your SSN to confirm your identity.",
     "To submit you to the client we need a copy of your driver's license.",
@@ -18,6 +20,9 @@ NOT_ASKS = [
     "We do not need your SSN.",
     "Must have a valid passport for travel to the client site.",
     "GC-EAD candidates are welcome to apply.",
+    "Please find attached a copy of the documents for your review.",
+    "I will send you a copy of the documents once signed.",
+    "Can you review the copy of the documents I sent and sign the RTR?",
 ]
 
 

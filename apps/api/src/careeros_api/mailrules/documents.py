@@ -36,10 +36,6 @@ _ALWAYS = {
     "bank": r"\bbank (?:acc(?:oun)?t|acct|a/c|details|info\w*|statements?)\b"
     r"|\brouting (?:number|no\b|#)|\bvoid(?:ed)? (?:check|cheque)\b"
     r"|\bdirect deposit (?:form|details|info\w*)\b",
-    # "a copy of your documents", "your identity papers": no named paper, still a request.
-    "documents": r"\b(?:cop(?:y|ies)|scans?|photos?) of (?:all )?(?:of )?(?:your|the) (?:(?:id|"
-    r"identity|immigration|personal|legal) )?(?:documents?|papers)\b"
-    r"|\b(?:your|the) (?:identity|immigration) (?:documents?|papers)\b",
     "a_number": r"\b(?:a-?number|alien (?:registration )?number|uscis (?:number|#))",
 }
 # These words also name a status or a requirement, so they count only with an ask ("send",
@@ -55,6 +51,10 @@ _WITH_ASK = {
     r"|\b(?:state|photo|government)[- ]?(?:issued )?(?:photo )?id\b|\bid (?:card|proof)\b"
     r"|\b(?:copy|photo|scan|picture|image) of (?:your |a |the )?(?:photo id|id"
     r"|(?:driver[\u2019']?s?|driving) licen[cs]e|licen[cs]e)\b",
+    # Only "your": a vendor sending its own papers ("a copy of the documents") is no ask.
+    "documents": r"\b(?:cop(?:y|ies)|scans?|photos?) of (?:all )?(?:of )?your (?:(?:id|"
+    r"identity|immigration|personal|legal) )?(?:documents?|papers)\b"
+    r"|\byour (?:identity|immigration) (?:documents?|papers)\b",
 }
 _ITEMS = re.compile(
     "|".join(f"(?P<{name}>{pattern})" for name, pattern in (_ALWAYS | _WITH_ASK).items()), re.I
