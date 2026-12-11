@@ -98,6 +98,11 @@ export const server = setupServer(
   http.get("/api/v1/follow-ups/settings", () =>
     HttpResponse.json({ follow_up_days: 7, ghost_days: 21 }),
   ),
+  // The daily digest is off and none was made, unless a test says otherwise.
+  http.get("/api/v1/today/digest/settings", () =>
+    HttpResponse.json({ on: false, time: "08:30", time_zone: null }),
+  ),
+  http.get("/api/v1/today/digest", () => HttpResponse.json(null)),
   http.get("/api/v1/sources/health", () => HttpResponse.json([])),
   http.get("/api/v1/availability", () =>
     HttpResponse.json({ time_zone: "UTC", weekly: [], dates: [] }),
@@ -196,6 +201,10 @@ export const server = setupServer(
   http.get("/api/v1/jobs/:jobId/likely-first-copy", () =>
     HttpResponse.json({ copies: 0, likely_first: null, reasons: [], highest_rates: [], note: "" }),
   ),
+  // Nothing known about the job's trust, unless a test says otherwise.
+  http.get("/api/v1/jobs/:jobId/trust", () =>
+    HttpResponse.json({ rough_estimate: null, weights_set: false, note: "", inputs: [] }),
+  ),
   // No project briefs yet, unless a test says otherwise.
   http.get("/api/v1/projects/briefs", () => HttpResponse.json({ items: [] })),
   // No stories and no tracked jobs yet, unless a test says otherwise.
@@ -278,6 +287,10 @@ export const server = setupServer(
   http.get("/api/v1/mail/status", () => HttpResponse.json(NO_MAILBOX)),
   // No pinned resume versions, unless a test says otherwise.
   http.get("/api/v1/jobs/:jobId/resume-pins", () => HttpResponse.json([])),
+  // EEO questions: "always decline" unless a test says otherwise (CO-ANS-05).
+  http.get("/api/v1/profiles/:profileId/eeo-policy", () =>
+    HttpResponse.json({ share_policy: "always_decline" }),
+  ),
   http.get("/api/v1/fill/question-map/sharing", () =>
     HttpResponse.json({
       share: true,
