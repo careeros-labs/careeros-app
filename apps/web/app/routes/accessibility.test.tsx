@@ -63,4 +63,18 @@ describe("Accessibility statement and barrier report (NFR-10b)", () => {
       kind: "accessibility_barrier",
     });
   });
+
+  it("signed in: a failed report never asks to check an email nobody typed", async () => {
+    server.use(
+      http.post("/api/v1/support/tickets", () =>
+        HttpResponse.json({ code: "internal", message: "x" }, { status: 500 }),
+      ),
+    );
+    renderScreens({ "/accessibility": Accessibility }, "/accessibility");
+    await waitFor(() => expect(screen.queryByLabelText(/Your email/)).toBeNull());
+    fill("The chart has no text version.");
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "The report was not sent. Try again.",
+    );
+  });
 });

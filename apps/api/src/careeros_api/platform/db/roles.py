@@ -291,4 +291,5 @@ QUEUE_FUNCTIONS: dict[str, str] = {
     "mail_forget_old": NOTIFY_ROLE,  # deletes nothing since 0154
     "mail_forget_by_keep_time": NOTIFY_ROLE,
     "alert_pages_due": NOTIFY_ROLE,
+    "barrier_contacts_forget": NOTIFY_ROLE,
 }
