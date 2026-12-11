@@ -98,11 +98,11 @@ def test_co_trust_02_yes_shows_as_a_good_trust_sign(admin_db: str) -> None:
         made = client.post("/api/v1/network/vendors", json={"name": name}).json()
         put(client, domain, "yes")
         trust = client.get(f"/api/v1/network/vendors/{made['id']}/trust").json()
-    today = datetime.now(UTC).strftime("%-d %b %Y")
     assert trust["level"] == "known"
-    assert {"code": "screener_yes", "sign": "good", "text": f"you said yes on {today}"} in trust[
-        "reasons"
-    ]
+    assert trust["said_yes_on"] == datetime.now(UTC).date().isoformat()
+    assert all(
+        r["code"] in {"young_domain", "old_domain", "domain_age_unknown"} for r in trust["reasons"]
+    )
 
 
 def test_co_trust_02_no_mutes_for_90_days_and_keeps_the_mail(admin_db: str) -> None:
@@ -187,6 +187,19 @@ def test_co_trust_02_needs_sign_in_and_a_domain(admin_db: str) -> None:
         client.cookies.clear()
         out = put(client, "harbor.example", "yes")
     assert (bad.status_code, wrong.status_code, out.status_code) == (422, 422, 401)
+
+
+def test_co_trust_02_refuses_free_mail_as_a_vendor(admin_db: str) -> None:
+    email, _ = fresh(admin_db, "Sam")
+    with signed_in_client(email) as client:
+        assert put(client, "gmail.com", "yes").status_code == 422
+
+
+def test_co_trust_02_refuses_a_sub_domain_as_a_vendor(admin_db: str) -> None:
+    email, _ = fresh(admin_db, "Sam")
+    _, domain = vendor()
+    with signed_in_client(email) as client:
+        assert put(client, f"mail.{domain}", "yes").status_code == 422
 
 
 def test_co_trust_02_nothing_else_is_kept_but_the_answer(admin_db: str) -> None:

@@ -13,7 +13,6 @@ TrustCode = Literal[
     "sender_warnings",
     "rtrs",
     "answers",
-    "screener_yes",
 ]
 ScreenAnswer = Literal["yes", "no", "later"]
 
@@ -39,6 +38,9 @@ class VendorTrust(BaseModel):
         description="The vendor's mail domain, when your job mail shows one; its age is checked"
     )
     registered_on: date | None = Field(description="From public RDAP; null when unknown")
+    said_yes_on: date | None = Field(
+        default=None, description="The day you answered Yes on the screener card; null if never"
+    )
 
 
 class VendorScreenIn(BaseModel):

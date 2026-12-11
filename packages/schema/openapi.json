@@ -22354,8 +22354,7 @@
               "scam_signs",
               "sender_warnings",
               "rtrs",
-              "answers",
-              "screener_yes"
+              "answers"
             ],
             "title": "Code",
             "type": "string"
@@ -23520,6 +23519,19 @@
             ],
             "description": "From public RDAP; null when unknown",
             "title": "Registered On"
+          },
+          "said_yes_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day you answered Yes on the screener card; null if never",
+            "title": "Said Yes On"
           },
           "summary": {
             "description": "One line to show, e.g. \"Trust: risky \u2014 domain 3 weeks old; 2 scam-shield warnings\"",
