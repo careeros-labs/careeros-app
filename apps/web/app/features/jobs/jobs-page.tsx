@@ -15,7 +15,14 @@ import { AddJob } from "./add-job";
 import { CompareBar } from "./compare-picker";
 import { Excludes } from "./excludes";
 import { FilterBar } from "./filter-bar";
-import { type JobFilters, hasFilters, myFloor, readFilters, writeFilters } from "./filters";
+import {
+  type JobFilters,
+  hasFilters,
+  myFloor,
+  myJobFilters,
+  readFilters,
+  writeFilters,
+} from "./filters";
 import { JobResults } from "./job-results";
 import { useSaveJob } from "./save-button";
 import { SaveSearch } from "./save-search";
@@ -46,9 +53,36 @@ export function JobsPage() {
   const newCount = visit.data?.count ?? 0;
   const onlyNew = url.get("since") === "last_visit";
 
-  const filters = readFilters(url);
   // Students and new graduates get "Entry level" first; everyone else the contract tax terms.
-  const prefs = useDefaultProfile().preferences.data;
+  const { profiles, profile, preferences } = useDefaultProfile();
+  const prefs = preferences.data;
+  // Contracts first: with no filter in the address, the saved job types and tax terms are the
+  // start. "?mine=off" is the person taking them away. An address with filters always wins.
+  const withMine = (params: URLSearchParams): JobFilters => {
+    const asked = readFilters(params);
+    return hasFilters(asked) || params.get("mine") === "off"
+      ? asked
+      : { ...asked, ...myJobFilters(prefs) };
+  };
+  const filters = withMine(url);
+  // Until the saved choices are known, the list would flash every job first.
+  const waiting =
+    !hasFilters(readFilters(url)) && (profiles.isPending || (!!profile && preferences.isPending));
+  const types = filters.employment_type ?? [];
+  const contractOnly = types.length > 0 && types.every((t) => t.startsWith("contract"));
+  // Saved contract choices when there are some; otherwise contract and contract-to-hire.
+  const mySaved = myJobFilters(prefs);
+  const contractFilters: JobFilters = mySaved?.employment_type?.some((t) =>
+    t.startsWith("contract"),
+  )
+    ? mySaved
+    : { employment_type: ["contract", "contract_to_hire"] };
+  // Anything that shows every job also says so, or the saved choices would come back.
+  const writeAll = (next: JobFilters) => {
+    const params = writeFilters(next, url);
+    if (!hasFilters(next) && myJobFilters(prefs)) params.set("mine", "off");
+    setUrl(params);
+  };
   const student =
     prefs?.work_status === "opt" || (prefs?.employment_types ?? []).includes("internship");
   const asked = url.get("view");
@@ -59,7 +93,12 @@ export function JobsPage() {
 
   // Merged into the newest URL, so a late debounced edit never undoes a newer click.
   const change = (changed: JobFilters) =>
-    setUrl((current) => writeFilters({ ...readFilters(current), ...changed }, current));
+    setUrl((current) => {
+      const next = { ...withMine(current), ...changed };
+      const params = writeFilters(next, current);
+      if (!hasFilters(next) && myJobFilters(prefs)) params.set("mine", "off");
+      return params;
+    });
 
   function withParam(key: string, value: string | null): URLSearchParams {
     const next = new URLSearchParams(url);
@@ -162,7 +201,7 @@ export function JobsPage() {
         {hasFilters(filters) && (
           <button
             type="button"
-            onClick={() => setUrl(writeFilters({ sort: filters.sort }, url))}
+            onClick={() => writeAll({ sort: filters.sort })}
             className="inline-flex min-h-11 items-center font-medium text-primary underline"
           >
             Clear filters
@@ -226,7 +265,7 @@ export function JobsPage() {
         {wide && (
           <SavedViewTabs
             current={filters}
-            onPick={(picked) => setUrl(writeFilters({ ...picked, sort: filters.sort }, url))}
+            onPick={(picked) => writeAll({ ...picked, sort: filters.sort })}
           />
         )}
         <SearchBar
@@ -238,6 +277,24 @@ export function JobsPage() {
         <FilterBar
           filters={filters}
           onChange={change}
+          toggle={
+            <>
+              <Chip
+                kind="choice"
+                selected={contractOnly}
+                onClick={() => change({ tax_terms: undefined, ...contractFilters })}
+              >
+                Contract only
+              </Chip>
+              <Chip
+                kind="choice"
+                selected={!filters.employment_type?.length && !filters.tax_terms?.length}
+                onClick={() => change({ employment_type: undefined, tax_terms: undefined })}
+              >
+                All
+              </Chip>
+            </>
+          }
           lead={student ? "level" : "tax"}
           floor={myFloor(prefs?.rate_floors ?? [], filters.tax_terms)}
         />
@@ -252,30 +309,32 @@ export function JobsPage() {
         <CompareBar />
       </div>
       <div className="lg:mt-4">
-        <JobResults
-          filters={filters}
-          onlyNew={onlyNew}
-          newSince={visit.isPending ? undefined : (visit.data?.since ?? null)}
-          // A wide table does not fit a phone (design v3): the same jobs as cards there.
-          view={view === "table" && !wide ? "cards" : view}
-          openId={openId}
-          wide={wide}
-          focusRef={focusRef}
-          jobHref={jobHref}
-          onPick={() => (focusRef.current = true)}
-          onShowBelow={() => change({ min_rate: undefined, min_rate_unit: undefined })}
-          floors={prefs?.rate_floors ?? []}
-          compact={compact}
-          onClear={() => setUrl(writeFilters({ sort: filters.sort }, url))}
-          more={
-            !wide && (
-              <More>
-                {savedSearches}
-                {extras}
-              </More>
-            )
-          }
-        />
+        {!waiting && (
+          <JobResults
+            filters={filters}
+            onlyNew={onlyNew}
+            newSince={visit.isPending ? undefined : (visit.data?.since ?? null)}
+            // A wide table does not fit a phone (design v3): the same jobs as cards there.
+            view={view === "table" && !wide ? "cards" : view}
+            openId={openId}
+            wide={wide}
+            focusRef={focusRef}
+            jobHref={jobHref}
+            onPick={() => (focusRef.current = true)}
+            onShowBelow={() => change({ min_rate: undefined, min_rate_unit: undefined })}
+            floors={prefs?.rate_floors ?? []}
+            compact={compact}
+            onClear={() => writeAll({ sort: filters.sort })}
+            more={
+              !wide && (
+                <More>
+                  {savedSearches}
+                  {extras}
+                </More>
+              )
+            }
+          />
+        )}
       </div>
     </>
   );

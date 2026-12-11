@@ -23,6 +23,7 @@ export function makeRtr(overrides: Partial<RtrOut> = {}): RtrOut {
     client_unknown: false,
     title: "Senior Data Engineer",
     job_id: null,
+    mail_message_id: null,
     rate_per_hour: "70.00",
     tax_term: "c2c",
     signed_at: "2027-03-01T12:00:00Z",
@@ -226,6 +227,7 @@ export function networkApi() {
         vendor_avoided: Boolean(avoided),
         avoid_reason: avoided?.avoid_reason ?? null,
         vendor_trust: trustOf(want.vendor),
+        same_job_hints: [],
       } satisfies RtrCheckOut);
     }),
     http.post("/api/v1/rtr", async ({ request }) => {
@@ -252,6 +254,7 @@ export function networkApi() {
         client_unknown: !body.end_client,
         prime_vendor: body.prime_vendor ?? null,
         job_id: body.job_id ?? null,
+        mail_message_id: body.mail_message_id ?? null,
         rate_per_hour: body.rate_per_hour == null ? null : Number(body.rate_per_hour).toFixed(2),
         tax_term: body.tax_term ?? null,
         signed_at: signed,

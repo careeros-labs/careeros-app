@@ -67,9 +67,15 @@ test("Ravi adds an interview round, sees it under Interviews and on Today, and s
   await expectNoSeriousAccessibilityProblems(page);
 
   await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Today" }).click();
-  const next = page.getByRole("region", { name: "Coming up" });
-  await expect(next.getByText("Client technical · Video · Pending")).toBeVisible();
+  // The soonest round lives on the Next interview card, said once; Coming up lists the rest.
+  const next = page.getByRole("region", { name: "Next interview" });
+  await expect(next.getByRole("link", { name: "Senior Data Engineer" })).toBeVisible();
   await expect(next.getByRole("link", { name: "Join the meeting" })).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Coming up" })
+      .getByText("No other interviews in the next 7 days."),
+  ).toBeVisible();
   await expectNoSeriousAccessibilityProblems(page);
 });
 

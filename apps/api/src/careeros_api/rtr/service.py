@@ -12,7 +12,9 @@ The RTR text, notes and override reason are sealed with the owner's data key and
 
 import csv
 import io
+import re
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -22,6 +24,8 @@ from psycopg_pool import AsyncConnectionPool
 from careeros_api.identity import Principal
 from careeros_api.jobs import repo as jobs
 from careeros_api.jobs.requisitions import SUGGEST_AT, Opening, norm_company, norm_title, similarity
+from careeros_api.mail import repo as mail
+from careeros_api.matching.coverage import job_skills
 from careeros_api.network import repo as vendors
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
@@ -34,7 +38,16 @@ from careeros_api.platform.errors import (
 from careeros_api.platform.pagination import read_cursor, write_cursor
 from careeros_api.platform.spreadsheet import safe_cell
 from careeros_api.rtr import repo
-from careeros_api.rtr.schemas import RtrCheckIn, RtrCheckOut, RtrIn, RtrListOut, RtrOut, RtrPatch
+from careeros_api.rtr.schemas import (
+    RtrCheckIn,
+    RtrCheckOut,
+    RtrFingerprintFact,
+    RtrFingerprintHit,
+    RtrIn,
+    RtrListOut,
+    RtrOut,
+    RtrPatch,
+)
 from careeros_api.trust.vendor import vendor_trust
 
 DEFAULT_DAYS = 90
@@ -106,6 +119,70 @@ def alike(held: dict[str, Any], want: RtrCheckIn, seen: dict[UUID, Opening]) -> 
         return None
     score = similarity(mine, theirs)
     return "warn" if score is not None and score >= SUGGEST_AT else None
+
+
+FINGERPRINT_DAYS = 7
+_RATE_BAND = Decimal("1.1")  # vendors mark one client rate up or down by about 10%
+
+
+def same_rate_band(a: Decimal, b: Decimal) -> bool:
+    return min(a, b) > 0 and max(a, b) <= min(a, b) * _RATE_BAND
+
+
+def top_skills(text: str | None) -> list[str]:
+    """The first 3 skills the text names, in the order the text names them (required ones
+    first, then nice-to-have); [] when none."""
+    text = text or ""
+    found = job_skills(text, [])
+
+    def first(skill: dict[str, Any]) -> int:  # shortcut: an alias spelled differently sorts last
+        # whole word only: "Java" is not inside "JavaScript"; \b would miss "C++" and "C#"
+        hit = re.search(r"(?<!\w)" + re.escape(skill["name"]) + r"(?!\w)", text, re.IGNORECASE)
+        return hit.start() if hit else len(text)
+
+    ordered = sorted(found["required"], key=first) + sorted(found["nice_to_have"], key=first)
+    return [s["name"] for s in ordered[:3]]
+
+
+def fingerprint(
+    held: dict[str, Any], held_text: str | None, want: RtrCheckIn, now: datetime
+) -> RtrFingerprintHit | None:
+    """CO-RTR-07: every fact must be known on both sides and match, or there is no hint."""
+    client = norm_company(want.end_client)
+    days = (now - held["signed_at"]).days
+    if (
+        held["vendor_key"] == norm_company(want.vendor)
+        or not client
+        or held["end_client_key"] != client
+        or not similar_titles(held["title"], want.title)
+        or now - held["signed_at"] > timedelta(days=FINGERPRINT_DAYS)
+        or held["rate_per_hour"] is None
+        or want.rate_per_hour is None
+        or not same_rate_band(held["rate_per_hour"], want.rate_per_hour)
+    ):
+        return None
+    mine, theirs = top_skills(want.rtr_text), top_skills(held_text)
+    shared = {s.casefold() for s in mine} & {s.casefold() for s in theirs}
+    if len(mine) < 2 or len(theirs) < 2 or len(shared) < 2:
+        return None
+    return RtrFingerprintHit(
+        rtr_id=held["id"],
+        vendor=held["vendor"],
+        signed_at=held["signed_at"],
+        days_apart=days,
+        facts=[
+            RtrFingerprintFact(
+                fact="End client", ours=want.end_client or "", theirs=held["end_client"]
+            ),
+            RtrFingerprintFact(fact="Job title", ours=want.title, theirs=held["title"]),
+            RtrFingerprintFact(
+                fact="Rate",
+                ours=f"${want.rate_per_hour.normalize():f}/hr",
+                theirs=f"${held['rate_per_hour'].normalize():f}/hr",
+            ),
+            RtrFingerprintFact(fact="Top skills", ours=", ".join(mine), theirs=", ".join(theirs)),
+        ],
+    )
 
 
 class NotByAPersonError(RuntimeError):
@@ -191,6 +268,7 @@ async def check(
         opener = Opener(conn, kek)
         conflicts = [await opener.out(who.workspace_id, r) for r, _ in holders]
         avoided, reason = await vendors.avoided(conn, who.workspace_id, norm_company(want.vendor))
+        hints = await _same_job_hints(conn, opener, who.workspace_id, want)
     return RtrCheckOut(
         conflicts=conflicts,
         client_unknown=want.end_client is None,
@@ -198,7 +276,24 @@ async def check(
         vendor_avoided=avoided,
         avoid_reason=reason,
         vendor_trust=await vendor_trust(pool, who, norm_company(want.vendor)),
+        same_job_hints=hints,
     )
+
+
+async def _same_job_hints(
+    conn: AsyncConnection, opener: Opener, workspace_id: UUID, want: RtrCheckIn
+) -> list[RtrFingerprintHit]:
+    now = datetime.now(UTC)
+    hits = []
+    for row in await repo.active(conn, workspace_id):
+        if row["rate_per_hour"] is None or now - row["signed_at"] > timedelta(
+            days=FINGERPRINT_DAYS
+        ):
+            continue  # unknown or too old: never a match, so its sealed text stays closed
+        text = (await opener.out(workspace_id, row)).rtr_text
+        if hit := fingerprint(row, text, want, now):
+            hits.append(hit)
+    return hits
 
 
 async def create_rtr(
@@ -215,6 +310,10 @@ async def create_rtr(
             if earlier["request_mac"] != mac:
                 raise IdempotencyKeyReusedError
             return await opener.out(who.workspace_id, earlier)
+        if want.mail_message_id is not None and not await _own_mail(
+            conn, who, want.mail_message_id
+        ):
+            raise NotFoundError
         holders = await _holders(conn, who.workspace_id, want)
         if holders and (holders[0][1] == "block" or want.override_reason is None):
             first, how = holders[0]
@@ -255,6 +354,10 @@ async def create_rtr(
         if saved is None:
             raise RuntimeError("rtr vanished after insert")
         return await opener.out(who.workspace_id, saved)
+
+
+async def _own_mail(conn: AsyncConnection, who: Principal, mail_id: UUID) -> bool:
+    return await mail.one(conn, mail.Scope(who.workspace_id, who.user_id), mail_id) is not None
 
 
 async def list_rtrs(
@@ -308,6 +411,95 @@ async def update_rtr(
         if row is None:
             raise NotFoundError
         return await opener.out(who.workspace_id, row)
+
+
+def _indented(value: str | None, empty: str) -> list[str]:
+    """Every user line is indented so none can look like a header line of the proof file."""
+    if value and value.strip():
+        return ["  " + line for line in value.splitlines()]
+    return [f"  {empty}"]
+
+
+async def _mail_section(
+    conn: AsyncConnection, opener: Opener, who: Principal, mail_id: UUID | None
+) -> list[str]:
+    """The linked vendor mail as text lines, or the line saying none is attached. Mail text is
+    data: it is only written into the file, indented, never run or rendered."""
+    row = (
+        await mail.one(conn, mail.Scope(who.workspace_id, who.user_id), mail_id)
+        if mail_id
+        else None
+    )
+    if row is None:
+        return ["Vendor email: No vendor email is attached to this RTR."]
+    body = None
+    if row["body_enc"]:
+        dek = await opener.key(who.user_id)
+        body = mail.unseal(
+            dek,
+            row["body_enc"],
+            mail.Scope(who.workspace_id, who.user_id),
+            "mail_messages",
+            "body_enc",
+            row["id"],
+        )
+
+    def one(value: object) -> str:
+        return " ".join(str(value).split())
+
+    return [
+        "Vendor email:",
+        f"  From: {one(row['from_address'])}",
+        f"  Received: {row['received_at'].astimezone(UTC).strftime('%Y-%m-%d %H:%M UTC')}",
+        f"  Subject: {one(row['subject'])}",
+        "  Body:",
+        # one step deeper than "Body:" so a body line "Received: x" cannot look like a header
+        *["  " + x for x in _indented(body, "(CareerOS kept no body for this mail)")],
+    ]
+
+
+async def proof_text(pool: AsyncConnectionPool, kek: Kek, who: Principal, rtr_id: UUID) -> str:
+    """One RTR as a plain-text file for the user's own records. Stored data only, no mail text."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        row = await repo.get(conn, who.workspace_id, rtr_id)
+        if row is None:
+            raise NotFoundError
+        opener = Opener(conn, kek)
+        rtr = await opener.out(who.workspace_id, row)
+        email = await _mail_section(conn, opener, who, rtr.mail_message_id)
+
+    def utc(moment: datetime) -> str:
+        return moment.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
+
+    def one(value: str | None) -> str:
+        return " ".join(value.split()) if value else ""
+
+    lines = [
+        "CareerOS copy of your own records; times are UTC; CareerOS cannot sign or notarise this.",
+        "",
+        f"RTR id: {rtr.id}",
+        f"Vendor: {one(rtr.vendor)}",
+        f"Prime vendor: {one(rtr.prime_vendor) or '-'}",
+        f"End client: {one(rtr.end_client) or 'not named by the vendor'}",
+        f"Job title: {one(rtr.title)}",
+        f"Rate per hour: {rtr.rate_per_hour if rtr.rate_per_hour is not None else '-'}",
+        f"Tax term: {rtr.tax_term.upper() if rtr.tax_term else '-'}",
+        f"Blanket (any job at this client): {'Yes' if rtr.blanket else 'No'}",
+        f"Signed: {utc(rtr.signed_at)}",
+        f"Logged in CareerOS: {utc(rtr.created_at)}",
+        f"Expires on: {rtr.expires_on.isoformat()}",
+        f"Status: {rtr.status.capitalize()}",
+        "",
+        "RTR text:",
+        *_indented(rtr.rtr_text, "(none saved)"),
+        "",
+        "Your notes:",
+        *_indented(rtr.notes, "(none)"),
+        "",
+        *email,
+        "",
+    ]
+    return "\n".join(lines)
 
 
 async def export_csv(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> str:

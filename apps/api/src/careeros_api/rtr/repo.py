@@ -9,7 +9,8 @@ from psycopg.rows import dict_row
 
 _COLUMNS = sql.SQL(
     "r.id, r.vendor, r.vendor_key, r.prime_vendor, r.end_client, r.end_client_key, r.title,"
-    " r.job_id, r.rate_per_hour, r.tax_term, r.signed_at, r.expires_on, r.blanket, r.created_at,"
+    " r.job_id, r.mail_message_id, r.rate_per_hour, r.tax_term, r.signed_at, r.expires_on,"
+    " r.blanket, r.created_at,"
     " r.user_id, r.request_mac, r.rtr_text_enc, r.notes_enc, r.override_reason_enc,"
     " j.requisition_id,"
     " CASE WHEN r.withdrawn_at IS NOT NULL THEN 'withdrawn'"
@@ -98,10 +99,12 @@ async def list_page(
 async def insert(conn: AsyncConnection, row: dict[str, Any]) -> None:
     await conn.execute(
         "INSERT INTO rtr_records (id, workspace_id, user_id, idempotency_key, request_mac, job_id,"
+        " mail_message_id,"
         " vendor, vendor_key, prime_vendor, end_client, end_client_key, title, rate_per_hour,"
         " tax_term, signed_at, expires_on, rtr_text_enc, blanket, notes_enc, override_reason_enc)"
         " VALUES (%(id)s, %(workspace_id)s, %(user_id)s, %(idempotency_key)s, %(request_mac)s,"
-        " %(job_id)s, %(vendor)s, %(vendor_key)s, %(prime_vendor)s, %(end_client)s,"
+        " %(job_id)s, %(mail_message_id)s, %(vendor)s, %(vendor_key)s, %(prime_vendor)s,"
+        " %(end_client)s,"
         " %(end_client_key)s, %(title)s, %(rate_per_hour)s, %(tax_term)s, %(signed_at)s,"
         " %(expires_on)s, %(rtr_text_enc)s, %(blanket)s, %(notes_enc)s, %(override_reason_enc)s)",
         row,

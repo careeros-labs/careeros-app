@@ -116,8 +116,11 @@ def reply_draft(f: ReplyFacts) -> Draft:
         lines += _answers(f, asks, used)
         if "rate" in asks:
             hints = [Hint("rate", _floor_hint(fl)) for fl in _floors_for(f.floors, f.job_terms)]
-        if f.kind == "vendor" and (missing := _missing(f, client)):
-            lines.append(f"Could you share {_listed(missing)}?")
+        if f.kind == "vendor":
+            if missing := _missing(f):
+                lines.append(f"Could you share {_listed(missing)}?")
+            if not client:
+                lines.append(CHAIN_QUESTION)
     name = (f.name or "").strip()
     if name:
         used.append("your name (your account)")
@@ -156,11 +159,14 @@ def _money(amount: Decimal, currency: str) -> str:
     return f"${number}" if currency == "USD" else f"{number} {currency}"
 
 
-def _missing(f: ReplyFacts, client: str | None) -> list[str]:
+# a prime vendor holds the contract with the end client; the sender may be a sub-vendor
+CHAIN_QUESTION = "Who is the end client, and who is the prime vendor?"
+
+
+def _missing(f: ReplyFacts) -> list[str]:
     return [
         what
         for what, known in (
-            ("the end client", client),
             ("the rate", f.job_states_rate),
             ("the full job description", _DESCRIBES.search(f.mail_text)),
         )
@@ -259,11 +265,7 @@ def full_reply(f: FullFacts) -> FullDraft:
     status = _saved(
         f"Work status: {f.work_status or '{work_status}'}.", f.work_status, line, "work"
     )
-    ask = [
-        w
-        for w, known in (("end client", f.end_client), ("contract length", f.duration))
-        if not known
-    ]
+    ask = [] if f.duration else ["contract length"]
     body = "\n".join(
         [
             f"Hi {first or '{vendor_first}'},",
@@ -274,6 +276,7 @@ def full_reply(f: FullFacts) -> FullDraft:
             status,
             "Resume attached.",
             *([f"Could you share the {' and the '.join(ask)}?"] if ask else []),
+            *([] if f.end_client else [CHAIN_QUESTION]),
         ]
     )
     gaps = [s.name for s in f.skills if not s.proof]

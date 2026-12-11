@@ -2,12 +2,14 @@ import type { ApplicationOut, ContractOut } from "@careeros/api-client";
 import { useState } from "react";
 import { Link } from "react-router";
 
+import { LogoTile } from "../../components/logo-tile";
 import { Term } from "../../components/term";
 import { daysAgo } from "../../lib/days-ago";
 import { ContractCells, ContractHeaders } from "../money/contract-columns";
 import type { GlossaryWord } from "../../lib/glossary";
 import { STAGE_LABELS } from "../../lib/stages";
 import { COLUMNS, type Column } from "./list-settings";
+import { StageHeading } from "./stage-heading";
 import { StageSelect } from "./stage-select";
 
 type ViewProps = {
@@ -98,7 +100,12 @@ export function ApplicationsTable({
               </td>
               {shows("company") && (
                 <td className="px-3 py-2">
-                  <bdi>{application.job.company_name ?? "Not stated"}</bdi>
+                  <span className="flex items-center gap-2">
+                    {application.job.company_name && (
+                      <LogoTile name={application.job.company_name} small />
+                    )}
+                    <bdi>{application.job.company_name ?? "Not stated"}</bdi>
+                  </span>
                 </td>
               )}
               {shows("stage") && (
@@ -159,28 +166,33 @@ export function ApplicationsBoard({
           aria-labelledby={`column-${stage}`}
           className="flex w-64 shrink-0 flex-col gap-2 rounded-card bg-soft p-3"
         >
-          <h2 id={`column-${stage}`} className="font-semibold">
+          <StageHeading stage={stage} id={`column-${stage}`}>
             {STAGE_WORDS[stage] ? (
               <Term word={STAGE_WORDS[stage]}>{STAGE_LABELS[stage]}</Term>
             ) : (
               STAGE_LABELS[stage]
             )}
-          </h2>
+          </StageHeading>
           {items
             .filter((application) => application.stage === stage)
             .map((application) => (
               <article
                 key={application.id}
                 data-list-item={application.id}
-                className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-3"
+                className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3"
               >
-                <Link
-                  to={openHref(application.id)}
-                  aria-label={`Open ${application.job.title}`}
-                  className="font-medium underline"
-                >
-                  <bdi>{application.job.title}</bdi>
-                </Link>
+                <span className="flex items-center gap-2">
+                  {application.job.company_name && (
+                    <LogoTile name={application.job.company_name} small />
+                  )}
+                  <Link
+                    to={openHref(application.id)}
+                    aria-label={`Open ${application.job.title}`}
+                    className="font-medium underline"
+                  >
+                    <bdi>{application.job.title}</bdi>
+                  </Link>
+                </span>
                 <bdi className="text-small text-muted">
                   {application.job.company_name ?? "Company not stated"}
                 </bdi>

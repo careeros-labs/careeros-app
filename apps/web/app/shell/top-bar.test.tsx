@@ -17,19 +17,28 @@ function open(settings: typeof SETTINGS = careful, mailConnected = true) {
     ),
   );
   const onSearch = vi.fn<() => void>();
-  renderScreens({ "/": () => <TopBar onSearch={onSearch} /> }, "/");
-  return { api, onSearch };
+  const onAssistant = vi.fn<() => void>();
+  renderScreens({ "/": () => <TopBar onSearch={onSearch} onAssistant={onAssistant} /> }, "/");
+  return { api, onSearch, onAssistant };
 }
 
 describe("TopBar", () => {
-  it("has no dead buttons: no Coming soon, bell or Assistant, and no disabled control", async () => {
+  it("has no dead buttons: no Coming soon, and no disabled control", async () => {
     open();
     await screen.findByRole("button", { name: /^Autopilot: Ask each time/ });
     expect(screen.queryByText(/coming soon/i)).toBeNull();
-    expect(screen.queryByRole("button", { name: /notifications|assistant/i })).toBeNull();
+    // The bell is there now (CO-NTF-03): GET /notifications exists.
+    expect(await screen.findByRole("button", { name: /^Notifications/ })).toBeTruthy();
     for (const button of screen.getAllByRole("button")) {
       expect((button as HTMLButtonElement).disabled).toBe(false);
     }
+  });
+
+  it("opens the assistant", async () => {
+    const { onAssistant } = open();
+    await screen.findByRole("button", { name: /^Autopilot/ });
+    fireEvent.click(screen.getByRole("button", { name: /^Ask/ }));
+    expect(onAssistant).toHaveBeenCalled();
   });
 
   it("opens search", async () => {

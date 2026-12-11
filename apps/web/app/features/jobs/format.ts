@@ -96,13 +96,35 @@ export function kindLabel(kind: CompanyOutKind): string | null {
   return KIND[kind];
 }
 
-/** "Open 41 days · Reposted 3 times": the two dated facts worth a glance, good ones too. A closed
- * job is not open, so it keeps only the reposts. */
-export function honestyLine(job: Pick<JobCard, "quality" | "closed">): string {
+/** "Reposted 3 times": the dated fact worth a glance, good ("Not reposted") too. "Open N days" counts
+ * from the earliest copy, so it is kept only when that is older than the "Posted N days ago" line;
+ * otherwise the two say the same thing and the posted line is its one home. */
+export function honestyLine(
+  job: Pick<JobCard, "quality" | "posted_at" | "first_seen_at" | "requisition" | "closed">,
+): string {
+  // A closed job is not "open N days".
+  const older = earliestCopy(job) !== null && !job.closed;
   const glance = job.quality?.parts.filter(
-    (p) => (p.code === "days_open" && !job.closed) || p.code === "reposts",
+    (p) => p.code === "reposts" || (older && p.code === "days_open"),
   );
   return (glance ?? []).map((p) => p.reason).join(" · ");
+}
+
+/** "Reposted 3 times" or "Not reposted": the API's own words for the reposts fact. */
+export function repostsText(job: Pick<JobCard, "quality">): string | null {
+  return job.quality?.parts.find((p) => p.code === "reposts")?.reason ?? null;
+}
+
+const BAD_NEWS_FIRST = { miss: 0, check: 1, match: 2 } as const;
+
+/** "On-site; you asked for remote. · The title matches. · and 1 more": why the job fits or not,
+ * the bad news first, short enough for a row or a phone card. */
+export function whyLine(reasons: { status: keyof typeof BAD_NEWS_FIRST; text: string }[]): string {
+  const texts = [...reasons]
+    .sort((a, b) => BAD_NEWS_FIRST[a.status] - BAD_NEWS_FIRST[b.status])
+    .map((r) => r.text);
+  const rest = texts.length - 2;
+  return [...texts.slice(0, 2), ...(rest > 0 ? [`and ${rest} more`] : [])].join(" · ");
 }
 
 const shortDay = new Intl.DateTimeFormat("en-US", {

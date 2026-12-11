@@ -7,6 +7,7 @@ import {
 import { Link } from "react-router";
 
 import { LoadError } from "../../lib/load-error";
+import { type SkillPlan, setSkillPlan, useSkillPlan } from "../../lib/skill-plans";
 
 const NEED: Record<JobPriority["need"], string> = {
   must: "must-have",
@@ -68,9 +69,15 @@ function gapOf(p: JobPriority): Gap {
 
 const action = "inline-flex min-h-11 items-center font-medium text-primary underline";
 
+const PLAN_WORDS: Record<SkillPlan, string> = {
+  learn_later: "You will learn this later.",
+  not_for_me: "Not for you. It stays on the list so the count stays honest.",
+};
+
 /** Only actions that keep what they do: proof is written by the person on Evidence, never here. */
 function GapActions({ priority }: { priority: JobPriority }) {
   const brief = useCreateProjectBrief();
+  const plan = useSkillPlan(priority.name);
   if (priority.kind === "work_authorization") {
     // The page already answers this once; never a second, different verdict here.
     return (
@@ -81,6 +88,16 @@ function GapActions({ priority }: { priority: JobPriority }) {
   }
   const gap = gapOf(priority);
   if (gap === "proven" || gap === "check") return null;
+  if (plan) {
+    return (
+      <div className="flex flex-wrap items-center gap-x-4 text-small">
+        <span>{PLAN_WORDS[plan]}</span>
+        <button type="button" onClick={() => setSkillPlan(priority.name, null)} className={action}>
+          Change
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="flex flex-wrap items-center gap-x-4">
       <Link to="/evidence" className={action}>
@@ -99,6 +116,20 @@ function GapActions({ priority }: { priority: JobPriority }) {
             Make a project brief
           </button>
         ))}
+      <button
+        type="button"
+        onClick={() => setSkillPlan(priority.name, "learn_later")}
+        className={action}
+      >
+        Learn later
+      </button>
+      <button
+        type="button"
+        onClick={() => setSkillPlan(priority.name, "not_for_me")}
+        className={action}
+      >
+        Not for me
+      </button>
       {brief.isError && (
         <span role="alert" className="text-small text-danger">
           Could not start the brief. Try again.

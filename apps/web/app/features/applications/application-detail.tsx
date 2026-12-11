@@ -21,6 +21,7 @@ import { ApplyRunPanel } from "./apply-run-panel";
 import { nextStep } from "./application-list";
 import { ContractPanel, OfferPanel, hasOfferTab, useApplicationContracts } from "./money-tabs";
 import { RoundsPanel } from "./rounds-panel";
+import { ScreeningAnswers } from "./screening-answers";
 import { StageSelect } from "./stage-select";
 import { TimelinePanel } from "./timeline-panel";
 
@@ -360,6 +361,7 @@ function NotesTab({ applicationId }: { applicationId: string }) {
         </ul>
       )}
       <AddEventForm applicationId={applicationId} />
+      <ScreeningAnswers applicationId={applicationId} />
     </div>
   );
 }

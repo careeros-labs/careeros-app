@@ -19,7 +19,7 @@ from careeros_api.jobs.text import SENTENCES, clip, sentence_with
 from careeros_api.jobs.work_authorization import work_authorization
 
 SCHEMA_VERSION = 1
-RULES_VERSION = "requirements-fees-1"  # a new value re-reads stored jobs with the new rules
+RULES_VERSION = "requirements-fees-1-traps-5"  # a new value re-reads stored jobs with the new rules
 UNKNOWN: dict[str, Any] = {"value": "unknown"}
 
 _WORKPLACE = {"remote": "remote", "hybrid": "hybrid", "onsite": "onsite", "on-site": "onsite"}
