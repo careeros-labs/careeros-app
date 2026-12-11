@@ -7,7 +7,7 @@ The key is the vendor's registrable mail domain ("apexsystems.example"). Private
 from alembic import op
 
 revision = "0211"
-down_revision = "0187"
+down_revision = "0226"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
