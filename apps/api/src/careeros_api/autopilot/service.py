@@ -127,10 +127,11 @@ async def get_levels(pool: AsyncConnectionPool, who: Principal) -> AutonomyLevel
         await _demote(conn, who, datetime.now(UTC))
         mine = await repo.levels(conn, who.user_id)
     # A stored level above today's ceiling (a ceiling only ever goes down) is shown at the ceiling.
-    rows = {t: mine.get(t, (levels.DEFAULT[t], None, None)) for t in levels.TASKS}
+    rows = {t: mine.get(t, (levels.DEFAULT[t], None, None, None)) for t in levels.TASKS}
     return AutonomyLevelsOut(
         tasks=[
-            _level_out(t, min(lv, levels.CEILING[t]), at, why) for t, (lv, at, why) in rows.items()
+            _level_out(t, min(lv, levels.CEILING[t]), at, why)
+            for t, (lv, at, why, _) in rows.items()
         ]
     )
 
@@ -434,8 +435,10 @@ async def evidence(pool: AsyncConnectionPool, who: Principal) -> AutopilotEviden
         await _demote(conn, who, now)
         runs = await repo.evidence_runs(conn, who.workspace_id, who.user_id, keys)
         mine = await repo.levels(conn, who.user_id)
-    since = mine.get(APPLY_LEVEL_TASK, (0, None, None))[1]
-    return AutopilotEvidenceOut(tasks=[_apply_evidence(runs, now, since)], note=EVIDENCE_NOTE)
+    _, since, _, touched = mine.get(APPLY_LEVEL_TASK, (0, None, None, None))
+    return AutopilotEvidenceOut(
+        tasks=[_apply_evidence(runs, now, since, touched)], note=EVIDENCE_NOTE
+    )
 
 
 # The evidence "apply" task is the levels task below. Only apply has counters today: the other
@@ -448,12 +451,14 @@ async def _demote(conn: AsyncConnection, who: Principal, now: datetime) -> None:
     worker lag, and the reader sees the result). Events before the last drop are spent, so the
     same events never drop a task twice; the write only lands if the row is as it was read."""
     mine = await repo.levels(conn, who.user_id)
-    level, since, _ = mine.get(APPLY_LEVEL_TASK, (levels.DEFAULT[APPLY_LEVEL_TASK], None, None))
+    level, since, _, touched = mine.get(
+        APPLY_LEVEL_TASK, (levels.DEFAULT[APPLY_LEVEL_TASK], None, None, None)
+    )
     if level < 1:
         return
     keys = [f"answer.{key}" for key in REVIEW_QUESTIONS]
     runs = await repo.evidence_runs(conn, who.workspace_id, who.user_id, keys)
-    cause = _apply_evidence(runs, now, since).would_drop
+    cause = _apply_evidence(runs, now, since, touched).would_drop
     if cause:
         reason = cause.replace("Would drop one level", f"Dropped to L{level - 1}", 1)
         await repo.drop_level(
@@ -473,8 +478,13 @@ def _finished_since(runs: list[dict[str, Any]], since: datetime | None) -> list[
 
 
 def _apply_evidence(
-    runs: list[dict[str, Any]], now: datetime, since: datetime | None = None
+    runs: list[dict[str, Any]],
+    now: datetime,
+    since: datetime | None = None,
+    touched: datetime | None = None,
 ) -> AutopilotTaskEvidenceOut:
+    """`since`: the last automatic drop (events up to it are spent). `touched`: the level row's last
+    change, a drop or a level set by hand, which counts as use."""
     submitted = [run for run in runs if run["state"] == "submitted"]
     undone = [run for run in runs if run["undone_at"] is not None]
     edited = [run for run in submitted if run["edited"]]
@@ -487,8 +497,12 @@ def _apply_evidence(
         streak = streak + 1 if was_clean else 0
     # Events at or before the last automatic drop are spent (`since`).
     floor = max(now - DROP_WINDOW, since) if since else now - DROP_WINDOW
-    recent = sum(run["updated_at"] > floor for run in edited)
-    recent += sum(run["undone_at"] > floor for run in undone)
+    # One run counts once, even when it was undone and then sent with an edit.
+    recent = sum(
+        (run["edited"] and run["edited_at"] > floor)
+        or (run["undone_at"] is not None and run["undone_at"] > floor)
+        for run in runs
+    )
     last = _finished_since(runs, since)
     ok = sum(r["state"] == "submitted" and not r["edited"] and r["undone_at"] is None for r in last)
     would_drop = None
@@ -500,7 +514,8 @@ def _apply_evidence(
         )
     elif (
         runs
-        and max([run["created_at"] for run in runs] + [since or now - 2 * UNUSED]) < now - UNUSED
+        and max([run["created_at"] for run in runs] + [touched or since or now - 2 * UNUSED])
+        < now - UNUSED
     ):
         would_drop = "Would drop one level: not used for 30 days."
     return AutopilotTaskEvidenceOut(
