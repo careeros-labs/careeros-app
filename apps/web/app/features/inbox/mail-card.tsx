@@ -2,6 +2,7 @@ import type { MailMessageOut } from "@careeros/api-client";
 import { Link } from "react-router";
 
 import { GREEN_CARD_RIGHTS_URL } from "../../lib/job-labels";
+import { hueOf } from "../../components/logo-tile";
 import { certaintyWord } from "../../components/truth-tag";
 import { SafeLink } from "../../lib/safe-link";
 import { STAGE_LABELS } from "../../lib/stages";
@@ -50,17 +51,13 @@ export function MailWarnings({ mail }: { mail: MailMessageOut }) {
   );
 }
 
-// Soft avatar colours from the v3 stage tokens, picked by the sender so one sender keeps one colour.
-const TONES = ["applied", "screen", "interview", "offer", "saved"] as const;
-
+// One sender keeps one soft colour, from the same hues as the company tiles (set B); it means nothing.
 export function Avatar({ address }: { address: string }) {
-  let n = 0;
-  for (const ch of address) n = (n * 31 + ch.charCodeAt(0)) % 997;
-  const tone = TONES[n % TONES.length];
+  const hue = hueOf(address);
   return (
     <span
       aria-hidden="true"
-      style={{ background: `var(--stage-${tone}-bg)`, color: `var(--stage-${tone})` }}
+      style={{ background: `var(--h-${hue}-bg)`, color: `var(--h-${hue})` }}
       className="flex size-10 shrink-0 items-center justify-center rounded-full text-small font-semibold"
     >
       {initials(address)}

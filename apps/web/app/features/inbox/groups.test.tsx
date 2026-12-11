@@ -107,11 +107,11 @@ describe("Inbox in calm groups (F3.1)", () => {
     connected([code, interview, recruiter, vendor, offer]);
     renderScreens({ "/inbox": InboxPage }, "/inbox");
 
-    const chip = await screen.findByRole("button", { name: /^Offer/ });
+    const kind = await screen.findByRole("combobox", { name: "Kind" });
     for (const c of within(screen.getByRole("group", { name: "Show" })).getAllByRole("button")) {
       expect(c.className).toContain("min-h-11");
     }
-    fireEvent.click(chip);
+    fireEvent.change(kind, { target: { value: "offer" } });
     expect(await screen.findByRole("list", { name: "Job mail" })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Vendor requirements" })).toBeNull();
   });

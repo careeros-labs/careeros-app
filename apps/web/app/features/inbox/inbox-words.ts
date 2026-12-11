@@ -1,6 +1,6 @@
 import type { MailMessageOut, MailMessageOutCategory } from "@careeros/api-client";
 
-import { TAX_TERM_LABELS } from "../../lib/job-labels";
+import { TAX_TERM_LABELS, type TaxTerm } from "../../lib/job-labels";
 import { formatPay } from "../jobs/format";
 
 // The mail categories in plain words, in the order the filter shows them.
@@ -49,6 +49,20 @@ const NEWS = new Set<MailMessageOutCategory>([
   "rejection",
   "info_request",
 ]);
+
+export function isGroup(value: string | null): value is MailGroup {
+  return GROUPS.some(([group]) => group === value);
+}
+
+// The C2C / W2 chips inside Vendor requirements: a mail counts when the vendor reader found any of the terms.
+export const TERM_FILTERS: [string, string, Set<TaxTerm>][] = [
+  ["c2c", "C2C", new Set<TaxTerm>(["c2c", "corp_to_corp_ok"])],
+  ["w2", "W2", new Set<TaxTerm>(["w2", "w2_only"])],
+];
+
+export function hasTerms(mail: Pick<MailMessageOut, "understood">, wanted: Set<TaxTerm>): boolean {
+  return (mail.understood?.tax_terms.value ?? []).some((term) => wanted.has(term));
+}
 
 export function groupOf(mail: Pick<MailMessageOut, "kind" | "category">): MailGroup {
   if (mail.kind === "vendor_requirement") return "vendor";
@@ -159,4 +173,23 @@ export function shortWhen(iso: string, now: Date = new Date()): string {
 export function afterRemoving(ids: string[], id: string): string | null {
   const at = ids.indexOf(id);
   return ids[at + 1] ?? ids[at - 1] ?? null;
+}
+
+// Where the person's own words end: a quoted older mail, a forwarded header, or a sign-off line on its own
+// ("Thanks," but not "Thanks for the rate, it works").
+const TAIL =
+  /^(On .+ wrote:|>|-- ?$|From: |Sent from my |(Thanks|Thank you|Regards|Best|Best regards|Kind regards|Warm regards|Sincerely|Cheers)[,!.]?$)/i;
+
+/** The mail's own paragraphs, and the rest (quoted mail, signature) to show only on request. */
+export function mailParts(body: string): { main: string[]; rest: string | null } {
+  const lines = body.replace(/\r\n?/g, "\n").split("\n");
+  const cut = lines.findIndex((line) => TAIL.test(line.trimStart()));
+  const own = cut > 0 ? lines.slice(0, cut) : lines;
+  const main = own
+    .join("\n")
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const rest = cut > 0 ? lines.slice(cut).join("\n").trim() : null;
+  return { main, rest: rest || null };
 }
