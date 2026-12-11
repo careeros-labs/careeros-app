@@ -5,6 +5,8 @@ import type {
   TodayOut,
 } from "@careeros/api-client";
 
+import { isFlagged } from "../inbox/triage-line";
+
 const DAY = 86_400_000;
 
 export type Move = "you" | "them";
@@ -183,9 +185,10 @@ export type BriefAction = {
 const NEEDS_ANSWER = new Set(["recruiter_outreach", "info_request"]);
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** Recruiter mail that waits for an answer; needYou = the ones not tracked as an application yet. */
+/** Recruiter mail that waits for an answer; needYou = the ones not tracked as an application yet.
+ * A scam-risk mail is left out: it must not push the person to act. */
 export function mailCounts(mail: MailMessageOut[]): { total: number; needYou: number } {
-  const waiting = mail.filter((m) => NEEDS_ANSWER.has(m.category));
+  const waiting = mail.filter((m) => NEEDS_ANSWER.has(m.category) && !isFlagged(m));
   return { total: waiting.length, needYou: waiting.filter((m) => !m.application).length };
 }
 

@@ -206,7 +206,9 @@ function Mailbox({
         )}
       </fieldset>
       <div className="grid items-start gap-6 md:grid-cols-[minmax(20rem,25rem)_minmax(0,1fr)]">
-        <div className={`rounded-card bg-surface p-2 shadow-sm ${open ? "max-md:hidden" : ""}`}>
+        <div
+          className={`min-w-0 rounded-card bg-surface p-2 shadow-sm ${open ? "max-md:hidden" : ""}`}
+        >
           {list}
         </div>
         {open ? (

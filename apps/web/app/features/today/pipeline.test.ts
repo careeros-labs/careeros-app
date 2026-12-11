@@ -165,6 +165,19 @@ describe("mailCounts", () => {
     expect(buildBrief(makeToday(), mail)[0]!.title).toBe("2 recruiter messages, 1 needs you");
     expect(mailCounts([])).toEqual({ total: 0, needYou: 0 });
   });
+  it("leaves a scam-risk mail out until the person says it is fine", () => {
+    const scam = makeMail({
+      id: "4",
+      category: "recruiter_outreach",
+      application: null,
+      triage: { verdict: "scam risk", overridden: false, reasons: [] },
+    });
+    expect(mailCounts([scam])).toEqual({ total: 0, needYou: 0 });
+    expect(mailCounts([{ ...scam, triage: { ...scam.triage!, overridden: true } }])).toEqual({
+      total: 1,
+      needYou: 1,
+    });
+  });
 });
 
 describe("pipelineIsEmpty", () => {
