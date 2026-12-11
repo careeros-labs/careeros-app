@@ -9,6 +9,7 @@ python -m careeros_api.worker_main add-board https://careers.example.com --compa
 python -m careeros_api.worker_main add-board https://careers.example.com/feed --company X --feed
 python -m careeros_api.worker_main add-board https://jobs.example.com --company X --bullhorn
 python -m careeros_api.worker_main add-boards infra/seed/boards.json   # a list of {company, url}
+python -m careeros_api.worker_main add-boards infra/seed/dice-contract-boards.json   # by hand only
 python -m careeros_api.worker_main export-boards boards.json   # with reader, tier and status
 python -m careeros_api.worker_main find-boards companies.json --out pack.json   # VC portfolio
 python -m careeros_api.worker_main read-now    # every board due now (after fact rules change)

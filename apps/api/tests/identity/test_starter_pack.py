@@ -84,7 +84,7 @@ def test_a_long_title_and_place_give_names_within_the_limit() -> None:
     assert len(names) == 2
     assert all(len(n) <= 100 for n in names)
     assert names[0] == "Senior Data Engineer / Big Data Engineer (Contract, C2C), remote contract"
-    assert names[1].startswith("Senior Data Engineer / Big Data Engineer (Contract, C2C), contract")
+    assert names[1].endswith(", contract near San Francisco Bay Area, California")
 
 
 def test_a_pack_that_cannot_be_saved_never_fails_the_welcome(
@@ -96,3 +96,33 @@ def test_a_pack_that_cannot_be_saved_never_fails_the_welcome(
     monkeypatch.setattr("careeros_api.jobs.saved.starter.save_starter_pack", broken)
     with signed_in_client(f"pack-c-{uuid7().hex[-8:]}@example.com") as client:
         assert client.patch(ONBOARDING, json={"done": ["matches"]}).status_code == 200
+
+
+def test_two_welcome_finishes_at_once_make_one_pack(world: World) -> None:
+    import asyncio
+    from uuid import UUID
+
+    from careeros_api.identity import Principal
+    from careeros_api.jobs.saved.starter import save_starter_pack
+
+    with signed_in_client(f"pack-d-{uuid7().hex[-8:]}@example.com") as client:
+        _person(client, {"titles": ["Data Engineer"]})
+        state = client.app.state  # type: ignore[attr-defined]
+        me = client.get("/api/v1/me").json()
+        who = Principal(UUID(me["id"]), UUID(me["workspace_id"]), b"")
+
+        async def three_at_once() -> None:
+            await asyncio.gather(*(save_starter_pack(state.pool, state.kek, who) for _ in range(3)))
+
+        assert client.portal is not None
+        client.portal.call(three_at_once)
+        assert len(client.get(SAVED).json()) == 1
+
+
+def test_two_very_long_titles_keep_their_endings_and_differ() -> None:
+    prefs = Preferences(titles=["Principal Cloud Data Platform Engineer " * 2], places=["Austin"])
+    names = [s.name for s in starter_searches(prefs)]
+    assert names[0].endswith(", remote contract")
+    assert names[1].endswith(", contract near Austin")
+    assert names[0] != names[1]
+    assert all(len(n) <= 100 for n in names)

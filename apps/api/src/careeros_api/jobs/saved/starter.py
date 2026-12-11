@@ -18,12 +18,17 @@ NAME_MAX = 100  # SavedSearchIn.name's limit
 CONTRACT: list[EmploymentType] = ["contract", "contract_to_hire"]
 
 
-def _name(text: str) -> str:
-    """At most NAME_MAX characters, cut at a word edge when there is one."""
-    if len(text) <= NAME_MAX:
+def _cut(text: str, room: int) -> str:
+    """At most `room` characters, cut at a word edge when there is one."""
+    if len(text) <= room:
         return text
-    cut = text[:NAME_MAX]
+    cut = text[:room]
     return (cut.rsplit(" ", 1)[0] if " " in cut else cut).rstrip(" ,;/-")
+
+
+def _name(title: str, ending: str) -> str:
+    """The title is cut first, so the ending (and so two different names) always stays."""
+    return _cut(title, NAME_MAX - len(ending)) + ending
 
 
 def starter_searches(prefs: Preferences) -> list[SavedSearchIn]:
@@ -32,7 +37,7 @@ def starter_searches(prefs: Preferences) -> list[SavedSearchIn]:
     for title in prefs.titles:
         found.append(
             SavedSearchIn(
-                name=_name(f"{title}, remote contract"),
+                name=_name(title, ", remote contract"),
                 filters=SearchFilters(q=title, employment_type=CONTRACT, workplace=["remote"]),
             )
         )
@@ -40,7 +45,7 @@ def starter_searches(prefs: Preferences) -> list[SavedSearchIn]:
             place = prefs.places[0]
             found.append(
                 SavedSearchIn(
-                    name=_name(f"{title}, contract near {place}"),
+                    name=_name(title, f", contract near {_cut(place, 40)}"),
                     filters=SearchFilters(q=title, employment_type=CONTRACT, location=place),
                 )
             )
@@ -50,6 +55,10 @@ def starter_searches(prefs: Preferences) -> list[SavedSearchIn]:
 async def save_starter_pack(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> None:
     """Does nothing when the person already has any saved search (theirs are never mixed up)."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        # Two welcome PATCHes at once wait for each other here; the second finds the pack.
+        await conn.execute(
+            "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"starter:{who.user_id}",)
+        )
         if await repo.list_all(conn, who.workspace_id):
             return
         prefs = await profile.own_preferences(conn, kek, who)
