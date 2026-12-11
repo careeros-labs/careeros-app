@@ -331,7 +331,13 @@ export function ApplicationsPage() {
       ) : view === "board" ? (
         <ApplicationsBoard {...views} stages={stagesIn(tab)} />
       ) : view === "list" ? (
-        <ApplicationsList {...views} followUps={followUps.data?.items ?? []} now={now} />
+        <ApplicationsList
+          {...views}
+          followUps={followUps.data?.items ?? []}
+          // On a phone the panel is folded into "Filters and more", so the row keeps its full line.
+          panelShown={!!followUpsPanel && wide && !openId}
+          now={now}
+        />
       ) : (
         <ApplicationsTable
           {...views}

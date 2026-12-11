@@ -20,6 +20,8 @@ export interface VendorTrust {
   reasons: TrustReason[];
   /** From public RDAP; null when unknown */
   registered_on: string | null;
+  /** The day you answered Yes on the screener card; null if never */
+  said_yes_on?: string | null;
   /** One line to show, e.g. "Trust: risky — domain 3 weeks old; 2 scam-shield warnings" */
   summary: string;
 }

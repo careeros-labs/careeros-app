@@ -2492,6 +2492,51 @@
         "title": "BackgroundCheckWarning",
         "type": "object"
       },
+      "BarrierReportIn": {
+        "additionalProperties": false,
+        "description": "A barrier reported from the public accessibility page, without an account.",
+        "properties": {
+          "contact_email": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the team may answer; left out = no answer",
+            "title": "Contact Email"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "pattern": "^/[^/]",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page with the barrier, such as /jobs",
+            "title": "Page"
+          },
+          "text": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "BarrierReportIn",
+        "type": "object"
+      },
       "BenchCardOut": {
         "description": "What a vendor needs to submit the person, from their own records only. Never an SSN, birth\ndate, visa number or ID copy. Nothing is sent: the person prints, copies or downloads it.",
         "properties": {
@@ -11289,6 +11334,10 @@
             "title": "Received At",
             "type": "string"
           },
+          "screener": {
+            "$ref": "#/components/schemas/MailScreenerOut",
+            "description": "The \"Work with them? Yes / No / Later\" card for a vendor you do not know yet"
+          },
           "sender_warnings": {
             "description": "Signs to check the sender, in plain words",
             "items": {
@@ -11347,6 +11396,7 @@
           "application",
           "suggestions",
           "moved",
+          "screener",
           "body"
         ],
         "title": "MailMessageDetailOut",
@@ -11360,6 +11410,11 @@
             },
             "title": "Items",
             "type": "array"
+          },
+          "muted_count": {
+            "description": "Mails hidden because you said No to their vendor",
+            "title": "Muted Count",
+            "type": "integer"
           },
           "next_cursor": {
             "anyOf": [
@@ -11375,7 +11430,8 @@
         },
         "required": [
           "items",
-          "next_cursor"
+          "next_cursor",
+          "muted_count"
         ],
         "title": "MailMessageListOut",
         "type": "object"
@@ -11492,6 +11548,10 @@
             "title": "Received At",
             "type": "string"
           },
+          "screener": {
+            "$ref": "#/components/schemas/MailScreenerOut",
+            "description": "The \"Work with them? Yes / No / Later\" card for a vendor you do not know yet"
+          },
           "sender_warnings": {
             "description": "Signs to check the sender, in plain words",
             "items": {
@@ -11549,7 +11609,8 @@
           "document_mention",
           "application",
           "suggestions",
-          "moved"
+          "moved",
+          "screener"
         ],
         "title": "MailMessageOut",
         "type": "object"
@@ -11732,6 +11793,65 @@
           "result"
         ],
         "title": "MailRunOut",
+        "type": "object"
+      },
+      "MailScreenerOut": {
+        "description": "What the mail's screener card needs.",
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "enum": [
+                  "yes",
+                  "no",
+                  "later"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The current answer, so the card can reopen",
+            "title": "Answer"
+          },
+          "ask": {
+            "description": "Show the card: unknown vendor, no answer yet (or Later is due)",
+            "title": "Ask",
+            "type": "boolean"
+          },
+          "muted_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muted Until"
+          },
+          "vendor_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The vendor's mail domain to send with the answer; null for free mail",
+            "title": "Vendor Key"
+          }
+        },
+        "required": [
+          "vendor_key",
+          "ask",
+          "answer",
+          "muted_until"
+        ],
+        "title": "MailScreenerOut",
         "type": "object"
       },
       "MailStatusOut": {
@@ -22072,6 +22192,17 @@
             "title": "Id",
             "type": "string"
           },
+          "kind": {
+            "default": "help",
+            "enum": [
+              "help",
+              "accessibility_barrier",
+              "security",
+              "abuse"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "page": {
             "anyOf": [
               {
@@ -22135,6 +22266,17 @@
       "SupportTicketIn": {
         "additionalProperties": false,
         "properties": {
+          "kind": {
+            "default": "help",
+            "enum": [
+              "help",
+              "accessibility_barrier",
+              "security",
+              "abuse"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "page": {
             "anyOf": [
               {
@@ -22212,6 +22354,17 @@
           "id": {
             "format": "uuid",
             "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "default": "help",
+            "enum": [
+              "help",
+              "accessibility_barrier",
+              "security",
+              "abuse"
+            ],
+            "title": "Kind",
             "type": "string"
           },
           "page": {
@@ -24735,6 +24888,85 @@
         "title": "VendorScreenCard",
         "type": "object"
       },
+      "VendorScreenIn": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "description": "Work with this vendor? Yes, No (mute) or Later",
+            "enum": [
+              "yes",
+              "no",
+              "later"
+            ],
+            "title": "Answer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer"
+        ],
+        "title": "VendorScreenIn",
+        "type": "object"
+      },
+      "VendorScreenOut": {
+        "description": "The person's answer for one vendor's mail domain. No keeps the mail; it only hides it.",
+        "properties": {
+          "answer": {
+            "enum": [
+              "yes",
+              "no",
+              "later"
+            ],
+            "title": "Answer",
+            "type": "string"
+          },
+          "answered_at": {
+            "format": "date-time",
+            "title": "Answered At",
+            "type": "string"
+          },
+          "ask_again_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Later: 7 days after the answer; else null",
+            "title": "Ask Again At"
+          },
+          "muted_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "No: 90 days after the answer; else null",
+            "title": "Muted Until"
+          },
+          "vendor_key": {
+            "description": "The vendor's mail domain, e.g. \"apexsystems.example\"",
+            "title": "Vendor Key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendor_key",
+          "answer",
+          "answered_at",
+          "muted_until",
+          "ask_again_at"
+        ],
+        "title": "VendorScreenOut",
+        "type": "object"
+      },
       "VendorSpeed": {
         "description": "How fast one vendor answers, by calendar days from sending to the first reply. Counts only\nunder 30 applications. still_waiting: no reply yet and under 30 days old (not counted in the\nbuckets). A reply with no known time is left out.",
         "properties": {
@@ -24811,6 +25043,19 @@
             ],
             "description": "From public RDAP; null when unknown",
             "title": "Registered On"
+          },
+          "said_yes_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day you answered Yes on the screener card; null if never",
+            "title": "Said Yes On"
           },
           "summary": {
             "description": "One line to show, e.g. \"Trust: risky \u2014 domain 3 weeks old; 2 scam-shield warnings\"",
@@ -43237,7 +43482,7 @@
     },
     "/api/v1/mail/messages": {
       "get": {
-        "description": "The person's kept job mail, newest first, with each mail's open suggestions; never a\nbody. 429 rate_limited with Retry-After when over the per-minute reads.",
+        "description": "The person's kept job mail, newest first, with each mail's open suggestions; never a\nbody. Mail from a vendor you said No to is hidden unless include_muted is true (muted_count\nsays how many). 429 rate_limited with Retry-After when over the per-minute reads.",
         "operationId": "listMailMessages",
         "parameters": [
           {
@@ -43295,6 +43540,16 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_muted",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Muted",
+              "type": "boolean"
             }
           }
         ],
@@ -50977,6 +51232,64 @@
         ]
       }
     },
+    "/api/v1/public/support/barrier": {
+      "post": {
+        "description": "Report an accessibility barrier without an account (NFR-10b): for someone who cannot sign\nin. Signed in, use createSupportTicket with kind accessibility_barrier, so the answer shows on\nthe ticket. 429 rate_limited with Retry-After when this IP address reported too often.",
+        "operationId": "reportAccessibilityBarrier",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BarrierReportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Report Barrier",
+        "tags": [
+          "support"
+        ]
+      }
+    },
     "/api/v1/rates/convert": {
       "post": {
         "description": "A rate or salary as a yearly value in salary dollars, and the matching rate for each other\ntax type, at 0, 4 and 8 bench weeks. Every assumption comes back with its label and source.\nNot tax advice: no income tax, state tax or S-corp split.",
@@ -57173,6 +57486,99 @@
         "summary": "Get Usage Left Today",
         "tags": [
           "usage"
+        ]
+      }
+    },
+    "/api/v1/vendors/{vendor_key}/screen": {
+      "put": {
+        "description": "Your answer to \"Work with them?\" for a vendor's mail domain (cookie + CSRF). Yes: a good\ntrust sign. No: the vendor's mail is hidden for 90 days, never deleted. Later: ask again in\n7 days. Send a new answer any time to change it.",
+        "operationId": "putVendorScreen",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "vendor_key",
+            "required": true,
+            "schema": {
+              "maxLength": 120,
+              "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$",
+              "title": "Vendor Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VendorScreenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VendorScreenOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put Vendor Screen",
+        "tags": [
+          "trust"
         ]
       }
     },

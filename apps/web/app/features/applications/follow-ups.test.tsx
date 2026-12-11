@@ -61,6 +61,10 @@ describe("Follow-ups on Applications", () => {
     expect(within(block).getByText(CALM_LINE)).toBeTruthy();
     expect(within(block).getByRole("link", { name: "Find the next good match" })).toBeTruthy();
     expect(sent).toHaveLength(0);
+    // The row below the panel never repeats the date: it points up and gives the stage fact.
+    const row = within(screen.getByRole("region", { name: "Applied" })).getByRole("listitem");
+    expect(row.textContent).toContain("Next: See Follow-ups above · Applied");
+    expect(row.textContent).not.toContain("No reply since");
 
     fireEvent.click(
       within(items[1]!).getByRole("button", { name: "Move to No reply: Data Analyst" }),
@@ -70,6 +74,27 @@ describe("Follow-ups on Applications", () => {
     expect(sent[0]).toEqual({ ifMatch: '"7"', body: { stage: "ghosted" } });
     expect(await screen.findByText("Moved to No reply")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy();
+  });
+
+  it("on a phone the panel is folded into the menu, so the row keeps its full line", async () => {
+    api();
+    server.use(
+      http.get("/api/v1/follow-ups", () => HttpResponse.json({ items: [makeFollowUp()] })),
+      http.get("/api/v1/applications/views", () => HttpResponse.json([])),
+    );
+    const real = window.matchMedia;
+    window.matchMedia = (query: string) =>
+      Object.defineProperty(real.call(window, query), "matches", { value: false });
+    try {
+      renderScreens({ "/applications": ApplicationsPage }, "/applications");
+      const row = within(await screen.findByRole("region", { name: "Applied" })).getByRole(
+        "listitem",
+      );
+      await waitFor(() => expect(row.textContent).toContain("No reply since"));
+      expect(row.textContent).not.toContain("See Follow-ups above");
+    } finally {
+      window.matchMedia = real;
+    }
   });
 
   it("shows the calm line only when something went quiet, not for a plain follow-up", async () => {

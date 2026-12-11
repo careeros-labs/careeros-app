@@ -5,11 +5,13 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { SupportReplyOut } from './supportReplyOut';
+import type { SupportTicketDetailOutKind } from './supportTicketDetailOutKind';
 import type { SupportTicketDetailOutState } from './supportTicketDetailOutState';
 
 export interface SupportTicketDetailOut {
   created_at: string;
   id: string;
+  kind?: SupportTicketDetailOutKind;
   page: string | null;
   question: string;
   record_ids: string[];

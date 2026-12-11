@@ -151,6 +151,7 @@ const demoMail = (
   application: null,
   suggestions: [],
   moved: null,
+  screener: { vendor_key: null, ask: false, answer: null, muted_until: null },
   ...fields,
 });
 const DEMO_MAIL: MailMessageOut[] = [
@@ -1677,7 +1678,8 @@ export const worker = setupWorker(
   http.get("/api/v1/resumes/warnings", () => HttpResponse.json([])),
   http.get("/api/v1/resumes/date-checks", () => HttpResponse.json({ items: [], more: 0 })),
   http.get("/api/v1/resumes/background-check-sheet", () =>
-    HttpResponse.json({ resume_id: null, periods: [], warnings: [], more_lines: false }),
+    // The demo resume exists, so the sheet says "no dated jobs", not "no resume" (the card above shows one).
+    HttpResponse.json({ resume_id: makeResume().id, periods: [], warnings: [], more_lines: false }),
   ),
   http.get("/api/v1/resumes/:id/lines", () => HttpResponse.json({ lines: makeDocument().lines })),
   // A fictional contractor entry read from the demo resume, waiting for the person to confirm.
@@ -1815,7 +1817,17 @@ export const worker = setupWorker(
       : MAIL_ON
         ? DEMO_MAIL.filter((m) => !category || m.category === category)
         : [];
-    return HttpResponse.json({ items, next_cursor: null });
+    return HttpResponse.json({ items, next_cursor: null, muted_count: 0 });
+  }),
+  http.put("/api/v1/vendors/:key/screen", async ({ params, request }) => {
+    const { answer } = (await request.json()) as { answer: "yes" | "no" | "later" };
+    return HttpResponse.json({
+      vendor_key: params.key,
+      answer,
+      answered_at: new Date().toISOString(),
+      muted_until: null,
+      ask_again_at: null,
+    });
   }),
   // A fake full reply to a vendor requirement (fictional).
   http.post("/api/v1/mail/messages/:id/draft", () =>

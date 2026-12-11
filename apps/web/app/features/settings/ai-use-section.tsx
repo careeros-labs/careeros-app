@@ -6,11 +6,10 @@ const when = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle
 
 // Counts and dates only: never credits or money.
 function line(item: UsageItem): string {
-  const period = item.period === "day" ? "today" : "this month";
-  return `AI runs ${period}: ${item.used} of ${item.limit}. More from ${when.format(new Date(item.resets_at))}.`;
+  return `AI runs this month: ${item.used} of ${item.limit}. More from ${when.format(new Date(item.resets_at))}.`;
 }
 
-/** How many AI runs the person used today and this month, and a switch that pauses all AI. */
+/** How many AI runs the person used this month (today is under Usage left today), and a switch that pauses all AI. */
 export function AiUseSection() {
   const usage = useGetUsage();
   const pause = useUpdateUsage({ mutation: { onSuccess: () => void usage.refetch() } });
@@ -38,9 +37,12 @@ export function AiUseSection() {
               ? " (reachable)"
               : " (not reachable: is Ollama running?)"}
         </p>
-        {items.map((item) => (
-          <p key={item.period}>{line(item)}</p>
-        ))}
+        {items
+          // Said once: today's count is a row of "Usage left today" below, with the other daily limits.
+          .filter((item) => item.period !== "day")
+          .map((item) => (
+            <p key={item.period}>{line(item)}</p>
+          ))}
         <Checkbox
           label="Pause AI"
           checked={ai_paused}
@@ -66,8 +68,7 @@ export function AiUseSection() {
         AI use
       </h2>
       <p className="text-muted">
-        Each tailored resume is one AI run. The limits keep the free service running for everyone.
-        Runs stopped before the AI was called do not count.
+        Each tailored resume is one AI run. Runs stopped before the AI was called do not count.
       </p>
       {body}
     </section>

@@ -10,6 +10,7 @@ import { MailWarnings } from "./mail-card";
 import { MailLink } from "./mail-link";
 import { ReplyDraft } from "./reply-draft";
 import { ReplyFull } from "./reply-full";
+import { ScreenerCard } from "./screener-card";
 import { mailParts, shownTime } from "./inbox-words";
 import { TriageLine, TriageOverride, TriageWhy, isFlagged } from "./triage-line";
 
@@ -81,6 +82,7 @@ export function MailView({
         <TriageLine mail={mail.data} />
         <TriageWhy mail={mail.data} />
         <MailWarnings mail={mail.data} />
+        <ScreenerCard mail={mail.data} />
         {mail.data.end_client_unknown && (
           <p role="note" className="text-small">
             End client not named; ask before any RTR.

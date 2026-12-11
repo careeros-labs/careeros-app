@@ -39,6 +39,7 @@ PUBLIC = {
     "finishGoogleSignIn",
     "getAuthOptions",
     "finishGmailConnect",
+    "reportAccessibilityBarrier",
 }
 
 

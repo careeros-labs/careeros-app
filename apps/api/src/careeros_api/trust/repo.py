@@ -68,11 +68,22 @@ async def facts(conn: AsyncConnection, workspace_id: UUID, vendor_key: str) -> d
         for domain, by_rtr, job in await cur.fetchall()
         if by_rtr or own_domain(domain, vendor_key)
     }
+    domain = main_domain(mails)
+    said = None
+    if domain:
+        cur = await conn.execute(
+            "SELECT answered_at::date FROM vendor_screens"
+            " WHERE workspace_id = %s AND vendor_key = %s AND answer = 'yes'",
+            (workspace_id, domain),
+        )
+        found_yes = await cur.fetchone()
+        said = found_yes[0] if found_yes else None
     return {
+        "said_yes": said,
         "rtrs": history["rtrs"],
         "submissions": history["submissions"],
         "replies": history["replies"],
         "scam_posts": len(scam),
         "flagged_mails": flagged,
-        "domain": main_domain(mails),
+        "domain": domain,
     }

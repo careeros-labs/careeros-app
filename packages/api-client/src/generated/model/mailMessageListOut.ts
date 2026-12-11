@@ -8,5 +8,7 @@ import type { MailMessageOut } from './mailMessageOut';
 
 export interface MailMessageListOut {
   items: MailMessageOut[];
+  /** Mails hidden because you said No to their vendor */
+  muted_count: number;
   next_cursor: string | null;
 }

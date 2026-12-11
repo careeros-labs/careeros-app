@@ -9,6 +9,7 @@ import type { MailMessageOutCategory } from './mailMessageOutCategory';
 import type { MailMessageOutDirection } from './mailMessageOutDirection';
 import type { MailMessageOutKind } from './mailMessageOutKind';
 import type { MailMoveOut } from './mailMoveOut';
+import type { MailScreenerOut } from './mailScreenerOut';
 import type { MailSuggestionOut } from './mailSuggestionOut';
 import type { MailTriage } from './mailTriage';
 import type { MailUnderstoodOut } from './mailUnderstoodOut';
@@ -37,6 +38,8 @@ export interface MailMessageOut {
   reason: string | null;
   /** When Gmail got it (sent mail: when it was sent) */
   received_at: string;
+  /** The "Work with them? Yes / No / Later" card for a vendor you do not know yet */
+  screener: MailScreenerOut;
   /** Signs to check the sender, in plain words */
   sender_warnings: string[];
   subject: string;

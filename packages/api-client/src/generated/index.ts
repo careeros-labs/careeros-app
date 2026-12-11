@@ -86,6 +86,8 @@ export * from "./api/tasks/tasks";
 
 export * from "./api/today/today";
 
+export * from "./api/trust/trust";
+
 export * from "./api/usage/usage";
 
 export * from "./api/watches/watches";
@@ -255,6 +257,8 @@ export * from "./model/backgroundCheckValue";
 export * from "./model/backgroundCheckValueSource";
 
 export * from "./model/backgroundCheckWarning";
+
+export * from "./model/barrierReportIn";
 
 export * from "./model/benchCardOut";
 
@@ -885,6 +889,10 @@ export * from "./model/mailPauseInKeepMail";
 export * from "./model/mailRunOut";
 
 export * from "./model/mailRunOutResult";
+
+export * from "./model/mailScreenerOut";
+
+export * from "./model/mailScreenerOutAnswer";
 
 export * from "./model/mailStatusOut";
 
@@ -1596,13 +1604,19 @@ export * from "./model/supportReplyOut";
 
 export * from "./model/supportTicketDetailOut";
 
+export * from "./model/supportTicketDetailOutKind";
+
 export * from "./model/supportTicketDetailOutState";
 
 export * from "./model/supportTicketIn";
 
+export * from "./model/supportTicketInKind";
+
 export * from "./model/supportTicketListOut";
 
 export * from "./model/supportTicketOut";
+
+export * from "./model/supportTicketOutKind";
 
 export * from "./model/supportTicketOutState";
 
@@ -1765,6 +1779,14 @@ export * from "./model/vendorScorecard";
 export * from "./model/vendorScreenCard";
 
 export * from "./model/vendorScreenCardRtr";
+
+export * from "./model/vendorScreenIn";
+
+export * from "./model/vendorScreenInAnswer";
+
+export * from "./model/vendorScreenOut";
+
+export * from "./model/vendorScreenOutAnswer";
 
 export * from "./model/vendorSpeed";
 
