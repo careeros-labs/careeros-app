@@ -90,8 +90,9 @@ _LAST_INTERVIEW = (
 
 
 async def last_interview(conn: AsyncConnection, workspace_id: UUID) -> datetime | None:
-    """When the newest real (not imported) interview step happened, on any application."""
-    cur = await conn.execute(_LAST_INTERVIEW, (workspace_id, INTERVIEW))
+    """When the newest real (not imported) move into the interview stage happened, on any
+    application. A later move to offer is not an interview."""
+    cur = await conn.execute(_LAST_INTERVIEW, (workspace_id, ["interview"]))
     row = await cur.fetchone()
     return row[0] if row else None
 

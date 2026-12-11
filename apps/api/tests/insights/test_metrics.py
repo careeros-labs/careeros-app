@@ -480,6 +480,22 @@ def test_co_met_06_last_interview_counts_applications_sent_before_the_window(
     assert body["days_since_last_interview"] == 0
 
 
+def test_co_met_06_a_move_to_offer_is_not_an_interview(admin_db: str) -> None:
+    email = new_email()
+    with signed_in_client(email) as client:
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            who = owner(conn, email)
+            seen = NOW - timedelta(days=20)
+            add(
+                conn,
+                who,
+                seen - timedelta(days=9),
+                [("applied", seen - timedelta(days=8)), ("interview", seen), ("offer", NOW)],
+            )
+        body = get(client, f"{INSIGHTS}/predictors")
+    assert body["days_since_last_interview"] == 20
+
+
 def test_co_met_06_share_shows_a_percent_from_30_cases(admin_db: str) -> None:
     email = new_email()
     with signed_in_client(email) as client:
