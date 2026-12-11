@@ -8,7 +8,7 @@ copied, so no data is touched.
 from alembic import op
 
 revision = "0206"
-down_revision = "0187"
+down_revision = "0205"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
