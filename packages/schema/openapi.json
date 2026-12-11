@@ -11610,6 +11610,169 @@
         "title": "Money",
         "type": "object"
       },
+      "MoneyClockIn": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "enum": [
+              "exact",
+              "range",
+              "off"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "monthly_spend": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 10000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Spend"
+          },
+          "range": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lt1",
+                  "1to3",
+                  "3to6",
+                  "6plus"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Range"
+          },
+          "savings": {
+            "anyOf": [
+              {
+                "maximum": 100000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Savings"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "MoneyClockIn",
+        "type": "object"
+      },
+      "MoneyClockOut": {
+        "properties": {
+          "deadline_offer": {
+            "description": "The runway or a legal clock is shorter than a typical search: offer it",
+            "title": "Deadline Offer",
+            "type": "boolean"
+          },
+          "deadline_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "money",
+                  "legal"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it is offered; legal when both. Money is never the reason while off",
+            "title": "Deadline Reason"
+          },
+          "mode": {
+            "enum": [
+              "exact",
+              "range",
+              "off"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "monthly_spend": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Spend"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "range": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lt1",
+                  "1to3",
+                  "3to6",
+                  "6plus"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Range"
+          },
+          "runway_months": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Exact mode only: savings / monthly spend",
+            "title": "Runway Months"
+          },
+          "savings": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Savings"
+          }
+        },
+        "required": [
+          "mode",
+          "range",
+          "savings",
+          "monthly_spend",
+          "runway_months",
+          "deadline_offer",
+          "deadline_reason",
+          "note"
+        ],
+        "title": "MoneyClockOut",
+        "type": "object"
+      },
       "MoneyDueItem": {
         "properties": {
           "contract_id": {
@@ -41466,6 +41629,154 @@
         "summary": "Confirm Legal Core",
         "tags": [
           "profile"
+        ]
+      }
+    },
+    "/api/v1/me/money-clock": {
+      "get": {
+        "description": "Your own runway estimate. Nothing is stored until you choose a range or numbers.",
+        "operationId": "getMoneyClock",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyClockOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Money Clock",
+        "tags": [
+          "money-clock"
+        ]
+      },
+      "put": {
+        "description": "A range, exact numbers (months of runway = savings / monthly spend), or off (clears them).",
+        "operationId": "putMoneyClock",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoneyClockIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyClockOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put Money Clock",
+        "tags": [
+          "money-clock"
         ]
       }
     },

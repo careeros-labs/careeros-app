@@ -7,6 +7,7 @@ import type { ComponentType } from "react";
 import { createRoutesStub, useLocation } from "react-router";
 import { afterAll, afterEach, beforeAll } from "vitest";
 
+import { moneyClockApi } from "./money-clock";
 import { makePlan } from "./plan";
 
 // Fake API for screen tests: Ravi is signed in; each test adds the handlers it needs. Fictional data only.
@@ -59,6 +60,7 @@ export const NO_AI_USE: UsageOut = {
   ],
 };
 export const server = setupServer(
+  ...moneyClockApi().handlers,
   http.get("/api/v1/me", () => HttpResponse.json(ravi)),
   http.get("/api/v1/onboarding", () => HttpResponse.json({ steps_done: [] })),
   http.patch("/api/v1/onboarding", async ({ request }) =>
