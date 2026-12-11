@@ -23,7 +23,7 @@ const NEXT: RoundClashOut = {
 };
 
 function show(round = makeRound()) {
-  renderScreens({ "/": () => <RoundSummary round={round} job={JOB} /> }, "/");
+  renderScreens({ "/": () => <RoundSummary round={round} /> }, "/");
 }
 
 // The rounds here are on fixed days; the clock stands before them so they stay "ahead".

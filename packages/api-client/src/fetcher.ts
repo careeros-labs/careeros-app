@@ -1,6 +1,6 @@
 // All API calls go through here: cookies, the CSRF header and error parsing.
 
-import { getGetMeUrl } from "./generated/api";
+import { getGetMeUrl } from "./generated/api/identity/identity";
 
 export type ApiErrorBody = { error: { code: string; message: string; details?: unknown } };
 

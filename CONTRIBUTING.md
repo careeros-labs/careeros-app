@@ -44,5 +44,7 @@ A reviewer reads every pull request and answers with a comment whose first line 
 Changes to sign-in, the database, encryption, sending mail, applying, the contract or a migration are also read
 by the other founder (book: build/workflow.md §3). Who may merge, and when: AGENTS.md "Never".
 
-`docs/api-changelog.md` merges with `merge=union` (.gitattributes): a local `git merge` keeps both sides' new
-lines. GitHub's merge button may still show a conflict; then merge main into the branch locally and push.
+API changelog: add one new file `docs/api-changelog.d/<short-name>.md` per contract PR (a dated line, like those in
+`docs/api-changelog.md`, which is now only the history). Different files never conflict. The generated client is split
+per tag and per model, so PRs with different endpoints do not touch the same file either. A contract PR opened
+before this change: merge main, move your new line into a fragment file, run `make gen` once, commit.

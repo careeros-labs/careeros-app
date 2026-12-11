@@ -57,18 +57,21 @@ async def job_opened(conn: AsyncConnection, job_id: UUID) -> None:
     )
 
 
-async def jobs_shown(conn: AsyncConnection, list_name: str, job_ids: list[UUID]) -> None:
-    """One row per shown job with its place in the list (1 = top), all in one insert, until the
-    person's cap for the last 24 hours is reached (the batch that reaches it is kept whole)."""
+async def jobs_shown(
+    conn: AsyncConnection, list_name: str, job_ids: list[UUID], before: int = 0
+) -> None:
+    """One row per shown job with its place in the list (1 = top; before = rows on earlier pages),
+    all in one insert, until the person's cap for the last 24 hours is reached (the batch that
+    reaches it is kept whole)."""
     await conn.execute(
         "INSERT INTO action_events (workspace_id, user_id, type, job_id, data)"
         " SELECT app_workspace_id(), app_user_id(), 'job.impression', shown.job,"
-        "  jsonb_build_object('list', %s::text, 'position', shown.n)"
+        "  jsonb_build_object('list', %s::text, 'position', shown.n + %s)"
         " FROM unnest(%s::uuid[]) WITH ORDINALITY AS shown(job, n)"
         " WHERE (SELECT count(*) FROM action_events WHERE type = 'job.impression'"
         "  AND workspace_id = app_workspace_id() AND user_id = app_user_id()"
         "  AND occurred_at > now() - interval '1 day') < %s",
-        (list_name, job_ids, IMPRESSIONS_PER_DAY),
+        (list_name, before, job_ids, IMPRESSIONS_PER_DAY),
     )
 
 
