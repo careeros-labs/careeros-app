@@ -66,6 +66,7 @@ import { makeDocument, tailorApi } from "./tailor";
 import { makeSavedSearch } from "./saved-searches";
 import { makeEvent, timelineApi } from "./timeline";
 import { PIPELINE_APPS, PIPELINE_MAIL, pipelineToday } from "./pipeline";
+import { makeTracked } from "./track";
 import { demoLegal, makeToday, makeTodayApplication } from "./today";
 import { watchesApi } from "./watches";
 import {
@@ -1552,6 +1553,9 @@ export const worker = setupWorker(
       last_sync_at: null,
       needs_reconnect: false,
       paused: false,
+      keep_mail: "until_deleted",
+      older_mail: null,
+      auto_move: false,
       still_looking_due: false,
       window_months: 24,
       check_every_minutes: 15,
@@ -1569,6 +1573,16 @@ export const worker = setupWorker(
           }
         : { messages: 0, jobs: 0, by_category: [] },
       unknown_share: null,
+      // Fictional test-mail results, so Settings → Mail can show how sure the rules are.
+      accuracy: {
+        mails: 240,
+        categories: [
+          { category: "confirmation", mails: 60, caught: 57, wrong: 2, moves_on_its_own: true },
+          { category: "interview", mails: 50, caught: 46, wrong: 1, moves_on_its_own: true },
+          { category: "offer", mails: 30, caught: 26, wrong: 1, moves_on_its_own: false },
+          { category: "rejection", mails: 60, caught: 58, wrong: 1, moves_on_its_own: true },
+        ],
+      },
     }),
   ),
   http.post("/api/v1/mail/backfill", () => new HttpResponse(null, { status: 202 })),
@@ -1590,6 +1604,25 @@ export const worker = setupWorker(
       );
     }
     return HttpResponse.json({ ...mail, body: `Hi Ravi,\n\n${mail.subject}.\n\nThanks, Sam` });
+  }),
+  // Track this job on a demo vendor mail: its application appears (Screening), Undo removes it.
+  http.post("/api/v1/mail/messages/:id/track", ({ params }) => {
+    const mail = MAIL_ON ? DEMO_MAIL.find((m) => m.id === params.id) : undefined;
+    if (!mail) {
+      return HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 });
+    }
+    const outcome = mail.application ? "already_linked" : "tracked";
+    const tracked = makeTracked(mail, outcome);
+    mail.application = tracked.application;
+    return HttpResponse.json(tracked);
+  }),
+  http.delete("/api/v1/mail/messages/:id/track", ({ params }) => {
+    const mail = MAIL_ON ? DEMO_MAIL.find((m) => m.id === params.id) : undefined;
+    if (!mail) {
+      return HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 });
+    }
+    mail.application = null;
+    return HttpResponse.json(mail);
   }),
   http.get("/api/v1/sources/health", () => HttpResponse.json(boards)),
   http.post("/api/v1/admin/sources", async ({ request }) => {

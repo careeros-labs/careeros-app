@@ -25,6 +25,7 @@ from careeros_api.mail.schemas import (
     MailMessageOut,
     MailPauseIn,
     MailStatusOut,
+    MailTrackOut,
 )
 from careeros_api.mail.signals import MailCategory
 from careeros_api.platform import limits
@@ -299,6 +300,38 @@ async def update_mail_message(
     mail or the application is not yours. Returns the mail as it is now."""
     state = request.app.state
     return await inbox.link(state.pool, state.kek, who, mail_id, body.application_id)
+
+
+@router.post(
+    "/messages/{mail_id}/track",
+    operation_id="trackMailJob",
+    responses={**INBOX_ERRORS, 422: {"model": ErrorOut}},
+)
+async def track_mail_job(
+    mail_id: UUID, request: Request, who: Annotated[Principal, Depends(signed_in_write)]
+) -> MailTrackOut:
+    """Track this job (cookie + CSRF): the job read from a vendor requirement mail becomes your
+    application (new, at "screening", or "submitted_by_vendor" when the vendor says it sent your
+    profile on) and the mail is linked to it. Pressing again changes nothing; the same job or
+    opening you already track is linked instead of copied (outcome says which). 422
+    mail_has_no_job when no job was read from the mail; 404 not_found when it is not yours."""
+    state = request.app.state
+    return await inbox.track(state.pool, state.kek, who, mail_id)
+
+
+@router.delete(
+    "/messages/{mail_id}/track",
+    operation_id="untrackMailJob",
+    responses={**INBOX_ERRORS, 409: {"model": ErrorOut}},
+)
+async def untrack_mail_job(
+    mail_id: UUID, request: Request, who: Annotated[Principal, Depends(signed_in_write)]
+) -> MailMessageOut:
+    """Undo Track (cookie + CSRF): unlinks the mail, and removes the application only when this
+    mail's Track made it and nothing happened to it since (409 application_has_history, nothing
+    changed). The job stays. Returns the mail as it is now."""
+    state = request.app.state
+    return await inbox.untrack(state.pool, state.kek, who, mail_id)
 
 
 @router.post(

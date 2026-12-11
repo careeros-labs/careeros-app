@@ -372,6 +372,14 @@ class MailNotLinkedError(AppError):
     message = "Link this mail to an application first."
 
 
+class MailHasNoJobError(AppError):
+    """Track this job on a mail that holds no requirement CareerOS could read."""
+
+    status = 422
+    code = "mail_has_no_job"
+    message = "CareerOS could not read a job in this mail, so there is nothing to track."
+
+
 class SuggestionDecidedError(AppError):
     """The suggestion was confirmed or dismissed already (another tab, a double click)."""
 

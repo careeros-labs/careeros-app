@@ -66,6 +66,41 @@ async def unsave(pool: AsyncConnectionPool, who: Principal, application_id: UUID
             raise ApplicationHasHistoryError
 
 
+async def create_from_mail(
+    conn: AsyncConnection, who: Principal, job_id: UUID, stage: str, mail_id: UUID
+) -> tuple[UUID, bool]:
+    """Track on a mail: the person's application for the job, made "saved" and then moved to
+    `stage` (the database only lets a saved application be deleted, and the undo needs that).
+    Returns (application id, created); an application the person already has is left alone."""
+    application_id, created = await repo.create(
+        conn, who.workspace_id, who.user_id, job_id, "saved", mail_id=mail_id
+    )
+    if created:
+        data = {repo.TRACKED: str(mail_id)}
+        await repo.change_stage(conn, who.workspace_id, application_id, 1, stage, data)
+        await activity.record(conn, "job.save", job_id=job_id, application_id=application_id)
+    return application_id, created
+
+
+async def delete_made_by_mail(
+    conn: AsyncConnection, who: Principal, application_id: UUID, mail_id: UUID
+) -> bool | None:
+    """Undo of Track, after the mail was unlinked. None: that mail's Track did not make this
+    application, so it stays. True: it did and nothing else happened to it, so it is deleted.
+    False: something happened since (the caller must roll back: the move back to saved is not
+    kept)."""
+    version = await repo.tracked_version(
+        conn, who.workspace_id, who.user_id, application_id, mail_id
+    )
+    if version is None:
+        return None
+    data = {repo.TRACKED: str(mail_id)}
+    await repo.change_stage(conn, who.workspace_id, application_id, version, "saved", data)
+    return await repo.delete_saved(
+        conn, who.workspace_id, who.user_id, application_id, made_by_mail=mail_id
+    )
+
+
 async def get(pool: AsyncConnectionPool, who: Principal, application_id: UUID) -> ApplicationOut:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         return await _load(conn, who.workspace_id, application_id)

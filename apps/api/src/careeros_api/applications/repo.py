@@ -36,6 +36,8 @@ async def job_is_visible(conn: AsyncConnection, job_id: UUID) -> bool:
 # The data of a timeline row written by an import of past applications. Insights and follow-ups
 # read no time from it: it is when the import ran, not when anything happened.
 IMPORTED = {"imported": True}
+# The data key of the timeline rows a mail's Track wrote; they alone may be undone with it.
+TRACKED = "tracked_from_mail"
 
 
 async def lock_own(
@@ -52,12 +54,17 @@ async def lock_own(
 
 
 async def delete_saved(
-    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, application_id: UUID
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    user_id: UUID,
+    application_id: UUID,
+    made_by_mail: UUID | None = None,
 ) -> bool:
     """Deletes the application only while it is saved and nothing else points at it: no event
-    besides its creation, no interview round, offer, contract, receipt, mail, mail suggestion,
-    contact or call link, or referral ask. Several would go with it (ON DELETE CASCADE), so they
-    must block it. A new table that points at applications must be added here too.
+    besides its creation (made_by_mail: besides its creation and the moves that mail's Track
+    wrote, and only when that Track made it), no interview round, offer, contract, receipt, mail,
+    mail suggestion, contact or call link, or referral ask. Several would go with it (ON DELETE
+    CASCADE), so they must block it. A new table that points at applications must be added here too.
 
     These checks run under row-level security, so they see only the person's own rows. That is
     enough while every row pointing at an application is the same person's (person_only on all
@@ -67,7 +74,11 @@ async def delete_saved(
         " AND a.user_id = %(user)s AND a.stage = 'saved'"
         " AND NOT EXISTS (SELECT 1 FROM application_events e WHERE e.application_id = a.id"
         "   AND NOT (e.type = 'stage_changed' AND e.from_stage IS NULL"
-        "            AND e.to_stage IS NOT DISTINCT FROM 'saved'))"
+        "            AND e.to_stage IS NOT DISTINCT FROM 'saved')"
+        "   AND NOT coalesce(e.data->>'tracked_from_mail' = %(mail)s, false))"
+        " AND (%(mail)s::text IS NULL OR EXISTS (SELECT 1 FROM application_events t"
+        "   WHERE t.application_id = a.id AND t.from_stage IS NULL"
+        "   AND t.data->>'tracked_from_mail' = %(mail)s))"
         " AND NOT EXISTS (SELECT 1 FROM interview_rounds r WHERE r.application_id = a.id)"
         " AND NOT EXISTS (SELECT 1 FROM offers o WHERE o.application_id = a.id)"
         " AND NOT EXISTS (SELECT 1 FROM contracts c WHERE c.application_id = a.id)"
@@ -78,9 +89,29 @@ async def delete_saved(
         " AND NOT EXISTS (SELECT 1 FROM call_applications cl WHERE cl.application_id = a.id)"
         " AND NOT EXISTS (SELECT 1 FROM referral_asks ra WHERE ra.application_id = a.id)"
         " RETURNING a.id",
-        {"id": application_id, "ws": workspace_id, "user": user_id},
+        {
+            "id": application_id,
+            "ws": workspace_id,
+            "user": user_id,
+            "mail": str(made_by_mail) if made_by_mail else None,
+        },
     )
     return await cur.fetchone() is not None
+
+
+async def tracked_version(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, application_id: UUID, mail_id: UUID
+) -> int | None:
+    """The version of the application when this mail's Track made it, else None; locked."""
+    cur = await conn.execute(
+        "SELECT a.version FROM applications a WHERE a.id = %s AND a.workspace_id = %s"
+        " AND a.user_id = %s AND EXISTS (SELECT 1 FROM application_events t"
+        "  WHERE t.application_id = a.id AND t.from_stage IS NULL AND t.data->>%s = %s)"
+        " FOR UPDATE",
+        (application_id, workspace_id, user_id, TRACKED, str(mail_id)),
+    )
+    row = await cur.fetchone()
+    return row[0] if row else None
 
 
 async def create(
@@ -91,9 +122,11 @@ async def create(
     stage: str = "saved",
     applied_at: datetime | None = None,
     imported: bool = False,
+    mail_id: UUID | None = None,
 ) -> tuple[UUID, bool]:
     """Returns (application id, created). One application per job per person. stage,
-    applied_at and imported are for applications brought in from the person's own spreadsheet."""
+    applied_at and imported are for applications brought in from the person's own spreadsheet;
+    mail_id marks the creation row as made by that mail's Track (so its undo can find it)."""
     cur = await conn.execute(
         "INSERT INTO applications (workspace_id, user_id, job_id, stage, applied_at)"
         " VALUES (%s, %s, %s, %s, %s)"
@@ -102,7 +135,8 @@ async def create(
     )
     row = await cur.fetchone()
     if row is not None:
-        await _record(conn, workspace_id, row[0], None, stage, data=IMPORTED if imported else None)
+        data = IMPORTED if imported else {TRACKED: str(mail_id)} if mail_id else None
+        await _record(conn, workspace_id, row[0], None, stage, data=data)
         return row[0], True
     cur = await conn.execute(
         "SELECT id FROM applications WHERE workspace_id = %s AND job_id = %s",

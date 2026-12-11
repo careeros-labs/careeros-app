@@ -25,13 +25,17 @@ from careeros_api.applications import (
     application_owner,
     applications_by_id,
     change_stage,
+    create_from_mail,
+    delete_made_by_mail,
+    my_applications,
     on_applied,
 )
 from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import RoundIn, add_round
+from careeros_api.jobs import repo as jobs_repo
 from careeros_api.jobs.requisitions import end_client
-from careeros_api.jobs.schemas import TextFact
-from careeros_api.jobs.service import pay_out, tax_terms_fact
+from careeros_api.jobs.schemas import SAME_OPENING_CAP, TextFact
+from careeros_api.jobs.service import job_card, pay_out, tax_terms_fact
 from careeros_api.mail import repo, signals
 from careeros_api.mail.reader import (
     Fetched,
@@ -53,7 +57,9 @@ from careeros_api.mail.schemas import (
     MailMessageOut,
     MailMoveOut,
     MailSuggestionOut,
+    MailTrackOut,
     MailUnderstoodOut,
+    TrackOutcome,
 )
 from careeros_api.mailjobs import MailJob
 from careeros_api.mailrules import ITEM_NAMES, InterviewProposal
@@ -61,10 +67,12 @@ from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import (
+    ApplicationHasHistoryError,
     ConflictError,
     DraftNotAllowedError,
     InvalidVersionError,
     MailGoneError,
+    MailHasNoJobError,
     MailNotConnectedError,
     MailNotLinkedError,
     MailPausedError,
@@ -434,6 +442,90 @@ async def link(
         if application_id is not None:
             sort = (mail["category"], mail["direction"])
             await _suggest_stage(conn, _scope(who), mail_id, sort, application_id)
+        return (await _one(conn, kek, who, mail_id))[0]
+
+
+async def track(pool: AsyncConnectionPool, kek: Kek, who: Principal, mail_id: UUID) -> MailTrackOut:
+    """Track this job: the job the sync read from this requirement mail becomes the person's
+    application (a new one at the right stage, or the one they already have for the job or the
+    same opening) and the mail is linked to it. A mail that is already linked changes nothing."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        row = await repo.one(conn, _scope(who), mail_id)
+        if row is None:
+            raise NotFoundError
+        outcome: TrackOutcome = "already_linked"
+        application_id = row["application_id"]
+        if application_id is None:
+            job_id = await repo.mail_job(conn, _scope(who), row["provider_id"])
+            if job_id is None:
+                raise MailHasNoJobError
+            application_id, outcome = await _application_for(conn, kek, who, row, job_id)
+            await repo.link(conn, _scope(who), mail_id, application_id)
+        out, _ = await _one(conn, kek, who, mail_id)
+        tracked = out.application
+        if tracked is None:  # linked a moment ago, so it is not hidden from this person
+            raise NotFoundError
+        job = await jobs_repo.get_job(conn, tracked.job.id)
+        mine = await my_applications(conn, who.workspace_id, [tracked.job.id])
+        prefs = await default_preferences(conn, kek, who.workspace_id)
+    if job is None:
+        raise NotFoundError
+    card = job_card(job, mine.get(tracked.job.id), prefs)
+    return MailTrackOut(outcome=outcome, application=tracked, job=card, mail=out)
+
+
+async def _application_for(
+    conn: AsyncConnection, kek: Kek, who: Principal, row: dict[str, Any], job_id: UUID
+) -> tuple[UUID, TrackOutcome]:
+    """(application id, outcome) for a mail's job: the person's own application for the job or
+    for another copy of its opening, else a new one."""
+    copies = [
+        r["id"]
+        for r in await jobs_repo.same_opening(conn, who.workspace_id, job_id, SAME_OPENING_CAP)
+    ]
+    mine = await my_applications(conn, who.workspace_id, [job_id, *copies])
+    options: list[tuple[UUID, TrackOutcome]] = [(job_id, "had_application")]
+    options += [(c, "same_opening") for c in copies]
+    for found, outcome in options:
+        # A workspace member's own application is never this person's.
+        if (
+            found in mine
+            and await application_owner(conn, who.workspace_id, mine[found].id) == who.user_id
+        ):
+            return mine[found].id, outcome
+    stage = await _first_stage(conn, kek, who, row)
+    application_id, _ = await create_from_mail(conn, who, job_id, stage, row["id"])
+    return application_id, "tracked"
+
+
+async def _first_stage(conn: AsyncConnection, kek: Kek, who: Principal, row: dict[str, Any]) -> str:
+    """A vendor asking for the person's profile is "screening" (talking with a recruiter); a
+    vendor saying it already sent the profile to its client is "submitted_by_vendor"."""
+    if row["category"] == "confirmation" and row["body_enc"]:
+        dek = await crypto.data_key(conn, kek, who.user_id)
+        body = repo.unseal(
+            dek, row["body_enc"], _scope(who), "mail_messages", "body_enc", row["id"]
+        )
+        if mailrules.sent_to_client(mailrules.Message(row["from_address"], row["subject"], body)):
+            return "submitted_by_vendor"
+    return "screening"
+
+
+async def untrack(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, mail_id: UUID
+) -> MailMessageOut:
+    """Undo of Track: unlinks the mail, and deletes the application only when this mail's Track
+    made it and nothing has happened to it since (ApplicationHasHistoryError, and nothing
+    changes, when something has). Jobs are never deleted: the sync made them."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        row = await repo.one(conn, _scope(who), mail_id)
+        if row is None:
+            raise NotFoundError
+        application_id = row["application_id"]
+        if application_id is not None:
+            await repo.link(conn, _scope(who), mail_id, None)
+            if await delete_made_by_mail(conn, who, application_id, mail_id) is False:
+                raise ApplicationHasHistoryError  # rolls the unlink back
         return (await _one(conn, kek, who, mail_id))[0]
 
 

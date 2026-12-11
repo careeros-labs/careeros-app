@@ -25,3 +25,18 @@ test("Inbox: list and mail side by side, E marks done with Undo", async ({ page 
   await page.getByRole("button", { name: /^Undo/ }).click();
   await expect(rows).toHaveCount(3);
 });
+
+test("Inbox: Track this job makes the application at once, and Undo takes it back", async ({
+  page,
+}) => {
+  await page.goto("/inbox");
+  await page.getByRole("link", { name: "C2C Sr Data Engineer, Charlotte NC" }).click();
+  const pane = page.getByRole("region", { name: "Open mail" });
+  await pane.getByRole("button", { name: "Track this job" }).click();
+  const done = pane.getByLabel("Tracked");
+  await expect(done).toContainText("Saved as Screening");
+  await expect(done.getByRole("link", { name: "Open application" })).toBeVisible();
+  await expectNoSeriousAccessibilityProblems(page);
+  await done.getByRole("button", { name: "Undo" }).click();
+  await expect(pane.getByRole("button", { name: "Track this job" })).toBeVisible();
+});

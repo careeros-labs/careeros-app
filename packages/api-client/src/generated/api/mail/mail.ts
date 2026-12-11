@@ -79,6 +79,10 @@ import type {
   MailStatusOut
 } from '../../model/mailStatusOut';
 
+import type {
+  MailTrackOut
+} from '../../model/mailTrackOut';
+
 import { apiFetch } from '../../../fetcher';
 
 
@@ -1015,6 +1019,168 @@ export const useDraftMailReply = <TError = ErrorOut | HTTPValidationError,
         TContext
       > => {
       return useMutation(getDraftMailReplyMutationOptions(options), queryClient);
+    }
+    export const getUntrackMailJobUrl = (mailId: string,) => {
+
+
+
+
+  return `/api/v1/mail/messages/${mailId}/track`
+}
+
+/**
+ * Undo Track (cookie + CSRF): unlinks the mail, and removes the application only when this
+ * mail's Track made it and nothing happened to it since (409 application_has_history, nothing
+ * changed). The job stays. Returns the mail as it is now.
+ * @summary Untrack Mail Job
+ */
+export const untrackMailJob = async (mailId: string, options?: Parameters<typeof apiFetch>[1]): Promise<MailMessageOut> => {
+
+  return apiFetch<MailMessageOut>(getUntrackMailJobUrl(mailId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getUntrackMailJobMutationKey = () => ['untrackMailJob'] as const;
+
+export const getUntrackMailJobMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof untrackMailJob>>, TError,UntrackMailJobMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof untrackMailJob>>, TError,UntrackMailJobMutationVariables, TContext> => {
+
+const mutationKey = getUntrackMailJobMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof untrackMailJob>>, UntrackMailJobMutationVariables> = (props) => {
+          const {mailId} = props ?? {};
+
+          return  untrackMailJob(mailId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UntrackMailJobMutationResult = NonNullable<Awaited<ReturnType<typeof untrackMailJob>>>
+
+    export type UntrackMailJobMutationError = ErrorOut | HTTPValidationError
+    export type UntrackMailJobMutationVariables = {mailId: string}
+
+    /**
+ * Undo Track (cookie + CSRF): unlinks the mail, and removes the application only when this
+ * mail's Track made it and nothing happened to it since (409 application_has_history, nothing
+ * changed). The job stays. Returns the mail as it is now.
+ * @summary Untrack Mail Job
+ */
+export const useUntrackMailJob = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof untrackMailJob>>, TError,UntrackMailJobMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof untrackMailJob>>,
+        TError,
+        UntrackMailJobMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUntrackMailJobMutationOptions(options), queryClient);
+    }
+    export const getTrackMailJobUrl = (mailId: string,) => {
+
+
+
+
+  return `/api/v1/mail/messages/${mailId}/track`
+}
+
+/**
+ * Track this job (cookie + CSRF): the job read from a vendor requirement mail becomes your
+ * application (new, at "screening", or "submitted_by_vendor" when the vendor says it sent your
+ * profile on) and the mail is linked to it. Pressing again changes nothing; the same job or
+ * opening you already track is linked instead of copied (outcome says which). 422
+ * mail_has_no_job when no job was read from the mail; 404 not_found when it is not yours.
+ * @summary Track Mail Job
+ */
+export const trackMailJob = async (mailId: string, options?: Parameters<typeof apiFetch>[1]): Promise<MailTrackOut> => {
+
+  return apiFetch<MailTrackOut>(getTrackMailJobUrl(mailId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getTrackMailJobMutationKey = () => ['trackMailJob'] as const;
+
+export const getTrackMailJobMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof trackMailJob>>, TError,TrackMailJobMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof trackMailJob>>, TError,TrackMailJobMutationVariables, TContext> => {
+
+const mutationKey = getTrackMailJobMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof trackMailJob>>, TrackMailJobMutationVariables> = (props) => {
+          const {mailId} = props ?? {};
+
+          return  trackMailJob(mailId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TrackMailJobMutationResult = NonNullable<Awaited<ReturnType<typeof trackMailJob>>>
+
+    export type TrackMailJobMutationError = ErrorOut
+    export type TrackMailJobMutationVariables = {mailId: string}
+
+    /**
+ * Track this job (cookie + CSRF): the job read from a vendor requirement mail becomes your
+ * application (new, at "screening", or "submitted_by_vendor" when the vendor says it sent your
+ * profile on) and the mail is linked to it. Pressing again changes nothing; the same job or
+ * opening you already track is linked instead of copied (outcome says which). 422
+ * mail_has_no_job when no job was read from the mail; 404 not_found when it is not yours.
+ * @summary Track Mail Job
+ */
+export const useTrackMailJob = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof trackMailJob>>, TError,TrackMailJobMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof trackMailJob>>,
+        TError,
+        TrackMailJobMutationVariables,
+        TContext
+      > => {
+      return useMutation(getTrackMailJobMutationOptions(options), queryClient);
     }
     export const getUndoMailMoveUrl = (eventId: string,) => {
 

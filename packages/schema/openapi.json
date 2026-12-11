@@ -11087,6 +11087,39 @@
         "title": "MailSuggestionOut",
         "type": "object"
       },
+      "MailTrackOut": {
+        "description": "What one click on Track this job did. The job's facts each carry the mail's own words\n(quote); a fact the mail did not state is empty, never guessed.",
+        "properties": {
+          "application": {
+            "$ref": "#/components/schemas/ApplicationOut"
+          },
+          "job": {
+            "$ref": "#/components/schemas/JobCard"
+          },
+          "mail": {
+            "$ref": "#/components/schemas/MailMessageOut"
+          },
+          "outcome": {
+            "description": "tracked: a new application was made; already_linked: the mail already had one; had_application: you already tracked this job; same_opening: you already tracked the same opening (same title, client and length) from another mail",
+            "enum": [
+              "tracked",
+              "already_linked",
+              "had_application",
+              "same_opening"
+            ],
+            "title": "Outcome",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome",
+          "application",
+          "job",
+          "mail"
+        ],
+        "title": "MailTrackOut",
+        "type": "object"
+      },
       "MailUnderstoodOut": {
         "description": "What the vendor-mail reader read from a requirement, each fact with the mail's own words\n(quote). Read by rules, not AI; the mail stays untrusted text.",
         "properties": {
@@ -39384,6 +39417,182 @@
           }
         },
         "summary": "Draft Mail Reply",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/api/v1/mail/messages/{mail_id}/track": {
+      "delete": {
+        "description": "Undo Track (cookie + CSRF): unlinks the mail, and removes the application only when this\nmail's Track made it and nothing happened to it since (409 application_has_history, nothing\nchanged). The job stays. Returns the mail as it is now.",
+        "operationId": "untrackMailJob",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mail_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mail Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailMessageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Untrack Mail Job",
+        "tags": [
+          "mail"
+        ]
+      },
+      "post": {
+        "description": "Track this job (cookie + CSRF): the job read from a vendor requirement mail becomes your\napplication (new, at \"screening\", or \"submitted_by_vendor\" when the vendor says it sent your\nprofile on) and the mail is linked to it. Pressing again changes nothing; the same job or\nopening you already track is linked instead of copied (outcome says which). 422\nmail_has_no_job when no job was read from the mail; 404 not_found when it is not yours.",
+        "operationId": "trackMailJob",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mail_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mail Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailTrackOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Track Mail Job",
         "tags": [
           "mail"
         ]
