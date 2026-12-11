@@ -69,6 +69,9 @@ PayPeriod = Literal["hour", "day", "week", "month", "year", "unknown"]
 CompanyKind = Literal[
     "employer", "staffing_agency", "prime_vendor", "implementation_partner", "consulting", "unknown"
 ]
+JobEducation = Literal["high_school", "associate", "bachelor", "master", "doctorate"]
+# A city, state or country typed in a filter: letters, digits, spaces, dots, apostrophes, hyphens.
+PLACE_PART = r"^[\w .'\u2019-]+$"
 FactSource = Literal["source_field", "rules", "ai", "user"]
 Citizenship = Literal[
     "usc", "usc_gc", "us_person"

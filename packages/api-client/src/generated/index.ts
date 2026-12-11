@@ -346,6 +346,8 @@ export * from "./model/contractPatch";
 
 export * from "./model/contractPatchStatus";
 
+export * from "./model/countJobChipsMaxEducation";
+
 export * from "./model/countJobChipsMinRateUnit";
 
 export * from "./model/countJobChipsParams";
@@ -1317,6 +1319,8 @@ export * from "./model/searchFiltersLevelItem";
 export * from "./model/searchFiltersTaxTermsItem";
 
 export * from "./model/searchFiltersWorkplaceItem";
+
+export * from "./model/searchJobsMaxEducation";
 
 export * from "./model/searchJobsMinRateUnit";
 

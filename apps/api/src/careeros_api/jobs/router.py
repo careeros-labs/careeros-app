@@ -15,11 +15,14 @@ from careeros_api.jobs import service
 from careeros_api.jobs.repo import JobFilters, JobSort
 from careeros_api.jobs.schemas import (
     COUNT_CAP,
+    PLACE_PART,
+    CompanyKind,
     EmploymentType,
     JobCaptureIn,
     JobCard,
     JobChipCountsOut,
     JobDetail,
+    JobEducation,
     JobSearchOut,
     JobsVisitOut,
     Level,
@@ -97,6 +100,46 @@ def search_filters(
     nonprofit: Annotated[
         bool, Query(description="The posting says the employer is a non-profit or cap-exempt")
     ] = False,
+    max_years: Annotated[
+        int | None,
+        Query(
+            ge=0,
+            le=40,
+            description="Only jobs that ask for at most this many years of experience. A job that"
+            " does not say stays unless hide_unknown.",
+        ),
+    ] = None,
+    max_education: Annotated[
+        JobEducation | None,
+        Query(
+            description="Only jobs whose lowest asked degree is this or lower. A job that does"
+            " not say stays unless hide_unknown."
+        ),
+    ] = None,
+    no_clearance: Annotated[
+        bool,
+        Query(description="Leave out jobs that require a security clearance (preferred stays)"),
+    ] = False,
+    company_kind: Annotated[
+        list[CompanyKind] | None,
+        Query(
+            max_length=6,
+            description="Who posted the job. unknown is a kind too; it stays unless hide_unknown.",
+        ),
+    ] = None,
+    city: Annotated[str | None, Query(max_length=60, pattern=PLACE_PART)] = None,
+    state: Annotated[
+        str | None,
+        Query(max_length=60, pattern=PLACE_PART, description="A US state: TX or Texas"),
+    ] = None,
+    country: Annotated[str | None, Query(max_length=60, pattern=PLACE_PART)] = None,
+    hide_unknown: Annotated[
+        bool,
+        Query(
+            description="Also hide jobs that do not say (years, degree, who posted, place) for the"
+            " filters you chose; without it they stay."
+        ),
+    ] = False,
     hide_not_open: Annotated[
         bool,
         Query(
@@ -141,6 +184,14 @@ def search_filters(
         opt_cpt_ok=opt_cpt_ok,
         nonprofit=nonprofit,
         hide_not_open=hide_not_open,
+        max_years=max_years,
+        max_education=max_education,
+        no_clearance=no_clearance,
+        company_kind=tuple(company_kind or ()),
+        city=city.strip() or None if city else None,
+        state=state.strip() or None if state else None,
+        country=country.strip() or None if country else None,
+        hide_unknown=hide_unknown,
         min_rate=min_rate,
         min_rate_unit=min_rate_unit,
     )

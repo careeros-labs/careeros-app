@@ -13,12 +13,13 @@ from careeros_api.jobs.levels import level
 from careeros_api.jobs.pay_text import pay_in_text
 from careeros_api.jobs.poster import poster_kind
 from careeros_api.jobs.quality import quality_flags
+from careeros_api.jobs.requirements import education, years_experience
 from careeros_api.jobs.schemas import Pay, RawJob
 from careeros_api.jobs.text import SENTENCES, clip, sentence_with
 from careeros_api.jobs.work_authorization import work_authorization
 
 SCHEMA_VERSION = 1
-RULES_VERSION = "audience-2"  # a new value re-reads stored jobs with the new rules
+RULES_VERSION = "requirements-1"  # a new value re-reads stored jobs with the new rules
 UNKNOWN: dict[str, Any] = {"value": "unknown"}
 
 _WORKPLACE = {"remote": "remote", "hybrid": "hybrid", "onsite": "onsite", "on-site": "onsite"}
@@ -111,6 +112,8 @@ def to_facts(job: RawJob, company: str | None = None) -> dict[str, Any]:
         ),
         **work_authorization(job.text),
         **audience(job.title, job.text),
+        "years_experience": years_experience(job.text),
+        "education": education(job.text),
         # The title too: "Software Engineer - Talent Pool" says it in the title only.
         "quality_flags": quality_flags(f"{job.title}\n{job.text}", job.apply_url or job.url),
     }

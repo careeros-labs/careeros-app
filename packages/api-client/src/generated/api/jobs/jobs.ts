@@ -489,7 +489,7 @@ export const getSearchJobsUrl = (params?: SearchJobsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["workplace","employment_type","tax_terms","level"];
+    const explodeParameters = ["workplace","employment_type","tax_terms","level","company_kind"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -604,7 +604,7 @@ export const getCountJobChipsUrl = (params?: CountJobChipsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["workplace","employment_type","tax_terms","level"];
+    const explodeParameters = ["workplace","employment_type","tax_terms","level","company_kind"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
