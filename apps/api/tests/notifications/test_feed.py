@@ -2,6 +2,7 @@
 All fictional."""
 
 from datetime import UTC, datetime, timedelta
+from typing import Any
 from uuid import uuid7
 
 import psycopg
@@ -28,8 +29,8 @@ def by_system(admin_db: str, application_id: str) -> None:
         )
 
 
-def kinds(body: dict[str, object]) -> list[str]:
-    return [item["kind"] for item in body["items"]]  # type: ignore[index, union-attr]
+def kinds(body: dict[str, Any]) -> list[str]:
+    return [item["kind"] for item in body["items"]]
 
 
 def test_co_ntf_03_an_empty_account_has_an_empty_feed(world: World) -> None:
