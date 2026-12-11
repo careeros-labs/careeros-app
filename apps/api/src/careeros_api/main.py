@@ -59,6 +59,8 @@ from careeros_api.platform import clock, crypto, errors, legal_log
 from careeros_api.platform.db import make_pool
 from careeros_api.platform.logs import drop_query_strings
 from careeros_api.platform.mail import Mailer, mailer_for
+from careeros_api.platform.net import make_client
+from careeros_api.platform.net.fetch import Resolver, resolve
 from careeros_api.profile.router import router as profile_router
 from careeros_api.receipts.router import router as receipts_router
 from careeros_api.referrals.router import router as referrals_router
@@ -121,8 +123,11 @@ def create_app(
     settings: Settings | None = None,
     mailer: Mailer | None = None,
     google_http: httpx2.AsyncClient | None = None,
+    page_http: httpx2.AsyncClient | None = None,
+    page_resolver: Resolver = resolve,
 ) -> FastAPI:
-    """google_http: how the API talks to Google; tests pass a fake."""
+    """google_http: how the API talks to Google; page_http and page_resolver: how it reads a pasted
+    job link. Tests pass fakes."""
     settings = settings or get_settings()
 
     @asynccontextmanager
@@ -150,6 +155,8 @@ def create_app(
         app.state.google_http = google_http or httpx2.AsyncClient(
             timeout=httpx2.Timeout(10.0), follow_redirects=False
         )
+        app.state.page_http = page_http or make_client()
+        app.state.page_resolver = page_resolver
         app.state.google_keys = KeyCache()
         app.state.pool = make_pool(settings.database_url)
         # Only tailoring queues work from the API; no connection is made until it does.
@@ -170,6 +177,8 @@ def create_app(
             await app.state.pool.close()
             if google_http is None:
                 await app.state.google_http.aclose()
+            if page_http is None:
+                await app.state.page_http.aclose()
 
     # Outside dev there is no public contract or docs page (/docs and /redoc need openapi_url).
     # `make gen` still works: app.openapi() builds the contract either way.

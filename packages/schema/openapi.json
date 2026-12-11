@@ -36383,7 +36383,7 @@
     },
     "/api/v1/jobs/capture": {
       "post": {
-        "description": "Add a job you found on any page as a private job only your workspace sees.\nSend the page's url plus the posting fields the extension read (at least a title), or job text\nyou pasted. The url is never opened yet: a url with nothing else answers 501 not_built unless\nthe job is already known. Tracking parameters (utm_*, gclid, fbclid) and the #part are dropped\nfrom the url. 201 for a new private job; 200 when a public job has that page or apply link, or\nyour workspace captured it before (the earlier capture is kept as it was). 422\nurl_not_allowed for links that are not plain public http(s). Also takes `Authorization:\nBearer` with scope jobs:save (the browser extension), then no cookie and no X-CSRF-Token.\nThen call createApplication with the returned id to save it. At most 30 captures an hour per\nperson (429 rate_limited with Retry-After).",
+        "description": "Add a job you found on any page as a private job only your workspace sees.\nSend the page's url plus the posting fields the extension read (at least a title), or job\ntext you pasted. A url with nothing else is read once, on this click: a job on a known ATS\nboard comes from that board's list, any other page from its JobPosting data or its text. A\npage that is not a job, is blocked, behind a sign-in or gone answers 422 page_not_readable\n(paste the text instead). Nothing is read when the job is already known. Tracking parameters\n(utm_*, gclid, fbclid) and the #part are dropped from the url. 201 for a new private job; 200\nwhen a public job has that page or apply link, or your workspace captured it before (the\nearlier capture is kept as it was). 422 url_not_allowed for links that are not plain public\nhttp(s). Also takes `Authorization: Bearer` with scope jobs:save (the browser extension), then\nno cookie and no X-CSRF-Token. Then call createApplication with the returned id to save it. At\nmost 30 captures an hour per person (429 rate_limited with Retry-After).",
         "operationId": "captureJob",
         "requestBody": {
           "content": {
@@ -36473,16 +36473,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            },
-            "description": "Not Implemented"
           }
         },
         "summary": "Capture Job",

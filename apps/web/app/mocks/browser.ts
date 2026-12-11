@@ -495,16 +495,17 @@ export const worker = setupWorker(
     );
     return HttpResponse.json(searchPage(found));
   }),
-  // shortcut: like the API, a link alone answers not_built; pasted text makes a private job titled by its first line.
+  // shortcut: a link alone gives a demo job from the link's last part; pasted text makes a private job titled by its first line.
   http.post("/api/v1/jobs/capture", async ({ request }) => {
     const { url, text } = (await request.json()) as JobCaptureIn;
-    const title = text
-      ?.split("\n")
-      .find((line) => line.trim())
-      ?.trim();
-    if (!title) {
-      const error = { code: "not_built", message: "Reading pages is not built yet." };
-      return HttpResponse.json({ error }, { status: 501 });
+    const title =
+      text
+        ?.split("\n")
+        .find((line) => line.trim())
+        ?.trim() ?? new URL(url).pathname.split("/").filter(Boolean).pop();
+    if (!title || url.includes("unreadable")) {
+      const error = { code: "page_not_readable", message: "We could not read that page." };
+      return HttpResponse.json({ error }, { status: 422 });
     }
     const unknown = { value: null, quote: null, source: null, confidence: null };
     const job = makeJob({

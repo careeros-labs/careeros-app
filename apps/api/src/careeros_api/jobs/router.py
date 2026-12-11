@@ -11,7 +11,8 @@ from careeros_api.identity import (
     signed_in_write,
     signed_in_write_or_token,
 )
-from careeros_api.jobs import service
+from careeros_api.jobs import by_link, service
+from careeros_api.jobs.capture import Captured
 from careeros_api.jobs.repo import JobFilters, JobSort
 from careeros_api.jobs.schemas import (
     COUNT_CAP,
@@ -30,6 +31,7 @@ from careeros_api.jobs.schemas import (
     TaxTerm,
     Workplace,
 )
+from careeros_api.mail.pages import host_turn
 from careeros_api.platform import limits
 from careeros_api.platform.errors import RATE_LIMITED, ErrorOut
 
@@ -215,25 +217,33 @@ async def visit_jobs(request: Request, who: Writer) -> JobsVisitOut:
         200: {"model": JobCard, "description": "Already known: a public job or your capture"},
         403: {"model": ErrorOut},
         429: RATE_LIMITED,
-        501: {"model": ErrorOut},
     },
 )
 async def capture_job(
     body: JobCaptureIn, request: Request, response: Response, who: Saver
 ) -> JobCard:
     """Add a job you found on any page as a private job only your workspace sees.
-    Send the page's url plus the posting fields the extension read (at least a title), or job text
-    you pasted. The url is never opened yet: a url with nothing else answers 501 not_built unless
-    the job is already known. Tracking parameters (utm_*, gclid, fbclid) and the #part are dropped
-    from the url. 201 for a new private job; 200 when a public job has that page or apply link, or
-    your workspace captured it before (the earlier capture is kept as it was). 422
-    url_not_allowed for links that are not plain public http(s). Also takes `Authorization:
-    Bearer` with scope jobs:save (the browser extension), then no cookie and no X-CSRF-Token.
-    Then call createApplication with the returned id to save it. At most 30 captures an hour per
-    person (429 rate_limited with Retry-After)."""
+    Send the page's url plus the posting fields the extension read (at least a title), or job
+    text you pasted. A url with nothing else is read once, on this click: a job on a known ATS
+    board comes from that board's list, any other page from its JobPosting data or its text. A
+    page that is not a job, is blocked, behind a sign-in or gone answers 422 page_not_readable
+    (paste the text instead). Nothing is read when the job is already known. Tracking parameters
+    (utm_*, gclid, fbclid) and the #part are dropped from the url. 201 for a new private job; 200
+    when a public job has that page or apply link, or your workspace captured it before (the
+    earlier capture is kept as it was). 422 url_not_allowed for links that are not plain public
+    http(s). Also takes `Authorization: Bearer` with scope jobs:save (the browser extension), then
+    no cookie and no X-CSRF-Token. Then call createApplication with the returned id to save it. At
+    most 30 captures an hour per person (429 rate_limited with Retry-After)."""
     limit = request.app.state.settings.limit_job_capture_per_user
     await limits.enforce(request, "job_capture:user", str(who.user_id), limit, limits.HOUR)
-    card, created = await service.capture_job(_pool(request), request.app.state.kek, who, body)
+    state = request.app.state
+
+    async def read(key: str, link: str) -> Captured:
+        return await by_link.read_link(
+            state.page_http, state.page_resolver, host_turn(state.pool), key, link
+        )
+
+    card, created = await service.capture_job(_pool(request), state.kek, who, body, read)
     response.status_code = 201 if created else 200
     return card
 
