@@ -4,6 +4,7 @@ and the person may edit them. Fictional people only."""
 
 from uuid import uuid7
 
+import pytest
 from fastapi.testclient import TestClient
 
 from careeros_api.jobs.saved.starter import starter_searches
@@ -72,3 +73,26 @@ def test_a_person_with_saved_searches_or_no_titles_gets_no_pack(world: World) ->
     with signed_in_client(f"pack-b-{uuid7().hex[-8:]}@example.com") as bare:
         bare.patch(ONBOARDING, json={"done": ["matches"]})
         assert bare.get(SAVED).json() == []
+
+
+def test_a_long_title_and_place_give_names_within_the_limit() -> None:
+    prefs = Preferences(
+        titles=["Senior Data Engineer / Big Data Engineer (Contract, C2C)"],
+        places=["San Francisco Bay Area, California"],
+    )
+    names = [s.name for s in starter_searches(prefs)]
+    assert len(names) == 2
+    assert all(len(n) <= 100 for n in names)
+    assert names[0] == "Senior Data Engineer / Big Data Engineer (Contract, C2C), remote contract"
+    assert names[1].startswith("Senior Data Engineer / Big Data Engineer (Contract, C2C), contract")
+
+
+def test_a_pack_that_cannot_be_saved_never_fails_the_welcome(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def broken(*args: object) -> None:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr("careeros_api.jobs.saved.starter.save_starter_pack", broken)
+    with signed_in_client(f"pack-c-{uuid7().hex[-8:]}@example.com") as client:
+        assert client.patch(ONBOARDING, json={"done": ["matches"]}).status_code == 200

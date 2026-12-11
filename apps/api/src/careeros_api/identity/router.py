@@ -7,6 +7,7 @@ built on them is covered. Only /me, the acceptance itself and sign-out skip both
 """
 
 import hmac
+import logging
 from collections.abc import Awaitable, Callable
 from typing import Annotated
 from urllib.parse import urlsplit
@@ -42,6 +43,8 @@ from careeros_api.platform.errors import (
 SESSION_COOKIE = "__Host-session"
 CSRF_COOKIE = "__Host-csrf"
 GOOGLE_COOKIE = "__Host-google"
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(
     tags=["identity"], responses={401: {"model": ErrorOut}, 403: {"model": ErrorOut}}
@@ -399,7 +402,10 @@ async def update_onboarding(
         # Imported here: the saved searches import this package for Principal.
         from careeros_api.jobs.saved import starter
 
-        await starter.save_starter_pack(pool, request.app.state.kek, principal)
+        try:
+            await starter.save_starter_pack(pool, request.app.state.kek, principal)
+        except Exception:  # the welcome is already saved: a missing pack must not fail it
+            logger.exception("starter pack not saved")
     return done
 
 

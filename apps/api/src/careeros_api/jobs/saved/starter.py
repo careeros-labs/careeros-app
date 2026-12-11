@@ -14,7 +14,16 @@ from careeros_api.profile import service as profile
 from careeros_api.profile.schemas import Preferences
 
 MAX_SEARCHES = 6
+NAME_MAX = 100  # SavedSearchIn.name's limit
 CONTRACT: list[EmploymentType] = ["contract", "contract_to_hire"]
+
+
+def _name(text: str) -> str:
+    """At most NAME_MAX characters, cut at a word edge when there is one."""
+    if len(text) <= NAME_MAX:
+        return text
+    cut = text[:NAME_MAX]
+    return (cut.rsplit(" ", 1)[0] if " " in cut else cut).rstrip(" ,;/-")
 
 
 def starter_searches(prefs: Preferences) -> list[SavedSearchIn]:
@@ -23,7 +32,7 @@ def starter_searches(prefs: Preferences) -> list[SavedSearchIn]:
     for title in prefs.titles:
         found.append(
             SavedSearchIn(
-                name=f"{title}, remote contract",
+                name=_name(f"{title}, remote contract"),
                 filters=SearchFilters(q=title, employment_type=CONTRACT, workplace=["remote"]),
             )
         )
@@ -31,7 +40,7 @@ def starter_searches(prefs: Preferences) -> list[SavedSearchIn]:
             place = prefs.places[0]
             found.append(
                 SavedSearchIn(
-                    name=f"{title}, contract near {place}",
+                    name=_name(f"{title}, contract near {place}"),
                     filters=SearchFilters(q=title, employment_type=CONTRACT, location=place),
                 )
             )
