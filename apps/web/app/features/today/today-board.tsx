@@ -8,19 +8,20 @@ import {
 import { useState } from "react";
 import { Link } from "react-router";
 
+import { hueOf, initialsOf } from "../../components/logo-tile";
 import { ScrollBox } from "../../components/scroll-box";
 import { LoadError } from "../../lib/load-error";
+import { CHECKLIST_LABELS } from "../applications/day-checklist";
 import { useTrackerToday } from "../applications/waiting-applications";
+import { chipsOf, shortWhen } from "../inbox/inbox-words";
 import {
   type BriefAction,
   type Card,
   type Column,
   type Filter,
-  type Tile,
   buildBrief,
   buildColumns,
   matches,
-  metrics,
   pipelineIsEmpty,
 } from "./pipeline";
 
@@ -62,7 +63,7 @@ const actionLink =
 const filled = `${actionLink} btn-main`;
 const outlined = `${actionLink} border border-secondary-border bg-secondary-bg text-secondary-fg`;
 
-function useTodayData() {
+export function useTodayData() {
   const { off, today } = useTrackerToday();
   const apps = useListApplications({ limit: 100 }, { query: { enabled: !off } });
   const connected = useGetMailStatus().data?.connected === true;
@@ -114,26 +115,43 @@ function ActionRow({ a, n }: { a: BriefAction; n: number }) {
   );
 }
 
-/** The newest recruiter mail, as small rows under the one "recruiter messages" action. */
+/** The newest recruiter mail as small cards; each opens that mail in the Inbox. */
 function MailSubRows({ mail, tracked }: { mail: MailMessageOut[]; tracked: boolean }) {
   return (
     <section
       aria-label={
         tracked ? "Recruiter messages to check" : "Recruiter messages without an application"
       }
-      className="mt-2 ml-11 divide-y divide-line border-t border-line"
+      className="mt-3 grid gap-2 md:ml-11 md:grid-cols-2"
     >
-      {mail.slice(0, 4).map((m) => (
-        <div key={m.id} className="flex items-baseline gap-2 py-1.5 text-small">
-          <bdi className="max-w-[30%] shrink-0 truncate text-muted">{m.from_address}</bdi>
-          <span className="min-w-0 flex-1 truncate font-medium" dir="auto">
-            {m.subject}
-          </span>
-          <time dateTime={m.received_at} className="shrink-0 text-muted">
-            {when.format(new Date(m.received_at))}
-          </time>
-        </div>
-      ))}
+      {mail.slice(0, 4).map((m) => {
+        const hue = hueOf(m.from_address);
+        return (
+          <Link
+            key={m.id}
+            to={`/inbox?mail=${m.id}`}
+            className="flex min-w-0 flex-col gap-1 rounded-xl border border-line bg-surface p-3 text-ink no-underline"
+          >
+            <span className="flex items-center gap-2 text-small">
+              <span
+                aria-hidden="true"
+                className="grid size-6 shrink-0 place-items-center rounded-md text-[11px] font-semibold"
+                style={{ background: `var(--h-${hue}-bg)`, color: `var(--h-${hue})` }}
+              >
+                {initialsOf(m.from_address)}
+              </span>
+              <bdi className="min-w-0 truncate text-muted">{m.from_address}</bdi>
+              <time dateTime={m.received_at} className="ml-auto shrink-0 text-muted">
+                {shortWhen(m.received_at)}
+              </time>
+            </span>
+            <span className="font-medium" dir="auto">
+              {m.subject}
+            </span>
+            <span className="text-small text-muted">{chipsOf(m).join(" · ")}</span>
+          </Link>
+        );
+      })}
     </section>
   );
 }
@@ -190,24 +208,6 @@ function Brief({
         </ol>
       )}
     </section>
-  );
-}
-
-function Tiles({ tiles }: { tiles: Tile[] }) {
-  if (tiles.length === 0) return null;
-  return (
-    <ul aria-label="Numbers" className="grid grid-cols-2 gap-3 md:grid-cols-4">
-      {tiles.map((t) => (
-        <li key={t.label} className={`${panel} p-3`}>
-          <p className="text-small font-semibold tracking-wide text-muted uppercase">{t.label}</p>
-          <p className="text-h1 font-semibold">{t.value}</p>
-          <p className="text-small text-muted">{t.note}</p>
-          <p className="mt-1 text-small font-semibold">
-            {t.truth} <span className="font-normal text-muted">· {t.source}</span>
-          </p>
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -344,6 +344,26 @@ const when = new Intl.DateTimeFormat("en", {
   minute: "2-digit",
 });
 
+const FORMAT: Record<string, string> = {
+  phone: "Phone",
+  video: "Video",
+  onsite: "On-site",
+};
+
+/** "in 3 h 20 min", "in 2 days", or "" once it has started. */
+function inHours(iso: string, now = Date.now()): string {
+  const min = Math.round((Date.parse(iso) - now) / 60_000);
+  if (min <= 0) return "";
+  if (min < 60) return `in ${min} min`;
+  if (min < 24 * 60) return `in ${Math.floor(min / 60)} h ${min % 60} min`;
+  return `in ${Math.round(min / (24 * 60))} days`;
+}
+
+function minutes(round: InterviewOut): string {
+  if (!round.ends_at) return "";
+  return `${Math.round((Date.parse(round.ends_at) - Date.parse(round.starts_at)) / 60_000)} min`;
+}
+
 function NextInterviewCard({ round }: { round: InterviewOut }) {
   return (
     <section aria-labelledby="next-interview-heading" className={`${panel} p-4`}>
@@ -353,10 +373,36 @@ function NextInterviewCard({ round }: { round: InterviewOut }) {
       >
         Next interview
       </h2>
-      <p className="mt-1 text-h2 font-semibold">{when.format(new Date(round.starts_at))}</p>
+      <p className="mt-1 text-h2 font-semibold">
+        {when.format(new Date(round.starts_at))}{" "}
+        <span className="text-small font-normal text-muted">{inHours(round.starts_at)}</span>
+      </p>
       <p className="font-medium">
         {round.job.title} · <bdi>{round.job.company_name}</bdi>
       </p>
+      <p className="text-small text-muted">
+        {[FORMAT[round.format ?? ""], round.with_whom && `with ${round.with_whom}`, minutes(round)]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
+      {round.checklist && (
+        <p className="mt-2 text-small">
+          Day checklist: {round.checklist.length} of {Object.keys(CHECKLIST_LABELS).length} done
+          {round.checklist.length < Object.keys(CHECKLIST_LABELS).length && (
+            <span className="text-muted">
+              {" "}
+              · next:{" "}
+              {
+                CHECKLIST_LABELS[
+                  (Object.keys(CHECKLIST_LABELS) as (keyof typeof CHECKLIST_LABELS)[]).find(
+                    (k) => !round.checklist!.includes(k),
+                  )!
+                ]
+              }
+            </span>
+          )}
+        </p>
+      )}
       <Link to="/applications?tab=interviews" className={`${filled} mt-3`}>
         Open prep
       </Link>
@@ -405,7 +451,6 @@ export function TodayBoard({ quiet }: { quiet: boolean }) {
         quiet={quiet}
         mail={waitingMail}
       />
-      <Tiles tiles={metrics(items, today.data, now, apps.data.next_cursor !== null)} />
       <Board columns={columns} />
       {apps.data.next_cursor && (
         <p className="text-small text-muted">
