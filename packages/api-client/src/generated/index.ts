@@ -144,6 +144,10 @@ export * from "./model/applyAtSourceOut";
 
 export * from "./model/applyAtSourceOutMatch";
 
+export * from "./model/applyMetricsOut";
+
+export * from "./model/applyMetricsRow";
+
 export * from "./model/askedBefore";
 
 export * from "./model/askedBeforeRoundType";
@@ -501,6 +505,8 @@ export * from "./model/formQuestionFieldType";
 export * from "./model/fromMailOut";
 
 export * from "./model/fromMailOutPage";
+
+export * from "./model/getAutopilotApplyMetricsParams";
 
 export * from "./model/getCounterDraftParams";
 
