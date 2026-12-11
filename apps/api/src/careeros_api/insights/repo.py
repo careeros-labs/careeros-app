@@ -94,3 +94,32 @@ async def last_interview(conn: AsyncConnection, workspace_id: UUID) -> datetime 
     cur = await conn.execute(_LAST_INTERVIEW, (workspace_id, INTERVIEW))
     row = await cur.fetchone()
     return row[0] if row else None
+
+
+# Each job shown to the person since `since`, once, at its best place in any list, and whether
+# they saved or applied to it after it was first shown. A job never shown is not here: no label.
+_SHOWN = """
+WITH shown AS (
+  SELECT job_id, min((data->>'position')::int) AS position, min(occurred_at) AS first_at
+  FROM action_events
+  WHERE workspace_id = %(ws)s AND user_id = %(user)s AND type = 'job.impression'
+    AND occurred_at > %(since)s AND job_id IS NOT NULL
+  GROUP BY job_id
+)
+SELECT s.position, EXISTS (
+  SELECT 1 FROM action_events a
+  WHERE a.workspace_id = %(ws)s AND a.user_id = %(user)s AND a.job_id = s.job_id
+    AND a.type IN ('job.save', 'app.applied') AND a.occurred_at >= s.first_at
+) AS liked
+FROM shown s
+WHERE s.position <= %(top)s
+"""
+
+
+async def shown_jobs(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, since: datetime, top: int
+) -> list[tuple[int, bool]]:
+    cur = await conn.execute(
+        _SHOWN, {"ws": workspace_id, "user": user_id, "since": since, "top": top}
+    )
+    return [(position, liked) for position, liked in await cur.fetchall()]

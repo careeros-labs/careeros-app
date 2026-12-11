@@ -154,6 +154,8 @@ async def add_boards(
                 raise ValueError("unknown tier")
             if status not in ("active", "paused"):
                 raise ValueError("unknown status")  # a paused board stays paused in a new install
+            if row.get("replaces") not in (None, "workday"):
+                raise ValueError("only a Workday board can be replaced")
             reader, slug = _pack_reader(row.get("reader"), url)
         except ValueError:
             skipped.append(url)
@@ -164,7 +166,15 @@ async def add_boards(
             added += await repo.add_new_board(
                 conn, company_id, name, canonical, host, row_tier, status
             )
+            if row.get("replaces") == "workday" and status == "active":
+                # #346: the starter list reads some companies from their careers site now; an
+                # install seeded before keeps their old Workday board, which would read them twice.
+                # Only a row that says so pauses anything: a company may have other Workday boards.
+                await repo.pause_replaced(conn, company_id, "workday", REPLACED_NOTE)
     return added, skipped
+
+
+REPLACED_NOTE = "Paused: replaced by the careers site (10 Dec)"
 
 
 def _pack_reader(name: object, url: str) -> tuple[Reader, str]:
@@ -313,7 +323,8 @@ def make_read_board(
             # separate last_full_read_at if that ever matters.
             expired = 0
             if got.complete:
-                expired = await jobs_repo.expire_missing(conn, board.id, board.last_ok_at)
+                before = board.last_ok_at and board.last_ok_at - reader.missing_grace
+                expired = await jobs_repo.expire_missing(conn, board.id, before)
             every = READ_EVERY[board.tier]
             await repo.record_ok(
                 conn, board.id, now, min(every, CATCH_UP) if got.waiting else every

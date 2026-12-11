@@ -3,6 +3,7 @@ import {
   useDisconnectMail,
   useGetDataCounts,
   useGetMailStatus,
+  useReadOlderMail,
   useSyncMailNow,
   useUpdateMail,
   type MailAccuracyOut,
@@ -96,6 +97,15 @@ function accuracyText({ mails, categories }: MailAccuracyOut): string[] {
   return lines;
 }
 
+// "Last checked: 5 min ago · next check in 10 min" (the next check is the last one plus the wait).
+function checkedText(lastSyncAt: string, every: number, now: Date): string {
+  const left = Math.max(
+    0,
+    Math.ceil((Date.parse(lastSyncAt) + every * 60_000 - now.getTime()) / 60_000),
+  );
+  return `Last checked: ${arrivedAgo(lastSyncAt, now)} · ${left > 0 ? `next check in ${left} min` : "next check any moment"}.`;
+}
+
 function syncProblem(error: unknown): string {
   if (errorCode(error) === "rate_limited") {
     return "A sync was asked for less than a minute ago. Try again in a minute.";
@@ -135,6 +145,7 @@ export function MailSection() {
   });
   const now = useNow();
   const sync = useSyncMailNow();
+  const older = useReadOlderMail();
   const pause = useUpdateMail({ mutation: { onSuccess: () => void status.refetch() } });
   // The confirm buttons go with the mailbox: Connect Gmail takes the focus when it shows.
   const connected = useFocusLater();
@@ -175,7 +186,7 @@ export function MailSection() {
       reading_broken,
       skip_streak,
     } = status.data;
-    const { older_mail, keep_mail } = status.data;
+    const { older_mail, keep_mail, window_months, check_every_minutes } = status.data;
     body = (
       <>
         <p>
@@ -196,7 +207,7 @@ export function MailSection() {
           <>
             <p>
               {last_sync_at
-                ? `Last read ${arrivedAgo(last_sync_at, now)}. `
+                ? `${checkedText(last_sync_at, check_every_minutes, now)} `
                 : "Not read yet: the first read takes a few minutes. "}
               {`${counts.jobs} job${counts.jobs === 1 ? "" : "s"} from ${counts.messages} job mail${counts.messages === 1 ? "" : "s"} so far.`}
             </p>
@@ -213,7 +224,7 @@ export function MailSection() {
             )}
             {older_mail && (
               <p>
-                {`Reading older mail (the last 12 months): ${count.format(older_mail.read)} of ${count.format(older_mail.total)} mails looked at.`}
+                {`Reading older mail (the last ${window_months} months): ${count.format(older_mail.read)} of ${count.format(older_mail.total)} mails looked at.`}
               </p>
             )}
             {last_run && <p className="text-muted">{lastRunText(last_run)}</p>}
@@ -279,6 +290,26 @@ export function MailSection() {
             {sync.isError && (
               <p role="alert" className="text-danger">
                 {syncProblem(sync.error)}
+              </p>
+            )}
+            {!paused &&
+              (older.isSuccess ? (
+                <output>
+                  {`Reading the last ${window_months} months again, a few hundred mails at a time. Mail already kept is not added twice.`}
+                </output>
+              ) : (
+                <>
+                  <SecondaryButton busy={older.isPending} onClick={() => older.mutate()}>
+                    {older.isPending ? "Asking…" : "Read older mail again"}
+                  </SecondaryButton>
+                  <p className="text-small text-muted">
+                    Reads the last {window_months} months again. Mail you removed here comes back.
+                  </p>
+                </>
+              ))}
+            {older.isError && (
+              <p role="alert" className="text-danger">
+                {syncProblem(older.error)}
               </p>
             )}
           </>

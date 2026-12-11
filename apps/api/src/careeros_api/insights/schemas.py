@@ -231,3 +231,16 @@ class PredictorsOut(BaseModel):
     role_breadth: int = Field(description="Distinct job titles among the applications sent")
     days_since_last_interview: int | None
     note: str
+
+
+class RankingQualityOut(BaseModel):
+    """CO-EVAL-03, read only: of the jobs shown to you in a top 25 in the last `days`, the share
+    you saved or applied to, weighted for how likely each place was seen. Null below `needed`."""
+
+    days: int
+    shown: int  # different jobs shown in a top 25
+    saved_or_applied: int  # of those, saved or applied to after they were shown
+    needed: int  # shown jobs needed before a share is given
+    enough_data: bool
+    precision_at_25: float | None
+    text: str

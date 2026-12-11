@@ -36,7 +36,7 @@ from careeros_api.profile.schemas import (
 )
 from careeros_api.tailor import repo as tailor_repo
 from careeros_api.tailor import service as tailor_service
-from careeros_api.tailor.drafting import _is_heading, clean, locked_lines, role_lines, sections
+from careeros_api.tailor.drafting import clean, is_heading, locked_lines, role_lines, sections
 
 SAMPLE = 60
 TINY_PT = 4
@@ -196,7 +196,7 @@ def _dated(lines: list[str]) -> list[tuple[str, str, str, int, bool]]:
     per dated part. A part under an Education or Certifications heading is not a job."""
     under, heading = [], ""
     for line in lines:
-        heading = line if _is_heading(line) else heading
+        heading = line if is_heading(line) else heading
         under.append(heading)
     found, parts, locked = [], sections(lines), locked_lines(lines)
     for part in sorted(set(parts) - {0}):

@@ -52,10 +52,6 @@ import type {
 } from '../../model/getMetricsParams';
 
 import type {
-  GetPredictorsParams
-} from '../../model/getPredictorsParams';
-
-import type {
   GetSignalOutcomesParams
 } from '../../model/getSignalOutcomesParams';
 
@@ -80,8 +76,8 @@ import type {
 } from '../../model/planOut';
 
 import type {
-  PredictorsOut
-} from '../../model/predictorsOut';
+  RankingQualityOut
+} from '../../model/rankingQualityOut';
 
 import type {
   SignalOutcomesOut
@@ -972,30 +968,23 @@ export function useGetMetricDictionary<TData = Awaited<ReturnType<typeof getMetr
 
 
 
-export const getGetPredictorsUrl = (params?: GetPredictorsParams,) => {
-  const normalizedParams = new URLSearchParams();
+export const getGetRankingQualityUrl = () => {
 
-  Object.entries(params || {}).forEach(([key, value]) => {
 
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : String(value))
-    }
-  });
 
-  const stringifiedParams = normalizedParams.toString();
 
-  return stringifiedParams.length > 0 ? `/api/v1/insights/predictors?${stringifiedParams}` : `/api/v1/insights/predictors`
+  return `/api/v1/insights/ranking`
 }
 
 /**
- * What predicts hiring, for your own search: interviews and applications per week, your
- * channel mix, role breadth and days since your last interview. They describe your search and
- * prove no cause.
- * @summary Get Predictors
+ * How good the job lists are for you (CO-EVAL-03): of the jobs shown to you in a top 25 in
+ * the last 30 days, the share you saved or applied to, weighted because lower places are seen
+ * less. Read only; "not enough data yet" below 100 shown jobs.
+ * @summary Get Ranking Quality
  */
-export const getPredictors = async (params?: GetPredictorsParams, options?: Parameters<typeof apiFetch>[1]): Promise<PredictorsOut> => {
+export const getRankingQuality = async ( options?: Parameters<typeof apiFetch>[1]): Promise<RankingQualityOut> => {
 
-  return apiFetch<PredictorsOut>(getGetPredictorsUrl(params),
+  return apiFetch<RankingQualityOut>(getGetRankingQualityUrl(),
   {
     ...options,
     method: 'GET'
@@ -1008,89 +997,89 @@ export const getPredictors = async (params?: GetPredictorsParams, options?: Para
 
 
 
-export const getGetPredictorsQueryKey = (params?: GetPredictorsParams,) => {
+export const getGetRankingQualityQueryKey = () => {
     return [
-    `/api/v1/insights/predictors`, ...(params ? [params] : [])
+    `/api/v1/insights/ranking`
     ] as const;
     }
 
 
-export const getGetPredictorsQueryOptions = <TData = Awaited<ReturnType<typeof getPredictors>>, TError = ErrorOut>(params?: GetPredictorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPredictors>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export const getGetRankingQualityQueryOptions = <TData = Awaited<ReturnType<typeof getRankingQuality>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRankingQuality>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetPredictorsQueryKey(params);
+  const queryKey =  queryOptions?.queryKey ?? getGetRankingQualityQueryKey();
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPredictors>>> = ({ signal }) => getPredictors(params, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRankingQuality>>> = ({ signal }) => getRankingQuality({ signal, ...requestOptions });
 
 
 
 
 
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPredictors>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRankingQuality>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
 }
 
-export type GetPredictorsQueryResult = NonNullable<Awaited<ReturnType<typeof getPredictors>>>
-export type GetPredictorsQueryError = ErrorOut
+export type GetRankingQualityQueryResult = NonNullable<Awaited<ReturnType<typeof getRankingQuality>>>
+export type GetRankingQualityQueryError = ErrorOut
 
 
 /**
- * What predicts hiring, for your own search: interviews and applications per week, your
- * channel mix, role breadth and days since your last interview. They describe your search and
- * prove no cause.
- * @summary Get Predictors
+ * How good the job lists are for you (CO-EVAL-03): of the jobs shown to you in a top 25 in
+ * the last 30 days, the share you saved or applied to, weighted because lower places are seen
+ * less. Read only; "not enough data yet" below 100 shown jobs.
+ * @summary Get Ranking Quality
  */
-export function useGetPredictors<TData = Awaited<ReturnType<typeof getPredictors>>, TError = ErrorOut>(
- params: undefined |  GetPredictorsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPredictors>>, TError, TData>> & Pick<
+export function useGetRankingQuality<TData = Awaited<ReturnType<typeof getRankingQuality>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRankingQuality>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getPredictors>>,
+          Awaited<ReturnType<typeof getRankingQuality>>,
           TError,
-          Awaited<ReturnType<typeof getPredictors>>
+          Awaited<ReturnType<typeof getRankingQuality>>
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * What predicts hiring, for your own search: interviews and applications per week, your
- * channel mix, role breadth and days since your last interview. They describe your search and
- * prove no cause.
- * @summary Get Predictors
+ * How good the job lists are for you (CO-EVAL-03): of the jobs shown to you in a top 25 in
+ * the last 30 days, the share you saved or applied to, weighted because lower places are seen
+ * less. Read only; "not enough data yet" below 100 shown jobs.
+ * @summary Get Ranking Quality
  */
-export function useGetPredictors<TData = Awaited<ReturnType<typeof getPredictors>>, TError = ErrorOut>(
- params?: GetPredictorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPredictors>>, TError, TData>> & Pick<
+export function useGetRankingQuality<TData = Awaited<ReturnType<typeof getRankingQuality>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRankingQuality>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getPredictors>>,
+          Awaited<ReturnType<typeof getRankingQuality>>,
           TError,
-          Awaited<ReturnType<typeof getPredictors>>
+          Awaited<ReturnType<typeof getRankingQuality>>
         > , 'initialData'
       >, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * What predicts hiring, for your own search: interviews and applications per week, your
- * channel mix, role breadth and days since your last interview. They describe your search and
- * prove no cause.
- * @summary Get Predictors
+ * How good the job lists are for you (CO-EVAL-03): of the jobs shown to you in a top 25 in
+ * the last 30 days, the share you saved or applied to, weighted because lower places are seen
+ * less. Read only; "not enough data yet" below 100 shown jobs.
+ * @summary Get Ranking Quality
  */
-export function useGetPredictors<TData = Awaited<ReturnType<typeof getPredictors>>, TError = ErrorOut>(
- params?: GetPredictorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPredictors>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export function useGetRankingQuality<TData = Awaited<ReturnType<typeof getRankingQuality>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRankingQuality>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * What predicts hiring, for your own search: interviews and applications per week, your
- * channel mix, role breadth and days since your last interview. They describe your search and
- * prove no cause.
- * @summary Get Predictors
+ * How good the job lists are for you (CO-EVAL-03): of the jobs shown to you in a top 25 in
+ * the last 30 days, the share you saved or applied to, weighted because lower places are seen
+ * less. Read only; "not enough data yet" below 100 shown jobs.
+ * @summary Get Ranking Quality
  */
-export function useGetPredictors<TData = Awaited<ReturnType<typeof getPredictors>>, TError = ErrorOut>(
- params?: GetPredictorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPredictors>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+export function useGetRankingQuality<TData = Awaited<ReturnType<typeof getRankingQuality>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRankingQuality>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
-  const queryOptions = getGetPredictorsQueryOptions(params,options)
+  const queryOptions = getGetRankingQualityQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

@@ -353,8 +353,11 @@ async def test_co_res_h11_the_newest_upload_is_compared_with_approved_versions(
 
 def test_co_tlr_09_consultant_word_file_drops_control_characters_too() -> None:
     lines = ["Ravi Kumar\x07", "Experience", "Data Engineer\x07, Example Bank, 2021 - 2024"]
-    content = versions.consultant_docx([*lines, "Ran Kafka\x1b jobs"], ["Kafka"], "Green card\x07")
+    written, content = versions.consultant_docx(
+        [*lines, "Ran Kafka\x1b jobs"], ["Kafka"], "Green card\x07"
+    )
     texts = [p.text for p in docx.Document(io.BytesIO(content)).paragraphs]
+    assert written == texts  # the parser view compares against exactly what was written
     assert texts == [
         "Ravi Kumar",
         "Work authorization: Green card",
