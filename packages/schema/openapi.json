@@ -12406,6 +12406,52 @@
         "title": "OfferValue",
         "type": "object"
       },
+      "OnboardingIn": {
+        "additionalProperties": false,
+        "description": "Steps to add to the done list; steps already done stay done.",
+        "properties": {
+          "done": {
+            "items": {
+              "enum": [
+                "path",
+                "work_status",
+                "titles",
+                "places",
+                "jobs_and_pay",
+                "skills",
+                "matches"
+              ],
+              "type": "string"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Done",
+            "type": "array"
+          }
+        },
+        "required": [
+          "done"
+        ],
+        "title": "OnboardingIn",
+        "type": "object"
+      },
+      "OnboardingOut": {
+        "description": "The welcome steps this person has done, in the steps' order, so they can stop and come back.\nValues: path, work_status, titles, places, jobs_and_pay, skills, matches.",
+        "properties": {
+          "steps_done": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Steps Done",
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps_done"
+        ],
+        "title": "OnboardingOut",
+        "type": "object"
+      },
       "OpenToYouOut": {
         "description": "Can YOU take this job, from your saved work status and the posting's own words (the same\nrules as the fit's eligibility part; general information, never legal advice). Absent when you\nhave not saved a work status.",
         "properties": {
@@ -43295,6 +43341,144 @@
         "summary": "Get Counter Draft",
         "tags": [
           "offers"
+        ]
+      }
+    },
+    "/api/v1/onboarding": {
+      "get": {
+        "description": "CO-UX-02: the welcome steps this person has done, so the welcome resumes where they left.",
+        "operationId": "getOnboarding",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Onboarding",
+        "tags": [
+          "identity"
+        ]
+      },
+      "patch": {
+        "description": "Adds steps to the done list; a step stays done. 422 validation_failed for an empty list or a\nstep name the welcome does not have.",
+        "operationId": "updateOnboarding",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnboardingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Update Onboarding",
+        "tags": [
+          "identity"
         ]
       }
     },
