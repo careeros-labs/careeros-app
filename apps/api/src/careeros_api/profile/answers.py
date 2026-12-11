@@ -263,7 +263,9 @@ def _clean(text: str) -> str:
 
 
 _DECLINE = re.compile(
-    r"decline|don.?t wish|do not wish|prefer not|not to (say|answer|disclose)|choose not", re.I
+    r"decline|don.?t wish|do not wish|prefer not|not to (say|answer|disclose)|choose not"
+    r"|do(?:n.?t| not) want to (?:answer|say|disclose)",  # CC-305: "I do not want to answer"
+    re.I,
 )
 
 

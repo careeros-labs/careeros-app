@@ -75,7 +75,26 @@ def test_co_ans_05_no_decline_option_means_the_person_answers(world: World) -> N
     with person("ravi.eeo3@example.com") as client:
         new_profile(client)
         free = client.post(MATCH, json={"questions": [question("Gender")]}).json()["items"][0]
-    assert (free["status"], free["value"], free["eeo"]) == ("needs_answer", None, "declined")
+    # Nothing was declined: the person answers it, so it never shows as "Declined".
+    assert (free["status"], free["value"], free["eeo"]) == ("needs_answer", None, "ask")
+
+
+def test_co_ans_05_the_federal_disability_forms_decline_option_is_found(world: World) -> None:
+    # CC-305's own three options, as most US forms ask the disability question.
+    options = [
+        "Yes, I have a disability (or previously had a disability)",
+        "No, I do not have a disability and have not had one in the past",
+        "I do not want to answer",
+    ]
+    with person("ravi.eeo5@example.com") as client:
+        new_profile(client)
+        asked = question("Voluntary self-identification of disability", "select", options)
+        item = client.post(MATCH, json={"questions": [asked]}).json()["items"][0]
+    assert (item["status"], item["value"], item["eeo"]) == (
+        "filled",
+        "I do not want to answer",
+        "declined",
+    )
 
 
 def test_co_ans_05_someone_elses_profile_is_not_found(world: World) -> None:

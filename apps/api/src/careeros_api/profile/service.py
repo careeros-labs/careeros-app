@@ -717,7 +717,8 @@ def _match(
         if share == "always_decline":
             decline = answers.decline_option(question.options)
             if decline is None:
-                return item.model_copy(update={"reason": "no_matching_option", "eeo": "declined"})
+                # No decline option, so nothing was declined: the person answers it.
+                return item.model_copy(update={"reason": "no_matching_option", "eeo": "ask"})
             return item.model_copy(update={"status": "filled", "value": decline, "eeo": "declined"})
         item = item.model_copy(update={"eeo": "mine"})
     if key not in saved:
