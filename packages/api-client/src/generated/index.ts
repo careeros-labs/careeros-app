@@ -2,6 +2,8 @@
 
 export * from "./api/account/account";
 
+export * from "./api/activity/activity";
+
 export * from "./api/admin/admin";
 
 export * from "./api/applications/applications";
@@ -81,6 +83,14 @@ export * from "./api/watches/watches";
 export * from "./model/acceptIn";
 
 export * from "./model/acceptanceIn";
+
+export * from "./model/activityFeedOut";
+
+export * from "./model/activityItemOut";
+
+export * from "./model/activityItemOutKind";
+
+export * from "./model/activityItemOutUndo";
 
 export * from "./model/activityOut";
 
@@ -711,6 +721,8 @@ export * from "./model/linkedApplication";
 export * from "./model/linkedInCheckOut";
 
 export * from "./model/linkedInIn";
+
+export * from "./model/listActivityParams";
 
 export * from "./model/listApplicationsParams";
 
