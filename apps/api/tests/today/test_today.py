@@ -26,6 +26,7 @@ from tests.support.client import signed_in_client
 pytestmark = pytest.mark.anyio
 
 TODAY = "/api/v1/today"
+DIFFERENT = "/api/v1/today/something-different"
 EXCELLENT = {"text": "C2C only.", "employment": "Contract", "workplace": "remote"}
 # With KNOWN preferences, a job that states everything fits: Excellent under fit-4.
 TOP = EXCELLENT | {"title": "Senior Zebra Keeper", "text": "C2C only. $90/hr."}
@@ -342,11 +343,42 @@ async def test_co_eval_03_today_logs_the_matches_it_shows_with_positions(
     with psycopg.connect(admin_db) as conn:
         rows = conn.execute(
             "SELECT job_id::text, data FROM action_events"
-            " WHERE user_id = %s AND type = 'job.impression' ORDER BY id",
+            " WHERE user_id = %s AND type = 'job.impression' AND data->>'list' = 'today'"
+            " ORDER BY id",
             (user_id,),
         ).fetchall()
     assert len(shown) == 5  # the sixth match is counted, not shown, so not logged
     assert rows == [(job, {"list": "today", "position": n + 1}) for n, job in enumerate(shown)]
+
+
+async def test_co_eval_04_one_marked_something_different_job_off_the_strong_list(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    marker = f"zq{uuid7().hex[-10:]}"
+    await post_jobs(
+        ingest_pool,
+        marker,
+        {"best": (TOP, 1), "other": ({"title": "Llama Groomer"}, 1)},
+    )
+    with signed_in_client(fresh_email()) as client:
+        wants_zebra_jobs(client, marker, **KNOWN)
+        user_id = client.get("/api/v1/me").json()["id"]
+        body = client.get(TODAY).json()
+        slot = client.get(DIFFERENT).json()
+        again = client.get(DIFFERENT).json()
+        client.get(DIFFERENT)
+    assert slot["job"]["fit"]["label"] not in ("excellent", "good")
+    assert slot["job"]["id"] not in [item["id"] for item in body["new_matches"]]
+    assert 1 <= slot["position"] <= len(body["new_matches"]) + 1
+    assert again == slot  # the same pick all day
+    with psycopg.connect(admin_db) as conn:
+        row = conn.execute(
+            "SELECT job_id::text, data FROM action_events WHERE user_id = %s"
+            " AND type = 'job.impression' AND data->>'list' = 'today_different'",
+            (user_id,),
+        ).fetchall()
+    # Asked three times, logged once.
+    assert row == [(slot["job"]["id"], {"list": "today_different", "position": slot["position"]})]
 
 
 async def test_co_eval_03_the_daily_digest_logs_no_jobs_as_shown(
@@ -542,3 +574,15 @@ def test_a_w2_only_full_time_job_is_not_counted_as_contract() -> None:
     assert not is_contract(card([], ["w2"]))
     assert is_contract(card(["contract"], ["w2"]))
     assert is_contract(card([], ["c2c"]))
+
+
+def test_co_eval_04_the_pick_follows_the_persons_own_day() -> None:
+    from datetime import date
+    from uuid import uuid7
+
+    from careeros_api.today.service import pick_different
+
+    me = uuid7()
+    first = pick_different(20, 3, me, date(2026, 12, 10))
+    assert pick_different(20, 3, me, date(2026, 12, 10)) == first
+    assert len({pick_different(20, 3, me, date(2026, 12, d)) for d in range(1, 29)}) > 1

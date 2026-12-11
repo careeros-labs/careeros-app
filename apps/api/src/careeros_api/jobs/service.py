@@ -358,6 +358,14 @@ def _work_authorization(facts: dict[str, Any]) -> WorkAuthorizationOut:
 NAMED_SOURCES = {"remoteok": "Remote OK", "dice": "Dice"}
 
 
+def _closeness(match_score: int | None) -> float | None:
+    """The match sort's similarity, kept in millionths for its page keys; None when the row was
+    not compared (another sort, or a job without a vector yet)."""
+    if match_score is None or match_score == repo.NO_VECTOR:
+        return None
+    return round(match_score / 1_000_000, 3)
+
+
 def job_card(
     row: dict[str, Any], mine: MyApplication | None, prefs: dict[str, Any] | None
 ) -> JobCard:
@@ -406,6 +414,7 @@ def job_card(
         apply_url=row["apply_url"],
         quality_flags=stored_quality_flags(facts.get("quality_flags")),
         watching=row.get("watching") or [],
+        resume_closeness=_closeness(row.get("match_score")),
         requisition=RequisitionOut(
             id=row["requisition_id"],
             copies=row["copies"],

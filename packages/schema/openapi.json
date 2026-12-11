@@ -11387,20 +11387,6 @@
         "title": "MailSuggestionOut",
         "type": "object"
       },
-      "MailTaskOut": {
-        "properties": {
-          "task_id": {
-            "description": "Follow it with getQueuedTask; 404 once it has finished",
-            "title": "Task Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "task_id"
-        ],
-        "title": "MailTaskOut",
-        "type": "object"
-      },
       "MailUnderstoodOut": {
         "description": "What the vendor-mail reader read from a requirement, each fact with the mail's own words\n(quote). Read by rules, not AI; the mail stays untrusted text.",
         "properties": {
@@ -12212,6 +12198,98 @@
           "stage"
         ],
         "title": "MyApplication",
+        "type": "object"
+      },
+      "NotificationOut": {
+        "description": "One thing that happened to the person or needs them. kind is one of stage_changed,\nreply_received, interview_soon, follow_up_due, run_needs_you, run_submitted, run_failed,\nsupport_reply, new_matches, mail_needs_you (more may come; a client shows unknown kinds by\ntheir title and text).",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "href": {
+            "title": "Href",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "title",
+          "text",
+          "at",
+          "href",
+          "unread"
+        ],
+        "title": "NotificationOut",
+        "type": "object"
+      },
+      "NotificationSettings": {
+        "properties": {
+          "quiet_hours": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuietHours"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "quiet_hours"
+        ],
+        "title": "NotificationSettings",
+        "type": "object"
+      },
+      "NotificationsOut": {
+        "description": "Newest news first (at most 30, from the last 14 days); unread counts the items after the\nperson last opened the bell.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "quiet": {
+            "description": "Now is inside the person's quiet hours: nothing counts as new.",
+            "title": "Quiet",
+            "type": "boolean"
+          },
+          "unread": {
+            "title": "Unread",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unread",
+          "quiet",
+          "items"
+        ],
+        "title": "NotificationsOut",
         "type": "object"
       },
       "OAuthErrorOut": {
@@ -15517,48 +15595,25 @@
         "title": "QuestionReviewIn",
         "type": "object"
       },
-      "QueuedTaskOut": {
+      "QuietHours": {
+        "description": "Local time of day, \"HH:MM\", in the person's time zone; the window may cross midnight.",
         "properties": {
-          "attempts": {
-            "title": "Attempts",
-            "type": "integer"
-          },
-          "created_at": {
-            "title": "Created At",
+          "end": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "End",
             "type": "string"
           },
-          "id": {
-            "description": "The task_id a 202 answer gave",
-            "title": "Id",
-            "type": "string"
-          },
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
-          "max_attempts": {
-            "title": "Max Attempts",
-            "type": "integer"
-          },
-          "state": {
-            "enum": [
-              "ready",
-              "running",
-              "dead"
-            ],
-            "title": "State",
+          "start": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Start",
             "type": "string"
           }
         },
         "required": [
-          "id",
-          "kind",
-          "state",
-          "attempts",
-          "max_attempts",
-          "created_at"
+          "start",
+          "end"
         ],
-        "title": "QueuedTaskOut",
+        "title": "QuietHours",
         "type": "object"
       },
       "RankingQualityOut": {
@@ -17863,6 +17918,34 @@
             ],
             "title": "Job Id"
           },
+          "rate_per_hour": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Per Hour"
+          },
+          "rtr_text": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rtr Text"
+          },
           "title": {
             "maxLength": 200,
             "minLength": 1,
@@ -17913,6 +17996,14 @@
             "title": "Conflicts",
             "type": "array"
           },
+          "same_job_hints": {
+            "description": "CO-RTR-07: same end client, similar title, rate band and top skills within 7 days; a warning with the matched facts, never a block",
+            "items": {
+              "$ref": "#/components/schemas/RtrFingerprintHit"
+            },
+            "title": "Same Job Hints",
+            "type": "array"
+          },
           "vendor_avoided": {
             "default": false,
             "description": "The user marked this vendor avoid; a warning, never a block",
@@ -17931,6 +18022,74 @@
           "vendor_trust"
         ],
         "title": "RtrCheckOut",
+        "type": "object"
+      },
+      "RtrFingerprintFact": {
+        "properties": {
+          "fact": {
+            "enum": [
+              "End client",
+              "Job title",
+              "Rate",
+              "Top skills"
+            ],
+            "title": "Fact",
+            "type": "string"
+          },
+          "ours": {
+            "title": "Ours",
+            "type": "string"
+          },
+          "theirs": {
+            "title": "Theirs",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fact",
+          "ours",
+          "theirs"
+        ],
+        "title": "RtrFingerprintFact",
+        "type": "object"
+      },
+      "RtrFingerprintHit": {
+        "description": "Another vendor's RTR that matches this one on every fact of the same-job fingerprint.",
+        "properties": {
+          "days_apart": {
+            "title": "Days Apart",
+            "type": "integer"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/RtrFingerprintFact"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "rtr_id": {
+            "format": "uuid",
+            "title": "Rtr Id",
+            "type": "string"
+          },
+          "signed_at": {
+            "format": "date-time",
+            "title": "Signed At",
+            "type": "string"
+          },
+          "vendor": {
+            "title": "Vendor",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rtr_id",
+          "vendor",
+          "signed_at",
+          "days_apart",
+          "facts"
+        ],
+        "title": "RtrFingerprintHit",
         "type": "object"
       },
       "RtrIn": {
@@ -21960,6 +22119,26 @@
           "maybe_ghosted"
         ],
         "title": "TodayCounts",
+        "type": "object"
+      },
+      "TodayDifferentSlot": {
+        "description": "One new job that is not a strong fit, so CareerOS can learn whether a job's place in the\nlist changes what you do with it. Always shown marked 'something different' (CO-EVAL-04).",
+        "properties": {
+          "job": {
+            "$ref": "#/components/schemas/JobCard"
+          },
+          "position": {
+            "description": "Where to put it among new_matches (1 = top)",
+            "minimum": 1.0,
+            "title": "Position",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "job",
+          "position"
+        ],
+        "title": "TodayDifferentSlot",
         "type": "object"
       },
       "TodayDigestOut": {
@@ -40312,9 +40491,7 @@
           "202": {
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MailTaskOut"
-                }
+                "schema": {}
               }
             },
             "description": "Successful Response"
@@ -41359,9 +41536,7 @@
           "202": {
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MailTaskOut"
-                }
+                "schema": {}
               }
             },
             "description": "Successful Response"
@@ -43853,6 +44028,217 @@
         "summary": "Get Vendor Trust",
         "tags": [
           "network"
+        ]
+      }
+    },
+    "/api/v1/notification-settings": {
+      "get": {
+        "description": "CO-AUTO-06 (part): quiet hours, in the person's time zone (null = none).",
+        "operationId": "getNotificationSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Settings",
+        "tags": [
+          "notifications"
+        ]
+      },
+      "put": {
+        "description": "Between these times nothing is shown as new and opening the bell does not mark it seen.",
+        "operationId": "putNotificationSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put Settings",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v1/notifications": {
+      "get": {
+        "description": "CO-NTF-03, the bell: stage moves and replies CareerOS made, interviews within 48 hours,\nfollow-ups due, automatic runs that need you, were submitted or failed, and support answers,\nnewest first (at most 30, last 14 days), with how many came since the bell was last opened.",
+        "operationId": "listNotifications",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List Notifications",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v1/notifications/read": {
+      "post": {
+        "description": "Opening the bell: everything shown until now counts as seen.",
+        "operationId": "readNotifications",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Read Notifications",
+        "tags": [
+          "notifications"
         ]
       }
     },
@@ -52435,87 +52821,6 @@
         ]
       }
     },
-    "/api/v1/tasks/queued/{task_id}": {
-      "get": {
-        "description": "A task that is waiting, running or has given up (dead). A finished task is removed from\nthe queue, so it answers 404 like a task of someone else. tailorResume and cover letters keep\ntheir own record: ask them with getTask.",
-        "operationId": "getQueuedTask",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "task_id",
-            "required": true,
-            "schema": {
-              "title": "Task Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/QueuedTaskOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            },
-            "description": "Too many requests (rate_limited)",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds to wait first",
-                "schema": {
-                  "type": "integer"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Get Queued Task",
-        "tags": [
-          "tasks"
-        ]
-      }
-    },
     "/api/v1/tasks/{task_id}": {
       "get": {
         "operationId": "getTask",
@@ -53289,6 +53594,64 @@
           }
         },
         "summary": "Put Digest Settings",
+        "tags": [
+          "today"
+        ]
+      }
+    },
+    "/api/v1/today/something-different": {
+      "get": {
+        "description": "One new job that is not a strong fit, at a random place in the list, the same all day.\nnull when nothing else is new. A page that has the switch off simply never asks.",
+        "operationId": "getTodayDifferent",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TodayDifferentSlot"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Gettodaydifferent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Today Different",
         "tags": [
           "today"
         ]
