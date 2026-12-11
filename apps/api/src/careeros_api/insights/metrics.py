@@ -8,7 +8,7 @@ from typing import Any
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.channels import plan
-from careeros_api.channels.service import _counts as channel_counts
+from careeros_api.channels.service import channel_counts
 from careeros_api.identity import Principal
 from careeros_api.insights import repo
 from careeros_api.insights.schemas import (
@@ -171,9 +171,9 @@ async def predictors(pool: AsyncConnectionPool, who: Principal, days: int) -> Pr
     since = now - timedelta(days=days)
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         rows = await repo.applications(conn, who.workspace_id, since)
-        by_channel = await channel_counts(conn, who.workspace_id, since)
+        latest = await repo.last_interview(conn, who.workspace_id)
+        by_channel = await channel_counts(conn, who.workspace_id, rows, since)
     sent = [r for r in rows if r["sent"] is not None and r["sent"] >= since]
-    interviews = [r["interview_at"] for r in sent if r["interview_at"]]
     return PredictorsOut(
         days=days,
         applied=len(sent),
@@ -189,6 +189,6 @@ async def predictors(pool: AsyncConnectionPool, who: Principal, days: int) -> Pr
             if by_channel[c][0]
         ],
         role_breadth=len({norm_title(r["title"]) for r in sent}),
-        days_since_last_interview=_days(max(interviews), now) if interviews else None,
+        days_since_last_interview=_days(latest, now) if latest else None,
         note=NOTE,
     )

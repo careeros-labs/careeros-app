@@ -466,6 +466,20 @@ def test_co_met_06_predictors_panel(admin_db: str) -> None:
     assert "does not prove" in body["note"]
 
 
+def test_co_met_06_last_interview_counts_applications_sent_before_the_window(
+    admin_db: str,
+) -> None:
+    email = new_email()
+    with signed_in_client(email) as client:
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            who = owner(conn, email)
+            sent = NOW - timedelta(days=100)
+            add(conn, who, sent - timedelta(days=1), [("applied", sent), ("interview", NOW)])
+        body = get(client, f"{INSIGHTS}/predictors")
+    assert body["applied"] == 0
+    assert body["days_since_last_interview"] == 0
+
+
 def test_co_met_06_share_shows_a_percent_from_30_cases(admin_db: str) -> None:
     email = new_email()
     with signed_in_client(email) as client:

@@ -81,3 +81,16 @@ async def applications(
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(_QUERY, params)
         return await cur.fetchall()
+
+
+_LAST_INTERVIEW = (
+    "SELECT max(e.at) FROM application_events e WHERE e.workspace_id = %s"
+    " AND e.to_stage = ANY(%s) AND {not_imported}"
+).replace("{not_imported}", NOT_IMPORTED)
+
+
+async def last_interview(conn: AsyncConnection, workspace_id: UUID) -> datetime | None:
+    """When the newest real (not imported) interview step happened, on any application."""
+    cur = await conn.execute(_LAST_INTERVIEW, (workspace_id, INTERVIEW))
+    row = await cur.fetchone()
+    return row[0] if row else None
