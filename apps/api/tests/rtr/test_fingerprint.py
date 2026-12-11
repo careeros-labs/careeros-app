@@ -120,6 +120,10 @@ def test_co_rtr_07_top_skills_match_whole_words_only() -> None:
     assert top_skills("Required: Go, JavaScript, Java, React") == ["Go", "JavaScript", "Java"]
     # "Go" inside "Good" does not count; Python is named first
     assert top_skills("Good team. Required: Python, Go") == ["Python", "Go"]
+    # names with symbols keep their place
+    assert top_skills("Required: C++, Python, Java, Go.") == ["C++", "Python", "Java"]
+    # C# is not in the skill list, so it cannot be a top skill; the rest keep text order
+    assert top_skills("C#, .NET, SQL, Azure") == [".NET", "SQL", "Azure"]
 
 
 def test_co_rtr_07_two_wordings_of_one_job_with_skills_in_another_order_still_match(

@@ -135,8 +135,8 @@ def top_skills(text: str | None) -> list[str]:
     found = job_skills(text, [])
 
     def first(skill: dict[str, Any]) -> int:  # shortcut: an alias spelled differently sorts last
-        # whole word only: "Java" must not be found inside "JavaScript"
-        hit = re.search(r"\b" + re.escape(skill["name"]) + r"\b", text, re.IGNORECASE)
+        # whole word only: "Java" is not inside "JavaScript"; \b would miss "C++" and "C#"
+        hit = re.search(r"(?<!\w)" + re.escape(skill["name"]) + r"(?!\w)", text, re.IGNORECASE)
         return hit.start() if hit else len(text)
 
     ordered = sorted(found["required"], key=first) + sorted(found["nice_to_have"], key=first)
