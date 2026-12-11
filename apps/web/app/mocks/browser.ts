@@ -462,6 +462,11 @@ export const worker = setupWorker(
     return new HttpResponse(null, { status: 204 });
   }),
   http.get("/api/v1/health", () => HttpResponse.json<Health>({ status: "ok", version: "mock" })),
+  // shortcut: the bell starts empty here; the real API builds it from your records (CO-NTF-03).
+  http.get("/api/v1/notifications", () =>
+    HttpResponse.json({ unread: 0, quiet: false, items: [] }),
+  ),
+  http.post("/api/v1/notifications/read", () => new HttpResponse(null, { status: 204 })),
   http.get("/api/v1/onboarding", () => HttpResponse.json({ steps_done: stepsDone })),
   http.patch("/api/v1/onboarding", async ({ request }) => {
     const { done } = (await request.json()) as { done: string[] };
