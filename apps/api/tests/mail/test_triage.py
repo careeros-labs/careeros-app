@@ -133,7 +133,11 @@ MORE_SCAMS = {
         "We mail you a check; deposit it and send back the rest by wire.",
         "Deposit the cheque, then buy gift cards.",
         "Cash the check and wire the balance.",
+        "A check will be mailed to you; once you deposit it, buy the equipment from our vendor.",
+        "We'll overnight a cashier's check for your home office setup; deposit it via mobile app.",
+        "We'll send a cheque. Deposit it at your bank and send the extra.",
     ),
+    "bank_early": ("Send your bank routing number and a void check for direct deposit today.",),
     "pay_to_work": ("A $300 training deposit is due.", "A registration fee of $150 applies."),
 }
 
