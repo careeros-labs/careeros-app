@@ -64,6 +64,7 @@ COUNTER = f"{SIS}/sevis-help-hub/student-records/fm-student-employment/unemploym
 READ_ON = {
     COUNTER: "2026-12-10",
     "https://huntr.co/research/job-search-trends-q3-2026": "2026-12-10",
+    f"{SIS}/students-stem-opt-reporting-requirements": "2026-12-10",
 }
 
 

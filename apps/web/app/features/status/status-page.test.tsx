@@ -172,9 +172,9 @@ describe("Work permit dates", () => {
           due_on: "2026-12-17",
           days_left: 7,
           label: "Tell your DSO about this job",
-          act: "On STEM OPT your school's DSO must hear about a new employer within 10 days of the start date. Ask your DSO how to report it.",
-          source: "STEM OPT reporting duties (8 CFR 214.2(f)(10)(ii)(C))",
-          source_url: "https://www.ecfr.gov/current/title-8/section-214.2",
+          act: "Submit a new Form I-983 to your DSO within 10 days of starting this job.",
+          source: "StudyInTheStates, STEM OPT reporting requirements",
+          source_url: "https://studyinthestates.dhs.gov/students-stem-opt-reporting-requirements",
         },
       ],
     });
@@ -183,7 +183,7 @@ describe("Work permit dates", () => {
     const card = await screen.findByRole("article", { name: "Tell your DSO about this job" });
     expect(card.textContent).toContain("Job started 7 Dec 2026");
     expect(card.textContent).toContain("7 days left (by 17 Dec 2026)");
-    expect(card.textContent).toContain("Ask your DSO how to report it.");
+    expect(card.textContent).toContain("Submit a new Form I-983 to your DSO");
   });
 
   it("says plainly when the 10 days have passed", async () => {
@@ -196,7 +196,7 @@ describe("Work permit dates", () => {
           label: "Tell your DSO about this job",
           act: "Ask your DSO.",
           source: "STEM OPT reporting duties",
-          source_url: "https://www.ecfr.gov/current/title-8/section-214.2",
+          source_url: "https://studyinthestates.dhs.gov/students-stem-opt-reporting-requirements",
         },
       ],
     });
