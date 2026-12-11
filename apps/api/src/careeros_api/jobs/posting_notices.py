@@ -30,6 +30,10 @@ _AI = re.compile(
     r"\b(?:applications?|applicants?|candidates?|resumes?)\b",
     re.IGNORECASE,
 )
+# The employer says it uses AI on this hiring ("We use AI…", "AI tools may be used…"); AI named as
+# the work ("You will build AI models that rank candidates") or a skill ("experience with") is not.
+_USED = re.compile(r"\b(?:we|our)\b[^.]{0,40}?\buse[sd]?\b|\b(?:is|are|be|being)\s+used\b", re.I)
+_DUTY = re.compile(r"\byou\s+will\b|\bexperience\b|\bskills?\b|\ba\s+plus\b", re.IGNORECASE)
 # A place in Ontario as a board writes it: "Toronto, Ontario" or "Ottawa, ON".
 _ONTARIO = re.compile(r",\s*(?:ontario|on)\b(?:\s*,\s*canada)?\s*$", re.IGNORECASE)
 
@@ -77,7 +81,7 @@ def _day(said: str) -> date | None:
 
 def _ai_used(text: str) -> dict[str, Any]:
     said = sentence_with(_AI, text)
-    if said is None or _NOT.search(said):
+    if said is None or _NOT.search(said) or _DUTY.search(said) or not _USED.search(said):
         return UNKNOWN
     return _fact("disclosed", clip(said, _AI.search(said)))
 

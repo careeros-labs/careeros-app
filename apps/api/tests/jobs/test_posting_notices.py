@@ -42,6 +42,12 @@ def test_co_fnd_10_ai_use_keeps_the_notice_text() -> None:
     # AI as the work, not as the screening, says nothing.
     assert _value("ai_used_disclosed", "You will build AI models for our customers.") is None
     assert _value("ai_used_disclosed", "We do not use AI to screen applications.") is None
+    # The job's own duties or skills, not this hiring (review of c75b099e).
+    duty = "You will build AI models that rank candidates for our recruiting clients."
+    assert _value("ai_used_disclosed", duty) is None
+    skill = "Experience with AI tools that review resumes is a plus."
+    assert _value("ai_used_disclosed", skill) is None
+    assert _value("ai_used_disclosed", "AI tools that screen resumes are our product.") is None
 
 
 def test_co_fnd_10_jurisdiction_from_the_location() -> None:
