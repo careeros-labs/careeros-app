@@ -127,6 +127,18 @@ describe("showPanel", () => {
     expect(root?.querySelector("img")).toBeNull();
   });
 
+  it("co_app_02_shows_fill_for_a_form_with_only_a_resume_field", () => {
+    document.body.innerHTML = `<label for="cv">Resume</label><input id="cv" type="file">`;
+    const resume = { name: "ravi-kumar.pdf", type: "application/pdf", base64: "JVBERi0=" };
+    const plan = planPage(document, SAMPLE_PROFILE);
+    const names = (root: ShadowRoot) =>
+      [...root.querySelectorAll("button")].map((b) => b.textContent);
+    // Nothing else is Sure, so without a resume there is no Fill; with one there is.
+    expect(names(showPanel(document, plan, SAMPLE_PROFILE))).not.toContain("Fill");
+    const withResume = showPanel(document, plan, SAMPLE_PROFILE, undefined, undefined, resume);
+    expect(names(withResume)).toContain("Fill");
+  });
+
   it("offers a copy list instead of Fill when nothing is Sure", () => {
     document.body.innerHTML = `<label for="why">Why us?</label><textarea id="why"></textarea>`;
     const root = showPanel(document, planPage(document, SAMPLE_PROFILE), SAMPLE_PROFILE);
