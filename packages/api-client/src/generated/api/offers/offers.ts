@@ -172,6 +172,14 @@ import type {
 } from '../../model/runwayOut';
 
 import type {
+  ScanIn
+} from '../../model/scanIn';
+
+import type {
+  ScanOut
+} from '../../model/scanOut';
+
+import type {
   StartCheckOut
 } from '../../model/startCheckOut';
 
@@ -381,7 +389,86 @@ export function useListContracts<TData = Awaited<ReturnType<typeof listContracts
 
 
 
-export const getPutStartCheckSwitchUrl = () => {
+export const getScanContractTextUrl = () => {
+
+
+
+
+  return `/api/v1/contracts/scan`
+}
+
+/**
+ * Finds risky words (pay-when-paid, net 60, non-solicit, non-compete, liquidated damages,
+ * right-to-hire fee, auto-renew, notice) in pasted text. Highlights only, not legal advice; fixed
+ * word lists, no AI; the text is not stored.
+ * @summary Scan Contract Text
+ */
+export const scanContractText = async (scanIn: ScanIn, options?: Parameters<typeof apiFetch>[1]): Promise<ScanOut> => {
+
+  return apiFetch<ScanOut>(getScanContractTextUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(scanIn)
+  }
+);}
+
+
+
+
+
+export const getScanContractTextMutationKey = () => ['scanContractText'] as const;
+
+export const getScanContractTextMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof scanContractText>>, TError,ScanContractTextMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof scanContractText>>, TError,ScanContractTextMutationVariables, TContext> => {
+
+const mutationKey = getScanContractTextMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof scanContractText>>, ScanContractTextMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  scanContractText(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ScanContractTextMutationResult = NonNullable<Awaited<ReturnType<typeof scanContractText>>>
+    export type ScanContractTextMutationBody = ScanIn
+    export type ScanContractTextMutationError = ErrorOut
+    export type ScanContractTextMutationVariables = {data: ScanIn}
+
+    /**
+ * Finds risky words (pay-when-paid, net 60, non-solicit, non-compete, liquidated damages,
+ * right-to-hire fee, auto-renew, notice) in pasted text. Highlights only, not legal advice; fixed
+ * word lists, no AI; the text is not stored.
+ * @summary Scan Contract Text
+ */
+export const useScanContractText = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof scanContractText>>, TError,ScanContractTextMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof scanContractText>>,
+        TError,
+        ScanContractTextMutationVariables,
+        TContext
+      > => {
+      return useMutation(getScanContractTextMutationOptions(options), queryClient);
+    }
+    export const getPutStartCheckSwitchUrl = () => {
 
 
 

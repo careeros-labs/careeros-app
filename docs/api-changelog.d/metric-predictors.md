@@ -1,0 +1,1 @@
+- 2026-12-10 What predicts hiring: `GET /api/v1/insights/predictors` (getPredictors, days 7/30/90): interviews and applications per week (counts), channel mix (Rate per channel), role breadth, days since the last interview, and a note that none of it proves a cause. Additive only.

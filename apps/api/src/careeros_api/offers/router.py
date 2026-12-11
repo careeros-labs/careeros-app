@@ -11,6 +11,7 @@ from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.offers import (
     after_accept,
     contracts,
+    msa_scan,
     rates,
     runway,
     service,
@@ -35,6 +36,8 @@ from careeros_api.offers.schemas import (
     RateConvertIn,
     RateConvertOut,
     ReminderListOut,
+    ScanIn,
+    ScanOut,
     TermsOut,
     TermsPatch,
 )
@@ -326,6 +329,16 @@ async def list_reminders(
     contract's end date and on the last day, soonest first. "Today" is the UTC date until people
     have a time zone, so for Chicago a day turns over at 6 pm local time."""
     return await contracts.reminders(request.app.state.pool, who, before)
+
+
+@contracts_router.post(
+    "/scan", operation_id="scanContractText", dependencies=[Depends(signed_in_write)]
+)
+async def scan_contract_text(body: ScanIn) -> ScanOut:
+    """Finds risky words (pay-when-paid, net 60, non-solicit, non-compete, liquidated damages,
+    right-to-hire fee, auto-renew, notice) in pasted text. Highlights only, not legal advice; fixed
+    word lists, no AI; the text is not stored."""
+    return msa_scan.scan(body.text)
 
 
 @contracts_router.get("/{contract_id}/terms", operation_id="getContractTerms")

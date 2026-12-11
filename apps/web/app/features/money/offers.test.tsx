@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { makeContract, makeOffer, moneyApi } from "../../mocks/money";
 import { makeSavedSearch } from "../../mocks/saved-searches";
 import { renderScreens, server } from "../../mocks/test-server";
-import { MoneyPage } from "./money-page";
+import { OfferPanel } from "../applications/money-tabs";
 
 const bank = makeOffer({ id: "0193b0a0-0000-7000-8000-0000000000c1", end_client: "Example Bank" });
 const shop = makeOffer({
@@ -39,7 +39,7 @@ function loudSearch() {
 }
 
 function open(path = "/money") {
-  return renderScreens({ "/money": MoneyPage }, path);
+  return renderScreens({ "/money": OfferPanel }, path);
 }
 
 function fill(scope: HTMLElement, label: string, value: string) {

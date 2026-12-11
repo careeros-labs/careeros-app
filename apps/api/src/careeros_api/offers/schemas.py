@@ -310,3 +310,21 @@ class CounterDraftOut(BaseModel):
     reasons: list[str] = Field(description="Up to two lines from your confirmed stories")
     text: str = Field(description="The draft to copy; it never mentions another offer")
     walk_away: str | None = Field(description="Private: your lowest number, never in the text")
+
+
+class ScanIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: Annotated[str, Field(min_length=1, max_length=60_000, description="Pasted contract text")]
+
+
+class ScanHit(BaseModel):
+    key: str
+    label: str
+    count: int
+    excerpts: list[str] = Field(description="Up to 3 short pieces of the text around the word")
+
+
+class ScanOut(BaseModel):
+    hits: list[ScanHit]
+    note: str
+    ai_used: Literal[False] = Field(description="Fixed word lists only; no AI cost")
