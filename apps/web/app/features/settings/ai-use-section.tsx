@@ -9,7 +9,7 @@ function line(item: UsageItem): string {
   return `AI runs this month: ${item.used} of ${item.limit}. More from ${when.format(new Date(item.resets_at))}.`;
 }
 
-/** How many AI runs the person used today and this month, and a switch that pauses all AI. */
+/** How many AI runs the person used this month (today is under Usage left today), and a switch that pauses all AI. */
 export function AiUseSection() {
   const usage = useGetUsage();
   const pause = useUpdateUsage({ mutation: { onSuccess: () => void usage.refetch() } });
