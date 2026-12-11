@@ -12,6 +12,7 @@
  */
 export interface AnswerIn {
   answer: boolean | number | string;
+  company?: string | null;
   consent?: boolean;
   question_text_example?: string | null;
 }
