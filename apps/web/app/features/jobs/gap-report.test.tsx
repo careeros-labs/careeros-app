@@ -87,9 +87,11 @@ describe("Gap report, CO-EVAL-06", () => {
     fireEvent.click(within(oncall).getByRole("button", { name: "Make a project brief" }));
     await waitFor(() => expect(asked).toEqual([{ skill: "On-call ownership" }]));
     expect(await within(oncall).findByText(/Project brief started/)).toBeTruthy();
-    // Nothing writes a skill without proof, and no button saves what it cannot keep yet.
+    // Nothing writes a skill without proof. Learn later / Not for me keep only the person's answer
+    // on this device (CO-EVAL-06), never a skill.
     expect(within(section).queryByRole("button", { name: /add skill/i })).toBeNull();
-    expect(within(section).queryByRole("button", { name: /learn later|not for me/i })).toBeNull();
+    expect(within(oncall).getByRole("button", { name: "Learn later" })).toBeTruthy();
+    expect(within(oncall).getByRole("button", { name: "Not for me" })).toBeTruthy();
   });
 
   it("f3_a_mentioned_skill_asks_for_numbers_and_a_proven_one_needs_nothing", async () => {
