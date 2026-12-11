@@ -22,6 +22,7 @@ ITEM_NAMES = {
     "green_card": "green card copy",
     "ead": "EAD card",
     "id_card": "driver's licence or ID",
+    "documents": "documents",
 }
 # These are nothing but personal identifiers: any mention counts unless it is negated.
 _ALWAYS = {
@@ -35,6 +36,10 @@ _ALWAYS = {
     "bank": r"\bbank (?:acc(?:oun)?t|acct|a/c|details|info\w*|statements?)\b"
     r"|\brouting (?:number|no\b|#)|\bvoid(?:ed)? (?:check|cheque)\b"
     r"|\bdirect deposit (?:form|details|info\w*)\b",
+    # "a copy of your documents", "your identity papers": no named paper, still a request.
+    "documents": r"\b(?:cop(?:y|ies)|scans?|photos?) of (?:all )?(?:of )?(?:your|the) (?:(?:id|"
+    r"identity|immigration|personal|legal) )?(?:documents?|papers)\b"
+    r"|\b(?:your|the) (?:identity|immigration) (?:documents?|papers)\b",
     "a_number": r"\b(?:a-?number|alien (?:registration )?number|uscis (?:number|#))",
 }
 # These words also name a status or a requirement, so they count only with an ask ("send",

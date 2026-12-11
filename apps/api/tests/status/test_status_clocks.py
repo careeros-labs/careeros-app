@@ -256,3 +256,33 @@ def test_l1_nested_and_earlier_work_periods_are_cut_and_counted_once() -> None:
     ]
     # 1 to 30 Jun is 30 days; 5 + 21 worked days leave 4.
     assert clocks.days_without_work(start, date(2027, 6, 30), worked=worked) == 4
+
+
+def test_co_usr_09_a_document_number_or_image_is_refused_not_stored(world: World) -> None:
+    with signed_in_client(fresh_email()) as client:
+        for extra in (
+            "passport_number",
+            "i20_number",
+            "ead_card_number",
+            "green_card_number",
+            "scan",
+        ):
+            body = {"ends_on": "2027-06-30", "consent": True, extra: "A12345678"}
+            assert client.put(f"{URL}/ead_end", json=body).status_code == 422
+        body = {"opt_start": "2026-06-01", "consent": True, "passport_number": "X1"}
+        assert client.put(f"{URL}/unemployment", json=body).status_code == 422
+        assert client.get(URL).json()["clocks"] == []
+
+
+def test_co_usr_09_the_status_tables_have_no_place_for_a_document(admin_db: str) -> None:
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        columns = [
+            r[0]
+            for r in conn.execute(
+                "SELECT column_name FROM information_schema.columns"
+                " WHERE table_schema = 'public' AND table_name IN ('status_dates', 'status_unemployment')"
+            )
+        ]
+    assert columns, "status tables not found"
+    for name in columns:
+        assert not any(w in name for w in ("passport", "number", "image", "scan", "photo", "ssn"))
