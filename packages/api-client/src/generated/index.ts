@@ -180,6 +180,12 @@ export * from "./model/authOptionsOut";
 
 export * from "./model/authServerMetadata";
 
+export * from "./model/autonomyLevelIn";
+
+export * from "./model/autonomyLevelOut";
+
+export * from "./model/autonomyLevelsOut";
+
 export * from "./model/autopilotEvidenceOut";
 
 export * from "./model/autopilotOfferOut";
