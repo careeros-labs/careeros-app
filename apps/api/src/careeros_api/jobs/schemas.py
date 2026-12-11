@@ -327,6 +327,11 @@ class JobCard(BaseModel):
     first_seen_at: datetime
     # The last time a read saw the posting still open; None for rows built without it.
     last_checked_at: datetime | None = None
+    unchecked_since: datetime | None = Field(
+        default=None,
+        description="Set when the job's board is paused, so nobody checks it any more: when it was"
+        " last seen open. Show 'Not checked since <date>: its board is paused'. It is not closed.",
+    )
     fit: FitOut | None  # null when open_to_you is not_open: no score for a job you cannot take
     open_to_you: OpenToYouOut | None = None  # null when you have not saved a work status
     closed: bool
