@@ -117,6 +117,8 @@ def parse_board_url(url: str) -> tuple[Reader, str]:
         reader, slug = "recruitee", recruitee.slug_for(host)
     elif host.endswith(breezy.DOMAIN):
         reader, slug = "breezy", breezy.slug_for(host)
+    elif oracle.is_career_site_path(path):  # an Oracle career site on the company's own host
+        reader, slug = "oracle", oracle.slug_for(host, path)
     else:
         reader, slug = _BOARD_HOSTS.get(host), path[0] if _SLUG.match(path[0]) else None
         if reader == "workable" and slug in workable.NOT_ACCOUNTS:
