@@ -134,7 +134,8 @@ def test_a_proxy_in_the_environment_is_never_used(monkeypatch: pytest.MonkeyPatc
     transport = model._client._transport_for_url(
         httpx2.URL("http://127.0.0.1:11434/v1/chat/completions")
     )
-    assert "Proxy" not in type(transport._pool).__name__
+    pool: Any = transport  # the proxy, if any, sits in the transport's connection pool
+    assert "Proxy" not in type(pool._pool).__name__
 
 
 def test_local_tailoring_needs_no_anthropic_key(world: World) -> None:
