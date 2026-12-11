@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
@@ -171,6 +171,47 @@ describe("Jobs list", () => {
     expect(screen.getByRole("link", { name: "DOJ IER" }).getAttribute("href")).toBe(
       "https://www.justice.gov/crt/employer-information",
     );
+  });
+
+  it("a click right after clearing the search never brings the old words back", async () => {
+    // The router hands click handlers the address of the last render; two changes in one tick
+    // (before React re-rendered) must still build on each other, not on the stale address.
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs?q=engineer");
+    await screen.findByText("About 3 jobs");
+
+    const c2c = within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", {
+      name: "C2C",
+    });
+    act(() => {
+      fireEvent.change(screen.getByRole("searchbox", { name: "Search jobs" }), {
+        target: { value: "" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Search" }));
+      fireEvent.click(c2c);
+    });
+
+    await waitFor(() => expect(address()).toBe("/jobs?tax_terms=c2c"));
+  });
+
+  it("a slow search never undoes the clicks made while it waited", async () => {
+    // The search waits for a typing pause; its timer fires change() from an old render. Clicks
+    // made in the meantime must stay in the address.
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    await screen.findByText("About 3 jobs");
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search jobs" }), {
+      target: { value: "data" },
+    });
+    const quick = screen.getByRole("group", { name: "Quick filters" });
+    fireEvent.click(within(quick).getByRole("button", { name: "C2C" }));
+    await waitFor(() => expect(address()).toContain("tax_terms=c2c"));
+    fireEvent.click(within(quick).getByRole("button", { name: "W2" }));
+    await waitFor(() => expect(address()).toContain("tax_terms=c2c&tax_terms=w2"));
+
+    await waitFor(() => expect(address()).toContain("q=data"), { timeout: 2000 });
+    expect(address()).toBe("/jobs?q=data&tax_terms=c2c&tax_terms=w2");
   });
 
   it("reads the filters back from the URL after a reload", async () => {

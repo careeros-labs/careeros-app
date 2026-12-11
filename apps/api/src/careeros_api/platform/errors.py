@@ -181,6 +181,12 @@ class RunAlreadyOpenError(AppError):
     message = "This application already has a run waiting. Finish or cancel it first."
 
 
+class AlreadyAppliedError(AppError):
+    status = 409
+    code = "already_applied"
+    message = "You already applied to this job. Open that application instead."
+
+
 class RunFinishedError(AppError):
     status = 409
     code = "run_finished"

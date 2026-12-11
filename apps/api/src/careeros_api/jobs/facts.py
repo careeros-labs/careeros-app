@@ -21,7 +21,7 @@ from careeros_api.jobs.work_authorization import work_authorization
 
 SCHEMA_VERSION = 1
 # A new value re-reads stored jobs with the new rules.
-RULES_VERSION = "requirements-fees-1-traps-5-notices-1"
+RULES_VERSION = "requirements-fees-1-traps-5-notices-2"
 UNKNOWN: dict[str, Any] = {"value": "unknown"}
 
 _WORKPLACE = {"remote": "remote", "hybrid": "hybrid", "onsite": "onsite", "on-site": "onsite"}

@@ -119,6 +119,16 @@ class ApplyMetricsRow(BaseModel):
     unknown_reason: int = Field(description="Runs from before reasons were kept")
 
 
+class AutopilotEffortOut(BaseModel):
+    """NFR-12: the person's own active minutes in CareerOS, on their own days."""
+
+    today_minutes: int
+    week_minutes: int = Field(description="Today and the 6 days before it")
+    long_days: int = Field(description="Days of the last 7 with more than 20 minutes")
+    suggest_fewer: bool = Field(description="5 or more long days: suggest fewer lanes and cards")
+    goal_minutes: int
+
+
 class ApplyMetricsOut(BaseModel):
     days: int
     rows: list[ApplyMetricsRow] = Field(description="Newest day first, then by source")
