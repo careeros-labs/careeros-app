@@ -14657,6 +14657,21 @@
             "title": "Work Status Consent",
             "type": "boolean"
           },
+          "work_status_detail": {
+            "anyOf": [
+              {
+                "enum": [
+                  "tn",
+                  "e3"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Status Detail"
+          },
           "workplace": {
             "anyOf": [
               {
@@ -14845,6 +14860,21 @@
             "default": false,
             "title": "Work Status Consent",
             "type": "boolean"
+          },
+          "work_status_detail": {
+            "anyOf": [
+              {
+                "enum": [
+                  "tn",
+                  "e3"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Status Detail"
           },
           "workplace": {
             "anyOf": [
@@ -20430,6 +20460,139 @@
         "title": "StatusClock",
         "type": "object"
       },
+      "StatusCptIn": {
+        "additionalProperties": false,
+        "properties": {
+          "consent": {
+            "description": "Must be true: an immigration date is stored only with OK",
+            "title": "Consent",
+            "type": "boolean"
+          },
+          "cpt_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None = still going",
+            "title": "Cpt End"
+          },
+          "cpt_start": {
+            "format": "date",
+            "title": "Cpt Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cpt_start",
+          "consent"
+        ],
+        "title": "StatusCptIn",
+        "type": "object"
+      },
+      "StatusCptOut": {
+        "description": "Months of full-time CPT, worked out on read. 12 months or more ends OPT eligibility.",
+        "properties": {
+          "cpt_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpt End"
+          },
+          "cpt_start": {
+            "format": "date",
+            "title": "Cpt Start",
+            "type": "string"
+          },
+          "days_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "To the limit while CPT runs; none once it stopped",
+            "title": "Days Left"
+          },
+          "eligibility_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set once the limit is reached",
+            "title": "Eligibility Note"
+          },
+          "limit_months": {
+            "title": "Limit Months",
+            "type": "integer"
+          },
+          "months_used": {
+            "title": "Months Used",
+            "type": "integer"
+          },
+          "over_limit": {
+            "title": "Over Limit",
+            "type": "boolean"
+          },
+          "reaches_limit_on": {
+            "description": "The start date plus the limit in months",
+            "format": "date",
+            "title": "Reaches Limit On",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the rule's warn_at days; our own reminder",
+            "title": "Warning"
+          }
+        },
+        "required": [
+          "cpt_start",
+          "cpt_end",
+          "months_used",
+          "limit_months",
+          "reaches_limit_on",
+          "over_limit",
+          "days_left",
+          "warning",
+          "eligibility_note",
+          "source",
+          "source_url"
+        ],
+        "title": "StatusCptOut",
+        "type": "object"
+      },
       "StatusDateIn": {
         "additionalProperties": false,
         "properties": {
@@ -20508,6 +20671,17 @@
             "title": "Clocks",
             "type": "array"
           },
+          "cpt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatusCptOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only once CPT dates are saved"
+          },
           "deadline_offer": {
             "anyOf": [
               {
@@ -20564,6 +20738,17 @@
                 "type": "null"
               }
             ]
+          },
+          "visa_grace": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatusVisaGraceOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for a TN or E-3 work status with a last work day saved"
           },
           "work_status_needs_confirm": {
             "default": false,
@@ -20699,6 +20884,100 @@
           "checked_on"
         ],
         "title": "StatusRuleNotice",
+        "type": "object"
+      },
+      "StatusVisaGraceOut": {
+        "description": "TN or E-3 grace period after work ends (60 days, rule in force), worked out on read.",
+        "properties": {
+          "days_left": {
+            "title": "Days Left",
+            "type": "integer"
+          },
+          "days_used": {
+            "title": "Days Used",
+            "type": "integer"
+          },
+          "ended": {
+            "description": "Today is after the end date",
+            "title": "Ended",
+            "type": "boolean"
+          },
+          "ends_on": {
+            "description": "The earlier of last work day + 60 days and the I-94 end",
+            "format": "date",
+            "title": "Ends On",
+            "type": "string"
+          },
+          "i94_end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "I94 End"
+          },
+          "kind": {
+            "enum": [
+              "tn",
+              "e3"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_work_day": {
+            "format": "date",
+            "title": "Last Work Day",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "total_days": {
+            "description": "60, or fewer when the I-94 ends sooner",
+            "title": "Total Days",
+            "type": "integer"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the rule's warn_at days; our own reminder",
+            "title": "Warning"
+          }
+        },
+        "required": [
+          "last_work_day",
+          "i94_end",
+          "ends_on",
+          "total_days",
+          "days_used",
+          "days_left",
+          "ended",
+          "note",
+          "source",
+          "kind",
+          "warning",
+          "source_url"
+        ],
+        "title": "StatusVisaGraceOut",
         "type": "object"
       },
       "StoryCheckDifference": {
@@ -43126,6 +43405,166 @@
           }
         },
         "summary": "Get Status",
+        "tags": [
+          "status"
+        ]
+      }
+    },
+    "/api/v1/me/status/cpt": {
+      "delete": {
+        "operationId": "deleteCptDates",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Delete Cpt",
+        "tags": [
+          "status"
+        ]
+      },
+      "put": {
+        "description": "The start of full-time CPT and, once it stopped, its end. 422 consent_required unless\nconsent is true. Months used are worked out on read.",
+        "operationId": "putCptDates",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatusCptIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusCptOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put Cpt",
         "tags": [
           "status"
         ]
