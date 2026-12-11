@@ -1688,8 +1688,10 @@ export const worker = setupWorker(
   }),
   ...rounds.handlers,
   ...networkApi().handlers,
-  // One contract to open, so its page can be checked without accepting an offer first.
-  ...moneyApi([], [makeContract()]).handlers,
+  // One contract on an application (the interview one in the pipeline demo), so its tab can be
+  // checked without accepting an offer first.
+  ...moneyApi([], [makeContract({ application_id: "0193b0a0-0000-7000-8000-00000000c009" })])
+    .handlers,
   ...people.handlers,
   ...calls.handlers,
   ...referrals.handlers,

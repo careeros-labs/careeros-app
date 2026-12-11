@@ -113,12 +113,22 @@ export function DetailPane({
 export function Tabs({
   label,
   tabs,
+  initial,
 }: {
   label: string;
   tabs: { name: string; panel: ReactNode }[];
+  /** The name of the tab to open first (default: the first). */
+  initial?: string;
 }) {
   const base = useId();
   const [shown, setShown] = useState(0);
+  // The wanted tab may only appear after data loads; open it once, then leave the choice to the person.
+  const [applied, setApplied] = useState(false);
+  const wanted = tabs.findIndex((t) => t.name === initial);
+  if (!applied && wanted >= 0) {
+    setApplied(true);
+    setShown(wanted);
+  }
   const tabId = (at: number) => `${base}-tab-${at}`;
   function onKey(event: ReactKeyboardEvent) {
     const to = {
