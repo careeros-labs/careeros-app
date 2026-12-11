@@ -39,6 +39,7 @@ from careeros_api.profile.schemas import (
     SkillIn,
     SkillsOut,
 )
+from careeros_api.profile.suggestions import ResumeFact
 
 router = APIRouter(
     prefix="/api/v1",
@@ -282,6 +283,22 @@ async def confirm_legal_core(request: Request, who: Writer) -> LegalReconfirmOut
 @router.get("/resumes/{resume_id}/lines", operation_id="getResumeLines")
 async def get_resume_lines(request: Request, who: Reader, resume_id: UUID) -> ResumeLinesOut:
     return await service.resume_lines(request.app.state.pool, request.app.state.kek, who, resume_id)
+
+
+@router.get("/resumes/{resume_id}/profile-suggestions", operation_id="getResumeProfileSuggestions")
+async def get_resume_profile_suggestions(
+    request: Request, who: Reader, resume_id: UUID
+) -> list[ResumeFact]:
+    """CO-PROF-01: job titles and skills found on this resume, each with its line number, minus
+    what your default profile already has. Nothing is saved: the person adds each fact with
+    putPreferences or addSkill. With the free local model set up it may add facts, each still on
+    a real line; any trouble with it returns the rules result."""
+    state = request.app.state
+    settings = state.settings
+    model = state.resume_ai if settings.ai_provider == "local" else None
+    return await service.resume_suggestions(
+        state.pool, state.kek, who, resume_id, model, settings.local_ai_model
+    )
 
 
 @router.get("/resumes/{resume_id}/engagements", operation_id="getResumeEngagements")

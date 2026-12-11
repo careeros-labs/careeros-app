@@ -55,7 +55,7 @@ from careeros_api.offers.timesheet_router import router as timesheets_router
 from careeros_api.openingorigin.router import router as opening_origin_router
 from careeros_api.paste.router import router as paste_router
 from careeros_api.plan.router import router as plan_router
-from careeros_api.platform import clock, crypto, errors, legal_log
+from careeros_api.platform import ai_budget, clock, crypto, errors, legal_log
 from careeros_api.platform.db import make_pool
 from careeros_api.platform.logs import drop_query_strings
 from careeros_api.platform.mail import Mailer, mailer_for
@@ -78,6 +78,7 @@ from careeros_api.status.money import router as money_clock_router
 from careeros_api.status.router import router as status_router
 from careeros_api.storycheck.router import router as story_check_router
 from careeros_api.support_tickets.router import router as support_router
+from careeros_api.tailor.local_ai import LocalModel
 from careeros_api.tailor.router import router as tailor_router
 from careeros_api.today.router import router as today_router
 from careeros_api.watches.router import router as watches_router
@@ -164,6 +165,18 @@ def create_app(
         app.state.queue_pool = make_pool(settings.queue_database_url, min_size=0, max_size=2)
         await app.state.pool.open()
         await app.state.queue_pool.open()
+        # The free local brain, inside the same daily limits as every AI call; None = rules only.
+        app.state.resume_ai = (
+            ai_budget.BudgetedModel(
+                LocalModel(settings.local_ai_url, settings.local_ai_model),
+                app.state.pool,
+                app.state.secret,
+                ai_budget.load_rules(),
+                "local",
+            )
+            if settings.ai_provider == "local"
+            else None
+        )
         app.state.live = Hub()
         listener = asyncio.create_task(app.state.live.listen(settings.database_url))
         try:

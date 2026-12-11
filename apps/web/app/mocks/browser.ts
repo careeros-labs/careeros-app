@@ -1517,6 +1517,12 @@ export const worker = setupWorker(
   http.get("/api/v1/resumes/background-check-sheet", () =>
     HttpResponse.json({ resume_id: null, periods: [], warnings: [], more_lines: false }),
   ),
+  http.get("/api/v1/resumes/:id/profile-suggestions", () =>
+    HttpResponse.json([
+      { kind: "title", value: "Data Engineer", line: 2, source: "rules" },
+      { kind: "skill", value: "Airflow", line: 3, source: "rules" },
+    ]),
+  ),
   http.get("/api/v1/resumes/:id/lines", () => HttpResponse.json({ lines: makeDocument().lines })),
   // A fictional contractor entry read from the demo resume, waiting for the person to confirm.
   http.get("/api/v1/resumes/:id/engagements", () =>

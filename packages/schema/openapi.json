@@ -16486,6 +16486,58 @@
         "title": "ResumeEngagementsOut",
         "type": "object"
       },
+      "ResumeFact": {
+        "properties": {
+          "kind": {
+            "enum": [
+              "title",
+              "skill",
+              "location"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "integer"
+          },
+          "quote": {
+            "default": "",
+            "title": "Quote",
+            "type": "string"
+          },
+          "source": {
+            "default": "rules",
+            "enum": [
+              "rules",
+              "local_model"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "sureness": {
+            "default": "estimate",
+            "enum": [
+              "sure",
+              "fairly_sure",
+              "estimate"
+            ],
+            "title": "Sureness",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "value",
+          "line"
+        ],
+        "title": "ResumeFact",
+        "type": "object"
+      },
       "ResumeGroup": {
         "description": "Applications sent with one resume file, or \"not recorded\". key is the resume's id (two files\nmay share a name); label is the file name, with the day it was added when names clash.",
         "properties": {
@@ -48440,6 +48492,122 @@
           }
         },
         "summary": "Get Resume Lines",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/api/v1/resumes/{resume_id}/profile-suggestions": {
+      "get": {
+        "description": "CO-PROF-01: job titles and skills found on this resume, each with its line number, minus\nwhat your default profile already has. Nothing is saved: the person adds each fact with\nputPreferences or addSkill. With the free local model set up it may add facts, each still on\na real line; any trouble with it returns the rules result.",
+        "operationId": "getResumeProfileSuggestions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "resume_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Resume Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ResumeFact"
+                  },
+                  "title": "Response Getresumeprofilesuggestions",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Resume Profile Suggestions",
         "tags": [
           "profile"
         ]

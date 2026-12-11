@@ -1,0 +1,1 @@
+- 2026-12-11 CO-PROF-01: new `GET /api/v1/resumes/{resume_id}/profile-suggestions` (getResumeProfileSuggestions) returns a list of `ResumeFact` (`kind` title or skill, `value`, `line`, `source` rules or local_model): job titles and skills found on the resume, minus what your default profile already has. Nothing is saved. 404 for another person's resume.
