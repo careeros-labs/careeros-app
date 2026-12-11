@@ -838,7 +838,8 @@ def _match(
     )
     if key is None:
         return item.model_copy(update={"reason": "unknown_question"})
-    if key in answers.NEVER:
+    # A legal tick box is a statement the person signs, so only the person ticks it.
+    if key in answers.NEVER or (item.legal and question.field_type == "checkbox"):
         return item.model_copy(update={"reason": "never_filled"})
     if key.startswith("eeo_"):
         share = (policy or EeoPolicy()).share_policy
