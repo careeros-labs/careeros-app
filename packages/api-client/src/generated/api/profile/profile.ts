@@ -1134,7 +1134,125 @@ export const useCreateProfile = <TError = ErrorOut,
       > => {
       return useMutation(getCreateProfileMutationOptions(options), queryClient);
     }
-    export const getGetFillSnapshotUrl = () => {
+    export const getGetFillResumeUrl = () => {
+
+
+
+
+  return `/api/v1/profiles/default/fill-resume`
+}
+
+/**
+ * CO-APP-02: the file the browser extension attaches on a job form, read on the Fill click
+ * and never kept. 404 when no resume is uploaded. Cookie session, or Bearer fill:read.
+ * @summary Get Fill Resume
+ */
+export const getFillResume = async ( options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
+
+  return apiFetch<Blob>(getGetFillResumeUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFillResumeQueryKey = () => {
+    return [
+    `/api/v1/profiles/default/fill-resume`
+    ] as const;
+    }
+
+
+export const getGetFillResumeQueryOptions = <TData = Awaited<ReturnType<typeof getFillResume>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillResume>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFillResumeQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFillResume>>> = ({ signal }) => getFillResume({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFillResume>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFillResumeQueryResult = NonNullable<Awaited<ReturnType<typeof getFillResume>>>
+export type GetFillResumeQueryError = ErrorOut
+
+
+/**
+ * CO-APP-02: the file the browser extension attaches on a job form, read on the Fill click
+ * and never kept. 404 when no resume is uploaded. Cookie session, or Bearer fill:read.
+ * @summary Get Fill Resume
+ */
+export function useGetFillResume<TData = Awaited<ReturnType<typeof getFillResume>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillResume>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFillResume>>,
+          TError,
+          Awaited<ReturnType<typeof getFillResume>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-APP-02: the file the browser extension attaches on a job form, read on the Fill click
+ * and never kept. 404 when no resume is uploaded. Cookie session, or Bearer fill:read.
+ * @summary Get Fill Resume
+ */
+export function useGetFillResume<TData = Awaited<ReturnType<typeof getFillResume>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillResume>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFillResume>>,
+          TError,
+          Awaited<ReturnType<typeof getFillResume>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-APP-02: the file the browser extension attaches on a job form, read on the Fill click
+ * and never kept. 404 when no resume is uploaded. Cookie session, or Bearer fill:read.
+ * @summary Get Fill Resume
+ */
+export function useGetFillResume<TData = Awaited<ReturnType<typeof getFillResume>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillResume>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-APP-02: the file the browser extension attaches on a job form, read on the Fill click
+ * and never kept. 404 when no resume is uploaded. Cookie session, or Bearer fill:read.
+ * @summary Get Fill Resume
+ */
+export function useGetFillResume<TData = Awaited<ReturnType<typeof getFillResume>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillResume>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFillResumeQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetFillSnapshotUrl = () => {
 
 
 

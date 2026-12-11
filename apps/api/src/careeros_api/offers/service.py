@@ -192,6 +192,16 @@ def flags(row: dict[str, Any], floors: dict[str, Any]) -> list[OfferFlag]:
     return found
 
 
+def cash_gap(row: dict[str, Any], a: dict[str, Decimal]) -> Decimal | None:
+    """CO-OFR-09: work is done about 15 days before a month-end invoice, approved in 5, paid net-N.
+    Only invoiced work (C2C, 1099) waits; the card's own net days, never the saved default."""
+    if row["tax_term"] not in ("c2c", "1099") or row["net_days"] is None:
+        return None
+    revenue = Decimal(row["rate_amount"]) * rates.paid_hours(4, a)
+    days = Decimal(15 + 5 + int(row["net_days"]))
+    return (revenue * days / 365).quantize(Decimal(1), ROUND_HALF_UP)
+
+
 async def compare(
     pool: AsyncConnectionPool, kek: Kek, who: Principal, ids: list[UUID]
 ) -> OfferCompareOut:
@@ -229,6 +239,7 @@ async def compare(
                     if months
                     else None,
                     flags=flags(row, floors),
+                    cash_gap=cash_gap(row, a),
                 )
             )
     return OfferCompareOut(items=items, note=rates.NOTE)

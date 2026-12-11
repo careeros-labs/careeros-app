@@ -28,6 +28,10 @@ import type {
 } from '../../model/acceptIn';
 
 import type {
+  AfterAcceptOut
+} from '../../model/afterAcceptOut';
+
+import type {
   CompareOffersParams
 } from '../../model/compareOffersParams';
 
@@ -3655,7 +3659,130 @@ export const useUndoAcceptOffer = <TError = ErrorOut,
       > => {
       return useMutation(getUndoAcceptOfferMutationOptions(options), queryClient);
     }
-    export const getGetCounterDraftUrl = (offerId: string,
+    export const getGetAfterAcceptUrl = (offerId: string,) => {
+
+
+
+
+  return `/api/v1/offers/${offerId}/after-accept`
+}
+
+/**
+ * What to offer once this offer is accepted: pausing autopilot (the person's own click on
+ * pauseAutopilot) and a withdrawal note draft for each other open application. Changes and
+ * sends nothing. 404 when the offer is not yours or not accepted.
+ * @summary Get After Accept
+ */
+export const getAfterAccept = async (offerId: string, options?: Parameters<typeof apiFetch>[1]): Promise<AfterAcceptOut> => {
+
+  return apiFetch<AfterAcceptOut>(getGetAfterAcceptUrl(offerId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAfterAcceptQueryKey = (offerId: string,) => {
+    return [
+    `/api/v1/offers/${offerId}/after-accept`
+    ] as const;
+    }
+
+
+export const getGetAfterAcceptQueryOptions = <TData = Awaited<ReturnType<typeof getAfterAccept>>, TError = ErrorOut>(offerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAfterAccept>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAfterAcceptQueryKey(offerId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAfterAccept>>> = ({ signal }) => getAfterAccept(offerId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: offerId !== null && offerId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAfterAccept>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAfterAcceptQueryResult = NonNullable<Awaited<ReturnType<typeof getAfterAccept>>>
+export type GetAfterAcceptQueryError = ErrorOut
+
+
+/**
+ * What to offer once this offer is accepted: pausing autopilot (the person's own click on
+ * pauseAutopilot) and a withdrawal note draft for each other open application. Changes and
+ * sends nothing. 404 when the offer is not yours or not accepted.
+ * @summary Get After Accept
+ */
+export function useGetAfterAccept<TData = Awaited<ReturnType<typeof getAfterAccept>>, TError = ErrorOut>(
+ offerId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAfterAccept>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAfterAccept>>,
+          TError,
+          Awaited<ReturnType<typeof getAfterAccept>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What to offer once this offer is accepted: pausing autopilot (the person's own click on
+ * pauseAutopilot) and a withdrawal note draft for each other open application. Changes and
+ * sends nothing. 404 when the offer is not yours or not accepted.
+ * @summary Get After Accept
+ */
+export function useGetAfterAccept<TData = Awaited<ReturnType<typeof getAfterAccept>>, TError = ErrorOut>(
+ offerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAfterAccept>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAfterAccept>>,
+          TError,
+          Awaited<ReturnType<typeof getAfterAccept>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What to offer once this offer is accepted: pausing autopilot (the person's own click on
+ * pauseAutopilot) and a withdrawal note draft for each other open application. Changes and
+ * sends nothing. 404 when the offer is not yours or not accepted.
+ * @summary Get After Accept
+ */
+export function useGetAfterAccept<TData = Awaited<ReturnType<typeof getAfterAccept>>, TError = ErrorOut>(
+ offerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAfterAccept>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What to offer once this offer is accepted: pausing autopilot (the person's own click on
+ * pauseAutopilot) and a withdrawal note draft for each other open application. Changes and
+ * sends nothing. 404 when the offer is not yours or not accepted.
+ * @summary Get After Accept
+ */
+export function useGetAfterAccept<TData = Awaited<ReturnType<typeof getAfterAccept>>, TError = ErrorOut>(
+ offerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAfterAccept>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAfterAcceptQueryOptions(offerId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetCounterDraftUrl = (offerId: string,
     params?: GetCounterDraftParams,) => {
   const normalizedParams = new URLSearchParams();
 

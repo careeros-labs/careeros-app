@@ -23,7 +23,9 @@ from tests.support.jobs import seed
 from tests.today.test_today import fresh_email
 
 pytestmark = pytest.mark.anyio
-NOW = datetime.now(UTC)
+# Pure tests use this fixed moment. Never the clock at import: a long run can cross midnight UTC
+# before a test starts. Tests that call the API read the clock when they run.
+NOW = datetime(2026, 12, 10, 15, 30, tzinfo=UTC)
 LOG = {
     "questions": "How do you size Kafka partitions?\nTell me about a hard bug.",
     "interviewer": "Sam Lee, sam@example.com",
@@ -37,7 +39,7 @@ LOG = {
 
 def ended(client: TestClient, application_id: str, ago: timedelta) -> dict[str, Any]:
     """A one-hour round that ended `ago`."""
-    end = NOW - ago
+    end = datetime.now(UTC) - ago
     return add(client, application_id, starts_at=at(end - timedelta(hours=1)), ends_at=at(end))
 
 
@@ -113,7 +115,9 @@ async def test_co_int_04_weak_questions_come_back_after_1_3_7_14_days(
         ("How do you size Kafka partitions?", "Kafka", 0)
     ]
     assert first[0]["round_id"] == made["id"]
-    assert first[0]["due_on"] == (NOW - timedelta(days=1)).date().isoformat()
+    # The first review is the day after the round ended (the round itself says which day).
+    ended_day = datetime.fromisoformat(made["ends_at"]).astimezone(UTC).date()
+    assert first[0]["due_on"] == (ended_day + timedelta(days=1)).isoformat()
     assert first[0]["job"]["title"] == app["job"]["title"]
     assert done.status_code == 200, done.text
     assert done.json()["debrief"]["marks"][0]["reviews"] == 1
@@ -209,7 +213,9 @@ async def test_co_int_04_asked_before_carries_the_skill_and_weak_mark(
         first, second = applications(client, marker)[:2]
         past = ended(client, first["id"], timedelta(days=4))
         log(client, past["id"], LOG)
-        coming = add(client, second["id"], starts_at=at(NOW + timedelta(days=7)), ends_at=None)
+        coming = add(
+            client, second["id"], starts_at=at(datetime.now(UTC) + timedelta(days=7)), ends_at=None
+        )
         prep = client.get(f"/api/v1/rounds/{coming['id']}/prep", params={"minutes": 30}).json()
     asked = [(a["question"], a["skill"], a["felt_weak"]) for a in prep["asked_before"]]
     assert asked == [

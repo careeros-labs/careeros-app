@@ -64,6 +64,15 @@ export function JobsPage() {
     return next;
   }
 
+  // Another view closes the open job: the router hands click handlers the address of the last
+  // render, so a quick Esc then Cards would otherwise put ?open= back.
+  function chooseView(value: string | null) {
+    const next = withParam("view", value);
+    next.delete("open");
+    next.delete("job");
+    setUrl(next);
+  }
+
   // V flips cards and table (design v3); a phone has no table, so only on a wide screen.
   useEffect(() => {
     if (!wide) return;
@@ -74,6 +83,8 @@ export function JobsPage() {
       setUrl((current) => {
         const next = new URLSearchParams(current);
         next.set("view", current.get("view") === "table" ? "cards" : "table");
+        next.delete("open");
+        next.delete("job");
         return next;
       });
     };
@@ -164,25 +175,13 @@ export function JobsPage() {
         {wide ? <MoreMenu>{moreLinks}</MoreMenu> : moreLinks}
         <fieldset className="ml-auto flex gap-1.5">
           <legend className="sr-only">View</legend>
-          <Chip
-            kind="choice"
-            selected={view === "list"}
-            onClick={() => setUrl(withParam("view", null))}
-          >
+          <Chip kind="choice" selected={view === "list"} onClick={() => chooseView(null)}>
             List
           </Chip>
-          <Chip
-            kind="choice"
-            selected={view === "cards"}
-            onClick={() => setUrl(withParam("view", "cards"))}
-          >
+          <Chip kind="choice" selected={view === "cards"} onClick={() => chooseView("cards")}>
             Cards
           </Chip>
-          <Chip
-            kind="choice"
-            selected={view === "table"}
-            onClick={() => setUrl(withParam("view", "table"))}
-          >
+          <Chip kind="choice" selected={view === "table"} onClick={() => chooseView("table")}>
             Table
           </Chip>
         </fieldset>

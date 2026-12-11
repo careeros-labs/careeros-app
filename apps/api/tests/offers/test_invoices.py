@@ -3,7 +3,7 @@ formula-safe export, and a reminder draft that is never sent. Private to the wor
 
 import csv
 import io
-from datetime import UTC, datetime, timedelta
+from datetime import date, timedelta
 from typing import Any
 from uuid import uuid7
 
@@ -12,12 +12,20 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.offers import invoices
 from careeros_api.platform.db import scoped_tx
 from tests.conftest import World
 from tests.support.client import signed_in_client
 
 URL = "/api/v1/invoices"
-TODAY = datetime.now(UTC).date()  # the app counts days in UTC
+# A fixed day, and the app's own "today" is pinned to it by the fixture below. Never the clock at
+# import: a long run can cross midnight UTC before a test starts.
+TODAY = date(2026, 12, 1)
+
+
+@pytest.fixture(autouse=True)
+def _pin_today(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(invoices, "_today", lambda: TODAY)
 
 
 def contract(client: TestClient, net_days: int | None = 30) -> Any:
