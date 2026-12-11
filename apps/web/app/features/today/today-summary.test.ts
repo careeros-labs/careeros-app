@@ -119,4 +119,23 @@ describe("summarise", () => {
     });
     expect(summarise(today, { now: NOW }).next).toBe("Start with Apex: send the follow-up.");
   });
+
+  it("says a note to send after an interview, by name when there is one", () => {
+    const job = { ...makeInterview().job, company_name: "Acme" };
+    const nudge = (kind: "thank_you" | "follow_up") => ({
+      round_id: crypto.randomUUID(),
+      kind,
+      due_on: "2026-12-10",
+      job,
+    });
+    expect(texts(makeToday({ round_nudges: [nudge("thank_you")] }))).toEqual([
+      "Thank-you note to Acme is ready to send",
+    ]);
+    expect(texts(makeToday({ round_nudges: [nudge("follow_up")] }))).toEqual([
+      "Follow-up note to Acme is ready to send",
+    ]);
+    expect(texts(makeToday({ round_nudges: [nudge("thank_you"), nudge("follow_up")] }))).toEqual([
+      "2 notes to send after interviews",
+    ]);
+  });
 });

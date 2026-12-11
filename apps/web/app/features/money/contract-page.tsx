@@ -29,7 +29,7 @@ import {
   useReloadMoney,
 } from "./words";
 
-const input = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
+const input = "min-h-11 rounded-xl border border-line-strong bg-surface px-3";
 const box = "flex flex-col gap-3 rounded-2xl border border-line p-4";
 const STATES = Object.keys(TERM_STATE_LABELS) as TermOut["state"][];
 const ENDINGS: NonNullable<ContractPatch["status"]>[] = ["ended", "cut_early", "converted"];

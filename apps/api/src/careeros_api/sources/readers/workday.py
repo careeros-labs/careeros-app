@@ -77,6 +77,7 @@ async def read(fetch: Fetch, slug: str, known: frozenset[str], now: datetime) ->
     listed, complete = await _list(fetch, slug, now)
     seen = tuple(job.source_job_id for job in listed if job.source_job_id in known)
     postings: list[RawJob] = []
+    waiting = False
     base, api = board_url(slug), api_url(slug).removesuffix("/jobs")
     try:
         for job in listed:
@@ -90,8 +91,10 @@ async def read(fetch: Fetch, slug: str, known: frozenset[str], now: datetime) ->
                 raise
             postings.append(_with_detail(job, load_json(body)))
     except ReadBudgetSpentError:
-        pass  # new jobs not read yet wait for the next read; the list itself was read
-    return BoardRead(postings, seen, complete)
+        # New jobs not read yet wait for the next read, which comes soon while reads still
+        # bring jobs; the list itself was read.
+        waiting = bool(postings)
+    return BoardRead(postings, seen, complete, waiting=waiting)
 
 
 async def _list(fetch: Fetch, slug: str, now: datetime) -> tuple[list[RawJob], bool]:

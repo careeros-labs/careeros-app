@@ -12,10 +12,10 @@ test("a new user is sent to the welcome steps once and ends with first matches",
   await expectNoSeriousAccessibilityProblems(page);
 
   await page.getByRole("button", { name: /I look for contracts/ }).click();
-  // Work status: pick one and agree, as a real user would.
+  // Work status: agree first (CO-PRIV-06), then pick one, as a real user would.
   await expect(page.getByText("Step 2 of 7")).toBeVisible();
+  await page.getByRole("checkbox", { name: /may keep my work status/ }).check();
   await page.getByRole("combobox", { name: "Your work status" }).selectOption({ label: "F-1 OPT" });
-  await page.getByRole("checkbox", { name: /stores my work status/ }).check();
   await expectNoSeriousAccessibilityProblems(page);
   await page.getByRole("button", { name: "Next" }).click();
   await page.getByRole("textbox", { name: "Add a job title" }).fill("Data Engineer");

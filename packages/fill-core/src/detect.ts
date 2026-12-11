@@ -122,12 +122,18 @@ function fnv1a(text: string): string {
   return hash.toString(16).padStart(8, "0");
 }
 
-/** "lever|q_17|9f3a…": the ATS, the field's name (or id), and a hash of its normalised words. */
-export function questionKey(ats: Ats, field: FormField): string {
+/** The field's name (or id), and a hash of its normalised words: what the API stores. */
+export function questionParts(field: FormField) {
   const words = normalise(
     [field.label, field.ariaLabel, field.nearbyText].filter(Boolean).join(" "),
   );
-  return `${ats}|${field.name ?? field.id ?? ""}|${fnv1a(words)}`;
+  return { fieldPath: field.name ?? field.id ?? "", questionHash: fnv1a(words) };
+}
+
+/** "lever|q_17|9f3a…": the ATS, the field's name (or id), and a hash of its normalised words. */
+export function questionKey(ats: Ats, field: FormField): string {
+  const { fieldPath, questionHash } = questionParts(field);
+  return `${ats}|${fieldPath}|${questionHash}`;
 }
 
 /**

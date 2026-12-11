@@ -19,7 +19,7 @@ export function InterviewCard({ interview }: { interview: InterviewOut }) {
           <span className="text-small text-muted">{WORKPLACE_LABELS[job.workplace]}</span>
         )}
       </p>
-      <RoundSummary round={interview} job={job} />
+      <RoundSummary round={interview} />
     </div>
   );
 }

@@ -64,6 +64,7 @@ from careeros_api.sources.schemas import (
 
 TASK_KIND = "ingest.board"
 READ_EVERY = {"hot": timedelta(minutes=15), "normal": timedelta(hours=8), "cold": timedelta(days=7)}
+CATCH_UP = timedelta(minutes=15)  # next read while a board still has new jobs left to read
 PAUSE_AFTER_FAILURES = 6
 MAX_WAIT = timedelta(hours=24)
 # One read of one board (Workday: 1 request a second, at most 120 a read).
@@ -153,6 +154,8 @@ async def add_boards(
                 raise ValueError("unknown tier")
             if status not in ("active", "paused"):
                 raise ValueError("unknown status")  # a paused board stays paused in a new install
+            if row.get("replaces") not in (None, "workday"):
+                raise ValueError("only a Workday board can be replaced")
             reader, slug = _pack_reader(row.get("reader"), url)
         except ValueError:
             skipped.append(url)
@@ -163,7 +166,15 @@ async def add_boards(
             added += await repo.add_new_board(
                 conn, company_id, name, canonical, host, row_tier, status
             )
+            if row.get("replaces") == "workday" and status == "active":
+                # #346: the starter list reads some companies from their careers site now; an
+                # install seeded before keeps their old Workday board, which would read them twice.
+                # Only a row that says so pauses anything: a company may have other Workday boards.
+                await repo.pause_replaced(conn, company_id, "workday", REPLACED_NOTE)
     return added, skipped
+
+
+REPLACED_NOTE = "Paused: replaced by the careers site (10 Dec)"
 
 
 def _pack_reader(name: object, url: str) -> tuple[Reader, str]:
@@ -314,7 +325,10 @@ def make_read_board(
             if got.complete:
                 before = board.last_ok_at and board.last_ok_at - reader.missing_grace
                 expired = await jobs_repo.expire_missing(conn, board.id, before)
-            await repo.record_ok(conn, board.id, now, READ_EVERY[board.tier])
+            every = READ_EVERY[board.tier]
+            await repo.record_ok(
+                conn, board.id, now, min(every, CATCH_UP) if got.waiting else every
+            )
             await repo.keep_etag(conn, board.id, etag, now)
         logger.info(
             "board.read",
@@ -324,6 +338,7 @@ def make_read_board(
                 "changed": counts.changed,
                 "seen": counts.seen + len(got.seen_ids),
                 "complete": got.complete,
+                "waiting": got.waiting,
                 "expired": expired,
             },
         )

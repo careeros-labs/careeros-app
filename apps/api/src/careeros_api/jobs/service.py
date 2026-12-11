@@ -13,7 +13,7 @@ from careeros_api import activity, sponsors
 from careeros_api.applications import MyApplication, my_applications
 from careeros_api.apply_source import service as apply_source
 from careeros_api.identity import Principal, jobs_visit_since, visit_jobs
-from careeros_api.jobs import capture, excludes, repo
+from careeros_api.jobs import capture, excludes, repo, requisitions
 from careeros_api.jobs.open_to_you import open_to_you
 from careeros_api.jobs.quality_score import opened_at, quality_score
 from careeros_api.jobs.repo import JobFilters
@@ -69,7 +69,12 @@ from careeros_api.matching.coverage import job_skills
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotBuiltError, NotFoundError, NothingToCaptureError
-from careeros_api.platform.pagination import read_cursor, read_ranked_cursor, write_cursor
+from careeros_api.platform.pagination import (
+    read_cursor,
+    read_ranked_cursor,
+    shown_before,
+    write_cursor,
+)
 from careeros_api.profile import default_preferences
 from careeros_api.watches.service import search_terms
 
@@ -84,8 +89,8 @@ async def search(
     since_last_visit: bool = False,
     sort: repo.JobSort = "newest",
 ) -> JobSearchOut:
-    """The first page is logged as shown (impressions with their positions); later pages are
-    not, as a cursor does not tell the position."""
+    """Every page is logged as shown (impressions with their positions in the whole list); a
+    page link from before the cursor kept the count has no position and is not logged."""
     read = read_ranked_cursor if sort == "quality" else read_cursor
     after = read(cursor) if cursor else None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
@@ -103,13 +108,16 @@ async def search(
             hidden_applied = max(0, everything - total)
         below_floor = await repo.count_below_floor(conn, filters) if after is None else 0
         page = rows[:limit]
-        if after is None and page:
-            await activity.jobs_shown(conn, "search", [row["id"] for row in page])
+        before = 0 if cursor is None else shown_before(cursor)
+        if before is not None and before > total and total < COUNT_CAP:
+            before = None  # more rows before this page than the search has: made up
+        if before is not None and page:
+            await activity.jobs_shown(conn, "search", [row["id"] for row in page], before)
         mine = await my_applications(conn, who.workspace_id, [row["id"] for row in page])
     more = len(rows) > limit
     return JobSearchOut(
         items=[job_card(row, mine.get(row["id"]), prefs) for row in page],
-        next_cursor=_next_cursor(page) if more else None,
+        next_cursor=_next_cursor(page, before) if more else None,
         approx_total=total,
         hidden_applied=hidden_applied,
         hidden_not_open=hidden_open,
@@ -318,6 +326,12 @@ def job_card(
         else None
     )
     places = _value(facts.get("location"))
+    client = _fact(facts.get("end_client")) or _client_in(row.get("raw_text"))
+    if client and requisitions.norm_company(client["value"]) == requisitions.norm_company(
+        row["company_name"]
+    ):
+        client = {}  # the poster's own name is not its client
+    from_vendor = bool(row.get("from_mail") and row["from_mail"].get("vendors"))
     card = JobCard(
         id=row["id"],
         title=row["title"],
@@ -332,7 +346,8 @@ def job_card(
         tax_terms=tax_terms_fact(facts.get("tax_terms")),
         level=LevelFact(**_one_of(facts.get("level"), Level)),
         pay=pay_out(facts.get("pay")),
-        end_client=TextFact(**_fact(facts.get("end_client"))),
+        end_client=TextFact(**client),
+        end_client_unknown=(poster.get("value") in _MIDDLE or from_vendor) and not client,
         posted_at=row["posted_at"],
         first_seen_at=row["first_seen_at"],
         last_checked_at=row.get("last_seen_at"),
@@ -386,6 +401,18 @@ def _value(stored: Any) -> Any:
         return None
     value = stored.get("value")
     return None if value == "unknown" else value
+
+
+# Companies that place people at a client: their posting should name that client.
+_MIDDLE = {"staffing_agency", "prime_vendor", "implementation_partner", "consulting"}
+
+
+def _client_in(text: str | None) -> dict[str, Any]:
+    """The end client the posting names, read by code from its first 20,000 characters."""
+    said = requisitions.end_client_said((text or "")[:20_000])
+    if said is None:
+        return {}
+    return {"value": said[0], "quote": said[1], "source": "rules", "confidence": 0.9}
 
 
 def _fact(stored: Any) -> dict[str, Any]:
@@ -455,9 +482,10 @@ def pay_out(stored: Any) -> PayOut | None:
 _PERIODS: dict[str, PayPeriod] = {p: p for p in get_args(PayPeriod)}
 
 
-def _next_cursor(page: list[dict[str, Any]]) -> str | None:
+def _next_cursor(page: list[dict[str, Any]], before: int | None) -> str | None:
     if not page:
         return None
     last = page[-1]
     when = last["posted_at"] or last["first_seen_at"]
-    return write_cursor(when, last["id"], last.get("quality_score"))
+    shown = None if before is None else before + len(page)
+    return write_cursor(when, last["id"], last.get("quality_score"), shown)

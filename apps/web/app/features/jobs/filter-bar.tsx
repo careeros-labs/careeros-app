@@ -115,7 +115,7 @@ function LocationField({ value, onChange }: { value: string; onChange: (text: st
       placeholder="City or state"
       value={text}
       onChange={(event) => type(event.target.value)}
-      className="min-h-8 w-40 shrink-0 rounded-full border border-line-strong bg-surface px-3"
+      className="min-h-11 w-40 shrink-0 rounded-full border border-line-strong bg-surface px-3"
     />
   );
 }
@@ -136,7 +136,7 @@ function MinPay({ filters, onChange }: FilterBarProps) {
           min={1}
           value={text}
           onChange={(event) => type(event.target.value)}
-          className="min-h-8 w-24 rounded-full border border-line-strong bg-surface px-3"
+          className="min-h-11 w-24 rounded-full border border-line-strong bg-surface px-3"
         />
       </span>
       <select
@@ -145,7 +145,7 @@ function MinPay({ filters, onChange }: FilterBarProps) {
         onChange={(event) =>
           onChange({ min_rate_unit: event.target.value === "year" ? "year" : undefined })
         }
-        className="min-h-8 rounded-full border border-line-strong bg-surface px-2"
+        className="min-h-11 rounded-full border border-line-strong bg-surface px-2"
       >
         <option value="hour">per hour</option>
         <option value="year">per year</option>
@@ -200,7 +200,7 @@ export function FilterBar({ filters, onChange, lead = "tax", floor }: FilterBarP
           aria-expanded={open}
           aria-controls={moreId}
           onClick={() => setOpen(!open)}
-          className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line-strong px-3 font-medium text-ink hover:bg-soft"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line-strong px-3 font-medium text-ink hover:bg-soft"
         >
           {pills.length > 0 ? `Filters (${pills.length})` : "Filters"}
         </button>
@@ -255,7 +255,7 @@ export function FilterBar({ filters, onChange, lead = "tax", floor }: FilterBarP
               ),
             })
           }
-          className="min-h-8 rounded-full border border-line-strong bg-surface px-3"
+          className="min-h-11 rounded-full border border-line-strong bg-surface px-3"
         >
           <option value="">Posted any time</option>
           {Object.values(PostedWithin).map((days) => (

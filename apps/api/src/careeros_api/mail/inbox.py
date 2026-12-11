@@ -12,7 +12,7 @@ it is returned as plain text only.
 
 import json
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -29,6 +29,7 @@ from careeros_api.applications import (
 )
 from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import RoundIn, add_round
+from careeros_api.jobs.requisitions import end_client
 from careeros_api.jobs.schemas import TextFact
 from careeros_api.jobs.service import pay_out, tax_terms_fact
 from careeros_api.mail import repo, signals
@@ -78,6 +79,9 @@ from careeros_api.rtr import service as rtr_service
 from careeros_api.settings import Settings
 
 MAX_LINK_QUESTIONS = 3
+
+# Mail received longer ago than this never moves a stage on its own (it is only suggested).
+AUTO_MOVE_MAX_AGE = timedelta(days=7)
 
 
 @dataclass(frozen=True)
@@ -132,6 +136,9 @@ async def _move_on_its_own(
     # Any flag holds the move, a weak one too: a weak flag alone still allows a reply draft (the
     # person reads and sends it), but a stage moves by itself only for a clean sender.
     if found.sender_flags or found.mailing or not await repo.auto_move(conn, who.user_id):
+        return False
+    # Mail read late (a backfill, or after a long stop) only suggests: the stage may have moved on.
+    if kept.mail.message.date < datetime.now(UTC) - AUTO_MOVE_MAX_AGE:
         return False
     if found.category == "rejection" and (
         await repo.confirmed_rejections(conn, who) < signals.WARMUP_REJECTIONS
@@ -228,7 +235,10 @@ async def message(
         proposal, why = mailrules.propose_interview(mail)
         unclear = why[:200] if proposal is None else None
     return MailMessageDetailOut(
-        **out.model_dump(), body=mailrules.visible_text(mail), interview_unclear=unclear
+        **out.model_dump(),
+        body=(body := mailrules.visible_text(mail)),
+        interview_unclear=unclear,
+        end_client_unknown=out.kind == "vendor_requirement" and end_client(body[:20_000]) is None,
     )
 
 

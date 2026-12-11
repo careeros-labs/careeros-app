@@ -18,6 +18,7 @@ python -m careeros_api.worker_main legal-log-export --since 2027-02-01 --until 2
 python -m careeros_api.worker_main support-tickets   # questions waiting, no text
 python -m careeros_api.worker_main support-ticket <ticket-id>   # one question and its replies
 python -m careeros_api.worker_main support-reply <ticket-id> answer.txt [--solved]   # by email too
+python -m careeros_api.worker_main rules-review status_clocks.json --reviewer "N" --state reviewed
 python -m careeros_api.worker_main load-lca --fiscal-year 2025 LCA_..._FY2025_Q1.xlsx ... _Q4.xlsx
 """
 
@@ -28,11 +29,12 @@ import json
 import logging
 import re
 import sys
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable, Coroutine
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from time import monotonic
+from typing import Any, get_args
 from uuid import UUID
 
 import httpx2
@@ -45,9 +47,10 @@ from careeros_api.live import repo as live_events
 from careeros_api.mail import pages as alert_pages
 from careeros_api.mail import sync as mail_sync
 from careeros_api.notify.messages import render
-from careeros_api.platform import clock, crypto, legal_log
+from careeros_api.platform import clock, crypto, legal_log, rules_release
 from careeros_api.platform.db import make_pool, scoped_tx
 from careeros_api.platform.mail import Email, Mailer, mailer_for
+from careeros_api.platform.rules_release import ReviewState
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.runner import new_worker_id, work
 from careeros_api.profile.service import encrypt_existing
@@ -323,6 +326,13 @@ async def run_support_reply(ticket_id: UUID, path: Path, solved: bool, mailer: M
     sys.stdout.write("Answer kept and sent.\n")
 
 
+async def run_rules_review(name: str, reviewer: str, state: ReviewState, note: str | None) -> None:
+    """A lawyer's review of a work-status rules file as released now; kept, never changed."""
+    async with _as_owner() as conn:
+        version = await rules_release.record_review(conn, name, reviewer, state, note)
+    sys.stdout.write(f"Review of {name} {version} kept: {state}.\n")
+
+
 def _moment(text: str) -> datetime:
     """An ISO date or time; without a zone it is UTC."""
     moment = datetime.fromisoformat(text)
@@ -402,8 +412,8 @@ def main() -> None:
     many.add_argument("--tier", default="normal", choices=sorted(service.READ_EVERY))
     find = commands.add_parser(
         "find-boards",
-        help="find the ATS boards (Greenhouse, Lever, Workable, SmartRecruiters, Ashby) of a JSON"
-        " list of company names",
+        help="find the boards (Greenhouse, Lever, Workable, SmartRecruiters, Ashby, Breezy, Gem)"
+        " of a JSON list of company names",
     )
     find.add_argument("path")
     find.add_argument("--out", help="write the board pack here instead of printing it")
@@ -438,8 +448,15 @@ def main() -> None:
     answer.add_argument("ticket_id", type=UUID)
     answer.add_argument("path", type=Path, help="a text file with the answer")
     answer.add_argument("--solved", action="store_true", help="also mark the question solved")
+    review = commands.add_parser(
+        "rules-review", help="record a lawyer's review of a work-status rules file (kept forever)"
+    )
+    review.add_argument("name", choices=rules_release.WORK_STATUS_FILES)
+    review.add_argument("--reviewer", required=True, help="the lawyer's name and firm")
+    review.add_argument("--state", required=True, choices=get_args(ReviewState))
+    review.add_argument("--note", help="what the review found, in a few words")
     args = parser.parse_args()
-    no_arguments = {
+    run: dict[str, Callable[[], Coroutine[Any, Any, None]]] = {
         "worker": run_worker,
         "scheduler": run_scheduler,
         "relay": run_relay,
@@ -447,28 +464,20 @@ def main() -> None:
         "re-enrich": run_re_enrich,
         "encrypt-existing": run_encrypt_existing,
         "support-tickets": run_support_tickets,
+        "add-boards": lambda: run_add_boards(args.path, args.tier),
+        "find-boards": lambda: run_find_boards(args.path, args.out),
+        "load-lca": lambda: run_load_lca(args.paths, args.fiscal_year, args.force_empty),
+        "export-boards": lambda: run_export_boards(args.path),
+        "shred-key": lambda: run_shred_key(args.user_id),
+        "legal-log-export": lambda: run_legal_log_export(args.since, args.until, args.json),
+        "support-ticket": lambda: run_support_ticket(args.ticket_id),
+        "rules-review": lambda: run_rules_review(args.name, args.reviewer, args.state, args.note),
+        "support-reply": lambda: run_support_reply(
+            args.ticket_id, args.path, args.solved, mailer_for(get_settings())
+        ),
+        "add-board": lambda: run_add_board(args.url, args.company, args.tier, args.reader),
     }
-    if args.command in no_arguments:
-        asyncio.run(no_arguments[args.command]())
-    elif args.command == "add-boards":
-        asyncio.run(run_add_boards(args.path, args.tier))
-    elif args.command == "find-boards":
-        asyncio.run(run_find_boards(args.path, args.out))
-    elif args.command == "load-lca":
-        asyncio.run(run_load_lca(args.paths, args.fiscal_year, args.force_empty))
-    elif args.command == "export-boards":
-        asyncio.run(run_export_boards(args.path))
-    elif args.command == "shred-key":
-        asyncio.run(run_shred_key(args.user_id))
-    elif args.command == "legal-log-export":
-        asyncio.run(run_legal_log_export(args.since, args.until, args.json))
-    elif args.command == "support-ticket":
-        asyncio.run(run_support_ticket(args.ticket_id))
-    elif args.command == "support-reply":
-        mailer = mailer_for(get_settings())
-        asyncio.run(run_support_reply(args.ticket_id, args.path, args.solved, mailer))
-    else:
-        asyncio.run(run_add_board(args.url, args.company, args.tier, args.reader))
+    asyncio.run(run[args.command]())
 
 
 if __name__ == "__main__":

@@ -10,7 +10,7 @@ type ListFiltersProps = {
   table: boolean;
 };
 
-const field = "min-h-9 rounded-full border border-line-strong bg-surface px-3 text-body";
+const field = "min-h-11 rounded-full border border-line-strong bg-surface px-3 text-body";
 
 /** Tag, archived, sort and columns. Each lives in the address, so a saved view can bring it back. */
 export function ListFilters({ settings, choose, table }: ListFiltersProps) {
@@ -33,7 +33,7 @@ export function ListFilters({ settings, choose, table }: ListFiltersProps) {
             className={field}
           />
         </label>
-        <button type="submit" className="min-h-9 font-medium underline">
+        <button type="submit" className="min-h-11 font-medium underline">
           Filter
         </button>
       </form>
