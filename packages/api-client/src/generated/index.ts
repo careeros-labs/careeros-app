@@ -1070,11 +1070,23 @@ export * from "./model/planOutShares";
 
 export * from "./model/postedWithin";
 
+export * from "./model/postingAiUseFact";
+
+export * from "./model/postingAiUseFactSource";
+
 export * from "./model/postingChangeOut";
 
 export * from "./model/postingChangeOutField";
 
 export * from "./model/postingChangesOut";
+
+export * from "./model/postingNoticesOut";
+
+export * from "./model/postingVacancyFact";
+
+export * from "./model/postingVacancyFactSource";
+
+export * from "./model/postingVacancyFactValue";
 
 export * from "./model/predictorsOut";
 

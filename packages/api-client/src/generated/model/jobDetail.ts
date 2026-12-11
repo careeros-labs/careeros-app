@@ -19,6 +19,7 @@ import type { OpeningCopyOut } from './openingCopyOut';
 import type { OpenToYouOut } from './openToYouOut';
 import type { PassedOut } from './passedOut';
 import type { PayOut } from './payOut';
+import type { PostingNoticesOut } from './postingNoticesOut';
 import type { QualityFlagOut } from './qualityFlagOut';
 import type { RequisitionOut } from './requisitionOut';
 import type { SourceOut } from './sourceOut';
@@ -52,6 +53,7 @@ export interface JobDetail {
   passed?: PassedOut | null;
   pay: PayOut | null;
   posted_at: string | null;
+  posting_notices?: PostingNoticesOut | null;
   quality?: JobQualityOut | null;
   quality_flags: QualityFlagOut[];
   requisition?: RequisitionOut | null;

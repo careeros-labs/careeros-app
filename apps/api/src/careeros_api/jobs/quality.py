@@ -357,13 +357,18 @@ def _sender(
 
 
 @cache  # the shipped file only, so one copy per process is safe
+def evergreen_pattern() -> re.Pattern[str]:
+    """Always-open wording ("talent pool"); also read by jobs/posting_notices.py."""
+    return any_phrase(json.loads(RULES_FILE.read_text())["evergreen_phrases"])
+
+
+@cache
 def _signals() -> tuple[_Signal, ...]:
-    words = json.loads(RULES_FILE.read_text())["evergreen_phrases"]
     evergreen = _Signal(
         "ghost_evergreen",
         "check",
         "The posting uses always-open wording. It may collect resumes for future openings"
         " rather than fill one now; check that a real opening exists.",
-        any_phrase(words),
+        evergreen_pattern(),
     )
     return (*_SIGNALS, evergreen)
