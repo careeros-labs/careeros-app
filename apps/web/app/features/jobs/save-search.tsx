@@ -31,6 +31,8 @@ export function savedFilters({
   hide_staffing: _staffing,
   hide_ghost: _ghost,
   hide_applied: _applied,
+  opt_cpt_ok: _optCpt,
+  nonprofit: _nonprofit,
   sort: _sort,
   min_rate: _rate,
   min_rate_unit: _unit,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  CHIPS,
   type JobFilters,
   defaultSearchName,
   describeFilters,
@@ -135,6 +136,10 @@ describe("search chips (CO-SRCH-02)", () => {
     expect(
       savedFilters({ q: "data", tax_terms: ["c2c"], hide_applied: true, sponsors_visa: true }),
     ).toEqual({ q: "data", tax_terms: ["c2c"] });
+    // Every chip, from the address: the API refuses unknown keys with a 422.
+    const all = readFilters(new URLSearchParams(Object.keys(CHIPS).map((k) => [k, "true"])));
+    const saved = savedFilters({ ...all, q: "data" });
+    for (const key of Object.keys(CHIPS)) expect(saved).not.toHaveProperty(key);
   });
 });
 
