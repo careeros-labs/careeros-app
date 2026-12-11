@@ -10,13 +10,13 @@ export interface DecisionOut {
   at: string;
   id: string;
   kind: DecisionOutKind;
-  /** One line per fit part the rules looked at */
+  /** One line per fit reason, each saying matches, does not match or check this */
   reasons: string[];
   /** The version of the rules that decided */
   rules_version: string;
-  /** The job the decision was about */
+  /** What was decided: the Autopilot run */
   subject_id: string;
-  subject_type: 'job';
+  subject_type: 'autopilot_run';
   /** Why, in plain words built by code (never by a model) */
   text: string;
 }

@@ -74,11 +74,11 @@ describe("What CareerOS did", () => {
         HttpResponse.json({
           id: DECISION,
           kind: "recommendation",
-          subject_type: "job",
-          subject_id: "j2",
+          subject_type: "autopilot_run",
+          subject_id: "run-2",
           rules_version: "fit-4",
           text: "Skipped for your safety: possible scam (asks for a fee). Fit 40 of 100 (low).",
-          reasons: ["Pay: no pay given"],
+          reasons: ["Pay (does not match): no pay given"],
           at: "2026-12-10T14:00:00Z",
         }),
       ),
@@ -90,7 +90,9 @@ describe("What CareerOS did", () => {
     const why = within(skipped).getByRole("button", { name: "Why?" });
     expect(why.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(why);
-    await waitFor(() => expect(skipped.textContent).toContain("Pay: no pay given"));
+    await waitFor(() =>
+      expect(skipped.textContent).toContain("Pay (does not match): no pay given"),
+    );
     expect(skipped.textContent).toContain("Fit 40 of 100");
     expect(skipped.textContent).toContain("Rules fit-4");
     expect(why.getAttribute("aria-expanded")).toBe("true");

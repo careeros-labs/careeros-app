@@ -40,9 +40,11 @@ class ActivityFeedOut(BaseModel):
 class DecisionOut(BaseModel):
     id: UUID
     kind: Literal["ranking", "fit", "ghost_flag", "recommendation"]
-    subject_type: Literal["job"]
-    subject_id: UUID = Field(description="The job the decision was about")
+    subject_type: Literal["autopilot_run"]
+    subject_id: UUID = Field(description="What was decided: the Autopilot run")
     rules_version: str = Field(description="The version of the rules that decided")
     text: str = Field(description="Why, in plain words built by code (never by a model)")
-    reasons: list[str] = Field(description="One line per fit part the rules looked at")
+    reasons: list[str] = Field(
+        description="One line per fit reason, each saying matches, does not match or check this"
+    )
     at: datetime

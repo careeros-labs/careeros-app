@@ -19,7 +19,7 @@ CREATE TABLE decision_log (
   workspace_id uuid NOT NULL REFERENCES workspaces ON DELETE CASCADE,
   user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
   kind text NOT NULL CHECK (kind IN ('ranking', 'fit', 'ghost_flag', 'recommendation')),
-  subject_type text NOT NULL CHECK (subject_type IN ('job')),
+  subject_type text NOT NULL CHECK (subject_type IN ('autopilot_run')),
   subject_id uuid NOT NULL,
   rules_version text NOT NULL CHECK (char_length(rules_version) BETWEEN 1 AND 60),
   reason_text text NOT NULL CHECK (char_length(reason_text) BETWEEN 1 AND 2000),

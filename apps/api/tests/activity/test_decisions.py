@@ -37,12 +37,17 @@ async def test_co_fnd_05_a_prepared_job_keeps_why_and_why_reads_it(
     assert why.status_code == 200, why.text
     body = why.json()
     assert body["kind"] == "recommendation"
-    assert body["subject_type"] == "job"
-    assert body["subject_id"] == feed[0]["job_id"]
+    assert body["subject_type"] == "autopilot_run"  # its own run, so a later job decision
+    assert body["subject_id"] == prepared["items"][0]["id"]  # never replaces this reason
     assert body["rules_version"] == weights()["version"]
     assert body["text"].startswith("Prepared because it fits your rules")
     assert "fit" in body["text"].lower()
-    assert body["reasons"]  # one line per fit part, from the score itself
+    assert body["reasons"]  # one line per fit reason, from the score itself
+    # Each line says how it went, so a miss never reads like a plus.
+    assert all(
+        line.split(": ", 1)[0].endswith(("(matches)", "(does not match)", "(check this)"))
+        for line in body["reasons"]
+    ), body["reasons"]
     assert unknown.status_code == 404
     assert theirs.status_code == 404
 

@@ -43,11 +43,9 @@ UNION ALL
         NULL, NULL, NULL, r.reason, false, d.id
    FROM autopilot_runs r JOIN jobs j ON j.id = r.job_id
    LEFT JOIN companies c ON c.id = j.company_id LEFT JOIN job_facts f ON f.job_id = j.id
-   -- CO-FND-05: the latest kept reason for this job ("Why?").
-   LEFT JOIN LATERAL (SELECT id FROM decision_log
-                       WHERE workspace_id = r.workspace_id AND user_id = r.user_id
-                         AND subject_type = 'job' AND subject_id = r.job_id
-                       ORDER BY at DESC LIMIT 1) d ON true
+   -- CO-FND-05: this run's own kept reason ("Why?"), never a later decision about the job.
+   LEFT JOIN decision_log d ON d.workspace_id = r.workspace_id AND d.user_id = r.user_id
+    AND d.subject_type = 'autopilot_run' AND d.subject_id = r.id
   WHERE r.workspace_id = %(ws)s AND r.user_id = %(me)s
     AND (r.state IN ('ready_for_you', 'needs_you')
          OR (r.state = 'skipped' AND r.skipped_from IS NULL))

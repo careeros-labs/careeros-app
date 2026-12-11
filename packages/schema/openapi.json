@@ -5252,7 +5252,7 @@
             "type": "string"
           },
           "reasons": {
-            "description": "One line per fit part the rules looked at",
+            "description": "One line per fit reason, each saying matches, does not match or check this",
             "items": {
               "type": "string"
             },
@@ -5265,13 +5265,13 @@
             "type": "string"
           },
           "subject_id": {
-            "description": "The job the decision was about",
+            "description": "What was decided: the Autopilot run",
             "format": "uuid",
             "title": "Subject Id",
             "type": "string"
           },
           "subject_type": {
-            "const": "job",
+            "const": "autopilot_run",
             "title": "Subject Type",
             "type": "string"
           },

@@ -14,13 +14,16 @@ from careeros_api.activity.schemas import DecisionOut
 from careeros_api.identity import Principal
 from careeros_api.platform.db import scoped_tx
 
+# Said with each reason, so a miss never reads like a plus.
+_HOW = {"match": "matches", "miss": "does not match", "check": "check this"}
+
 DecisionKind = Literal["ranking", "fit", "ghost_flag", "recommendation"]
 
 
 async def log(
     conn: AsyncConnection,
     kind: DecisionKind,
-    job_id: UUID,
+    run_id: UUID,
     rules_version: str,
     text: str,
     inputs: dict[str, Any],
@@ -28,8 +31,8 @@ async def log(
     await conn.execute(
         "INSERT INTO decision_log (workspace_id, user_id, kind, subject_type, subject_id,"
         " rules_version, reason_text, inputs)"
-        " VALUES (app_workspace_id(), app_user_id(), %s, 'job', %s, %s, %s, %s)",
-        (kind, job_id, rules_version, text[:2000], Jsonb(inputs)),
+        " VALUES (app_workspace_id(), app_user_id(), %s, 'autopilot_run', %s, %s, %s, %s)",
+        (kind, run_id, rules_version, text[:2000], Jsonb(inputs)),
     )
 
 
@@ -68,7 +71,7 @@ def _out(row: dict[str, Any]) -> DecisionOut:
         **row,
         text=row["reason_text"],
         reasons=[
-            f"{r['fact'].replace('_', ' ').capitalize()}: {r['text']}"
+            f"{r['fact'].replace('_', ' ').capitalize()} ({_HOW[r['status']]}): {r['text']}"
             for r in fit.get("reasons", [])
         ],
     )

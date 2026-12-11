@@ -115,16 +115,18 @@ async def next_interview(
     return row[0] if row else None
 
 
-async def add_run(conn: AsyncConnection, values: dict[str, Any]) -> bool:
-    """True when the run is new (a job that already has a run is left as it is)."""
+async def add_run(conn: AsyncConnection, values: dict[str, Any]) -> UUID | None:
+    """The new run's id; None when the job already has a run (that one is left as it is)."""
     cur = await conn.execute(
         "INSERT INTO autopilot_runs (workspace_id, user_id, job_id, state, reason, reason_code,"
         " prepare_key) VALUES (%(workspace_id)s, %(user_id)s, %(job_id)s, %(state)s, %(reason)s,"
         " %(code)s, %(key)s)"
-        " ON CONFLICT (workspace_id, user_id, job_id) DO NOTHING",
+        " ON CONFLICT (workspace_id, user_id, job_id) DO NOTHING RETURNING id",
         values,
     )
-    return cur.rowcount == 1
+    row = await cur.fetchone()
+    made: UUID | None = row[0] if row else None
+    return made
 
 
 async def run(

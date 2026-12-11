@@ -388,12 +388,14 @@ async def _add_runs(
                 "key": key,
             },
         )
-        if added:
-            await _log_why(conn, card, state, reason)
+        if added is not None:
+            await _log_why(conn, added, card, state, reason)
     return " ".join([*paused.values(), *([note] if note else [])]) or None
 
 
-async def _log_why(conn: AsyncConnection, card: JobCard, state: str, reason: str) -> None:
+async def _log_why(
+    conn: AsyncConnection, run_id: UUID, card: JobCard, state: str, reason: str
+) -> None:
     """CO-FND-05: keeps why this job was prepared or skipped, in words built from the rules."""
     fit = card.fit
     head = (
@@ -402,9 +404,13 @@ async def _log_why(conn: AsyncConnection, card: JobCard, state: str, reason: str
         else f"Prepared because it fits your rules: {reason}"
     )
     score = f" Fit {fit.score} of 100 ({fit.label})." if fit else " No fit score yet."
-    inputs = {"state": state, "fit": fit.model_dump(mode="json") if fit else None}
+    inputs = {
+        "job_id": str(card.id),
+        "state": state,
+        "fit": fit.model_dump(mode="json") if fit else None,
+    }
     await decisions.log(
-        conn, "recommendation", card.id, fit_weights()["version"], head + score, inputs
+        conn, "recommendation", run_id, fit_weights()["version"], head + score, inputs
     )
 
 
