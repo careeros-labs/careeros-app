@@ -118,3 +118,15 @@ async def answer(
         muted_until=row[3],
         ask_again_at=row[4],
     )
+
+
+async def export(pool: AsyncConnectionPool, who: Principal) -> list[dict[str, Any]]:
+    """The person's own answers, for "Download everything"."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        cur = await conn.execute(
+            "SELECT vendor_key, answer, answered_at, muted_until, ask_again_at FROM vendor_screens"
+            " WHERE workspace_id = %s AND user_id = %s ORDER BY vendor_key",
+            (who.workspace_id, who.user_id),
+        )
+        names = ("vendor_key", "answer", "answered_at", "muted_until", "ask_again_at")
+        return [dict(zip(names, row, strict=True)) for row in await cur.fetchall()]

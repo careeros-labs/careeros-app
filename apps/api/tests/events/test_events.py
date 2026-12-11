@@ -111,7 +111,9 @@ async def test_l2_finds_events_in_tracked_jobs_and_kept_mail(
     ]
 
     async def kept(*_: Any, **__: Any) -> MailMessageListOut:
-        return MailMessageListOut.model_validate({"items": mails, "next_cursor": None})
+        return MailMessageListOut.model_validate(
+            {"items": mails, "next_cursor": None, "muted_count": 0}
+        )
 
     monkeypatch.setattr(inbox, "messages", kept)
     with signed_in_client(fresh_email()) as client:
@@ -140,7 +142,9 @@ def test_l2_one_text_the_rules_cannot_read_never_breaks_the_list(
     mails = [_mail("Broken fair", days_ago=1), _mail(f"Job fair {soon:%b} {soon.day}", days_ago=1)]
 
     async def kept(*_: Any, **__: Any) -> MailMessageListOut:
-        return MailMessageListOut.model_validate({"items": mails, "next_cursor": None})
+        return MailMessageListOut.model_validate(
+            {"items": mails, "next_cursor": None, "muted_count": 0}
+        )
 
     real = radar.found_in
 
@@ -173,4 +177,5 @@ def _mail(subject: str, days_ago: int) -> dict[str, Any]:
         "application": None,
         "suggestions": [],
         "moved": None,
+        "screener": {"vendor_key": None, "ask": False, "answer": None, "muted_until": None},
     }
