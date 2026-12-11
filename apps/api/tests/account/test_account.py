@@ -60,6 +60,7 @@ PERSONAL = {
     "call_applications": "user_id",
     "promises": "user_id",
     "referral_asks": "user_id",
+    "apply_runs": "user_id",
     "journal_entries": "user_id",
     "contract_start_steps": "user_id",
     "start_check_off": "user_id",

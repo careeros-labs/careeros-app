@@ -148,6 +148,8 @@ export const server = setupServer(
   http.get("/api/v1/resumes/:id/engagements", () => HttpResponse.json({ items: [] })),
   // No proof kept, unless a test says otherwise.
   http.get("/api/v1/applications/:id/receipts", () => HttpResponse.json({ items: [] })),
+  // No apply runs, unless a test says otherwise.
+  http.get("/api/v1/applications/:id/runs", () => HttpResponse.json({ items: [] })),
   // No posting copy from applying, unless a test says otherwise.
   http.get("/api/v1/applications/:id/posting-changes", () =>
     HttpResponse.json({
