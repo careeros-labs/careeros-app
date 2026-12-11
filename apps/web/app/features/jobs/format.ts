@@ -124,11 +124,15 @@ export function earliestCopy(
 
 /** "Posted 3 days ago"; "Found …" when the posting has no date and we only know when we first saw it. */
 export function seenText(
-  job: Pick<JobCard, "posted_at" | "first_seen_at" | "via">,
+  job: Pick<JobCard, "posted_at" | "first_seen_at" | "via" | "unchecked_since">,
   now: Date,
 ): string {
   const when = daysAgo(job.posted_at ?? job.first_seen_at, now);
   // A board whose terms ask to be named as the source (Remote OK) is named next to the date.
   const via = job.via ? ` · via ${job.via}` : "";
-  return `${job.posted_at ? "Posted" : "Found"} ${when}${via}`;
+  // A paused board is never read again: say when the job was last seen open, never "Closed".
+  const paused = job.unchecked_since
+    ? ` · Not checked since ${shortDay.format(new Date(job.unchecked_since))}: its board is paused`
+    : "";
+  return `${job.posted_at ? "Posted" : "Found"} ${when}${via}${paused}`;
 }

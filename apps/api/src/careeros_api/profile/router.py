@@ -78,6 +78,13 @@ async def update_profile(
     return await service.rename_profile(request.app.state.pool, who, profile_id, body.name)
 
 
+@router.post("/profiles/{profile_id}/default", operation_id="makeDefaultProfile")
+async def make_default_profile(profile_id: UUID, request: Request, who: Writer) -> ProfileOut:
+    """CO-PROF-04: this profile becomes your one default (forms, matching and the extension use
+    it); your earlier default stays as it is, only no longer the default. 404 for anyone else's."""
+    return await service.make_default(request.app.state.pool, who, profile_id)
+
+
 @router.get("/profiles/{profile_id}/preferences", operation_id="getPreferences")
 async def get_preferences(request: Request, who: Reader, profile_id: UUID) -> Preferences:
     return await service.get_preferences(

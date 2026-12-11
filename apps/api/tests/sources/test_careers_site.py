@@ -13,14 +13,15 @@ import pytest
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.sources import service
+from careeros_api.sources.readers import CHOSEN_READERS, parse_board_url, reader_for_board
 from careeros_api.sources.readers import careers_site as site
-from careeros_api.sources.readers import parse_board_url, reader_for_board
 from careeros_api.sources.readers.common import (
     BadExtractionError,
     BoardReadError,
     ReadBudgetSpentError,
 )
 from careeros_api.sources.readers.sitemaps import MAX_UNPACKED
+from tests.sources.test_page_text import page as plain_job_page
 from tests.sources.test_read_board import resolver, task_for
 
 pytestmark = pytest.mark.anyio
@@ -541,3 +542,50 @@ async def test_c2_job_pages_listed_after_5000_other_rows_are_found() -> None:
     got = await site.read(fake, ROOT, frozenset(), NOW)
     assert [j.source_job_id for j in got.postings] == [f"{ROOT}/jobs/1", f"{ROOT}/jobs/2"]
     assert got.complete
+
+
+async def test_c2_a_page_text_board_reads_a_plain_job_page_a_plain_board_skips_it() -> None:
+    fake = simple_site(1, 2)
+    fake.pages[f"{ROOT}/jobs/2"] = plain_job_page()  # no JobPosting data block
+    as_text = await site.read(fake, ROOT, frozenset(), NOW, page_text=True)
+    assert [j.title for j in as_text.postings] == ["Data Engineer 1", "Data Engineer"]
+    assert as_text.postings[1].raw == {"read_from": "page_text"}
+    assert as_text.no_job == ()
+    plain = await site.read(fake, ROOT, frozenset(), NOW)
+    assert [j.title for j in plain.postings] == ["Data Engineer 1"]
+    assert plain.no_job == (f"{ROOT}/jobs/2",)
+
+
+def test_c2_a_page_text_board_is_chosen_never_guessed() -> None:
+    assert site.TEXT_NAME in CHOSEN_READERS
+    reader, slug = reader_for_board(site.TEXT_NAME, f"{ROOT}/careers")
+    assert (reader.name, slug) == (site.TEXT_NAME, ROOT)
+    with pytest.raises(ValueError, match="board link"):
+        parse_board_url(f"{ROOT}/jobs/1")  # a careers-site link alone names no reader
+
+
+async def test_c2_a_page_text_board_is_added_and_read_end_to_end(
+    ingest_pool: AsyncConnectionPool, admin_db: str
+) -> None:
+    root = f"https://careers.example-bank-{uuid7().hex[-12:]}.com"
+    plain = plain_job_page()
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        path = request.url.raw_path.decode()
+        if path == "/robots.txt":
+            return httpx2.Response(200, text="User-agent: *\nAllow: /\n")
+        if path == "/sitemap.xml":
+            body = f"<urlset><url><loc>{root}/jobs/r-1042</loc></url></urlset>".encode()
+            return httpx2.Response(200, content=body, headers={"content-type": "application/xml"})
+        return httpx2.Response(200, content=plain, headers={"content-type": "text/html"})
+
+    board_id = await service.add_board(ingest_pool, root, "Example Bank", "normal", site.TEXT_NAME)
+    client = httpx2.AsyncClient(transport=httpx2.MockTransport(answer))
+    await service.make_read_board(ingest_pool, client, resolver, pause=0)(task_for(board_id))
+    with psycopg.connect(admin_db) as conn:
+        reader = conn.execute("SELECT reader FROM boards WHERE id = %s", (board_id,)).fetchone()
+        jobs = conn.execute(
+            "SELECT source_job_id, title FROM jobs WHERE board_id = %s", (board_id,)
+        ).fetchall()
+    assert reader == (site.TEXT_NAME,)
+    assert jobs == [(f"{root}/jobs/r-1042", "Data Engineer")]
