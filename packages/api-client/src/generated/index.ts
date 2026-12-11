@@ -418,6 +418,10 @@ export * from "./model/debrief";
 
 export * from "./model/debriefPromise";
 
+export * from "./model/decisionOut";
+
+export * from "./model/decisionOutKind";
+
 export * from "./model/deletionOut";
 
 export * from "./model/digestSettingsIn";

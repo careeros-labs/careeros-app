@@ -28,6 +28,7 @@ from careeros_api.account.schemas import (
     ExportStatus,
 )
 from careeros_api.activity import export_activity
+from careeros_api.activity.decisions import export_decisions
 from careeros_api.applications import ListFilters, list_applications, list_views, timeline
 from careeros_api.autopilot import get_levels as autopilot_levels
 from careeros_api.autopilot import get_settings as autopilot_settings
@@ -137,6 +138,7 @@ EXPORTED = {
     "document_changes": "tailoring.documents",
     "resume_pins": "tailoring.pins",
     "action_events": "activity",
+    "decision_log": "decisions",
     "plans": "plan",
     "application_views": "application_views",
     "watches": "watches",
@@ -283,6 +285,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "events": await export_events(pool, who),
         "mail": await export_mail(pool, kek, who),
         "activity": await export_activity(pool, who),
+        "decisions": await export_decisions(pool, who),
     }
     return json.dumps(data, ensure_ascii=False, indent=2, default=_plain).encode()
 

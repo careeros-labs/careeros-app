@@ -160,6 +160,7 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "events": frozenset({"SELECT", "INSERT", "DELETE"}),
         # Append-only: never changed or deleted by the app; rows go with the account.
         "action_events": frozenset({"SELECT", "INSERT"}),
+        "decision_log": frozenset({"SELECT", "INSERT"}),
         # UPDATE is a column grant (not listed here): confirming or dismissing only.
         "mail_suggestions": frozenset({"SELECT", "INSERT"}),
         # Written in the same transaction as the change it announces; the relay numbers it.

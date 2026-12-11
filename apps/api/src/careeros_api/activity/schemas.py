@@ -27,7 +27,24 @@ class ActivityItemOut(BaseModel):
         "days, moved again since, or a safety skip; none: nothing to "
         "undo (a prepared job is only a suggestion)"
     )
+    decision_id: UUID | None = Field(
+        default=None,
+        description="Why CareerOS decided this, for getDecisionWhy; null when no reason was kept",
+    )
 
 
 class ActivityFeedOut(BaseModel):
     items: list[ActivityItemOut] = Field(description="Newest first")
+
+
+class DecisionOut(BaseModel):
+    id: UUID
+    kind: Literal["ranking", "fit", "ghost_flag", "recommendation"]
+    subject_type: Literal["autopilot_run"]
+    subject_id: UUID = Field(description="What was decided: the Autopilot run")
+    rules_version: str = Field(description="The version of the rules that decided")
+    text: str = Field(description="Why, in plain words built by code (never by a model)")
+    reasons: list[str] = Field(
+        description="One line per fit reason, each saying matches, does not match or check this"
+    )
+    at: datetime
