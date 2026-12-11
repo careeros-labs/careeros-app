@@ -19,7 +19,7 @@ from psycopg.conninfo import make_conninfo
 
 from careeros_api.platform import crypto
 from careeros_api.settings import Settings
-from tests.conftest import ADMIN_URL, API_DIR, DATA_KEY, TEST_DB
+from tests.conftest import ADMIN_URL, API_DIR, DATA_KEY, TEST_DB, create_database
 from tests.platform.test_blind_migration_checks import fresh_database
 
 pytestmark = pytest.mark.anyio
@@ -82,10 +82,9 @@ def replay(url: str) -> subprocess.CompletedProcess[bytes]:
 @contextmanager
 def scratch() -> Iterator[str]:
     db = f"{TEST_DB}_restore_{uuid7().hex[-6:]}"
-    with psycopg.connect(ADMIN_URL, autocommit=True) as conn:
-        conn.execute(sql.SQL("CREATE DATABASE {} OWNER careeros_owner").format(sql.Identifier(db)))
+    url = create_database(db)
     try:
-        yield make_conninfo(ADMIN_URL, dbname=db)
+        yield url
     finally:
         with psycopg.connect(ADMIN_URL, autocommit=True) as conn:
             conn.execute(

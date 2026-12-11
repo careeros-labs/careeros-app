@@ -187,7 +187,9 @@ describe("Inbox", () => {
     expect(sent[0]?.url).toContain("/api/v1/mail/suggestions/s-stage/confirm");
     expect(sent[0]?.ifMatch).toBe('"4"');
 
-    fireEvent.click(screen.getByRole("button", { name: "Offer (1)" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Kind" }), {
+      target: { value: "offer" },
+    });
     await waitFor(() =>
       expect(screen.getByLabelText("Address").textContent).toBe("/inbox?category=offer"),
     );
