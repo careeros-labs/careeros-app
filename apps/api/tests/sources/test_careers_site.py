@@ -620,3 +620,68 @@ async def test_c2_a_sitemap_over_5_mb_is_read_end_to_end(
         jobs = conn.execute("SELECT title FROM jobs WHERE board_id = %s", (board_id,)).fetchall()
     assert board == (None,)
     assert jobs == [("Data Engineer 1",)]
+
+
+async def test_c2_a_sitemap_robots_txt_names_may_be_kept_on_another_site() -> None:
+    # The sitemap standard lets robots.txt name a sitemap kept elsewhere, such as at a job-ad site.
+    fake = FakeSite(
+        {
+            f"{ROOT}/robots.txt": f"Sitemap: {ROOT}/jobsitemap".encode(),
+            f"{ROOT}/jobsitemap": "redirect_off_site",
+            f"{ROOT}/sitemap-jobs.xml": sitemap("/jobs/1"),
+            f"{ROOT}/jobs/1": job_page(1),
+        }
+    )
+    listed = FakeSite({f"{ROOT}/jobsitemap": sitemap("/sitemap-jobs.xml", index=True)})
+    got = await site.read(fake, ROOT, frozenset(), NOW, listed=listed)
+    assert [j.source_job_id for j in got.postings] == [f"{ROOT}/jobs/1"]
+    assert listed.asked == [f"{ROOT}/jobsitemap"]  # its children and the pages stay on the site
+    assert f"{ROOT}/jobsitemap" not in fake.asked
+
+
+async def test_c2_only_a_sitemap_robots_txt_names_may_leave_the_site() -> None:
+    fake = FakeSite({f"{ROOT}/robots.txt": 404, f"{ROOT}/sitemap.xml": "redirect_off_site"})
+    listed = FakeSite({f"{ROOT}/sitemap.xml": sitemap("/jobs/1")})
+    with pytest.raises(BoardReadError, match="redirect_off_site"):
+        await site.read(fake, ROOT, frozenset(), NOW, listed=listed)
+    assert listed.asked == []
+
+
+async def test_c2_a_listed_sitemap_moved_to_a_vendor_is_read_end_to_end(
+    ingest_pool: AsyncConnectionPool, admin_db: str
+) -> None:
+    host = f"careers.example-bank-{uuid7().hex[-12:]}.com"
+    root = f"https://{host}"
+    vendor = "feeds.example-vendor.net"
+    rows = (
+        f"<urlset><url><loc>{root}/jobs/1</loc></url><url><loc>{root}/jobs/2</loc></url>"
+        f"<url><loc>https://{vendor}/jobs/9</loc></url></urlset>"
+    ).encode()
+    asked: list[str] = []
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        at = request.headers["host"] + request.url.raw_path.decode()
+        asked.append(at)
+        if at == f"{host}/robots.txt":
+            return httpx2.Response(200, text=f"User-agent: *\nSitemap: {root}/jobsitemap\n")
+        if at == f"{host}/jobsitemap":
+            return httpx2.Response(301, headers={"location": f"https://{vendor}/1814_Sitemap.xml"})
+        if at == f"{vendor}/1814_Sitemap.xml":
+            return httpx2.Response(200, content=rows, headers={"content-type": "text/xml"})
+        if at == f"{host}/jobs/1":
+            return httpx2.Response(200, content=job_page(1), headers={"content-type": "text/html"})
+        if at == f"{host}/jobs/2":  # a job page that moves off the site is still not followed
+            return httpx2.Response(302, headers={"location": f"https://{vendor}/jobs/2"})
+        return httpx2.Response(404)
+
+    board_id = await service.add_board(ingest_pool, root, "Example Bank", "normal", "careers_site")
+    client = httpx2.AsyncClient(transport=httpx2.MockTransport(answer))
+    await service.make_read_board(ingest_pool, client, resolver, pause=0)(task_for(board_id))
+    with psycopg.connect(admin_db) as conn:
+        board = conn.execute("SELECT last_error FROM boards WHERE id = %s", (board_id,)).fetchone()
+        jobs = conn.execute(
+            "SELECT source_job_id FROM jobs WHERE board_id = %s", (board_id,)
+        ).fetchall()
+    assert board == (None,)
+    assert jobs == [(f"{root}/jobs/1",)]
+    assert [at for at in asked if at.startswith(vendor)] == [f"{vendor}/1814_Sitemap.xml"]
