@@ -271,6 +271,28 @@ class DraftRtrHolder(BaseModel):
     sure: bool = Field(description="True: the same job or opening; false: it only looks the same")
 
 
+class ReplyFullSourceOut(BaseModel):
+    line: str = Field(description="A line of the draft, exactly as it reads there")
+    source: str = Field(description="Where it comes from: the mail, or a field the person saved")
+    quote: str | None = Field(description="The mail's own words for it, when it has them")
+
+
+class ReplyFullOut(BaseModel):
+    """The whole reply to a vendor requirement. Every fact in it comes from the mail or from what
+    the person confirmed; any other fact is a {placeholder} the person fills before copying."""
+
+    subject: str = Field(description="Quotes the vendor's own title and city")
+    text: str
+    placeholders: list[str] = Field(
+        description="Names of the {placeholders} still in subject and text, in order"
+    )
+    sources: list[ReplyFullSourceOut]
+    gaps: list[str] = Field(
+        description="Skills the mail names that the person has no confirmed story for; never"
+        " claimed in the draft"
+    )
+
+
 class MailDraftOut(BaseModel):
     """A reply to copy; CareerOS never sends it and does not keep it. Plain text."""
 
@@ -287,4 +309,9 @@ class MailDraftOut(BaseModel):
         default_factory=list,
         description="Active RTRs the person gave for this job or one that looks the same; the mail"
         " may come from one of these vendors, so the person decides",
+    )
+    full: ReplyFullOut | None = Field(
+        default=None,
+        description="The whole reply to copy, for a vendor requirement the person is interested in;"
+        " null for other mail",
     )

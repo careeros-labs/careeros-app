@@ -69,7 +69,7 @@ from careeros_api.matching import score
 from careeros_api.matching.coverage import job_skills
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
-from careeros_api.platform.errors import NotFoundError, NothingToCaptureError
+from careeros_api.platform.errors import NotBuiltError, NotFoundError, NothingToCaptureError
 from careeros_api.platform.pagination import (
     read_cursor,
     read_ranked_cursor,
@@ -92,6 +92,8 @@ async def search(
 ) -> JobSearchOut:
     """Every page is logged as shown (impressions with their positions in the whole list); a
     page link from before the cursor kept the count has no position and is not logged."""
+    if sort == "match":
+        raise NotBuiltError
     read = read_ranked_cursor if sort == "quality" else read_cursor
     after = read(cursor) if cursor else None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
@@ -371,7 +373,7 @@ def job_card(
         closed=row["status"] != "active",
         my_application=mine,
         apply_url=row["apply_url"],
-        quality_flags=_quality_flags(facts.get("quality_flags")),
+        quality_flags=stored_quality_flags(facts.get("quality_flags")),
         watching=row.get("watching") or [],
         requisition=RequisitionOut(
             id=row["requisition_id"],
@@ -467,7 +469,7 @@ def _allowed(value: Any, choices: Any) -> Any:
     return value if value in get_args(choices) else None
 
 
-def _quality_flags(stored: Any) -> list[QualityFlagOut]:
+def stored_quality_flags(stored: Any) -> list[QualityFlagOut]:
     """Flags whose code and level this API version knows; others are left out, never an error."""
     if not isinstance(stored, list):
         return []
