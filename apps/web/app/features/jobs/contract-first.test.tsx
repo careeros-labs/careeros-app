@@ -16,32 +16,31 @@ function saved(prefs: Partial<typeof PREFERENCES>) {
 }
 
 describe("Jobs opens on my contract jobs", () => {
-  it("starts from the saved job types and tax terms, with one removable chip", async () => {
+  it("starts from the saved job types and tax terms, shown by the Contract only toggle", async () => {
     saved({ employment_types: ["contract", "contract_to_hire"], tax_terms: ["c2c", "w2"] });
     const asked = searchReturns(searchPage(JOBS));
     openJobs("/jobs");
 
-    const chip = await screen.findByRole("button", { name: /My contract jobs/ });
     await waitFor(() =>
       expect(asked.at(-1)?.getAll("employment_type")).toEqual(["contract", "contract_to_hire"]),
     );
     expect(asked.at(-1)?.getAll("tax_terms")).toEqual(["c2c", "w2"]);
     expect(asked.some((p) => !p.has("employment_type"))).toBe(false);
+    expect(screen.getByRole("button", { name: "Contract only" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    expect(screen.queryByRole("button", { name: /My contract jobs|Full-time/ })).toBeNull();
 
-    fireEvent.click(chip);
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
     await waitFor(() => expect(asked.at(-1)?.has("employment_type")).toBe(false));
     expect(asked.at(-1)?.has("tax_terms")).toBe(false);
-    expect(screen.queryByRole("button", { name: /My contract jobs/ })).toBeNull();
-  });
+    expect(screen.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Contract only" }).getAttribute("aria-pressed")).toBe(
+      "false",
+    );
 
-  it("has Full-time one click away", async () => {
-    saved({});
-    const asked = searchReturns(searchPage(JOBS));
-    openJobs("/jobs");
-
-    fireEvent.click(await screen.findByRole("button", { name: "Full-time" }));
-    await waitFor(() => expect(asked.at(-1)?.getAll("employment_type")).toEqual(["full_time"]));
-    expect(asked.at(-1)?.has("tax_terms")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Contract only" }));
+    await waitFor(() => expect(asked.at(-1)?.getAll("tax_terms")).toEqual(["c2c", "w2"]));
   });
 
   it("lets an address with filters win, and invents nothing without saved preferences", async () => {
@@ -49,7 +48,6 @@ describe("Jobs opens on my contract jobs", () => {
     const asked = searchReturns(searchPage(JOBS));
     openJobs("/jobs?q=python");
     await screen.findByText("About 3 jobs");
-    expect(screen.queryByRole("button", { name: /My contract jobs/ })).toBeNull();
     expect(asked.at(-1)?.has("employment_type")).toBe(false);
     expect(asked.at(-1)?.get("q")).toBe("python");
   });
@@ -59,7 +57,6 @@ describe("Jobs opens on my contract jobs", () => {
     const asked = searchReturns(searchPage(JOBS));
     openJobs("/jobs");
     await screen.findByText("About 3 jobs");
-    expect(screen.queryByRole("button", { name: /My contract jobs/ })).toBeNull();
     expect(asked.at(-1)?.has("tax_terms")).toBe(false);
   });
 });

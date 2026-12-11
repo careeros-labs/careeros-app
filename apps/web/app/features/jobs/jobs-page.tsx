@@ -65,17 +65,18 @@ export function JobsPage() {
       : { ...asked, ...myJobFilters(prefs) };
   };
   const filters = withMine(url);
-  const mine = !hasFilters(readFilters(url)) && hasFilters(filters);
   // Until the saved choices are known, the list would flash every job first.
   const waiting =
     !hasFilters(readFilters(url)) && (profiles.isPending || (!!profile && preferences.isPending));
   const types = filters.employment_type ?? [];
   const contractOnly = types.length > 0 && types.every((t) => t.startsWith("contract"));
-  const myLabel =
-    (filters.employment_type ?? []).some((t) => t.startsWith("contract")) ||
-    filters.tax_terms?.length
-      ? "My contract jobs"
-      : "My job types";
+  // Saved contract choices when there are some; otherwise contract and contract-to-hire.
+  const mySaved = myJobFilters(prefs);
+  const contractFilters: JobFilters = mySaved?.employment_type?.some((t) =>
+    t.startsWith("contract"),
+  )
+    ? mySaved
+    : { employment_type: ["contract", "contract_to_hire"] };
   // Anything that shows every job also says so, or the saved choices would come back.
   const writeAll = (next: JobFilters) => {
     const params = writeFilters(next, url);
@@ -277,9 +278,7 @@ export function JobsPage() {
           <Chip
             kind="choice"
             selected={contractOnly}
-            onClick={() =>
-              change({ employment_type: ["contract", "contract_to_hire"], tax_terms: undefined })
-            }
+            onClick={() => change({ tax_terms: undefined, ...contractFilters })}
           >
             Contract only
           </Chip>
@@ -291,19 +290,6 @@ export function JobsPage() {
             All
           </Chip>
         </div>
-        {mine && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Chip selected onClick={() => writeAll({ sort: filters.sort })}>
-              {myLabel}
-            </Chip>
-            <Chip
-              selected={false}
-              onClick={() => change({ employment_type: ["full_time"], tax_terms: undefined })}
-            >
-              Full-time
-            </Chip>
-          </div>
-        )}
         <FilterBar
           filters={filters}
           onChange={change}
