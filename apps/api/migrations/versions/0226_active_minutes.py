@@ -7,7 +7,7 @@ go with the account.
 from alembic import op
 
 revision = "0226"
-down_revision = "0206"
+down_revision = "0208"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
