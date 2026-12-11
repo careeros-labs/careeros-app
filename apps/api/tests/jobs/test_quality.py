@@ -264,6 +264,9 @@ def test_co_trust_03_marketing_placement_fees_and_a_share_of_salary_are_scam_sig
         "Annual bonus: we pay up to 15% of annual salary based on performance.",
         "We pay 10% of your salary into your 401(k) plan.",
         "This is a direct hire role; the placement fee is paid by the client.",
+        "You will never pay us 10% of your salary.",
+        "As a 1099 contractor you pay about 15% of your earnings in self-employment tax.",
+        "Our clients pay 100% of the placement fee; you never pay us.",
     ],
 )
 def test_co_trust_03_a_bonus_or_a_match_is_never_a_fee(text: str) -> None:
