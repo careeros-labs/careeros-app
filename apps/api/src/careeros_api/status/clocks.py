@@ -17,12 +17,9 @@ from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import ConsentRequiredError, NotFoundError
 from careeros_api.platform.rules_release import NOT_REVIEWED, reviewed
-from careeros_api.profile import own_preferences
+from careeros_api.profile import own_preferences, work_status_trusted_at
 from careeros_api.status.cpt import cpt_clock
 from careeros_api.status.grace import grace, warning_for
-from careeros_api.status.rule_changes import last_change
-from careeros_api.profile import own_preferences, work_status_trusted_at
-from careeros_api.status.grace import grace
 from careeros_api.status.rule_changes import last_change, last_change_for
 from careeros_api.status.rules_file import RULES_FILE, rules
 from careeros_api.status.schemas import (
