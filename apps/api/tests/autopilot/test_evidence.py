@@ -198,6 +198,50 @@ async def test_co_auto_04_unused_for_30_days_drops_one_level(
     assert again["level"] == 0
 
 
+async def test_co_auto_04_a_level_set_by_hand_counts_as_use(
+    ingest_pool: AsyncConnectionPool, admin_db: str
+) -> None:
+    with signed_in_client(fresh_email()) as client:
+        (run,) = await ready_runs(ingest_pool, client, 1)
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            conn.execute(
+                "UPDATE autopilot_runs SET created_at = now() - interval '40 days' WHERE id = %s",
+                (run["id"],),
+            )
+        assert apply_level(client)["level"] == 0
+        with psycopg.connect(admin_db, autocommit=True) as conn:  # that drop was 31 days ago
+            conn.execute(
+                "UPDATE autonomy_levels SET dropped_at = now() - interval '31 days',"
+                " updated_at = now() - interval '31 days' WHERE task = %s"
+                " AND user_id = (SELECT user_id FROM autopilot_runs WHERE id = %s)",
+                (APPLY, run["id"]),
+            )
+        assert client.put(f"{LEVELS}/{APPLY}", json={"level": 1}).status_code == 200
+        row = apply_level(client)
+    assert (row["level"], row["dropped_reason"]) == (1, None)
+
+
+def test_co_auto_04_one_run_undone_then_sent_with_an_edit_counts_once() -> None:
+    now = datetime.now(UTC)
+    run = {
+        "state": "submitted",
+        "created_at": now - timedelta(hours=3),
+        "updated_at": now,
+        "edited": True,
+        "edited_at": now - timedelta(minutes=30),
+        "undone_at": now - timedelta(hours=1),
+    }
+    assert _apply_evidence([run], now).would_drop is None
+
+
+def test_co_auto_04_an_edit_is_dated_by_the_saved_answer_not_the_last_change() -> None:
+    now = datetime.now(UTC)
+    runs = finished(now, 2, edited=2)
+    for run in runs:
+        run["updated_at"] = now  # a later change to the run moved updated_at
+    assert _apply_evidence(runs, now).would_drop is None
+
+
 async def test_co_auto_04_a_level_already_at_zero_is_not_dropped_further(
     ingest_pool: AsyncConnectionPool,
 ) -> None:
@@ -208,3 +252,45 @@ async def test_co_auto_04_a_level_already_at_zero_is_not_dropped_further(
         skip_and_undo(client, second)
         row = apply_level(client)
     assert (row["level"], row["dropped_reason"], row["dropped_at"]) == (0, None, None)
+
+
+def finished(now: datetime, n: int, edited: int, days_ago: int = 20) -> list[dict[str, Any]]:
+    """n submitted runs, the first `edited` of them edited, all older than the 7-day window."""
+    return [
+        {
+            "state": "submitted",
+            "created_at": now - timedelta(days=days_ago, hours=n - i),
+            "updated_at": now - timedelta(days=days_ago, hours=n - i),
+            "edited": i < edited,
+            "edited_at": now - timedelta(days=days_ago, hours=n - i) if i < edited else None,
+            "undone_at": None,
+        }
+        for i in range(n)
+    ]
+
+
+def test_co_auto_08_under_70_percent_unedited_of_last_20_would_drop_a_level() -> None:
+    now = datetime.now(UTC)
+    task = _apply_evidence(finished(now, 20, edited=8), now)
+    assert task.would_drop == (
+        "Would drop one level: only 12 of your last 20 were sent without changes."
+    )
+
+
+def test_co_auto_08_70_percent_or_fewer_than_20_runs_does_not_fire() -> None:
+    now = datetime.now(UTC)
+    assert _apply_evidence(finished(now, 20, edited=6), now).would_drop is None  # 14 of 20
+    assert _apply_evidence(finished(now, 19, edited=19), now).would_drop is None
+    old = finished(now, 25, edited=0)  # only the last 20 count: 5 old edited ones fall away
+    for run in old[:5]:
+        run["edited"], run["edited_at"] = True, run["updated_at"]
+    assert _apply_evidence(old, now).would_drop is None
+
+
+def test_co_auto_08_runs_before_the_last_drop_do_not_count_and_undo_edit_rule_goes_first() -> None:
+    now = datetime.now(UTC)
+    runs = finished(now, 20, edited=8)
+    assert _apply_evidence(runs, now, since=now - timedelta(days=1)).would_drop is None
+    runs[0]["undone_at"] = now - timedelta(hours=1)
+    runs[1]["undone_at"] = now - timedelta(hours=2)
+    assert "undo or edit this week" in (_apply_evidence(runs, now).would_drop or "")
