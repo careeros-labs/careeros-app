@@ -53,6 +53,16 @@ CATALOG: dict[str, Message] = {
         " accepted another position, so I am withdrawing my application. I appreciate your"
         " consideration and wish you well with the search.\n\nBest regards",
     ),
+    "ROUND_THANK_YOU": Message(
+        subject="Thank you for speaking with me about the {role} role",
+        body="{greeting}\n\nThank you for your time speaking with me about the {role} role at"
+        " {company}.{topic_line} I remain interested in the role.\n\nThank you,",
+    ),
+    "ROUND_FOLLOW_UP": Message(
+        subject="Following up on the {role} role",
+        body="{greeting}\n\nI am following up on our conversation about the {role} role at"
+        " {company}. Is there any update on the next steps?\n\nThank you,",
+    ),
 }
 
 

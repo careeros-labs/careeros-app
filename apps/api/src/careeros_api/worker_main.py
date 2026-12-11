@@ -390,6 +390,13 @@ def main() -> None:
         const="himalayas",
         help="one Himalayas remote-jobs search (.../jobs/api/search?country=US&q=python)",
     )
+    own.add_argument(
+        "--remoteok",
+        dest="reader",
+        action="store_const",
+        const="remoteok",
+        help="Remote OK's remote jobs (https://remoteok.com/api[?tag=python]); never sent to AI",
+    )
     many = commands.add_parser(
         "add-boards",
         help="add a JSON list of {company, url, reader?, tier?, status?} (a board pack)",
