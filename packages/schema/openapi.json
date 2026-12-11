@@ -37103,6 +37103,161 @@
             }
           },
           {
+            "description": "Only jobs that ask for at most this many years of experience. A job that does not say stays unless hide_unknown.",
+            "in": "query",
+            "name": "max_years",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 40,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only jobs that ask for at most this many years of experience. A job that does not say stays unless hide_unknown.",
+              "title": "Max Years"
+            }
+          },
+          {
+            "description": "Only jobs whose lowest asked degree is this or lower. A job that does not say stays unless hide_unknown.",
+            "in": "query",
+            "name": "max_education",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "high_school",
+                    "associate",
+                    "bachelor",
+                    "master",
+                    "doctorate"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only jobs whose lowest asked degree is this or lower. A job that does not say stays unless hide_unknown.",
+              "title": "Max Education"
+            }
+          },
+          {
+            "description": "Leave out jobs that require a security clearance (preferred stays)",
+            "in": "query",
+            "name": "no_clearance",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Leave out jobs that require a security clearance (preferred stays)",
+              "title": "No Clearance",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Who posted the job. unknown is a kind too; it stays unless hide_unknown.",
+            "in": "query",
+            "name": "company_kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "employer",
+                      "staffing_agency",
+                      "prime_vendor",
+                      "implementation_partner",
+                      "consulting",
+                      "unknown"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 6,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Who posted the job. unknown is a kind too; it stays unless hide_unknown.",
+              "title": "Company Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "city",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "pattern": "^[\\w .'\\u2019-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "City"
+            }
+          },
+          {
+            "description": "A US state: TX or Texas",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "pattern": "^[\\w .'\\u2019-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A US state: TX or Texas",
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "pattern": "^[\\w .'\\u2019-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Country"
+            }
+          },
+          {
+            "description": "Also hide jobs that do not say (years, degree, who posted, place) for the filters you chose; without it they stay.",
+            "in": "query",
+            "name": "hide_unknown",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Also hide jobs that do not say (years, degree, who posted, place) for the filters you chose; without it they stay.",
+              "title": "Hide Unknown",
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Hide jobs whose posting clearly refuses your work status (open_to_you not_open); needs a saved work status. It only filters within the newest 1,000 matches, so older jobs can still show, and JobSearchOut.hidden_not_open is a lower bound.",
             "in": "query",
             "name": "hide_not_open",
@@ -37530,6 +37685,161 @@
               "default": false,
               "description": "The posting says the employer is a non-profit or cap-exempt",
               "title": "Nonprofit",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Only jobs that ask for at most this many years of experience. A job that does not say stays unless hide_unknown.",
+            "in": "query",
+            "name": "max_years",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 40,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only jobs that ask for at most this many years of experience. A job that does not say stays unless hide_unknown.",
+              "title": "Max Years"
+            }
+          },
+          {
+            "description": "Only jobs whose lowest asked degree is this or lower. A job that does not say stays unless hide_unknown.",
+            "in": "query",
+            "name": "max_education",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "high_school",
+                    "associate",
+                    "bachelor",
+                    "master",
+                    "doctorate"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only jobs whose lowest asked degree is this or lower. A job that does not say stays unless hide_unknown.",
+              "title": "Max Education"
+            }
+          },
+          {
+            "description": "Leave out jobs that require a security clearance (preferred stays)",
+            "in": "query",
+            "name": "no_clearance",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Leave out jobs that require a security clearance (preferred stays)",
+              "title": "No Clearance",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Who posted the job. unknown is a kind too; it stays unless hide_unknown.",
+            "in": "query",
+            "name": "company_kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "employer",
+                      "staffing_agency",
+                      "prime_vendor",
+                      "implementation_partner",
+                      "consulting",
+                      "unknown"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 6,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Who posted the job. unknown is a kind too; it stays unless hide_unknown.",
+              "title": "Company Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "city",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "pattern": "^[\\w .'\\u2019-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "City"
+            }
+          },
+          {
+            "description": "A US state: TX or Texas",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "pattern": "^[\\w .'\\u2019-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A US state: TX or Texas",
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "pattern": "^[\\w .'\\u2019-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Country"
+            }
+          },
+          {
+            "description": "Also hide jobs that do not say (years, degree, who posted, place) for the filters you chose; without it they stay.",
+            "in": "query",
+            "name": "hide_unknown",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Also hide jobs that do not say (years, degree, who posted, place) for the filters you chose; without it they stay.",
+              "title": "Hide Unknown",
               "type": "boolean"
             }
           },
