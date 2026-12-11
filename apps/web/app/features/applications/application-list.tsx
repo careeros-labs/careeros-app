@@ -34,11 +34,16 @@ export function nextStep(
   application: ApplicationOut,
   followUp: FollowUpOut | undefined,
   now: Date,
+  listedAbove = false,
 ): { step: string; reason: string } {
   const { stage, stage_changed_at: changed } = application;
   const closed = CLOSED_WHY[stage];
   // stage_changed_at is when the stage was set here; an import sets it on the import day.
   if (closed) return { step: "Closed", reason: `${closed} · marked ${day(changed)}` };
+  if (followUp && listedAbove) {
+    // Said once: the Follow-ups panel above has the action and the date; the row keeps the stage fact.
+    return { step: "See Follow-ups above", reason: nextStep(application, undefined, now).reason };
+  }
   if (followUp) {
     const reason = `No reply since ${day(followUp.last_activity_at)}`;
     if (followUp.reason === "maybe_ghosted") {
@@ -67,12 +72,21 @@ type ListProps = {
   /** Where the item opens beside a narrow list (?open=<id>). */
   openHref: (id: string) => string;
   followUps: FollowUpOut[];
+  /** The Follow-ups panel is on the screen, so a row never repeats its facts. */
+  panelShown: boolean;
   onMoved: (updated: ApplicationOut, from: Stage) => void;
   now: Date;
 };
 
 /** One calm list, grouped by stage in pipeline order. No counts: more pages may not be loaded yet. */
-export function ApplicationsList({ items, openHref, followUps, onMoved, now }: ListProps) {
+export function ApplicationsList({
+  items,
+  openHref,
+  followUps,
+  panelShown,
+  onMoved,
+  now,
+}: ListProps) {
   const due = new Map(followUps.map((f) => [f.application_id, f]));
   return (
     <div className="flex flex-col gap-6">
@@ -88,7 +102,7 @@ export function ApplicationsList({ items, openHref, followUps, onMoved, now }: L
                 <Row
                   key={application.id}
                   application={application}
-                  next={nextStep(application, due.get(application.id), now)}
+                  next={nextStep(application, due.get(application.id), now, panelShown)}
                   openHref={openHref(application.id)}
                   onMoved={onMoved}
                 />
