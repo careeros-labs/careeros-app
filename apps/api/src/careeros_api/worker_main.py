@@ -12,6 +12,7 @@ python -m careeros_api.worker_main export-boards boards.json   # with reader, ti
 python -m careeros_api.worker_main find-boards companies.json --out pack.json   # VC portfolio
 python -m careeros_api.worker_main read-now    # every board due now (after fact rules change)
 python -m careeros_api.worker_main re-enrich   # stored jobs get the current fact rules
+python -m careeros_api.worker_main fetch-model   # the job-vector model files (once per machine)
 python -m careeros_api.worker_main encrypt-existing   # seal resumes/work status stored before
 python -m careeros_api.worker_main shred-key <user-id> --yes   # that person's sealed data: gone
 python -m careeros_api.worker_main legal-log-export --since 2027-02-01 --until 2027-02-02 [--json]
@@ -47,7 +48,7 @@ from careeros_api.live import repo as live_events
 from careeros_api.mail import pages as alert_pages
 from careeros_api.mail import sync as mail_sync
 from careeros_api.notify.messages import render
-from careeros_api.platform import clock, crypto, legal_log, rules_release
+from careeros_api.platform import clock, crypto, embed, legal_log, rules_release
 from careeros_api.platform.db import make_pool, scoped_tx
 from careeros_api.platform.mail import Email, Mailer, mailer_for
 from careeros_api.platform.rules_release import ReviewState
@@ -243,6 +244,12 @@ async def run_re_enrich() -> None:
     sys.stdout.write("Re-enrich queued.\n" if queued else "A re-enrich is already queued.\n")
 
 
+async def run_fetch_model(path: Path | None) -> None:
+    folder = path or get_settings().embed_model_dir
+    await asyncio.to_thread(embed.fetch, folder)
+    sys.stdout.write(f"Model ready in {folder}\n")
+
+
 async def run_encrypt_existing() -> None:
     settings = get_settings()
     kek = crypto.load_kek(settings)
@@ -426,6 +433,10 @@ def main() -> None:
     pack.add_argument("path", nargs="?", help="file to write; standard output when left out")
     commands.add_parser("read-now", help="make every active board due now")
     commands.add_parser("re-enrich", help="give stored jobs the current fact rules")
+    fetch = commands.add_parser("fetch-model", help="download the pinned job-vector model files")
+    fetch.add_argument(
+        "path", nargs="?", type=Path, help="folder; CAREEROS_EMBED_MODEL_DIR if left out"
+    )
     commands.add_parser("encrypt-existing", help="seal resumes and work status stored in plain")
     shred = commands.add_parser("shred-key", help="forget one person's data key (cannot be undone)")
     shred.add_argument("user_id", type=UUID)
@@ -455,6 +466,7 @@ def main() -> None:
         "relay": run_relay,
         "read-now": run_read_now,
         "re-enrich": run_re_enrich,
+        "fetch-model": lambda: run_fetch_model(args.path),
         "encrypt-existing": run_encrypt_existing,
         "support-tickets": run_support_tickets,
         "add-boards": lambda: run_add_boards(args.path, args.tier),

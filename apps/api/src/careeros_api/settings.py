@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     relay_database_url: str = "postgresql://careeros_relay@localhost:5433/careeros"
     # The built web app (apps/web/build/client), served at /. Unset in dev, where Vite serves it.
     web_dir: Path | None = None
+    # The embedding model's files (platform/embed.py), put there by `worker_main fetch-model`.
+    # Without them the worker makes no job vectors, and everything else works as before.
+    embed_model_dir: Path = Path(__file__).resolve().parents[2] / ".models"
     # Signs CSRF tokens. Required outside dev; dev falls back to a random key per process.
     secret_key: SecretStr | None = None
     # The master key (KEK) that locks each person's data key: 32 random bytes, base64. Required,

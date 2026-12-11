@@ -24,6 +24,9 @@ COPY apps/api/rules ./rules
 COPY apps/api/migrations ./migrations
 COPY apps/api/alembic.ini ./
 RUN uv sync --frozen --no-dev
+# The job-vector model (about 64 MB) is fetched here, pinned and checked by SHA-256, so the
+# running containers never download anything (platform/embed.py).
+RUN HF_HUB_DISABLE_TELEMETRY=1 /app/.venv/bin/python -m careeros_api.worker_main fetch-model
 
 FROM python:3.14.11-slim-trixie@sha256:4f5e968fa5626f4e8cd05b669f930d985d25643c98017d71e4a013f42c5debe0
 RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin careeros

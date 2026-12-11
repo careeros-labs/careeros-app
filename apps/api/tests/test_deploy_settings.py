@@ -26,6 +26,7 @@ KEPT_DEFAULT = {
     "CAREEROS_TAILOR_DRAFT_MODEL",
     "CAREEROS_TAILOR_CHECK_MODEL",
     "CAREEROS_WEB_DIR",  # set in the image (infra/docker/api.Dockerfile)
+    "CAREEROS_EMBED_MODEL_DIR",  # the image fetches the model into the default folder
     "CAREEROS_MIGRATE_DATABASE_URL",  # set on the migrate service only
 }
 
