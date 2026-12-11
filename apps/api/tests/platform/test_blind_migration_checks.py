@@ -18,7 +18,7 @@ from psycopg import sql
 from psycopg.conninfo import make_conninfo
 
 from careeros_api.settings import get_settings
-from tests.conftest import ADMIN_URL, API_DIR, TEST_DB
+from tests.conftest import ADMIN_URL, API_DIR, TEST_DB, create_database
 
 SCRIPT = API_DIR.parents[1] / "tools" / "revalidate_constraints.sql"
 ROUND_FKEY = "interview_rounds_application_workspace_fkey"
@@ -29,8 +29,7 @@ def fresh_database() -> Generator[tuple[Config, str]]:
     """An empty database of this run, migrated by the same login as the real one."""
     db = f"{TEST_DB}_blind_{uuid7().hex[-6:]}"
     cfg = Config(str(API_DIR / "alembic.ini"))
-    with psycopg.connect(ADMIN_URL, autocommit=True) as conn:
-        conn.execute(sql.SQL("CREATE DATABASE {} OWNER careeros_owner").format(sql.Identifier(db)))
+    create_database(db)
     os.environ["CAREEROS_MIGRATE_DATABASE_URL"] = make_conninfo(
         ADMIN_URL, user="careeros_migrator", password="", dbname=db
     )
