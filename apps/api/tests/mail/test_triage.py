@@ -114,6 +114,10 @@ HONEST = (
     "Pay by direct deposit, background check and drug test required.",
     "Payroll is biweekly; cash bonus after the background check.",
     "Background check first, then direct deposit of your pay.",
+    "Drug test and E-Verify check; pay is by direct deposit.",
+    "Reference check, then we cash out your PTO by deposit.",
+    "Please check your direct deposit details in the portal after onboarding.",
+    "We pay the placement fee for you; you pay nothing.",
 )
 
 
@@ -122,3 +126,21 @@ def test_honest_w2_pay_words_are_not_a_scam(text: str) -> None:
     t = triage(Message(sender="a@x.example", subject="W2 role", text=text))
     assert {"pay_to_work", "cheque_gift_crypto"}.isdisjoint(r.code for r in t.reasons)
     assert t.verdict != "scam risk"
+
+
+MORE_SCAMS = {
+    "cheque_gift_crypto": (
+        "We mail you a check; deposit it and send back the rest by wire.",
+        "Deposit the cheque, then buy gift cards.",
+        "Cash the check and wire the balance.",
+    ),
+    "pay_to_work": ("A $300 training deposit is due.", "A registration fee of $150 applies."),
+}
+
+
+@pytest.mark.parametrize(
+    ("code", "text"), [(c, t) for c, texts in MORE_SCAMS.items() for t in texts]
+)
+def test_other_real_scam_wordings_are_still_found(code: str, text: str) -> None:
+    t = triage(Message(sender="a@x.example", subject="Job", text=text))
+    assert code in {r.code for r in t.reasons}

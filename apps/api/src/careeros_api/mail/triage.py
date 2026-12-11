@@ -37,18 +37,24 @@ class Triage:
 
 _NO = r"(?<!\bno )(?<!\bnever )(?<!\bwithout )(?<!\bzero )"
 _FEE = re.compile(
-    _NO + r"\b(?:marketing|training|placement|registration|onboarding|processing|certification"
+    _NO
+    + r"(?<!\bwe pay the )\b(?:marketing|training|placement|registration|onboarding"
+    + r"|processing|certification"
     r"|equipment|software|security)\s{1,3}(?:package|fees?|charges?|costs?|deposit)\b"
-    r"|\bpay\s{1,3}(?:an? |the )(?:[a-z-]{1,20} ){0,3}(?:fee|deposit|package)\b"
-    r"|\bpay\s{1,3}(?:[a-z-]{1,20} ){0,3}fee\b"
+    r"|(?<!\bwe )\bpay\s{1,3}(?:an? |the )(?:[a-z-]{1,20} ){0,3}"
+    r"(?:fee|(?<!direct )deposit|package)\b"
+    r"|(?<!\bwe )\bpay\s{1,3}(?:[a-z-]{1,20} ){0,3}fee\b"
     r"|\b\d{1,2}\s?% of (?:your |the )?(?:first )?(?:salary|pay|earnings|rate)\b|\bfee of \$",
     re.I,
 )
+_PAYROLL = re.compile(r"direct deposit(?!.*\b(?:bank|routing|void))", re.I | re.S)
 _MONEY = re.compile(
     r"\bgift ?cards?\b|\b(?:bitcoin|crypto(?:currency)?|usdt|western union|money order)\b"
-    r"|\b(?:deposit|cash|mail(?:ed)?)\b(?:\s{1,3}(?:the|this|a|that|your|it|you)){0,2}"
-    r"\s{1,3}(?<!background )(?<!credit )che(?:que|ck)s?\b"
-    r"|(?<!background )(?<!credit )\bche(?:que|ck)s?\b[^.\n]{0,40}\b(?:deposit|cash)\b",
+    r"|(?<!background )(?<!credit )\b(?:deposit|cash)\s{1,3}(?:the|this|that|it|a|your)"
+    r"(?:\s{1,3}[a-z]{1,15})?\s{1,3}che(?:que|ck)s?\b"
+    r"|\bmail(?:ed)?\s{1,3}(?:you\s{1,3})?(?:the|a)\s{1,3}che(?:que|ck)s?\b"
+    r"|(?<!background )(?<!credit )\bche(?:que|ck)s?\b[^.\n]{0,40}\b(?:to|and)\s{1,3}"
+    r"(?:deposit|cash)\s{1,3}(?:it|the|this)\b",
     re.I,
 )
 _CHAT = re.compile(
@@ -129,6 +135,9 @@ def _content(message: mailrules.Message, text: str) -> list[Reason]:
             found.append(Reason(code, _TEXT[code], quote(text, m.start(), m.end())))
     asked = {r.item: r for r in mailrules.find_document_requests(message)}
     for item, code in (("ssn", "ssn_early"), ("bank", "bank_early")):
+        # Payroll talk ("check your direct deposit details") is not a first-mail bank ask.
+        if item == "bank" and item in asked and _PAYROLL.search(asked[item].quote):
+            continue
         if item in asked:
             found.append(Reason(code, _TEXT[code], asked[item].quote))
     ids = [r for r in asked.values() if r.item in _ID_ITEMS]
