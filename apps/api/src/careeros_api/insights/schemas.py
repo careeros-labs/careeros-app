@@ -147,9 +147,11 @@ class WeekInterviews(BaseModel):
 
 
 class ResumeGroup(BaseModel):
-    """Applications sent with one resume (its file name), or "not recorded"."""
+    """Applications sent with one resume file, or "not recorded". key is the resume's id (two files
+    may share a name); label is the file name, with the day it was added when names clash."""
 
     key: str
+    label: str
     applied: int
     applied_to_reply: Rate
     applied_to_positive: Rate
@@ -188,7 +190,8 @@ class MetricsOut(BaseModel):
 
 
 class CompareSide(BaseModel):
-    key: str
+    key: str = Field(description='A source name, or a resume\'s id (or "not recorded")')
+    label: str = Field(description="What to show: the source name, or the resume file name")
     applied: int
     reply: Rate
 
@@ -196,7 +199,9 @@ class CompareSide(BaseModel):
 class CompareOut(BaseModel):
     """Two sources, or two resumes, side by side on the reply rate. Each side needs 20 applications.
     p_a_better is the chance A's true reply rate is higher, from a Beta(1+replies, 1+silent) model
-    of each side; a winner is named only at 0.9 or more (0.1 or less for B)."""
+    of each side; a winner is named only at 0.9 or more (0.1 or less for B). Only applications sent
+    30 or more days ago count, on both sides, so a side with many new applications is not
+    penalised for answers still to come."""
 
     by: Literal["source", "resume"]
     days: int

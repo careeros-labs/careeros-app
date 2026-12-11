@@ -30,7 +30,7 @@
 
 - [ ] At most ~400 changed lines (generated code not counted), or a line on why it cannot be split
 - [ ] Touches only my folders, or names the other owner as a reviewer
-- [ ] Contract change: both founders asked to review; a line in docs/api-changelog.md
+- [ ] Contract change: both founders asked to review; a new file docs/api-changelog.d/<name>.md
 - [ ] Migration: forward-only, Squawk clean, no user data dropped
 
 ## Safety

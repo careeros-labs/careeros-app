@@ -9,8 +9,9 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal
 from careeros_api.insights import repo
-from careeros_api.insights.metrics import NOT_RECORDED, share
+from careeros_api.insights.metrics import resume_key, resume_labels, share
 from careeros_api.insights.schemas import CompareOut, CompareSide
+from careeros_api.insights.service import MATURE
 from careeros_api.platform.db import scoped_tx
 
 Verdict = Literal["a_better", "b_better", "no_clear_winner", "not_enough_data"]
@@ -30,14 +31,17 @@ async def compare(
     since = now - timedelta(days=days)
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         rows = await repo.applications(conn, who.workspace_id, since)
-    sent = [r for r in rows if r["sent"] is not None and r["sent"] >= since]
+    # Only applications old enough to have been answered: young silence is not "no reply".
+    window = [r for r in rows if r["sent"] is not None and r["sent"] >= since]
+    sent = [r for r in window if r["sent"] <= now - MATURE]
+    labels = resume_labels(window)
 
     def key(row: dict[str, object]) -> str:
-        return str(row["source"] if by == "source" else row["resume"] or NOT_RECORDED)
+        return str(row["source"]) if by == "source" else resume_key(row)
 
     sides = [[r for r in sent if key(r) == k] for k in (a, b)]
     out = [
-        CompareSide(key=k, applied=len(g), reply=share(g, "replied", now))
+        CompareSide(key=k, label=labels.get(k, k), applied=len(g), reply=share(g, "replied", now))
         for k, g in zip((a, b), sides, strict=True)
     ]
     p = None

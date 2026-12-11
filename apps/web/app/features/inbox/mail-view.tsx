@@ -53,6 +53,11 @@ export function MailView({
           <bdi>{mail.data.subject || "(no subject)"}</bdi>
         </h2>
         <MailWarnings mail={mail.data} />
+        {mail.data.end_client_unknown && (
+          <p role="note" className="text-small">
+            End client not named; ask before any RTR.
+          </p>
+        )}
         <InterviewCard mail={mail.data} />
         <pre
           aria-label="Mail text"

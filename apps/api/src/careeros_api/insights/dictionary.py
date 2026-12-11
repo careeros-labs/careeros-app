@@ -148,7 +148,9 @@ DICTIONARY: tuple[MetricDef, ...] = (
     _m(
         "compare",
         "Fair comparison",
-        "Two sources or two resumes side by side. Each side needs 20 applications. P(A better)"
+        "Two sources or two resumes side by side. Only applications sent 30 or more days ago"
+        " count, on both sides, so recent silence is never held against a side. Each side needs"
+        " 20 of them. P(A better)"
         " is the chance, from a Beta(1+replies, 1+silent) model of each side's reply rate, that"
         " A's true rate is higher. A winner is named only at 0.9 or more.",
         "Applications with a reply on that side",

@@ -1,6 +1,7 @@
 import type { Money, PayOut } from "@careeros/api-client";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
+import { setLocale } from "../../lib/locale";
 import { formatPay, kindLabel, payLine, seenText } from "./format";
 
 const usd = (amount: string, period: Money["period"]): Money => ({
@@ -92,5 +93,21 @@ describe("seenText", () => {
     expect(seenText({ posted_at: null, first_seen_at: "2026-12-09T10:00:00Z" }, now)).toBe(
       "Found yesterday",
     );
+  });
+});
+
+describe("pay in the person's own locale (CO-FND-13)", () => {
+  afterEach(() => setLocale("en-US"));
+
+  it("writes the same amount with the person's digit groups; the currency stays the job's", () => {
+    const big = pay(usd("1234567.5", "hour"), null);
+    expect(formatPay(big)).toBe("From $1,234,567.50/hr");
+    setLocale("en-IN");
+    expect(formatPay(big)).toBe("From $12,34,567.50/hr");
+  });
+
+  it("falls back to en-US for a locale the browser cannot use", () => {
+    setLocale("xx-invalid-");
+    expect(formatPay(pay(usd("70", "hour"), null))).toBe("From $70/hr");
   });
 });
