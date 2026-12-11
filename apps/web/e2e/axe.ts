@@ -11,6 +11,13 @@ export async function expectNoSeriousAccessibilityProblems(page: Page) {
   await page.waitForFunction(() =>
     document.getAnimations().every((animation) => animation.playState !== "running"),
   );
+  // And every pane that fades in (SLIDE_IN) is fully shown, even one drawn again after the wait
+  // above began (CI, 10 Dec: 45 "low contrast" texts that were only half faded in).
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('[class*="starting:opacity-0"]')].every(
+      (el) => getComputedStyle(el).opacity === "1",
+    ),
+  );
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
