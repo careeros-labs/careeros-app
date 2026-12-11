@@ -1,6 +1,7 @@
 """Today: follow-ups due, new strong matches and saved jobs waiting, for one workspace only."""
 
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
 from uuid import uuid7
 
@@ -15,6 +16,7 @@ from careeros_api.main import create_app
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.mail import MemoryMailer
 from careeros_api.settings import Settings
+from careeros_api.today.service import is_contract
 from tests.conftest import DATA_KEY, World, as_role
 from tests.support.client import signed_in_client
 
@@ -484,3 +486,16 @@ async def test_co_trk_01_today_counts_applications_that_look_ghosted(
     assert ghosted == [silent]
     assert body["counts"]["maybe_ghosted"] == len(ghosted)
     assert silent not in [item["id"] for item in body["follow_ups_due"]]
+
+
+def test_a_w2_only_full_time_job_is_not_counted_as_contract() -> None:
+    # Full-time employees are paid on W-2 too, so W-2 alone must not move a job ahead.
+    def card(kinds: list[str], terms: list[str]) -> Any:
+        return SimpleNamespace(
+            employment_type=SimpleNamespace(value=kinds), tax_terms=SimpleNamespace(value=terms)
+        )
+
+    assert not is_contract(card(["full_time"], ["w2_only"]))
+    assert not is_contract(card([], ["w2"]))
+    assert is_contract(card(["contract"], ["w2"]))
+    assert is_contract(card([], ["c2c"]))

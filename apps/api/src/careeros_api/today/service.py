@@ -35,7 +35,8 @@ MAX_ITEMS = 7  # the decision inbox shows at most 7 cards
 MAX_MATCHES = 5  # Today shows at most 5 job cards
 STRONG = ("excellent", "good")
 CONTRACT_TYPES = {"contract", "contract_to_hire"}
-CONTRACT_TERMS = {"c2c", "w2", "1099", "corp_to_corp_ok", "w2_only"}
+# W-2 alone is not a sign of contract work: full-time employees are paid on W-2 too.
+CONTRACT_TERMS = {"c2c", "1099", "corp_to_corp_ok"}
 NEW_FOR = timedelta(hours=24)
 SOON = timedelta(days=7)  # interviews in the coming week
 PAST_ROUNDS = 100
