@@ -1434,6 +1434,8 @@ export * from "./model/usageItemPeriod";
 
 export * from "./model/usageOut";
 
+export * from "./model/usageOutAiProvider";
+
 export * from "./model/validationError";
 
 export * from "./model/validationErrorCtx";

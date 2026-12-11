@@ -20300,9 +20300,32 @@
       "UsageOut": {
         "description": "Counts and dates only: never credits, money or tokens.",
         "properties": {
+          "ai_label": {
+            "title": "Ai Label",
+            "type": "string"
+          },
           "ai_paused": {
             "title": "Ai Paused",
             "type": "boolean"
+          },
+          "ai_provider": {
+            "enum": [
+              "anthropic",
+              "local"
+            ],
+            "title": "Ai Provider",
+            "type": "string"
+          },
+          "ai_reachable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Reachable"
           },
           "items": {
             "items": {
@@ -20314,6 +20337,9 @@
         },
         "required": [
           "ai_paused",
+          "ai_provider",
+          "ai_label",
+          "ai_reachable",
           "items"
         ],
         "title": "UsageOut",

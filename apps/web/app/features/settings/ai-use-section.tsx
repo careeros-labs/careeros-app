@@ -27,9 +27,13 @@ export function AiUseSection() {
       </p>
     );
   } else {
-    const { ai_paused, items } = usage.data;
+    const { ai_paused, ai_label, ai_reachable, items } = usage.data;
     body = (
       <>
+        <p>
+          AI: {ai_label}
+          {ai_reachable === null ? "" : ai_reachable ? " (reachable)" : " (not reachable: is Ollama running?)"}
+        </p>
         {items.map((item) => (
           <p key={item.period}>{line(item)}</p>
         ))}
