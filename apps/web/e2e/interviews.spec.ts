@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-
 import { expect, test } from "@playwright/test";
 
 import { expectNoSeriousAccessibilityProblems } from "./axe";
@@ -55,14 +53,11 @@ test("Ravi adds an interview round, sees it under Interviews and on Today, and s
   );
   await expectNoSeriousAccessibilityProblems(page);
 
-  const saving = page.waitForEvent("download");
-  await panel.getByRole("link", { name: "Download .ics" }).click();
-  const file = await saving;
-  expect(file.suggestedFilename()).toMatch(/^interview-\d{4}-\d{2}-\d{2}\.ics$/);
-  const text = await readFile(await file.path(), "utf8");
-  expect(text).toContain("BEGIN:VEVENT");
-  expect(text).toContain("SUMMARY:Client technical: Senior Data Engineer at Acme Analytics");
-  expect(text).toContain("URL:https://meet.example.com/abc");
+  await expect(panel.getByRole("link", { name: "Add to calendar (.ics)" })).toHaveAttribute(
+    "href",
+    /\/api\/v1\/rounds\/[\w-]+\/calendar\.ics$/,
+  );
+  await expect(panel.getByRole("link", { name: "Download .ics" })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Interviews" }).click();
   await expect(page).toHaveURL("/applications?view=table&tab=interviews");

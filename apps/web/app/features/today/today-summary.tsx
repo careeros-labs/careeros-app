@@ -1,10 +1,18 @@
-import { type TodayOut, useGetMe, useGetToday } from "@careeros/api-client";
+import { type RoundNudge, type TodayOut, useGetMe, useGetToday } from "@careeros/api-client";
 import { Link } from "react-router";
 
 import { useSetupStatus } from "../profile/setup-block";
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const TWO_DAYS = 2 * 86_400_000;
+
+/** One note by name ("Thank-you note to Acme is ready to send"), several as a count. */
+function nudgeText(nudges: RoundNudge[]): string {
+  const [one] = nudges;
+  if (nudges.length === 1 && one)
+    return `${one.kind === "thank_you" ? "Thank-you" : "Follow-up"} note to ${one.job.company_name || one.job.title} is ready to send`;
+  return `${nudges.length} notes to send after interviews`;
+}
 
 type Fact = { text: string; own: boolean };
 
@@ -25,6 +33,7 @@ export function summarise(
   const legal = today.legal_reconfirm?.items.length ?? 0;
   const debriefs = c.debriefs_due ?? 0;
   const reviews = c.reviews_due ?? 0;
+  const nudges = today.round_nudges ?? [];
   // own: the person's own records ("Sure"); otherwise our reading of public postings ("Fairly sure").
   const all: (Fact | false)[] = [
     legal > 0 && {
@@ -49,6 +58,7 @@ export function summarise(
       ),
       own: true,
     },
+    nudges.length > 0 && { text: nudgeText(nudges), own: true },
     c.follow_ups_due > 0 && {
       text: counted(
         c.follow_ups_due,
@@ -105,6 +115,7 @@ export function summarise(
     next = `Start with ${followUp.company_name || followUp.job_title}: send the follow-up.`;
   else if (round) next = `Get ready for ${roundName}'s interview.`;
   else if (debriefs > 0) next = "Write down which questions they asked.";
+  else if (nudges.length > 0) next = "Send your thank-you or follow-up note.";
   else if (reviews > 0) next = "Go over the questions that felt weak.";
   else if (c.saved_not_applied > 0) next = "Look at your saved jobs below.";
   else if (c.new_matches > 0) next = "Start with the new jobs below.";

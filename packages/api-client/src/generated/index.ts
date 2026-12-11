@@ -80,6 +80,8 @@ export * from "./model/acceptanceIn";
 
 export * from "./model/activityOut";
 
+export * from "./model/afterRoundOut";
+
 export * from "./model/aiPauseIn";
 
 export * from "./model/answerIn";
@@ -239,6 +241,10 @@ export * from "./model/callOut";
 export * from "./model/capturedPostingIn";
 
 export * from "./model/cardLink";
+
+export * from "./model/cardRate";
+
+export * from "./model/cardRateTaxTerm";
 
 export * from "./model/careerPathsOut";
 
@@ -918,6 +924,8 @@ export * from "./model/prepSkill";
 
 export * from "./model/prepSkillLevel";
 
+export * from "./model/prepStar";
+
 export * from "./model/prepStep";
 
 export * from "./model/prepStory";
@@ -1072,6 +1080,8 @@ export * from "./model/roundClashOut";
 
 export * from "./model/roundClashOutRoundType";
 
+export * from "./model/roundDraft";
+
 export * from "./model/roundIn";
 
 export * from "./model/roundInFormat";
@@ -1081,6 +1091,10 @@ export * from "./model/roundInOutcome";
 export * from "./model/roundInRoundType";
 
 export * from "./model/roundListOut";
+
+export * from "./model/roundNudge";
+
+export * from "./model/roundNudgeKind";
 
 export * from "./model/roundOut";
 
@@ -1427,6 +1441,10 @@ export * from "./model/vendorResumeCheckOut";
 export * from "./model/vendorResumeDateChange";
 
 export * from "./model/vendorScorecard";
+
+export * from "./model/vendorScreenCard";
+
+export * from "./model/vendorScreenCardRtr";
 
 export * from "./model/vendorTrust";
 
