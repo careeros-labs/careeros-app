@@ -109,6 +109,8 @@ export function ApplicationsPage() {
       const next = new URLSearchParams(current);
       if (value === fallback) next.delete(key);
       else next.set(key, value);
+      // Another tab shows other applications, so the open one closes.
+      if (key === "tab") next.delete("open");
       return next;
     });
   }
