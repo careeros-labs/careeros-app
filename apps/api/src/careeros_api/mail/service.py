@@ -84,7 +84,8 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         cur = await conn.execute(
             "SELECT provider, address, scopes, connected_at, last_sync_at, needs_reconnect,"
-            " paused, last_run, skip_streak, keep_days, backfill_total, cardinality(backfill_ids)"
+            " paused, last_run, skip_streak, keep_days, backfill_total, cardinality(backfill_ids),"
+            " greatest(quick_checked_at, last_sync_at)"
             " FROM mail_accounts WHERE workspace_id = %s AND user_id = %s",
             (who.workspace_id, who.user_id),
         )
@@ -111,6 +112,7 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
             scopes=[],
             connected_at=None,
             last_sync_at=None,
+            last_checked_at=None,
             needs_reconnect=False,
             paused=False,
             keep_mail="until_deleted",
@@ -128,7 +130,7 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
             accuracy=accuracy(),
         )
     provider, address, scopes, connected_at, last_sync_at, needs_reconnect, paused, run = row[:8]
-    streak, keep_days, total, left = row[8:]
+    streak, keep_days, total, left, last_checked_at = row[8:]
     return MailStatusOut(
         connected=True,
         can_connect=can_connect,
@@ -137,6 +139,7 @@ async def status(pool: AsyncConnectionPool, settings: Settings, who: Principal) 
         scopes=scopes,
         connected_at=connected_at,
         last_sync_at=last_sync_at,
+        last_checked_at=last_checked_at,
         needs_reconnect=needs_reconnect,
         paused=paused,
         keep_mail=next(k for k, days in KEEP_DAYS.items() if days == keep_days),

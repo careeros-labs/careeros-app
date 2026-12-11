@@ -330,6 +330,7 @@ def test_co_mail_01_status_when_not_connected(ravi: TestClient) -> None:
         "scopes": [],
         "connected_at": None,
         "last_sync_at": None,
+        "last_checked_at": None,
         "needs_reconnect": False,
         "paused": False,
         "keep_mail": "until_deleted",

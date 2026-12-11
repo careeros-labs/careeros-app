@@ -32,6 +32,7 @@ export const NO_MAILBOX: MailStatusOut = {
   scopes: [],
   connected_at: null,
   last_sync_at: null,
+  last_checked_at: null,
   needs_reconnect: false,
   paused: false,
   keep_mail: "until_deleted",

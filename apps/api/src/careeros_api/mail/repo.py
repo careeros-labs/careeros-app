@@ -80,6 +80,21 @@ async def needs_reconnect(conn: AsyncConnection, who: Scope, run: dict[str, Any]
     )
 
 
+async def quick_checked(conn: AsyncConnection, who: Scope) -> None:
+    await conn.execute(
+        "UPDATE mail_accounts SET quick_checked_at = now()"
+        " WHERE workspace_id = %s AND user_id = %s",
+        (who.workspace_id, who.user_id),
+    )
+
+
+async def rest_quick_checks(conn: AsyncConnection, who: Scope, until: datetime) -> None:
+    await conn.execute(
+        "UPDATE mail_accounts SET quick_check_after = %s WHERE workspace_id = %s AND user_id = %s",
+        (until, who.workspace_id, who.user_id),
+    )
+
+
 async def still_connected(conn: AsyncConnection, who: Scope, account_id: UUID) -> bool:
     """Locks the mailbox row until the transaction ends, so a disconnect waits for this write or
     has already happened (then nothing read in this run is stored)."""
