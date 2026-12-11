@@ -69,7 +69,7 @@ from careeros_api.matching import score
 from careeros_api.matching.coverage import job_skills
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
-from careeros_api.platform.errors import NotFoundError, NothingToCaptureError
+from careeros_api.platform.errors import NotBuiltError, NotFoundError, NothingToCaptureError
 from careeros_api.platform.pagination import (
     read_cursor,
     read_ranked_cursor,
