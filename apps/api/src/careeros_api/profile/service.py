@@ -405,6 +405,17 @@ async def open_resume_lines(
     return text.split("\n") if text else []
 
 
+async def newest_resume_text(
+    conn: AsyncConnection, kek: Kek, workspace_id: UUID, user_id: UUID
+) -> str:
+    """The person's own newest resume as plain text; "" without one, or for a scanned one."""
+    resume_id = await repo.newest_resume_id(conn, workspace_id, user_id)
+    if resume_id is None:
+        return ""
+    found = await open_resume_lines(conn, kek, workspace_id, resume_id)
+    return "\n".join(found or ()).strip()
+
+
 def _resume(row: dict[str, Any]) -> ResumeOut:
     return ResumeOut(**row, scanned=row["line_count"] == 0)
 
@@ -446,6 +457,21 @@ async def _stale_core(conn: AsyncConnection, workspace_id: UUID, profile_id: UUI
         confirmed[LEGAL_CONFIRMED][4] if LEGAL_CONFIRMED in confirmed else None,
         datetime.now(UTC),
     )
+
+
+async def work_status_trusted_at(conn: AsyncConnection, who: Principal) -> datetime | None:
+    """When the person last saved or confirmed their work status ("still true"); None when the
+    default profile is not theirs or has none."""
+    found = await repo.default_profile(conn, who.workspace_id)
+    if found is None or found[1] != who.user_id:
+        return None
+    status = (await repo.current_facts(conn, who.workspace_id, found[0], "pref.work_status")).get(
+        "pref.work_status"
+    )
+    if status is None:
+        return None
+    confirmed = await repo.current_facts(conn, who.workspace_id, found[0], LEGAL_CONFIRMED)
+    return max(status[4], confirmed[LEGAL_CONFIRMED][4]) if confirmed else status[4]
 
 
 def _fresh_status(prefs: dict[str, Any], stale: list[str]) -> dict[str, Any]:

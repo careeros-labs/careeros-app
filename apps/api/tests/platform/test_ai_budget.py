@@ -3,6 +3,7 @@ service per day; a model with no price is refused; a free local model costs 0 bu
 by calls and seconds. Fictional people."""
 
 from dataclasses import replace
+from typing import Any
 from uuid import UUID, uuid7
 
 import psycopg
@@ -154,3 +155,14 @@ async def test_h10_the_app_cannot_read_or_lower_a_counter(app_pool: AsyncConnect
     async with app_pool.connection() as conn:
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             await conn.execute("SELECT * FROM budget_counters")
+
+
+async def test_co_fix_04_a_refused_unpriced_model_is_logged(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    fake = Fake()
+    unused_pool: Any = None  # the price check fails before any database use
+    with caplog.at_level("WARNING"), pytest.raises(AiFailedError):
+        await budget(unused_pool, fake, rules()).ask(call(model="claude-mystery-9"))
+    assert "claude-mystery-9" in caplog.text
+    assert fake.calls == 0

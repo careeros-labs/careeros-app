@@ -31,4 +31,8 @@ export interface StatusOut {
   /** The rules were checked over 90 days ago */
   rules_may_have_changed: boolean;
   unemployment?: UnemploymentOut | null;
+  /** A rule that touches your work status changed state after you last saved or confirmed it: ask again. Fillers and matching keep using the status meanwhile */
+  work_status_needs_confirm?: boolean;
+  /** The date of that change; set only with work_status_needs_confirm */
+  work_status_rule_changed_on?: string | null;
 }
