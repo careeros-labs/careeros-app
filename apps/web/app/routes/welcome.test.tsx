@@ -87,6 +87,20 @@ describe("Welcome", () => {
     expect(screen.getByRole("button", { name: "Internship" })).toBeTruthy();
   });
 
+  it("starts a contractor with Contract, Contract-to-hire, C2C and W2 ticked, still changeable", async () => {
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: /I look for contracts/ }));
+    next();
+    next();
+    next();
+    await screen.findByText("Step 5 of 7");
+    const on = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
+    for (const name of ["Contract", "Contract-to-hire", "C2C", "W2"]) expect(on(name)).toBe("true");
+    expect(on("Full-time")).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: "W2" }));
+    expect(on("W2")).toBe("false");
+  });
+
   it("saves the answers after step 6 and shows the first matches", async () => {
     open("/welcome?step=5");
     fireEvent.change(await screen.findByRole("textbox", { name: "C2C lowest pay" }), {

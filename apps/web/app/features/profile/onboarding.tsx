@@ -49,6 +49,8 @@ const STEP_KEYS: OnboardingInDoneItem[] = [
 ];
 const DATE_NOTE = "Date not saved: tick the box to save it, or clear the date.";
 type Path = "contractor" | "student";
+const CONTRACT_STARTS: Draft["employment_types"] = ["contract", "contract_to_hire"];
+const TAX_STARTS: Draft["tax_terms"] = ["c2c", "w2"];
 
 const QUESTIONS: Record<number, string> = {
   1: "Which kind of job are you looking for?",
@@ -258,7 +260,15 @@ function Steps({ profileId, initial, matches }: StepsProps) {
               aria-pressed={path === value}
               onClick={() => {
                 setPath(value);
-                rememberWelcomeAnswers({ draft, path: value, started: started ?? undefined });
+                // Contracts first (owner, 10 Dec): tick the usual contract terms, never over an answer.
+                const next =
+                  value === "contractor" &&
+                  !draft.employment_types?.length &&
+                  !draft.tax_terms?.length
+                    ? { ...draft, employment_types: CONTRACT_STARTS, tax_terms: TAX_STARTS }
+                    : draft;
+                setDraft(next);
+                rememberWelcomeAnswers({ draft: next, path: value, started: started ?? undefined });
                 goTo(2);
               }}
               className={`min-h-14 rounded-card border px-5 text-left text-body-l font-medium ${
