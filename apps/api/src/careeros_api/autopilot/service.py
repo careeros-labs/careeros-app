@@ -421,6 +421,8 @@ CLEAN_NEEDED = 30
 DROP_AFTER = 2  # undos or edits in DROP_WINDOW would drop a level (CO-AUTO-04)
 DROP_WINDOW = timedelta(days=7)
 UNUSED = timedelta(days=30)
+APPROVAL_OF = 20  # CO-AUTO-08: the last 20 finished runs ...
+APPROVAL_MIN = 14  # ... and at least 14 of them (70%) sent without changes
 EVIDENCE_NOTE = "Nothing moves above L1 until the owner decides."
 
 
@@ -459,6 +461,17 @@ async def _demote(conn: AsyncConnection, who: Principal, now: datetime) -> None:
         )
 
 
+def _finished_since(runs: list[dict[str, Any]], since: datetime | None) -> list[dict[str, Any]]:
+    """Submitted or undone runs after the last drop, newest APPROVAL_OF of them."""
+    done = [
+        (run["undone_at"] or run["updated_at"], run)
+        for run in runs
+        if run["state"] == "submitted" or run["undone_at"] is not None
+    ]
+    done = [d for d in done if since is None or d[0] > since]
+    return [run for _, run in sorted(done, key=lambda d: d[0])[-APPROVAL_OF:]]
+
+
 def _apply_evidence(
     runs: list[dict[str, Any]], now: datetime, since: datetime | None = None
 ) -> AutopilotTaskEvidenceOut:
@@ -479,6 +492,18 @@ def _apply_evidence(
     would_drop = None
     if recent >= DROP_AFTER:
         would_drop = f"Would drop one level: {recent} runs needed you to undo or edit this week."
+    elif len(last := _finished_since(runs, since)) == APPROVAL_OF and (
+        (
+            ok := sum(
+                r["state"] == "submitted" and not r["edited"] and r["undone_at"] is None
+                for r in last
+            )
+        )
+        < APPROVAL_MIN
+    ):
+        would_drop = (
+            f"Would drop one level: only {ok} of your last {APPROVAL_OF} were sent without changes."
+        )
     elif (
         runs
         and max([run["created_at"] for run in runs] + [since or now - 2 * UNUSED]) < now - UNUSED
