@@ -5,27 +5,47 @@
  * OpenAPI spec version: 0.1.0
  */
 import {
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
+
+import type {
+  DigestSettingsIn
+} from '../../model/digestSettingsIn';
+
+import type {
+  DigestSettingsOut
+} from '../../model/digestSettingsOut';
 
 import type {
   ErrorOut
 } from '../../model/errorOut';
 
 import type {
+  HTTPValidationError
+} from '../../model/hTTPValidationError';
+
+import type {
   TodayDifferentSlot
 } from '../../model/todayDifferentSlot';
+
+import type {
+  TodayDigestOut
+} from '../../model/todayDigestOut';
 
 import type {
   TodayOut
@@ -36,6 +56,26 @@ import { apiFetch } from '../../../fetcher';
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
 
 
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
@@ -171,7 +211,304 @@ export function useGetToday<TData = Awaited<ReturnType<typeof getToday>>, TError
 
 
 
-export const getGetTodayDifferentUrl = () => {
+export const getGetTodayDigestUrl = () => {
+
+
+
+
+  return `/api/v1/today/digest`
+}
+
+/**
+ * The newest daily digest, or null before the first one. In the app only.
+ * @summary Get Digest
+ */
+export const getTodayDigest = async ( options?: Parameters<typeof apiFetch>[1]): Promise<TodayDigestOut | null> => {
+
+  return apiFetch<TodayDigestOut | null>(getGetTodayDigestUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTodayDigestQueryKey = () => {
+    return [
+    `/api/v1/today/digest`
+    ] as const;
+    }
+
+
+export const getGetTodayDigestQueryOptions = <TData = Awaited<ReturnType<typeof getTodayDigest>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTodayDigest>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTodayDigestQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTodayDigest>>> = ({ signal }) => getTodayDigest({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTodayDigest>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetTodayDigestQueryResult = NonNullable<Awaited<ReturnType<typeof getTodayDigest>>>
+export type GetTodayDigestQueryError = ErrorOut
+
+
+/**
+ * The newest daily digest, or null before the first one. In the app only.
+ * @summary Get Digest
+ */
+export function useGetTodayDigest<TData = Awaited<ReturnType<typeof getTodayDigest>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTodayDigest>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTodayDigest>>,
+          TError,
+          Awaited<ReturnType<typeof getTodayDigest>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The newest daily digest, or null before the first one. In the app only.
+ * @summary Get Digest
+ */
+export function useGetTodayDigest<TData = Awaited<ReturnType<typeof getTodayDigest>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTodayDigest>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getTodayDigest>>,
+          TError,
+          Awaited<ReturnType<typeof getTodayDigest>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The newest daily digest, or null before the first one. In the app only.
+ * @summary Get Digest
+ */
+export function useGetTodayDigest<TData = Awaited<ReturnType<typeof getTodayDigest>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTodayDigest>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The newest daily digest, or null before the first one. In the app only.
+ * @summary Get Digest
+ */
+export function useGetTodayDigest<TData = Awaited<ReturnType<typeof getTodayDigest>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getTodayDigest>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetTodayDigestQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetDigestSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/today/digest/settings`
+}
+
+/**
+ * Off, at 08:30, until the person saves their own settings.
+ * @summary Get Digest Settings
+ */
+export const getDigestSettings = async ( options?: Parameters<typeof apiFetch>[1]): Promise<DigestSettingsOut> => {
+
+  return apiFetch<DigestSettingsOut>(getGetDigestSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDigestSettingsQueryKey = () => {
+    return [
+    `/api/v1/today/digest/settings`
+    ] as const;
+    }
+
+
+export const getGetDigestSettingsQueryOptions = <TData = Awaited<ReturnType<typeof getDigestSettings>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDigestSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDigestSettingsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDigestSettings>>> = ({ signal }) => getDigestSettings({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDigestSettings>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDigestSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof getDigestSettings>>>
+export type GetDigestSettingsQueryError = ErrorOut
+
+
+/**
+ * Off, at 08:30, until the person saves their own settings.
+ * @summary Get Digest Settings
+ */
+export function useGetDigestSettings<TData = Awaited<ReturnType<typeof getDigestSettings>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDigestSettings>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDigestSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getDigestSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Off, at 08:30, until the person saves their own settings.
+ * @summary Get Digest Settings
+ */
+export function useGetDigestSettings<TData = Awaited<ReturnType<typeof getDigestSettings>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDigestSettings>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDigestSettings>>,
+          TError,
+          Awaited<ReturnType<typeof getDigestSettings>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Off, at 08:30, until the person saves their own settings.
+ * @summary Get Digest Settings
+ */
+export function useGetDigestSettings<TData = Awaited<ReturnType<typeof getDigestSettings>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDigestSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Off, at 08:30, until the person saves their own settings.
+ * @summary Get Digest Settings
+ */
+export function useGetDigestSettings<TData = Awaited<ReturnType<typeof getDigestSettings>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDigestSettings>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDigestSettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getPutDigestSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/today/digest/settings`
+}
+
+/**
+ * @summary Put Digest Settings
+ */
+export const putDigestSettings = async (digestSettingsIn: DigestSettingsIn, options?: Parameters<typeof apiFetch>[1]): Promise<DigestSettingsOut> => {
+
+  return apiFetch<DigestSettingsOut>(getPutDigestSettingsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(digestSettingsIn)
+  }
+);}
+
+
+
+
+
+export const getPutDigestSettingsMutationKey = () => ['putDigestSettings'] as const;
+
+export const getPutDigestSettingsMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putDigestSettings>>, TError,PutDigestSettingsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putDigestSettings>>, TError,PutDigestSettingsMutationVariables, TContext> => {
+
+const mutationKey = getPutDigestSettingsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putDigestSettings>>, PutDigestSettingsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  putDigestSettings(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutDigestSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof putDigestSettings>>>
+    export type PutDigestSettingsMutationBody = DigestSettingsIn
+    export type PutDigestSettingsMutationError = ErrorOut | HTTPValidationError
+    export type PutDigestSettingsMutationVariables = {data: DigestSettingsIn}
+
+    /** @summary Put Digest Settings */
+export const usePutDigestSettings = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putDigestSettings>>, TError,PutDigestSettingsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putDigestSettings>>,
+        TError,
+        PutDigestSettingsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPutDigestSettingsMutationOptions(options), queryClient);
+    }
+    export const getGetTodayDifferentUrl = () => {
 
 
 

@@ -9,8 +9,9 @@ show: there is nothing left to do for them.
 """
 
 import random
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from psycopg import AsyncConnection
@@ -26,6 +27,7 @@ from careeros_api.interviews.service import interviews
 from careeros_api.jobs.repo import fresh_jobs
 from careeros_api.jobs.schemas import JobCard
 from careeros_api.jobs.service import job_card
+from careeros_api.platform.clock import local_today, person_zone
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.profile import default_preferences, legal_reconfirm
@@ -54,7 +56,10 @@ NEXT_STEP = {
 }
 
 
-async def today(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> TodayOut:
+async def today(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, *, log_shown: bool = True
+) -> TodayOut:
+    """log_shown: False when nobody is looking (the daily digest), so no impressions are logged."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         everything_due = await follow_ups_due(
             conn, who.workspace_id, who.user_id, datetime.now(UTC).date()
@@ -63,7 +68,7 @@ async def today(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> TodayOut
         saved = await repo.waiting(conn, who.workspace_id, ("saved",), SAVED_DAYS, MAX_ITEMS)
         legal = await legal_reconfirm(conn, who.workspace_id)
         _, _, matches = await _new_jobs(conn, kek, who)
-        if matches:
+        if matches and log_shown:
             await activity.jobs_shown(conn, "today", [card.id for card in matches[:MAX_MATCHES]])
     horizon = datetime.now(UTC) + SOON
     rounds = await interviews(pool, kek, who, upcoming=True, limit=50)
@@ -134,12 +139,24 @@ async def something_different(
         others = sorted((card for card in cards if card.id not in strong), key=lambda c: str(c.id))
         if not others:
             return None
-        rng = random.Random(f"{who.user_id}{datetime.now(UTC).date()}")  # noqa: S311 (not a secret)
-        slot = TodayDifferentSlot(
-            job=rng.choice(others), position=rng.randint(1, min(len(matches), MAX_MATCHES) + 1)
+        now = datetime.now(UTC)
+        zone = await person_zone(conn, who.user_id)
+        which, position = pick_different(
+            len(others), len(matches), who.user_id, local_today(zone, now)
         )
-        await activity.jobs_shown(conn, "today_different", [slot.job.id], before=slot.position - 1)
+        slot = TodayDifferentSlot(job=others[which], position=position)
+        # One impression a day for the same job, however often the page asks.
+        await activity.different_shown(
+            conn, slot.job.id, slot.position, datetime.combine(local_today(zone, now), time(), zone)
+        )
         return slot
+
+
+def pick_different(count: int, strong_count: int, user_id: UUID, day: date) -> tuple[int, int]:
+    """(which of `count` jobs, 1-based place). The same person on the same local day always gets
+    the same answer."""
+    rng = random.Random(f"{user_id}{day}")  # noqa: S311 (not a secret)
+    return rng.randrange(count), rng.randint(1, min(strong_count, MAX_MATCHES) + 1)
 
 
 def is_contract(card: JobCard) -> bool:

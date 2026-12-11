@@ -237,8 +237,8 @@ describe("review fixes", () => {
     render(<FoundationJobCard job={job} />);
     expect(screen.getByText("C2C").className).toContain("text-tag-c2c");
   });
-  it("has a Check level for unsure matches", () => {
-    expect(certaintyWord("fact", false, true)).toBe("Check");
+  it("facts never use the action word Check", () => {
+    expect(certaintyWord("fact")).toBe("Fairly sure");
   });
   it("the clock strip takes its own missing-date words", () => {
     render(

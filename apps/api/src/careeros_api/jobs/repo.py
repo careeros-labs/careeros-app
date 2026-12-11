@@ -757,7 +757,7 @@ def _quality_sql() -> sql.Composable:
     )
 
 
-JobSort = Literal["newest", "quality"]
+JobSort = Literal["newest", "quality", "match"]
 
 
 def _newest(where: sql.Composable, limit: sql.Composable) -> sql.Composable:

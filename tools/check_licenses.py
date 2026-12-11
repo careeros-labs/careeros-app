@@ -17,6 +17,12 @@ OUR_PACKAGES = {"careeros-api"}
 BLOCKED = re.compile(r"\bA?GPL|GNU (Affero )?General Public", re.IGNORECASE)
 # What pnpm and old setuptools write when a package states no licence.
 NO_LICENCE = {"unknown", "unlicensed"}
+# Packages whose metadata names no licence, read by a person from the LICENSE file they ship.
+# Keyed by version too, so an upgrade has to be read again.
+READ_BY_HAND = {
+    # fastembed's stemmer; dist-info/licenses/LICENSE says "MIT License" (read 10 Dec 2026).
+    ("py_rust_stemmers", "0.1.8"): "MIT",
+}
 
 
 def allowed(licence: str) -> bool:
@@ -41,7 +47,10 @@ def python_licences() -> dict[str, str]:
         text = (meta.get("License") or "").strip()
         first_line = text.splitlines()[0] if text else ""
         found[meta["Name"]] = (
-            meta.get("License-Expression") or " OR ".join(classifiers) or first_line
+            meta.get("License-Expression")
+            or " OR ".join(classifiers)
+            or first_line
+            or READ_BY_HAND.get((meta["Name"], meta["Version"]), "")
         )
     return found
 

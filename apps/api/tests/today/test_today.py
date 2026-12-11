@@ -3,7 +3,7 @@
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
-from uuid import uuid7
+from uuid import UUID, uuid7
 
 import psycopg
 import pytest
@@ -13,9 +13,12 @@ from psycopg_pool import AsyncConnectionPool
 from careeros_api.jobs import repo
 from careeros_api.jobs.schemas import RawJob
 from careeros_api.main import create_app
+from careeros_api.platform.crypto import load_kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.mail import MemoryMailer
+from careeros_api.platform.worker.queue import Task
 from careeros_api.settings import Settings
+from careeros_api.today import digest
 from careeros_api.today.service import is_contract
 from tests.conftest import DATA_KEY, World, as_role
 from tests.support.client import signed_in_client
@@ -363,6 +366,7 @@ async def test_co_eval_04_one_marked_something_different_job_off_the_strong_list
         body = client.get(TODAY).json()
         slot = client.get(DIFFERENT).json()
         again = client.get(DIFFERENT).json()
+        client.get(DIFFERENT)
     assert slot["job"]["fit"]["label"] not in ("excellent", "good")
     assert slot["job"]["id"] not in [item["id"] for item in body["new_matches"]]
     assert 1 <= slot["position"] <= len(body["new_matches"]) + 1
@@ -370,10 +374,51 @@ async def test_co_eval_04_one_marked_something_different_job_off_the_strong_list
     with psycopg.connect(admin_db) as conn:
         row = conn.execute(
             "SELECT job_id::text, data FROM action_events WHERE user_id = %s"
-            " AND type = 'job.impression' AND data->>'list' = 'today_different' LIMIT 1",
+            " AND type = 'job.impression' AND data->>'list' = 'today_different'",
             (user_id,),
+        ).fetchall()
+    # Asked three times, logged once.
+    assert row == [(slot["job"]["id"], {"list": "today_different", "position": slot["position"]})]
+
+
+async def test_co_eval_03_the_daily_digest_logs_no_jobs_as_shown(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str, app_pool: AsyncConnectionPool
+) -> None:
+    """The digest reads Today in the background: the person saw nothing, so no impressions."""
+    marker = f"zq{uuid7().hex[-10:]}"
+    await post_jobs(ingest_pool, marker, {f"e{n}": (EXCELLENT, n + 1) for n in range(3)})
+    with signed_in_client(fresh_email()) as client:
+        wants_zebra_jobs(client, marker)
+        me = client.get("/api/v1/me").json()
+        at = (datetime.now(UTC) - timedelta(minutes=5)).strftime("%H:%M")
+        put = client.put(
+            "/api/v1/today/digest/settings", json={"on": True, "time": at, "time_zone": "UTC"}
+        )
+        assert put.status_code == 200, put.text
+    task = Task(
+        id=1,
+        kind=digest.TASK_KIND,
+        key=f"today.digest:{me['id']}",
+        workspace_id=UUID(me["workspace_id"]),
+        user_id=UUID(me["id"]),
+        payload={},
+        attempts=1,
+        max_attempts=3,
+        lease_token=1,
+    )
+    kek = load_kek(Settings(data_key=DATA_KEY))
+    await digest.handlers(app_pool, kek)[digest.TASK_KIND](task)
+    with psycopg.connect(admin_db) as conn:
+        made = conn.execute(
+            "SELECT counts->'counts'->>'new_matches' FROM today_digests WHERE user_id = %s",
+            (me["id"],),
         ).fetchone()
-    assert row == (slot["job"]["id"], {"list": "today_different", "position": slot["position"]})
+        shown = conn.execute(
+            "SELECT count(*) FROM action_events WHERE user_id = %s AND type = 'job.impression'",
+            (me["id"],),
+        ).fetchone()
+    assert made == ("3",)  # the digest did see the 3 matches
+    assert shown == (0,)
 
 
 async def test_co_int_01_interviews_of_the_coming_week_soonest_first(
@@ -529,3 +574,15 @@ def test_a_w2_only_full_time_job_is_not_counted_as_contract() -> None:
     assert not is_contract(card([], ["w2"]))
     assert is_contract(card(["contract"], ["w2"]))
     assert is_contract(card([], ["c2c"]))
+
+
+def test_co_eval_04_the_pick_follows_the_persons_own_day() -> None:
+    from datetime import date
+    from uuid import uuid7
+
+    from careeros_api.today.service import pick_different
+
+    me = uuid7()
+    first = pick_different(20, 3, me, date(2026, 12, 10))
+    assert pick_different(20, 3, me, date(2026, 12, 10)) == first
+    assert len({pick_different(20, 3, me, date(2026, 12, d)) for d in range(1, 29)}) > 1
