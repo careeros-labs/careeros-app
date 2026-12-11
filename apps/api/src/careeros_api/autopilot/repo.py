@@ -245,3 +245,21 @@ async def evidence_runs(
             {"keys": answer_keys, "ws": workspace_id, "user": user_id},
         )
         return await cur.fetchall()
+
+
+async def levels(conn: AsyncConnection, user_id: UUID) -> dict[str, int]:
+    cur = await conn.execute(
+        "SELECT task, level FROM autonomy_levels WHERE user_id = %s", (user_id,)
+    )
+    return {task: level for task, level in await cur.fetchall()}
+
+
+async def save_level(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, task: str, level: int
+) -> None:
+    await conn.execute(
+        "INSERT INTO autonomy_levels (workspace_id, user_id, task, level)"
+        " VALUES (%s, %s, %s, %s)"
+        " ON CONFLICT (user_id, task) DO UPDATE SET level = EXCLUDED.level, updated_at = now()",
+        (workspace_id, user_id, task, level),
+    )

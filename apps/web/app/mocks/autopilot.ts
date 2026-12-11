@@ -1,4 +1,6 @@
 import {
+  type AutonomyLevelIn,
+  type AutonomyLevelOut,
   type AutopilotSettingsIn,
   type AutopilotSettingsOut,
   type PauseIn,
@@ -137,7 +139,34 @@ export function autopilotApi(start: { settings?: AutopilotSettingsOut; runs?: Ru
   const sent: { path: string; body: unknown; headers: Headers }[] = [];
   const note = (request: Request, body: unknown) =>
     sent.push({ path: new URL(request.url).pathname, body, headers: request.headers });
+  const levels: AutonomyLevelOut[] = [
+    { task: "pick", label: "Pick jobs to apply to", level: 1, default: 1, ceiling: 3, allowed: 1 },
+    {
+      task: "cold_outreach",
+      label: "Write to a new person",
+      level: 1,
+      default: 1,
+      ceiling: 1,
+      allowed: 1,
+    },
+    {
+      task: "apply_other",
+      label: "Apply on other sites",
+      level: 0,
+      default: 0,
+      ceiling: 0,
+      allowed: 0,
+    },
+  ];
   const handlers = [
+    http.get("/api/v1/autopilot/levels", () => HttpResponse.json({ tasks: levels })),
+    http.put("/api/v1/autopilot/levels/:task", async ({ request, params }) => {
+      const { level } = (await request.json()) as AutonomyLevelIn;
+      note(request, { level });
+      const row = levels.find((l) => l.task === params.task);
+      if (row) row.level = level;
+      return HttpResponse.json(row);
+    }),
     http.get("/api/v1/autopilot/settings", () => HttpResponse.json(settings)),
     http.put("/api/v1/autopilot/settings", async ({ request }) => {
       const body = (await request.json()) as AutopilotSettingsIn;

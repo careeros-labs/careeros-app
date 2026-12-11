@@ -173,3 +173,26 @@ class AutopilotTaskEvidenceOut(BaseModel):
 class AutopilotEvidenceOut(BaseModel):
     tasks: list[AutopilotTaskEvidenceOut]
     note: str
+
+
+class AutonomyLevelIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    level: int = Field(
+        ge=0, le=4, description="0 suggest, 1 prepare, 2 undo window, 3 tell, 4 silent"
+    )
+
+
+class AutonomyLevelOut(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    task: str
+    label: str
+    level: int
+    default: int
+    ceiling: int = Field(description="The highest level this task may ever have; fixed in code")
+    allowed: int = Field(
+        description="The highest level the person may pick today; higher needs clean runs + a tap"
+    )
+
+
+class AutonomyLevelsOut(BaseModel):
+    tasks: list[AutonomyLevelOut]

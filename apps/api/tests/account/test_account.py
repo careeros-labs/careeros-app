@@ -66,6 +66,7 @@ PERSONAL = {
     "plans": "user_id",
     "autopilot_settings": "user_id",
     "autopilot_runs": "user_id",
+    "autonomy_levels": "user_id",
     "action_events": "user_id",
     "support_tickets": "user_id",
     "support_ticket_replies": "user_id",

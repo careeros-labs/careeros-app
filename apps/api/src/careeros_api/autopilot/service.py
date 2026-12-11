@@ -14,11 +14,13 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api import activity
 from careeros_api.applications import mark_applied
-from careeros_api.autopilot import repo
+from careeros_api.autopilot import levels, repo
 from careeros_api.autopilot.policy import blocked, eligible, first_step, pick
 from careeros_api.autopilot.schemas import (
     ApplyMetricsOut,
     ApplyMetricsRow,
+    AutonomyLevelOut,
+    AutonomyLevelsOut,
     AutopilotEvidenceOut,
     AutopilotSettingsIn,
     AutopilotSettingsOut,
@@ -46,6 +48,8 @@ from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import (
     AppError,
     ConflictError,
+    LevelAboveCeilingError,
+    LevelNeedsEvidenceError,
     NotFoundError,
     UsageLimitReachedError,
 )
@@ -103,6 +107,43 @@ async def put_settings(
         await repo.save_settings(conn, who.workspace_id, who.user_id, body.model_dump())
         due = await still_looking_due(conn, who)
     return _settings_out(body, due)
+
+
+def _level_out(task: str, level: int) -> AutonomyLevelOut:
+    return AutonomyLevelOut(
+        task=task,
+        label=levels.LABEL[task],
+        level=level,
+        default=levels.DEFAULT[task],
+        ceiling=levels.CEILING[task],
+        allowed=levels.ALLOWED[task],
+    )
+
+
+async def get_levels(pool: AsyncConnectionPool, who: Principal) -> AutonomyLevelsOut:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        mine = await repo.levels(conn, who.user_id)
+    # A stored level above today's ceiling (a ceiling only ever goes down) is shown at the ceiling.
+    return AutonomyLevelsOut(
+        tasks=[
+            _level_out(t, min(mine.get(t, levels.DEFAULT[t]), levels.CEILING[t]))
+            for t in levels.TASKS
+        ]
+    )
+
+
+async def set_level(
+    pool: AsyncConnectionPool, who: Principal, task: str, level: int
+) -> AutonomyLevelOut:
+    if task not in levels.CEILING:
+        raise NotFoundError()
+    if level > levels.CEILING[task]:
+        raise LevelAboveCeilingError(ceiling=levels.CEILING[task])
+    if level > levels.ALLOWED[task]:
+        raise LevelNeedsEvidenceError(allowed=levels.ALLOWED[task])
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        await repo.save_level(conn, who.workspace_id, who.user_id, task, level)
+    return _level_out(task, level)
 
 
 async def pause(
