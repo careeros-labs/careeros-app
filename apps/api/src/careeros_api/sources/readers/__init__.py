@@ -42,6 +42,7 @@ READERS: dict[str, Reader] = {
         breezy.READER,
         smartrecruiters.READER,
         careers_site.READER,
+        careers_site.TEXT_READER,
         feeds.READER,
         bullhorn.READER,
         jobicy.READER,
@@ -90,7 +91,7 @@ def board_url(reader: str, slug: str) -> str:
         return breezy.board_url(slug)
     if reader == "oracle":
         return oracle.board_url(slug)
-    if reader in (careers_site.NAME, feeds.NAME, bullhorn.NAME):
+    if reader in (*careers_site.SITE_READERS, feeds.NAME, bullhorn.NAME):
         return slug  # the site root or the feed address itself
     if reader == "gem":
         return gem.board_url(slug)
@@ -132,6 +133,7 @@ def parse_board_url(url: str) -> tuple[Reader, str]:
 # Boards that are never guessed from a link: their reader comes from the stored or chosen name.
 CHOSEN_READERS = (
     careers_site.NAME,
+    careers_site.TEXT_NAME,
     feeds.NAME,
     bullhorn.NAME,
     jobicy.NAME,
@@ -144,6 +146,8 @@ def reader_for_board(reader: str, url: str) -> tuple[Reader, str]:
     """The reader and slug of a stored board."""
     if reader == careers_site.NAME:
         return careers_site.READER, careers_site.site_root(url)
+    if reader == careers_site.TEXT_NAME:
+        return careers_site.TEXT_READER, careers_site.site_root(url)
     if reader == feeds.NAME:
         return feeds.READER, feeds.feed_address(url)
     if reader == bullhorn.NAME:
