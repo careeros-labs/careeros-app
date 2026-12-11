@@ -1,11 +1,12 @@
-# Backend: Achyuth. Frontend: Phanindra. Contract and generated client: both must approve.
+# Backend: Achyuth. Frontend: Phanindra. Achyuth also has full access to everything (owner, 10 Dec 2026).
+*                     @achyuth-pothuganti @phanindrachowdaryborra
 /apps/api/            @achyuth-pothuganti
 /infra/               @achyuth-pothuganti
-/apps/web/            @phanindrachowdaryborra
-/apps/admin/          @phanindrachowdaryborra
-/apps/extension/      @phanindrachowdaryborra
-/packages/ui/         @phanindrachowdaryborra
-/packages/config/     @phanindrachowdaryborra
+/apps/web/            @phanindrachowdaryborra @achyuth-pothuganti
+/apps/admin/          @phanindrachowdaryborra @achyuth-pothuganti
+/apps/extension/      @phanindrachowdaryborra @achyuth-pothuganti
+/packages/ui/         @phanindrachowdaryborra @achyuth-pothuganti
+/packages/config/     @phanindrachowdaryborra @achyuth-pothuganti
 /packages/schema/     @achyuth-pothuganti @phanindrachowdaryborra
 /packages/api-client/ @achyuth-pothuganti @phanindrachowdaryborra
 /AGENTS.md            @phanindrachowdaryborra

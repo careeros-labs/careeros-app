@@ -54,7 +54,7 @@ columns #86, submit card #89, alert job pages #90, sender auth #91, Google sign-
 | careeros-81 (Claude, owner's Mac) | reviewer only: posts `REVIEW: OK` or `REVIEW: BLOCKER` on each PR | - |
 | coordinator (owner's main Claude chat) | merges the Claude builders' PRs, re-points migrations at landing, shared files (AGENTS.md, CLAUDE.md, CI), the owner's live app | - |
 
-Shared files that only the coordinator edits: `AGENTS.md`, `CLAUDE.md`, `.github/`, `.gitattributes`,
+Shared files (Achyuth has full access to all of them, owner 10 Dec 2026; everyone else asks the coordinator first): `AGENTS.md`, `CLAUDE.md`, `.github/`, `.gitattributes`,
 `docs/handoff/`. Ask before editing another lane's folder.
 
 ## 3. The remaining work, divided
