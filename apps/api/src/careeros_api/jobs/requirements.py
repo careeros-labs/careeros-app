@@ -32,7 +32,11 @@ _ASK_HEADING = re.compile(
     r"|must[- ]haves?|minimum qualifications?|basic qualifications?)\W*$",
     re.IGNORECASE,
 )
-_OTHER_HEADING = re.compile(r"^[\w &/'\u2019-]{3,40}:?$")
+_OTHER_HEADING = re.compile(
+    r"^\W*(?:about\b[^.]{0,40}|benefits|perks|what we offer|who we are|why\b[^.]{0,40}"
+    r"|responsibilities|the role|overview|company|our\b[^.]{0,40}|[\w &/'\u2019-]{3,40}:)\W*$",
+    re.IGNORECASE,
+)
 # About the company or its people, never the candidate.
 _COMPANY = re.compile(
     r"\b(?:our|we|we(?:'|\u2019)re|we(?:'|\u2019)ve|founded|the company|company has|the team"
@@ -45,10 +49,10 @@ _OR_EQUIVALENT = re.compile(
     r"|\bin lieu\b|\bequivalent (?:work )?experience\b",
     re.IGNORECASE,
 )
-# "5+ years of ... experience", "3-5 years' experience", "8 or more years of hands-on experience".
+# "5+ years of ... experience", "4+ years of SQL", "3-5 years' experience".
 _YEARS = re.compile(
     r"\b(\d{1,2})\s*\+?(?:\s*(?:-|\u2013|to)\s*\d{1,2}\s*\+?)?\s*(?:or more\s+)?years?['\u2019]?s?"
-    r"\s+(?:of\s+)?(?:[\w/&,+#.-]+\s+){0,5}?experience",
+    r"(?:\s+(?:of\s+)?(?:[\w/&,+#.-]+\s+){0,5}?experience|\s+of\s+\w)",
     re.IGNORECASE,
 )
 # Lowest first: a posting that names two ("Bachelor's or Master's") asks for the lower one.
