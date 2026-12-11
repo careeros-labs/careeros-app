@@ -2,9 +2,10 @@
 the person's own time, one digest of what waits for a decision; its title says the cost. Shown in
 the app only: no email and no push (nothing leaves without the person's click). Fictional people."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid7
+from zoneinfo import ZoneInfo
 
 import psycopg
 import pytest
@@ -79,9 +80,16 @@ def due(admin_db: str) -> set[UUID]:
     return {row[0] for row in rows}
 
 
+def far_from_midnight() -> str:
+    """A zone where now is at least an hour from midnight, so now ± 30 minutes is the same day.
+    UTC and Tokyo are 9 hours apart, so one of them always is."""
+    return next(z for z in ("UTC", "Asia/Tokyo") if 1 <= datetime.now(ZoneInfo(z)).hour <= 22)
+
+
 def settings_for(client: TestClient, minutes_from_now: int, on: bool = True) -> None:
-    at = (datetime.now(UTC) + timedelta(minutes=minutes_from_now)).strftime("%H:%M")
-    put = client.put(SETTINGS, json={"on": on, "time": at, "time_zone": "UTC"})
+    zone = far_from_midnight()
+    at = (datetime.now(ZoneInfo(zone)) + timedelta(minutes=minutes_from_now)).strftime("%H:%M")
+    put = client.put(SETTINGS, json={"on": on, "time": at, "time_zone": zone})
     assert put.status_code == 200, put.text
 
 
@@ -95,7 +103,7 @@ async def test_co_auto_digest_is_made_once_a_day_after_the_persons_time(
     ):
         early_id, early_ws = me(early)
         settings_for(early, -5)
-        settings_for(later, 30)  # shortcut: a run within 30 min of midnight UTC could flake
+        settings_for(later, 30)
         settings_for(off, -5, on=False)
         later_id, _ = me(later)
         off_id, _ = me(off)
@@ -122,7 +130,8 @@ async def test_co_auto_digest_is_made_once_a_day_after_the_persons_time(
 
         made: Any = early.get(LATEST).json()
         assert made["title"] == digest.title(made["decisions"])
-        assert made["local_date"] == datetime.now(UTC).date().isoformat()
+        local = datetime.now(ZoneInfo(far_from_midnight())).date()
+        assert made["local_date"] == local.isoformat()
         assert early_id not in due(admin_db)  # done for today
     with psycopg.connect(admin_db, autocommit=True) as conn:
         rows = conn.execute(

@@ -135,7 +135,7 @@ def handlers(app_pool: AsyncConnectionPool, kek: Kek) -> dict[str, Handler]:
         if not settings.on or settings.time_zone is None:
             return
         day = datetime.now(UTC).astimezone(ZoneInfo(settings.time_zone)).date()
-        today = await service.today(app_pool, kek, who)
+        today = await service.today(app_pool, kek, who, log_shown=False)
         legal_due = today.legal_reconfirm is not None
         n = decisions(today.counts, legal_due)
         counts = {"counts": today.counts.model_dump(), "legal_due": legal_due}
