@@ -64,6 +64,10 @@ export const server = setupServer(
   http.get("/api/v1/me", () => HttpResponse.json(ravi)),
   // No "something different" job, unless a test says otherwise.
   http.get("/api/v1/today/something-different", () => HttpResponse.json(null)),
+  http.get("/api/v1/notifications", () =>
+    HttpResponse.json({ unread: 0, quiet: false, items: [] }),
+  ),
+  http.post("/api/v1/notifications/read", () => new HttpResponse(null, { status: 204 })),
   http.get("/api/v1/onboarding", () => HttpResponse.json({ steps_done: [] })),
   http.patch("/api/v1/onboarding", async ({ request }) =>
     HttpResponse.json({ steps_done: ((await request.json()) as { done: string[] }).done }),
@@ -73,6 +77,28 @@ export const server = setupServer(
   http.get("/api/v1/profiles/:id/answers", () => HttpResponse.json({ items: [] })),
   // No interviews, follow-ups or job boards, unless a test says otherwise.
   http.get("/api/v1/interviews", () => HttpResponse.json({ items: [] })),
+  // A fake full reply to a vendor requirement (fictional).
+  http.post("/api/v1/mail/messages/:id/draft", () =>
+    HttpResponse.json({
+      text: "Hello,\n\nThank you for your email about this role. I am interested.\n\nBest regards,\nRavi",
+      used: [],
+      hints: [],
+      rtr_holders: [],
+      full: {
+        subject: "Re: Java Developer - Austin, TX",
+        text: "Hi {vendor_first},\nThanks for the Java Developer role in Austin, TX. I am interested.\nFit: Java (Wrote Java services); {fit_2}; {fit_3}.\nRate: $65/hr on C2C.\nAvailable: {date}.\nWork status: Green card holder (US permanent resident).\nResume attached.\nCould you share the end client and the contract length?",
+        placeholders: ["vendor_first", "fit_2", "fit_3", "date"],
+        sources: [
+          {
+            line: "Rate: $65/hr on C2C.",
+            source: "Your rate floor for this tax term (Profile)",
+            quote: "Tax term: C2C",
+          },
+        ],
+        gaps: ["Kafka"],
+      },
+    }),
+  ),
   http.get("/api/v1/follow-ups", () => HttpResponse.json({ items: [] })),
   http.get("/api/v1/rounds/:id/drafts", () => HttpResponse.json({})),
   http.get("/api/v1/follow-ups/settings", () =>
