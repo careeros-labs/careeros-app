@@ -18,7 +18,7 @@ import {
 } from "./inbox-words";
 import { MovedByMail } from "./moved-by-mail";
 import { SuggestionRow } from "./suggestion-row";
-import { TriageLine, TriageWhy } from "./triage-line";
+import { isFlagged, TriageLine, TriageWhy } from "./triage-line";
 
 /** Warnings about the sender and ID papers, in plain words; the same on the card and the open mail. */
 export function MailWarnings({ mail }: { mail: MailMessageOut }) {
@@ -127,7 +127,7 @@ export function MailCard({
         <TriageWhy mail={mail} />
         <MailWarnings mail={mail} />
         {mail.moved && app && <MovedByMail move={mail.moved} version={app.version} />}
-        {mail.suggestions.length > 0 && (
+        {!isFlagged(mail) && mail.suggestions.length > 0 && (
           <ul aria-label="Suggestions" className="flex flex-col gap-2">
             {mail.suggestions.map((s) => (
               <SuggestionRow key={s.id} suggestion={s} />
