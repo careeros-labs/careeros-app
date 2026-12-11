@@ -17464,6 +17464,34 @@
             ],
             "title": "Job Id"
           },
+          "rate_per_hour": {
+            "anyOf": [
+              {
+                "maximum": 10000.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate Per Hour"
+          },
+          "rtr_text": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rtr Text"
+          },
           "title": {
             "maxLength": 200,
             "minLength": 1,
@@ -17514,6 +17542,14 @@
             "title": "Conflicts",
             "type": "array"
           },
+          "same_job_hints": {
+            "description": "CO-RTR-07: same end client, similar title, rate band and top skills within 7 days; a warning with the matched facts, never a block",
+            "items": {
+              "$ref": "#/components/schemas/RtrFingerprintHit"
+            },
+            "title": "Same Job Hints",
+            "type": "array"
+          },
           "vendor_avoided": {
             "default": false,
             "description": "The user marked this vendor avoid; a warning, never a block",
@@ -17532,6 +17568,74 @@
           "vendor_trust"
         ],
         "title": "RtrCheckOut",
+        "type": "object"
+      },
+      "RtrFingerprintFact": {
+        "properties": {
+          "fact": {
+            "enum": [
+              "End client",
+              "Job title",
+              "Rate",
+              "Top skills"
+            ],
+            "title": "Fact",
+            "type": "string"
+          },
+          "ours": {
+            "title": "Ours",
+            "type": "string"
+          },
+          "theirs": {
+            "title": "Theirs",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fact",
+          "ours",
+          "theirs"
+        ],
+        "title": "RtrFingerprintFact",
+        "type": "object"
+      },
+      "RtrFingerprintHit": {
+        "description": "Another vendor's RTR that matches this one on every fact of the same-job fingerprint.",
+        "properties": {
+          "days_apart": {
+            "title": "Days Apart",
+            "type": "integer"
+          },
+          "facts": {
+            "items": {
+              "$ref": "#/components/schemas/RtrFingerprintFact"
+            },
+            "title": "Facts",
+            "type": "array"
+          },
+          "rtr_id": {
+            "format": "uuid",
+            "title": "Rtr Id",
+            "type": "string"
+          },
+          "signed_at": {
+            "format": "date-time",
+            "title": "Signed At",
+            "type": "string"
+          },
+          "vendor": {
+            "title": "Vendor",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rtr_id",
+          "vendor",
+          "signed_at",
+          "days_apart",
+          "facts"
+        ],
+        "title": "RtrFingerprintHit",
         "type": "object"
       },
       "RtrIn": {

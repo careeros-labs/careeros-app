@@ -44,7 +44,13 @@ describe("RTR ledger", () => {
 
     expect(await screen.findByRole("heading", { name: "Senior Data Engineer" })).toBeTruthy();
     expect(fake.checked).toEqual([
-      { vendor: "Meera Tech", title: "Senior Data Engineer", end_client: "Example Bank" },
+      {
+        vendor: "Meera Tech",
+        title: "Senior Data Engineer",
+        end_client: "Example Bank",
+        rate_per_hour: null,
+        rtr_text: null,
+      },
     ]);
     expect(fake.created).toHaveLength(1);
     expect(fake.created[0]?.key).toMatch(/^[0-9a-f-]{36}$/);
@@ -156,6 +162,45 @@ describe("RTR ledger", () => {
 
     await waitFor(() => expect(fake.created).toHaveLength(1));
     expect(fake.created[0]?.body.override_reason ?? null).toBeNull();
+  });
+
+  it("names each matched fact of a same-job fingerprint, and still lets you log it", async () => {
+    const fake = api();
+    server.use(
+      http.post("/api/v1/rtr/check", () =>
+        HttpResponse.json({
+          conflicts: [],
+          blocked: false,
+          client_unknown: false,
+          vendor_trust: UNKNOWN_TRUST,
+          same_job_hints: [
+            {
+              rtr_id: "00000000-0000-4000-8000-000000000009",
+              vendor: "Arjun Staffing",
+              signed_at: "2026-12-08T12:00:00Z",
+              days_apart: 2,
+              facts: [
+                { fact: "End client", ours: "Example Bank", theirs: "Example Bank" },
+                { fact: "Rate", ours: "$68/hr", theirs: "$70/hr" },
+              ],
+            },
+          ],
+        }),
+      ),
+    );
+    open();
+    await logRtr();
+
+    const notice = await screen.findByRole("alertdialog", {
+      name: "Another vendor may have sent you for this job",
+    });
+    expect(within(notice).getByText("Arjun Staffing")).toBeTruthy();
+    expect(within(notice).getByText(/2 days ago that matches on/)).toBeTruthy();
+    expect(within(notice).getByText(/Rate:/).textContent).toBe("Rate: $68/hr (theirs: $70/hr)");
+    expect(within(notice).getByText(/ask the vendor to confirm/i)).toBeTruthy();
+    expect(within(notice).queryByLabelText(/Why log a second vendor/)).toBeNull();
+    fireEvent.click(within(notice).getByRole("button", { name: "Log it anyway" }));
+    await waitFor(() => expect(fake.created).toHaveLength(1));
   });
 
   it("warns about a risky vendor with its trust line, and still lets you log it", async () => {

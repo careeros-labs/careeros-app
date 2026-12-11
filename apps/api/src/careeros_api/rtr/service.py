@@ -13,6 +13,7 @@ The RTR text, notes and override reason are sealed with the owner's data key and
 import csv
 import io
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -22,6 +23,7 @@ from psycopg_pool import AsyncConnectionPool
 from careeros_api.identity import Principal
 from careeros_api.jobs import repo as jobs
 from careeros_api.jobs.requisitions import SUGGEST_AT, Opening, norm_company, norm_title, similarity
+from careeros_api.matching.coverage import job_skills
 from careeros_api.network import repo as vendors
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
@@ -34,7 +36,16 @@ from careeros_api.platform.errors import (
 from careeros_api.platform.pagination import read_cursor, write_cursor
 from careeros_api.platform.spreadsheet import safe_cell
 from careeros_api.rtr import repo
-from careeros_api.rtr.schemas import RtrCheckIn, RtrCheckOut, RtrIn, RtrListOut, RtrOut, RtrPatch
+from careeros_api.rtr.schemas import (
+    RtrCheckIn,
+    RtrCheckOut,
+    RtrFingerprintFact,
+    RtrFingerprintHit,
+    RtrIn,
+    RtrListOut,
+    RtrOut,
+    RtrPatch,
+)
 from careeros_api.trust.vendor import vendor_trust
 
 DEFAULT_DAYS = 90
@@ -106,6 +117,61 @@ def alike(held: dict[str, Any], want: RtrCheckIn, seen: dict[UUID, Opening]) -> 
         return None
     score = similarity(mine, theirs)
     return "warn" if score is not None and score >= SUGGEST_AT else None
+
+
+FINGERPRINT_DAYS = 7
+_RATE_BAND = Decimal("1.1")  # vendors mark one client rate up or down by about 10%
+
+
+def same_rate_band(a: Decimal, b: Decimal) -> bool:
+    return min(a, b) > 0 and max(a, b) <= min(a, b) * _RATE_BAND
+
+
+def top_skills(text: str | None) -> list[str]:
+    """The first 3 skills the text names, in its order (required ones first); [] when none."""
+    found = job_skills(text or "", [])
+    return [s["name"] for s in (found["required"] + found["nice_to_have"])[:3]]
+
+
+def fingerprint(
+    held: dict[str, Any], held_text: str | None, want: RtrCheckIn, now: datetime
+) -> RtrFingerprintHit | None:
+    """CO-RTR-07: every fact must be known on both sides and match, or there is no hint."""
+    client = norm_company(want.end_client)
+    days = (now - held["signed_at"]).days
+    if (
+        held["vendor_key"] == norm_company(want.vendor)
+        or not client
+        or held["end_client_key"] != client
+        or not similar_titles(held["title"], want.title)
+        or now - held["signed_at"] > timedelta(days=FINGERPRINT_DAYS)
+        or held["rate_per_hour"] is None
+        or want.rate_per_hour is None
+        or not same_rate_band(held["rate_per_hour"], want.rate_per_hour)
+    ):
+        return None
+    mine, theirs = top_skills(want.rtr_text), top_skills(held_text)
+    shared = {s.casefold() for s in mine} & {s.casefold() for s in theirs}
+    if len(mine) < 2 or len(theirs) < 2 or len(shared) < 2:
+        return None
+    return RtrFingerprintHit(
+        rtr_id=held["id"],
+        vendor=held["vendor"],
+        signed_at=held["signed_at"],
+        days_apart=days,
+        facts=[
+            RtrFingerprintFact(
+                fact="End client", ours=want.end_client or "", theirs=held["end_client"]
+            ),
+            RtrFingerprintFact(fact="Job title", ours=want.title, theirs=held["title"]),
+            RtrFingerprintFact(
+                fact="Rate",
+                ours=f"${want.rate_per_hour.normalize():f}/hr",
+                theirs=f"${held['rate_per_hour'].normalize():f}/hr",
+            ),
+            RtrFingerprintFact(fact="Top skills", ours=", ".join(mine), theirs=", ".join(theirs)),
+        ],
+    )
 
 
 class NotByAPersonError(RuntimeError):
@@ -191,6 +257,7 @@ async def check(
         opener = Opener(conn, kek)
         conflicts = [await opener.out(who.workspace_id, r) for r, _ in holders]
         avoided, reason = await vendors.avoided(conn, who.workspace_id, norm_company(want.vendor))
+        hints = await _same_job_hints(conn, opener, who.workspace_id, want)
     return RtrCheckOut(
         conflicts=conflicts,
         client_unknown=want.end_client is None,
@@ -198,7 +265,24 @@ async def check(
         vendor_avoided=avoided,
         avoid_reason=reason,
         vendor_trust=await vendor_trust(pool, who, norm_company(want.vendor)),
+        same_job_hints=hints,
     )
+
+
+async def _same_job_hints(
+    conn: AsyncConnection, opener: Opener, workspace_id: UUID, want: RtrCheckIn
+) -> list[RtrFingerprintHit]:
+    now = datetime.now(UTC)
+    hits = []
+    for row in await repo.active(conn, workspace_id):
+        if row["rate_per_hour"] is None or now - row["signed_at"] > timedelta(
+            days=FINGERPRINT_DAYS
+        ):
+            continue  # unknown or too old: never a match, so its sealed text stays closed
+        text = (await opener.out(workspace_id, row)).rtr_text
+        if hit := fingerprint(row, text, want, now):
+            hits.append(hit)
+    return hits
 
 
 async def create_rtr(
