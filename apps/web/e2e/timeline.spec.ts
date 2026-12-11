@@ -22,7 +22,7 @@ test("Ravi adds a note to the timeline once, then moves a quiet application to N
 
   await expect(page).toHaveURL(/\/applications/); // Jobs has its own Table button
   await page.getByRole("button", { name: "Table" }).click(); // rounds, history and bulk live in the table
-  await page.getByRole("button", { name: "Timeline for Senior Data Engineer" }).click();
+  await page.getByRole("link", { name: "Open Senior Data Engineer" }).click();
   const panel = page.getByRole("region", { name: "Timeline for Senior Data Engineer" });
   await expect(panel.getByText("Moved from Saved to Applied")).toBeVisible();
   await panel.getByLabel("Note", { exact: true }).fill("Lina will call on Friday.");
@@ -38,6 +38,8 @@ test("Ravi adds a note to the timeline once, then moves a quiet application to N
   );
   await expectNoSeriousAccessibilityProblems(page);
 
+  // Esc slides the detail away; the follow-ups sit above the full list again.
+  await page.keyboard.press("Escape");
   // Nothing moved on its own; the click is the person's choice, and Undo is there.
   await expect(page.getByRole("combobox", { name: "Stage for Senior Data Engineer" })).toHaveValue(
     "applied",
@@ -48,7 +50,7 @@ test("Ravi adds a note to the timeline once, then moves a quiet application to N
 
   // No reply is a closed stage, so the application and its timeline are under Closed now.
   await page.getByRole("button", { name: "Closed" }).click();
-  await page.getByRole("button", { name: "Timeline for Senior Data Engineer" }).click();
+  await page.getByRole("link", { name: "Open Senior Data Engineer" }).click();
   await expect(panel.getByText("Moved from Applied to No reply")).toBeVisible();
   await expectNoSeriousAccessibilityProblems(page);
 });

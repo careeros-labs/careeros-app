@@ -71,6 +71,20 @@ for (const path of ["/me", "/settings"]) {
   });
 }
 
+test("F3.1: every control on Jobs, with its folds open, is at least 44 px tall at 390 px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/jobs");
+  await expect(page.getByRole("list", { name: "Jobs" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  // The folds hold most of the controls on a phone, so they are measured open.
+  const main = page.locator("main");
+  await main.getByText("More", { exact: true }).click();
+  await main.getByText("Search options", { exact: true }).click();
+  expect(await tooSmall(page)).toEqual([]);
+});
+
 test("F3.1: every control on Today, with a full pipeline (the new parts), is at least 44 px tall at 390 px", async ({
   page,
 }) => {

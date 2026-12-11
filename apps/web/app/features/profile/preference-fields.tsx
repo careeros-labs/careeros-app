@@ -265,38 +265,53 @@ export function WorkStatusField({
           Your permit dates and days left →
         </Link>
       )}
-      <label className="flex flex-col gap-1">
-        Your work status
-        <select
-          value={draft.work_status ?? ""}
-          onChange={(event) => {
-            const status = Object.values(PreferencesInputWorkStatus).find(
-              (s) => s === event.target.value,
-            );
-            onChange(
-              status
-                ? {
-                    work_status: status,
-                    ...(status === "h1b" ? {} : { h1b_last_work_day: null, h1b_i94_end: null }),
-                  }
-                : {
-                    work_status: null,
-                    work_status_consent: false,
-                    h1b_last_work_day: null,
-                    h1b_i94_end: null,
-                  },
-            );
-          }}
-          className="min-h-11 w-fit rounded-full border border-line-strong bg-surface px-3"
-        >
-          <option value="">Prefer not to say</option>
-          {Object.values(PreferencesInputWorkStatus).map((status) => (
-            <option key={status} value={status}>
-              {WORK_STATUS_LABELS[status]}
-            </option>
-          ))}
-        </select>
-      </label>
+      {/* CO-PRIV-06: why it is needed and the opt-in come first; the question only after a yes. */}
+      <p className="text-small">
+        Your work status is sensitive. CareerOS keeps it only to answer forms truthfully and to show
+        only jobs you can legally take. It is locked with your own key, never sent to an AI and
+        never counted with other people's data. If you say no, CareerOS asks you each time a form
+        needs it.
+      </p>
+      <Checkbox
+        label="Yes, CareerOS may keep my work status to answer forms truthfully and to show only jobs I can legally take."
+        checked={draft.work_status_consent ?? false}
+        error={errors.work_status_consent}
+        onChange={(work_status_consent) => onChange({ work_status_consent })}
+      />
+      {(draft.work_status || draft.work_status_consent) && (
+        <label className="flex flex-col gap-1">
+          Your work status
+          <select
+            value={draft.work_status ?? ""}
+            onChange={(event) => {
+              const status = Object.values(PreferencesInputWorkStatus).find(
+                (s) => s === event.target.value,
+              );
+              onChange(
+                status
+                  ? {
+                      work_status: status,
+                      ...(status === "h1b" ? {} : { h1b_last_work_day: null, h1b_i94_end: null }),
+                    }
+                  : {
+                      work_status: null,
+                      work_status_consent: false,
+                      h1b_last_work_day: null,
+                      h1b_i94_end: null,
+                    },
+              );
+            }}
+            className="min-h-11 w-fit rounded-full border border-line-strong bg-surface px-3"
+          >
+            <option value="">Prefer not to say</option>
+            {Object.values(PreferencesInputWorkStatus).map((status) => (
+              <option key={status} value={status}>
+                {WORK_STATUS_LABELS[status]}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {draft.work_status === "h1b" && (
         <>
           <label className="flex flex-col gap-1">
@@ -325,12 +340,6 @@ export function WorkStatusField({
       )}
       {draft.work_status && (
         <>
-          <Checkbox
-            label="I agree CareerOS stores my work status to check which jobs I can take. It is sensitive, and it is never sent to an AI."
-            checked={draft.work_status_consent ?? false}
-            error={errors.work_status_consent}
-            onChange={(work_status_consent) => onChange({ work_status_consent })}
-          />
           {!hideRemove && onRemove && (
             <div className="flex flex-wrap items-center gap-3">
               <SecondaryButton onClick={onRemove}>Remove my work status</SecondaryButton>

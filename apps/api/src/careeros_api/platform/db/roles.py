@@ -172,6 +172,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         # Loading a fiscal year again deletes it and inserts it whole, so no UPDATE.
         "employer_lca_years": frozenset({"SELECT", "INSERT", "DELETE"}),
         "lca_loads": frozenset({"SELECT", "INSERT", "DELETE"}),
+        # Notes are moved on by an upsert and dropped when old.
+        "board_pages_without_job": frozenset({"SELECT", "INSERT", "UPDATE", "DELETE"}),
     },
     # Only through the admin_* functions it owns; no one logs in as it.
     "careeros_admin": {

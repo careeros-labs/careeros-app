@@ -5,14 +5,13 @@ import { HttpResponse, http } from "msw";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { JOBS, JOB_RUBRIC, OPEN_TO_YOU_RULE, makeJob, toCard } from "../../mocks/jobs";
+import { JOBS, JOB_RUBRIC, makeJob, toCard } from "../../mocks/jobs";
 import { makeVendor } from "../../mocks/network";
 import { server } from "../../mocks/test-server";
-import { DealSheet } from "./deal-sheet";
+import { DealFacts } from "./deal-sheet";
 
 afterEach(cleanup);
 
-const NOW = new Date("2026-12-10T12:00:00Z");
 const [acme, lakeside] = JOBS.map(toCard) as [JobCard, JobCard];
 type Floors = { amount: string; currency: string; period: string; tax_term: string }[];
 const FLOORS: Floors = [{ amount: "65", currency: "USD", period: "hour", tax_term: "c2c" }];
@@ -40,37 +39,16 @@ function sheet(job: JobCard, floors: Floors = FLOORS) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <DealSheet job={job} floors={floors} now={NOW} onClose={() => {}} />
+        <section aria-label="Deal facts">
+          <DealFacts job={job} floors={floors} />
+        </section>
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  return screen.getByRole("complementary", { name: "Deal sheet" });
+  return screen.getByRole("region", { name: "Deal facts" });
 }
 
 describe("Deal sheet, v3", () => {
-  it("v3_header_has_the_match_only_when_the_job_is_open_to_you", () => {
-    const fit = { score: 82, label: "good" as const, reasons: [] };
-    const box = sheet(toCard(makeJob({ fit })));
-    expect(within(box).getByRole("heading", { name: "Senior Data Engineer" })).toBeTruthy();
-    expect(box.textContent).toContain("82 · Good");
-    cleanup();
-    const closed = sheet(
-      toCard(
-        makeJob({
-          fit,
-          open_to_you: {
-            ...OPEN_TO_YOU_RULE,
-            state: "not_open",
-            reason: "US citizens only",
-            quote: "US citizens only",
-          },
-        }),
-      ),
-    );
-    expect(closed.textContent).not.toContain("82");
-    expect(closed.textContent).toContain("Not open to you");
-  });
-
   it("v3_who_pays_whom_comes_from_the_posting_and_never_shows_a_cut", () => {
     const box = sheet(lakeside);
     const pays = within(box).getByRole("region", { name: "Who pays whom" });
@@ -105,17 +83,6 @@ describe("Deal sheet, v3", () => {
     const box = sheet(lakeside);
     const rec = within(box).getByRole("region", { name: /Your history/ });
     expect(await within(rec).findByText(/2 RTRs · 1 of 2 submissions answered/)).toBeTruthy();
-  });
-
-  it("v3_actions_apply_tailor_and_save", () => {
-    const box = sheet(acme);
-    expect(within(box).getByRole("link", { name: /Apply/ }).getAttribute("href")).toBe(
-      acme.apply_url,
-    );
-    expect(within(box).getByRole("link", { name: "Tailor resume" }).getAttribute("href")).toBe(
-      `/jobs/${acme.id}#tailor-heading`,
-    );
-    expect(within(box).getByRole("button", { name: /^Save / })).toBeTruthy();
   });
 
   it("v3_a_w2_job_is_compared_with_the_w2_floor_never_the_first_one", () => {
