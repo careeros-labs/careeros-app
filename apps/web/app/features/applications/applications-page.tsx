@@ -334,7 +334,8 @@ export function ApplicationsPage() {
         <ApplicationsList
           {...views}
           followUps={followUps.data?.items ?? []}
-          panelShown={!!followUpsPanel && (!wide || !openId)}
+          // On a phone the panel is folded into "Filters and more", so the row keeps its full line.
+          panelShown={!!followUpsPanel && wide && !openId}
           now={now}
         />
       ) : (

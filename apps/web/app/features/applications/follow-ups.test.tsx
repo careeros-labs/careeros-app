@@ -76,6 +76,27 @@ describe("Follow-ups on Applications", () => {
     expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy();
   });
 
+  it("on a phone the panel is folded into the menu, so the row keeps its full line", async () => {
+    api();
+    server.use(
+      http.get("/api/v1/follow-ups", () => HttpResponse.json({ items: [makeFollowUp()] })),
+      http.get("/api/v1/applications/views", () => HttpResponse.json([])),
+    );
+    const real = window.matchMedia;
+    window.matchMedia = (query: string) =>
+      Object.defineProperty(real.call(window, query), "matches", { value: false });
+    try {
+      renderScreens({ "/applications": ApplicationsPage }, "/applications");
+      const row = within(await screen.findByRole("region", { name: "Applied" })).getByRole(
+        "listitem",
+      );
+      await waitFor(() => expect(row.textContent).toContain("No reply since"));
+      expect(row.textContent).not.toContain("See Follow-ups above");
+    } finally {
+      window.matchMedia = real;
+    }
+  });
+
   it("shows the calm line only when something went quiet, not for a plain follow-up", async () => {
     api();
     server.use(
