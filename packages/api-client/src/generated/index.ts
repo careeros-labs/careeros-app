@@ -80,6 +80,8 @@ export * from "./model/acceptanceIn";
 
 export * from "./model/activityOut";
 
+export * from "./model/afterAcceptOut";
+
 export * from "./model/afterRoundOut";
 
 export * from "./model/aiPauseIn";
@@ -155,6 +157,8 @@ export * from "./model/assumptionOutLabel";
 export * from "./model/authOptionsOut";
 
 export * from "./model/authServerMetadata";
+
+export * from "./model/autopilotOfferOut";
 
 export * from "./model/autopilotSettingsIn";
 
@@ -1517,5 +1521,7 @@ export * from "./model/whatIfChange";
 export * from "./model/whatIfChangeKey";
 
 export * from "./model/whatIfOut";
+
+export * from "./model/withdrawalDraftOut";
 
 export * from "./model/workAuthorizationOut";
