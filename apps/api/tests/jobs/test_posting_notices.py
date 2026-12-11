@@ -48,6 +48,10 @@ def test_co_fnd_10_ai_use_keeps_the_notice_text() -> None:
     skill = "Experience with AI tools that review resumes is a plus."
     assert _value("ai_used_disclosed", skill) is None
     assert _value("ai_used_disclosed", "AI tools that screen resumes are our product.") is None
+    # AI the company sells to its clients is the product, not this hiring (review of 48198a66).
+    sold = "We build AI software that our clients use to rank candidates."
+    assert _value("ai_used_disclosed", sold) is None
+    assert _value("ai_used_disclosed", "Our customers use AI to screen applicants.") is None
 
 
 def test_co_fnd_10_jurisdiction_from_the_location() -> None:
