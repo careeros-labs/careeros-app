@@ -23,11 +23,15 @@ async def _counts(
     conn: AsyncConnection, workspace_id: Any, since: datetime
 ) -> dict[str, list[int]]:
     """Sent and answered per channel, by the insights rule (one rule for every panel)."""
-    rows = [
-        row
-        for row in await insights_repo.applications(conn, workspace_id, since)
-        if row["sent"] is not None and row["sent"] >= since
-    ]
+    rows = await insights_repo.applications(conn, workspace_id, since)
+    return await channel_counts(conn, workspace_id, rows, since)
+
+
+async def channel_counts(
+    conn: AsyncConnection, workspace_id: Any, rows: list[dict[str, Any]], since: datetime
+) -> dict[str, list[int]]:
+    """[sent, answered] per channel for the applications in `rows` sent since `since`."""
+    rows = [row for row in rows if row["sent"] is not None and row["sent"] >= since]
     cur = await conn.execute(
         "SELECT DISTINCT job_id FROM mail_job_sources WHERE workspace_id = %s"
         " AND kind = 'vendor_requirement' AND job_id = ANY(%s)",

@@ -24,6 +24,10 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CheckReferralRepeatParams
+} from '../../model/checkReferralRepeatParams';
+
+import type {
   ErrorOut
 } from '../../model/errorOut';
 
@@ -46,6 +50,10 @@ import type {
 import type {
   ReferralUpdateIn
 } from '../../model/referralUpdateIn';
+
+import type {
+  RepeatCheckOut
+} from '../../model/repeatCheckOut';
 
 import { apiFetch } from '../../../fetcher';
 
@@ -88,6 +96,139 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getCheckReferralRepeatUrl = (contactId: string,
+    params?: CheckReferralRepeatParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/contacts/${contactId}/referral-check?${stringifiedParams}` : `/api/v1/contacts/${contactId}/referral-check`
+}
+
+/**
+ * Warns before asking the same person twice in 30 days (on defaults to today). The ask is
+ * still allowed; the user decides.
+ * @summary Check Referral Repeat
+ */
+export const checkReferralRepeat = async (contactId: string,
+    params?: CheckReferralRepeatParams, options?: Parameters<typeof apiFetch>[1]): Promise<RepeatCheckOut> => {
+
+  return apiFetch<RepeatCheckOut>(getCheckReferralRepeatUrl(contactId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getCheckReferralRepeatQueryKey = (contactId: string,
+    params?: CheckReferralRepeatParams,) => {
+    return [
+    `/api/v1/contacts/${contactId}/referral-check`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getCheckReferralRepeatQueryOptions = <TData = Awaited<ReturnType<typeof checkReferralRepeat>>, TError = ErrorOut>(contactId: string,
+    params?: CheckReferralRepeatParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof checkReferralRepeat>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCheckReferralRepeatQueryKey(contactId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof checkReferralRepeat>>> = ({ signal }) => checkReferralRepeat(contactId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: contactId !== null && contactId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof checkReferralRepeat>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type CheckReferralRepeatQueryResult = NonNullable<Awaited<ReturnType<typeof checkReferralRepeat>>>
+export type CheckReferralRepeatQueryError = ErrorOut
+
+
+/**
+ * Warns before asking the same person twice in 30 days (on defaults to today). The ask is
+ * still allowed; the user decides.
+ * @summary Check Referral Repeat
+ */
+export function useCheckReferralRepeat<TData = Awaited<ReturnType<typeof checkReferralRepeat>>, TError = ErrorOut>(
+ contactId: string,
+    params: undefined |  CheckReferralRepeatParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof checkReferralRepeat>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof checkReferralRepeat>>,
+          TError,
+          Awaited<ReturnType<typeof checkReferralRepeat>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Warns before asking the same person twice in 30 days (on defaults to today). The ask is
+ * still allowed; the user decides.
+ * @summary Check Referral Repeat
+ */
+export function useCheckReferralRepeat<TData = Awaited<ReturnType<typeof checkReferralRepeat>>, TError = ErrorOut>(
+ contactId: string,
+    params?: CheckReferralRepeatParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof checkReferralRepeat>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof checkReferralRepeat>>,
+          TError,
+          Awaited<ReturnType<typeof checkReferralRepeat>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Warns before asking the same person twice in 30 days (on defaults to today). The ask is
+ * still allowed; the user decides.
+ * @summary Check Referral Repeat
+ */
+export function useCheckReferralRepeat<TData = Awaited<ReturnType<typeof checkReferralRepeat>>, TError = ErrorOut>(
+ contactId: string,
+    params?: CheckReferralRepeatParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof checkReferralRepeat>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Warns before asking the same person twice in 30 days (on defaults to today). The ask is
+ * still allowed; the user decides.
+ * @summary Check Referral Repeat
+ */
+export function useCheckReferralRepeat<TData = Awaited<ReturnType<typeof checkReferralRepeat>>, TError = ErrorOut>(
+ contactId: string,
+    params?: CheckReferralRepeatParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof checkReferralRepeat>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getCheckReferralRepeatQueryOptions(contactId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export const getCreateReferralUrl = (contactId: string,) => {
 

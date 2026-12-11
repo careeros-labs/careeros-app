@@ -12,8 +12,8 @@ from psycopg import AsyncConnection, sql
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from careeros_api.jobs import place, query, requisitions
 from careeros_api.jobs import quality_score as w
-from careeros_api.jobs import query, requisitions
 from careeros_api.jobs.facts import (
     RULES_VERSION,
     SCHEMA_VERSION,
@@ -434,6 +434,16 @@ class JobFilters:
     new_grad: bool = False
     opt_cpt_ok: bool = False
     nonprofit: bool = False
+    # CO-SRCH-01: what the posting asks of you and where it is. A job whose fact is unknown stays
+    # unless hide_unknown is on.
+    max_years: int | None = None
+    max_education: str | None = None
+    no_clearance: bool = False  # a clearance the posting only prefers, or never names, stays
+    company_kind: tuple[str, ...] = ()
+    city: str | None = None
+    state: str | None = None
+    country: str | None = None
+    hide_unknown: bool = False
     # Minimum pay: hides only jobs whose STATED USD hourly/yearly pay is below it (2,080 h a year).
     min_rate: Decimal | None = None
     min_rate_unit: str = "hour"
@@ -443,6 +453,58 @@ class JobFilters:
     # hide_not_open is read by the service, which turns it into exclude_ids (jobs to leave out).
     hide_not_open: bool = False
     exclude_ids: tuple[UUID, ...] = ()
+
+
+_EDUCATION = ("high_school", "associate", "bachelor", "master", "doctorate")
+
+
+def _fact_or_unknown(fact: str, known_sql: str, hide_unknown: bool) -> sql.Composable:
+    """A job passes when its fact is known and known_sql ({} = the fact's value) holds, or the
+    fact is unknown and the person did not ask to hide those. known_sql runs only for known."""
+    path = sql.SQL("f.facts->{}->>'value'").format(sql.Literal(fact))
+    return sql.SQL(
+        "CASE WHEN coalesce({path}, 'unknown') = 'unknown' THEN {unknown} ELSE ({known}) END"
+    ).format(
+        path=path,
+        unknown=sql.SQL("false" if hide_unknown else "true"),
+        known=sql.SQL(known_sql).format(path),
+    )
+
+
+def _asked(filters: JobFilters) -> tuple[list[sql.Composable], list[object]]:
+    """The CO-SRCH-01 filters on what a posting asks for and where it is."""
+    parts: list[sql.Composable] = []
+    params: list[object] = []
+    hide = filters.hide_unknown
+    if filters.max_years is not None:
+        parts.append(_fact_or_unknown("years_experience", "({})::int <= %s", hide))
+        params.append(filters.max_years)
+    if filters.max_education:
+        allowed = _EDUCATION[: _EDUCATION.index(filters.max_education) + 1]
+        parts.append(_fact_or_unknown("education", "{} = ANY(%s)", hide))
+        params.append(list(allowed))
+    if filters.no_clearance:
+        parts.append(sql.SQL("coalesce(f.facts->'clearance'->>'value', '') <> 'required'"))
+    if filters.company_kind:
+        parts.append(_fact_or_unknown("poster_kind", "{} = ANY(%s)", hide))
+        params.append(list(filters.company_kind))
+    for pattern in (
+        place.city_pattern(filters.city) if filters.city else None,
+        place.state_pattern(filters.state) if filters.state else None,
+        place.country_pattern(filters.country) if filters.country else None,
+    ):
+        if pattern:
+            parts.append(_place_matches(hide))
+            params.append(pattern)
+    return parts, params
+
+
+def _place_matches(hide_unknown: bool) -> sql.Composable:
+    places = sql.SQL("f.facts->'location'->'value'")
+    return sql.SQL(
+        "CASE WHEN jsonb_typeof({places}) <> 'array' THEN {unknown} ELSE EXISTS (SELECT 1"
+        " FROM jsonb_array_elements_text({places}) AS place WHERE place ~* %s) END"
+    ).format(places=places, unknown=sql.SQL("false" if hide_unknown else "true"))
 
 
 def _contains(text: str) -> str:
@@ -530,6 +592,9 @@ def _where(filters: JobFilters) -> tuple[sql.Composable, list[object]]:
             )
         )
         params.append(_contains(filters.location))
+    asked, asked_params = _asked(filters)
+    parts += asked
+    params += asked_params
     if filters.workplace:
         parts.append(sql.SQL("f.facts->'workplace'->>'value' = ANY(%s)"))
         params.append(list(filters.workplace))

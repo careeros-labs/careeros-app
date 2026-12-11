@@ -3,6 +3,7 @@
 Every query also filters on workspace_id; row-level security is the backstop, not the only wall.
 """
 
+from datetime import date
 from typing import Any
 from uuid import UUID
 
@@ -52,6 +53,18 @@ async def listed(
     async with conn.cursor(row_factory=dict_row) as cur:
         await cur.execute(query, args)
         return await cur.fetchall()
+
+
+async def newest_ask_between(
+    conn: AsyncConnection, workspace_id: UUID, contact_id: UUID, since: date, until: date
+) -> date | None:
+    cur = await conn.execute(
+        "SELECT max(asked_on) FROM referral_asks WHERE workspace_id = %s AND contact_id = %s"
+        " AND asked_on BETWEEN %s AND %s",
+        (workspace_id, contact_id, since, until),
+    )
+    row = await cur.fetchone()
+    return row[0] if row else None
 
 
 async def update(conn: AsyncConnection, workspace_id: UUID, values: dict[str, Any]) -> None:

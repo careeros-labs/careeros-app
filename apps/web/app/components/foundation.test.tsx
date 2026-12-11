@@ -258,14 +258,13 @@ describe("review fixes", () => {
 });
 
 describe("SEVEN_PLACES", () => {
-  it("is the 7 places, then Settings at the bottom", () => {
+  it("is the 6 places, then Settings at the bottom", () => {
     expect(SEVEN_PLACES.map((p) => p.label)).toEqual([
       "Today",
       "Jobs",
       "Applications",
       "Inbox",
       "Network",
-      "Money",
       "Me",
       "Settings",
     ]);

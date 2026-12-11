@@ -27,6 +27,7 @@ import { InterviewsTab } from "./interviews-tab";
 import { FollowUps, SilenceIsNormal } from "./follow-ups";
 import { type ListSettings, readLayout, readSettings } from "./list-settings";
 import { ListFilters } from "./list-filters";
+import { UnlinkedMoney } from "./unlinked-money";
 import { SavedViews } from "./saved-views";
 import { cacheApplication, reloadTracker } from "./stage-select";
 import { type Tab, stagesIn } from "./stage-groups";
@@ -350,6 +351,7 @@ export function ApplicationsPage() {
           </SecondaryButton>
         </div>
       )}
+      {!interviews && !openId && <UnlinkedMoney />}
     </>
   );
 }

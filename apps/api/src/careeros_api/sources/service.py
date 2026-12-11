@@ -371,7 +371,7 @@ async def _read_once(
     stored: (the board's stored job ids, careers-site pages to skip as they lately held no job)."""
     reader, slug = reading
     known, skip = stored
-    fetch = fetcher(http, resolver, reader.max_bytes, spacing, reader.same_host)
+    fetch = fetcher(http, resolver, reader.max_bytes, spacing, reader.same_host, reader.accept)
     if reader.name in careers_site.SITE_READERS:
         # Only a careers site says when a page changed (sitemap lastmod), so only it is told when
         # the board was last read well.
@@ -424,6 +424,7 @@ def fetcher(
     max_bytes: int,
     spacing: HostSpacing,
     same_host: bool = False,
+    accept: str | None = None,
 ) -> Fetch:
     """One read's requests: each through safe_fetch, at most MAX_REQUESTS within READ_SECONDS."""
     sent = 0
@@ -444,6 +445,7 @@ def fetcher(
                 method=method,
                 json_body=body,
                 same_host=same_host,
+                accept=accept,
             )
         except OffSiteRedirectError as exc:
             raise BoardReadError("redirect_off_site") from exc

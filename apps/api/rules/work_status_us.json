@@ -1,5 +1,6 @@
 {
  "_about": "Which kinds of work each US work status may take, by job type. General information, not legal advice: rules change and depend on the person's own papers, so they must confirm with their DSO (students) or an immigration attorney. Copied on 9 Dec 2026 from the old CareerOS careeros/jobs/workauth.py (RULES, NEEDS_SPONSOR, CITIZEN_OK, US_PERSON); the reasons were written on 'checked' from the sources named in each cell, which were not re-fetched that day. verdict: allowed, not_allowed or check. job_types: fulltime = full-time with the employer, w2 = W2 contract, c2c = corp-to-corp, 1099 = self-employed, c2h = contract-to-hire. citizenship_ok: which statuses meet each citizenship limit a posting states; us_person also covers refugees and asylees, who have no status here, so other statuses are asked to check. sources: per status, the rule's name and its official page (links checked 10 Dec 2026); the app shows them with 'checked' as the 'as of' date (CO-LEGAL-03).",
+  "jurisdiction": "US",
  "checked": "2026-12-07",
  "sources": {
   "citizen": {

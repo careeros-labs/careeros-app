@@ -53,6 +53,7 @@ def _job_posting(block: str) -> CapturedPostingIn | None:
 def _fields(item: dict[str, Any]) -> CapturedPostingIn:
     employment = [_text(e) for e in _list(item.get("employmentType"))]
     return CapturedPostingIn(
+        title=_text(item.get("title") or item.get("name")),
         company=_text(_name(item.get("hiringOrganization"))),
         location=_place(item),
         employment_type=", ".join(e for e in employment if e)[:SHORT_FIELD] or None,
