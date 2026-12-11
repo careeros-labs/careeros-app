@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 import { useLocation } from "react-router";
 
 import { RateLens } from "../money/rate-lens";
+import { RulesBanner } from "../money/rules-banner";
 import { RunwaySection, useRunwayLine } from "../money/runway";
 import { SubmitCard } from "../money/submit-card";
 
@@ -46,6 +47,8 @@ export function PaySection() {
         Your pay floors are saved above, in what you are looking for. Offers and contracts are in
         the application they belong to.
       </p>
+      {/* Rule lists about work status, permits or pay that are old or undated. */}
+      <RulesBanner />
       <RateLens />
       <Fold id="runway" summary="Contract runway (private)">
         <Runway />

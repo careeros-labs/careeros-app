@@ -291,6 +291,9 @@ let profiles: ProfileOut[] = [];
 // AI use: a little used, AI on; Pause lives only in this page's memory.
 const usage: UsageOut = {
   ai_paused: false,
+  ai_provider: "anthropic",
+  ai_label: "Claude",
+  ai_reachable: null,
   items: [
     { feature: "tailor", period: "day", used: 1, limit: 5, resets_at: "2026-12-10T00:00:00Z" },
     { feature: "tailor", period: "month", used: 12, limit: 100, resets_at: "2027-01-01T00:00:00Z" },

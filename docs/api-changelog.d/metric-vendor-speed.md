@@ -1,0 +1,1 @@
+- 2026-12-10 Vendor reply speed: `GET /api/v1/insights/metrics` now also returns `vendor_reply_speed` (per vendor from your RTRs: buckets same day, 1-3, 4-7, longer, no reply as counts, `share` only from 30 counted applications, and `still_waiting`). Additive only.

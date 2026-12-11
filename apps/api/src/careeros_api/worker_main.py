@@ -61,7 +61,8 @@ from careeros_api.sources import portfolio, service
 from careeros_api.sponsors.load import load_file as load_lca
 from careeros_api.support_tickets import team as support
 from careeros_api.tailor import service as tailoring
-from careeros_api.tailor.ai import AnthropicModel
+from careeros_api.tailor.ai import AnthropicModel, Model
+from careeros_api.tailor.local_ai import LocalModel
 
 SCHEDULER_EVERY = timedelta(seconds=10)
 LEADER_LEASE = timedelta(seconds=30)
@@ -99,8 +100,12 @@ async def run_worker() -> None:
             alert_pages.TASK_KIND: alert_pages.make_read_alert_pages(app_pool),
             award_reading.TASK_KIND: award_reading.make_read_awards(ingest_pool),
         }
-        if settings.anthropic_api_key is not None:
+        model: Model | None = None
+        if settings.ai_provider == "local":
+            model = LocalModel(settings.local_ai_url, settings.local_ai_model)
+        elif settings.anthropic_api_key is not None:
             model = AnthropicModel(settings.anthropic_api_key.get_secret_value())
+        if model is not None:
             kek = crypto.load_kek(settings)
             handlers[tailoring.TASK_KIND] = tailoring.make_run_tailoring(
                 app_pool, kek, model, settings
@@ -404,6 +409,13 @@ def main() -> None:
         action="store_const",
         const="remoteok",
         help="Remote OK's remote jobs (https://remoteok.com/api[?tag=python]); never sent to AI",
+    )
+    own.add_argument(
+        "--dice",
+        dest="reader",
+        action="store_const",
+        const="dice",
+        help="one Dice search through its MCP (https://mcp.dice.com/mcp?q=python&types=CONTRACTS)",
     )
     many = commands.add_parser(
         "add-boards",

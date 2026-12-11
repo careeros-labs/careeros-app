@@ -1,0 +1,1 @@
+- 2026-12-10 CO-APP-02 resume upload: new `GET /api/v1/profiles/default/fill-resume` (getFillResume) returns the person's own newest resume file as uploaded (its content type, `Content-Disposition: attachment; filename="…"` with a header-safe name, `Cache-Control: no-store`); 404 when none. Cookie session or `Bearer` fill:read, for the extension to attach on a job form.
