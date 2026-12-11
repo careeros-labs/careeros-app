@@ -4,8 +4,10 @@
  * CareerOS API
  * OpenAPI spec version: 0.1.0
  */
+import type { SupportTicketInKind } from './supportTicketInKind';
 
 export interface SupportTicketIn {
+  kind?: SupportTicketInKind;
   /** The CareerOS page the question is about, such as /applications */
   page?: string | null;
   /**

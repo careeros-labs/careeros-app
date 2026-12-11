@@ -56,7 +56,7 @@ def _pool(request: Request) -> AsyncConnectionPool:
     return pool
 
 
-def _refuse_cross_site(request: Request) -> None:
+def refuse_cross_site(request: Request) -> None:
     site = request.headers.get("sec-fetch-site")
     if site == "cross-site":
         raise CsrfFailedError
@@ -86,7 +86,7 @@ async def _session_write(
     request: Request, principal: Annotated[Principal, Depends(_session)]
 ) -> Principal:
     """Cookie writes: the CSRF header must match its cookie and be signed for this session."""
-    _refuse_cross_site(request)
+    refuse_cross_site(request)
     token = request.headers.get("x-csrf-token", "")
     if token != request.cookies.get(CSRF_COOKIE) or not csrf_valid(
         request.app.state.secret, principal.session_hash, token
@@ -213,7 +213,7 @@ async def start_email_sign_in(body: EmailStartIn, request: Request) -> Response:
     """Always 202 for any address, so nobody can learn which addresses have an account (an address
     that asked 3 times this hour gets no more mail, and the same 202). 429 rate_limited with
     Retry-After when this IP address asked too often."""
-    _refuse_cross_site(request)
+    refuse_cross_site(request)
     app = request.app
     limit = app.state.settings.limit_email_start_per_ip
     await limits.enforce(request, "email_start:ip", limits.client_ip(request), limit, limits.MINUTE)
@@ -224,7 +224,7 @@ async def start_email_sign_in(body: EmailStartIn, request: Request) -> Response:
 @router.post("/auth/email/verify", operation_id="verifyEmailSignIn", responses={429: RATE_LIMITED})
 async def verify_email_sign_in(body: EmailVerifyIn, request: Request, response: Response) -> MeOut:
     """429 rate_limited with Retry-After when this IP address tried too many links."""
-    _refuse_cross_site(request)
+    refuse_cross_site(request)
     pool = _pool(request)
     settings = request.app.state.settings
     limit = settings.limit_email_verify_per_ip
