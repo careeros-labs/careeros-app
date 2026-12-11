@@ -32,6 +32,7 @@ CAREEROS_ENV=dev \
   CAREEROS_DATA_KEY=$(openssl rand -base64 32) \
   CAREEROS_ALLOWED_EMAILS=ravi@example.com \
   CAREEROS_LIMIT_READS_PER_USER=600 \
+  CAREEROS_LIMIT_WRITES_PER_USER=200 \
   CAREEROS_PUBLIC_URL="http://localhost:$1" \
   CAREEROS_WEB_DIR="$root/apps/web/build/client" \
   $uv run uvicorn careeros_api.main:app --port "$1"
