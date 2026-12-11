@@ -604,7 +604,8 @@ export const useConnectGmail = <TError = ErrorOut,
 
 /**
  * The person's kept job mail, newest first, with each mail's open suggestions; never a
- * body. 429 rate_limited with Retry-After when over the per-minute reads.
+ * body. Mail from a vendor you said No to is hidden unless include_muted is true (muted_count
+ * says how many). 429 rate_limited with Retry-After when over the per-minute reads.
  * @summary List Mail Messages
  */
 export const listMailMessages = async (params?: ListMailMessagesParams, options?: Parameters<typeof apiFetch>[1]): Promise<MailMessageListOut> => {
@@ -653,7 +654,8 @@ export type ListMailMessagesQueryError = ErrorOut | HTTPValidationError
 
 /**
  * The person's kept job mail, newest first, with each mail's open suggestions; never a
- * body. 429 rate_limited with Retry-After when over the per-minute reads.
+ * body. Mail from a vendor you said No to is hidden unless include_muted is true (muted_count
+ * says how many). 429 rate_limited with Retry-After when over the per-minute reads.
  * @summary List Mail Messages
  */
 export function useListMailMessages<TData = Awaited<ReturnType<typeof listMailMessages>>, TError = ErrorOut | HTTPValidationError>(
@@ -668,7 +670,8 @@ export function useListMailMessages<TData = Awaited<ReturnType<typeof listMailMe
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * The person's kept job mail, newest first, with each mail's open suggestions; never a
- * body. 429 rate_limited with Retry-After when over the per-minute reads.
+ * body. Mail from a vendor you said No to is hidden unless include_muted is true (muted_count
+ * says how many). 429 rate_limited with Retry-After when over the per-minute reads.
  * @summary List Mail Messages
  */
 export function useListMailMessages<TData = Awaited<ReturnType<typeof listMailMessages>>, TError = ErrorOut | HTTPValidationError>(
@@ -683,7 +686,8 @@ export function useListMailMessages<TData = Awaited<ReturnType<typeof listMailMe
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * The person's kept job mail, newest first, with each mail's open suggestions; never a
- * body. 429 rate_limited with Retry-After when over the per-minute reads.
+ * body. Mail from a vendor you said No to is hidden unless include_muted is true (muted_count
+ * says how many). 429 rate_limited with Retry-After when over the per-minute reads.
  * @summary List Mail Messages
  */
 export function useListMailMessages<TData = Awaited<ReturnType<typeof listMailMessages>>, TError = ErrorOut | HTTPValidationError>(
@@ -692,7 +696,8 @@ export function useListMailMessages<TData = Awaited<ReturnType<typeof listMailMe
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * The person's kept job mail, newest first, with each mail's open suggestions; never a
- * body. 429 rate_limited with Retry-After when over the per-minute reads.
+ * body. Mail from a vendor you said No to is hidden unless include_muted is true (muted_count
+ * says how many). 429 rate_limited with Retry-After when over the per-minute reads.
  * @summary List Mail Messages
  */
 export function useListMailMessages<TData = Awaited<ReturnType<typeof listMailMessages>>, TError = ErrorOut | HTTPValidationError>(

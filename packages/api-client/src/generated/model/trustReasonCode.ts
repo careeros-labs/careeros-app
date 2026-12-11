@@ -16,4 +16,5 @@ export const TrustReasonCode = {
   sender_warnings: 'sender_warnings',
   rtrs: 'rtrs',
   answers: 'answers',
+  screener_yes: 'screener_yes',
 } as const;

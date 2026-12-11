@@ -14,4 +14,5 @@ export type ListMailMessagesParams = {
    * @maximum 100
    */
   limit?: number;
+  include_muted?: boolean;
 };
