@@ -42,6 +42,8 @@ export * from "./api/live/live";
 
 export * from "./api/mail/mail";
 
+export * from "./api/memories/memories";
+
 export * from "./api/money-clock/money-clock";
 
 export * from "./api/network/network";
@@ -905,6 +907,14 @@ export * from "./model/meUpdateIn";
 export * from "./model/meUpdateInCurrency";
 
 export * from "./model/meUpdateInLocale";
+
+export * from "./model/memoriesOut";
+
+export * from "./model/memoryIn";
+
+export * from "./model/memoryOut";
+
+export * from "./model/memorySettings";
 
 export * from "./model/metric";
 

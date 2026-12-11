@@ -55,6 +55,7 @@ export default [
       route("events", "routes/events.tsx"),
       route("settings", "routes/settings.tsx"),
       route("settings/boards", "routes/settings-boards.tsx"),
+      route("settings/memory", "routes/settings-memory.tsx"),
       route("autopilot", "routes/autopilot.tsx"),
       // The other places share one placeholder page; the route id tells it which place to show.
       ...PLACES.filter((place) => !placesWithAScreen.has(place.id)).map((place) =>

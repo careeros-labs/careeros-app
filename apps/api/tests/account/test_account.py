@@ -61,6 +61,8 @@ PERSONAL = {
     "promises": "user_id",
     "referral_asks": "user_id",
     "journal_entries": "user_id",
+    "memories": "user_id",
+    "memory_settings": "user_id",
     "contract_start_steps": "user_id",
     "start_check_off": "user_id",
     "plans": "user_id",
