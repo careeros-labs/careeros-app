@@ -158,7 +158,7 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
           {job.requisition && job.requisition.copies > 1 && (
             <> · {job.requisition.copies} copies open</>
           )}
-          {/* "Reposted 3 times" / "Not reposted" lives here with the other dated facts, once. */}
+          {/* "Reposted 3 times" lives here with the other dated facts, once; never "Not reposted". */}
           {repostsText(job) && <> · {repostsText(job)}</>}
           <StatusPills job={job} />
         </p>
