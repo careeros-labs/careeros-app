@@ -181,3 +181,18 @@ test("Today puts its Monday brief within 250 px of the top on a phone", async ({
   if (phone) expect(box?.y ?? 999).toBeLessThan(250);
   await checkPage(page);
 });
+
+test("a job row's rate line and C2H chip fit the screen", async ({ page }) => {
+  await skipWelcome(page);
+  await page.goto("/jobs");
+  // The longest rate line: a rate, its W2 estimate and the C2H chip.
+  const card = page
+    .getByRole("list", { name: "Jobs" })
+    .getByRole("link", { name: /Python Developer/ });
+  await expect(card).toContainText("/hr");
+  await expect(card.getByText("C2H")).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  const box = await card.boundingBox();
+  const width = page.viewportSize()?.width ?? 0;
+  expect(box && box.x >= 0 && box.x + box.width <= width).toBe(true);
+});
