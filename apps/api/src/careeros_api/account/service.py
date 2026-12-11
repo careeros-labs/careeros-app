@@ -73,6 +73,7 @@ from careeros_api.support_tickets.service import export_tickets
 from careeros_api.tailor.export import export_tailoring
 from careeros_api.today import digest
 from careeros_api.watches import list_watches
+from careeros_api.weeks.service import every_week
 
 EXPORT_LIFETIME = timedelta(hours=24)
 # An export not ready by then counts as failed; the person may ask again.
@@ -95,6 +96,7 @@ EXPORTED = {
     "follow_up_settings": "follow_up_settings",
     "digest_settings": "digest.settings",
     "today_digests": "digest.digests",
+    "reviewed_weeks": "reviewed_weeks",
     "availability_windows": "availability",
     "rtr_records": "money.rtrs",
     "vendor_records": "money.vendors",
@@ -241,6 +243,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
             "settings": (await digest.get_settings(pool, who)).model_dump(mode="json"),
             "digests": [d.model_dump(mode="json") for d in await digest.every_digest(pool, who)],
         },
+        "reviewed_weeks": await every_week(pool, who),
         "availability": await export_availability(pool, who),
         "autopilot": {
             "settings": (await autopilot_settings(pool, who)).model_dump(mode="json"),

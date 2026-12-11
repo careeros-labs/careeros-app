@@ -82,6 +82,8 @@ export * from "./api/today/today";
 
 export * from "./api/watches/watches";
 
+export * from "./api/weeks/weeks";
+
 export * from "./model/acceptIn";
 
 export * from "./model/acceptanceIn";
@@ -1717,6 +1719,12 @@ export * from "./model/weeklyPlanInDayMinutes";
 export * from "./model/weeklyPlanOut";
 
 export * from "./model/weeklyWindow";
+
+export * from "./model/weeksRhythmOut";
+
+export * from "./model/weeksRhythmWeek";
+
+export * from "./model/weeksRhythmWeekState";
 
 export * from "./model/whatIfChange";
 
