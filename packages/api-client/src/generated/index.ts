@@ -822,6 +822,12 @@ export * from "./model/offerPatchTaxTerm";
 
 export * from "./model/offerValue";
 
+export * from "./model/onboardingIn";
+
+export * from "./model/onboardingInDoneItem";
+
+export * from "./model/onboardingOut";
+
 export * from "./model/openToYouOut";
 
 export * from "./model/openToYouOutState";

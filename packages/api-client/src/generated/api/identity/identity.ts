@@ -60,6 +60,14 @@ import type {
 } from '../../model/meUpdateIn';
 
 import type {
+  OnboardingIn
+} from '../../model/onboardingIn';
+
+import type {
+  OnboardingOut
+} from '../../model/onboardingOut';
+
+import type {
   StartGoogleSignInParams
 } from '../../model/startGoogleSignInParams';
 
@@ -502,6 +510,196 @@ export const useAcceptTerms = <TError = ErrorOut | HTTPValidationError,
         TContext
       > => {
       return useMutation(getAcceptTermsMutationOptions(options), queryClient);
+    }
+    export const getGetOnboardingUrl = () => {
+
+
+
+
+  return `/api/v1/onboarding`
+}
+
+/**
+ * CO-UX-02: the welcome steps this person has done, so the welcome resumes where they left.
+ * @summary Get Onboarding
+ */
+export const getOnboarding = async ( options?: Parameters<typeof apiFetch>[1]): Promise<OnboardingOut> => {
+
+  return apiFetch<OnboardingOut>(getGetOnboardingUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOnboardingQueryKey = () => {
+    return [
+    `/api/v1/onboarding`
+    ] as const;
+    }
+
+
+export const getGetOnboardingQueryOptions = <TData = Awaited<ReturnType<typeof getOnboarding>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOnboarding>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOnboardingQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOnboarding>>> = ({ signal }) => getOnboarding({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOnboarding>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetOnboardingQueryResult = NonNullable<Awaited<ReturnType<typeof getOnboarding>>>
+export type GetOnboardingQueryError = ErrorOut
+
+
+/**
+ * CO-UX-02: the welcome steps this person has done, so the welcome resumes where they left.
+ * @summary Get Onboarding
+ */
+export function useGetOnboarding<TData = Awaited<ReturnType<typeof getOnboarding>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOnboarding>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOnboarding>>,
+          TError,
+          Awaited<ReturnType<typeof getOnboarding>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-UX-02: the welcome steps this person has done, so the welcome resumes where they left.
+ * @summary Get Onboarding
+ */
+export function useGetOnboarding<TData = Awaited<ReturnType<typeof getOnboarding>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOnboarding>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOnboarding>>,
+          TError,
+          Awaited<ReturnType<typeof getOnboarding>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-UX-02: the welcome steps this person has done, so the welcome resumes where they left.
+ * @summary Get Onboarding
+ */
+export function useGetOnboarding<TData = Awaited<ReturnType<typeof getOnboarding>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOnboarding>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-UX-02: the welcome steps this person has done, so the welcome resumes where they left.
+ * @summary Get Onboarding
+ */
+export function useGetOnboarding<TData = Awaited<ReturnType<typeof getOnboarding>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOnboarding>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetOnboardingQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getUpdateOnboardingUrl = () => {
+
+
+
+
+  return `/api/v1/onboarding`
+}
+
+/**
+ * Adds steps to the done list; a step stays done. 422 validation_failed for an empty list or a
+ * step name the welcome does not have.
+ * @summary Update Onboarding
+ */
+export const updateOnboarding = async (onboardingIn: OnboardingIn, options?: Parameters<typeof apiFetch>[1]): Promise<OnboardingOut> => {
+
+  return apiFetch<OnboardingOut>(getUpdateOnboardingUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(onboardingIn)
+  }
+);}
+
+
+
+
+
+export const getUpdateOnboardingMutationKey = () => ['updateOnboarding'] as const;
+
+export const getUpdateOnboardingMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateOnboarding>>, TError,UpdateOnboardingMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateOnboarding>>, TError,UpdateOnboardingMutationVariables, TContext> => {
+
+const mutationKey = getUpdateOnboardingMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateOnboarding>>, UpdateOnboardingMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateOnboarding(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateOnboardingMutationResult = NonNullable<Awaited<ReturnType<typeof updateOnboarding>>>
+    export type UpdateOnboardingMutationBody = OnboardingIn
+    export type UpdateOnboardingMutationError = ErrorOut | HTTPValidationError
+    export type UpdateOnboardingMutationVariables = {data: OnboardingIn}
+
+    /**
+ * Adds steps to the done list; a step stays done. 422 validation_failed for an empty list or a
+ * step name the welcome does not have.
+ * @summary Update Onboarding
+ */
+export const useUpdateOnboarding = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateOnboarding>>, TError,UpdateOnboardingMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateOnboarding>>,
+        TError,
+        UpdateOnboardingMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateOnboardingMutationOptions(options), queryClient);
     }
     export const getStartEmailSignInUrl = () => {
 
