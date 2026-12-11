@@ -280,7 +280,8 @@ def test_co_usr_09_the_status_tables_have_no_place_for_a_document(admin_db: str)
             r[0]
             for r in conn.execute(
                 "SELECT column_name FROM information_schema.columns"
-                " WHERE table_schema = 'public' AND table_name IN ('status_dates', 'status_unemployment')"
+                " WHERE table_schema = 'public'"
+                " AND table_name IN ('status_dates', 'status_unemployment')"
             )
         ]
     assert columns, "status tables not found"
