@@ -273,7 +273,7 @@ export function JobsPage() {
           value={filters.q ?? ""}
           onSearch={(q) => change({ q })}
         />
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Job types">
+        <div className="flex flex-wrap items-center gap-2">
           <Chip
             kind="choice"
             selected={contractOnly}
