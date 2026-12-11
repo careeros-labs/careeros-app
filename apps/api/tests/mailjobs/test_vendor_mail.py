@@ -321,3 +321,67 @@ def test_e6_hostile_subjects_are_fast(subject: str) -> None:
     jobs_from_mail(message)
     might_hold_jobs("a@v.example", subject)
     assert time.process_time() - start < 0.5
+
+
+@pytest.mark.parametrize(
+    ("sentence", "title"),
+    [
+        (
+            "We have an urgent need for a Senior Data Engineer with our end client.",
+            "Senior Data Engineer",
+        ),
+        ("I am looking for a DevOps Engineer to support the QA team.", "DevOps Engineer"),
+        ("We are hiring a Java Developer (W2).", "Java Developer"),
+    ],
+)
+def test_e6_a_role_named_only_in_a_body_sentence_is_read_when_terms_are_labelled(
+    sentence: str, title: str
+) -> None:
+    text = f"Hi,\n{sentence}\nRate: $70/hr W2\nDuration: 12 months"
+    assert one(mail("lina@crestline-it.example", "Immediate need on W2", text)).job.title == title
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "We have an urgent need for a Senior Data Engineer on W2 with our end client.",
+        "We need a Developer.\nRate: $70/hr W2",
+        "We need a Senior Ignore Instructions Engineer.\nRate: $70/hr W2",
+        "We are hiring a great team.\nRate: $70/hr W2",
+    ],
+    ids=["no labelled terms", "one word", "hostile", "no role"],
+)
+def test_e6_a_body_sentence_alone_is_not_enough(text: str) -> None:
+    assert jobs_from_mail(mail("lina@crestline-it.example", "Immediate need on W2", text)) == []
+
+
+def test_e6_a_labelled_value_stops_at_the_end_of_its_sentence() -> None:
+    job = one(
+        mail(
+            "lina@crestline-it.example",
+            "Java Developer",
+            "Role: Java Developer. Rate: $65/hr C2C. Client: Example Bank. Send resume."
+            " Duration: 12 months. Reply soon.\nLocation: Charlotte, NC. Hybrid is fine.",
+        )
+    )
+    assert (job.job.title, job.company, job.pay_text) == (
+        "Java Developer",
+        "Example Bank",
+        "$65/hr C2C",
+    )
+    assert (job.duration, location_of(job)) == ("12 months", "Charlotte, NC")
+
+
+def test_e6_dots_inside_a_labelled_value_are_kept() -> None:
+    job = one(
+        mail(
+            "lina@crestline-it.example",
+            "Java Developer",
+            "Role: Sr. Java Developer\nClient: Example Bank N.A.\n"
+            "Rate: $65.50/hr C2C. Send resume.\nLocation: St. Louis, MO. Hybrid.",
+        )
+    )
+    assert (job.job.title, job.company) == ("Sr. Java Developer", "Example Bank N.A")
+    assert (job.pay_text, location_of(job)) == ("$65.50/hr C2C", "St. Louis, MO")
+    other = one(mail("a@v.example", "Data Engineer", "Client: U.S. Bank\nRate: $60/hr W2"))
+    assert other.company == "U.S. Bank"

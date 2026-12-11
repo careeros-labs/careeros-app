@@ -10,9 +10,10 @@ at once while ids are left over. Paused mailboxes are skipped. A sync:
    old). The ids are saved oldest first with the history id they lead to;
 3. reads at most `cap` of the saved ids, oldest first: the From and Subject lines first, the whole
    mail only when those look like job mail, or the sender or the thread is one the person already
-   has job mail from. The whole mail goes to the mail-to-jobs parser and the mail rules. Only job
-   mail is kept (sealed, with its category and its application): mail that holds a job, mail the
-   rules sort as job mail, and replies in a thread already kept. A mail that cannot be read or
+   has job mail from. The whole mail goes to the mail-to-jobs parser and the mail rules; news
+   about an application gives no job (jobs_in). Only job mail is kept (sealed, with its category
+   and its application): mail that holds a job, mail the rules sort as job mail, and replies in a
+   thread already kept. A mail that cannot be read or
    parsed is skipped and counted (its id only). The history id moves only when no ids are left.
 No network call happens inside a database transaction, and no link in a mail is ever opened.
 The scheduler also deletes kept mail older than 90 days, for every mailbox (mail_forget_old()):
@@ -40,14 +41,21 @@ from careeros_api.mail.reader import (
     access_token,
 )
 from careeros_api.mail.repo import Scope
-from careeros_api.mailjobs import is_hotlist, jobs_from_mail, might_hold_jobs
+from careeros_api.mailjobs import MailJob, Message, is_hotlist, jobs_from_mail, might_hold_jobs
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.queue import NewTask, Task
 from careeros_api.platform.worker.runner import task_tx
 from careeros_api.settings import Settings
 
-__all__ = ["TASK_KIND", "GmailBusyError", "enqueue_due_syncs", "forget_old", "make_sync_mail"]
+__all__ = [
+    "TASK_KIND",
+    "GmailBusyError",
+    "enqueue_due_syncs",
+    "forget_old",
+    "jobs_in",
+    "make_sync_mail",
+]
 
 TASK_KIND = "mail.sync"
 MAX_MESSAGES = 200
@@ -193,8 +201,8 @@ async def _read_one(gmail: Gmail, provider_id: str, run: Run) -> None:
     mail = await gmail.message(provider_id)
     if mail is None:
         return
-    jobs = jobs_from_mail(mail.message)
     found = signals.read(mail.rules)
+    jobs = jobs_in(mail.message, found.category)
     # A vendor's hotlist offers consultants, not a job, whatever words it uses.
     job_mail = bool(jobs) or (found.category != "unknown" and not is_hotlist(mail.message))
     if not job_mail:
@@ -205,6 +213,17 @@ async def _read_one(gmail: Gmail, provider_id: str, run: Run) -> None:
     if mail.thread_id:
         run.threads.add(mail.thread_id)
     run.senders.add(mailrules.address_of(mail.message.sender)[1])
+
+
+def jobs_in(message: Message, category: str) -> list[MailJob]:
+    """The jobs a mail of this category gives. A rejection, offer, interview or receipt that names
+    a role and says "W2" is news about an application, not a job. The rules read some vendor ads
+    as such news too ("Interview: 2 rounds"), so a job with a labelled rate, duration or client
+    still counts: losing a real job is worse than keeping noise."""
+    jobs = jobs_from_mail(message)
+    if category in ("recruiter_outreach", "unknown"):  # vendor ads, outreach and alerts
+        return jobs
+    return [j for j in jobs if j.kind == "job_alert" or j.pay_text or j.duration or j.company]
 
 
 def _worth_reading(look: FirstLook, run: Run) -> bool:

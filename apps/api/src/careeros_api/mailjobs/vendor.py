@@ -39,6 +39,10 @@ _DASH = re.compile(rf"({_ANY_LABEL})[ \t]{{1,3}}[-\u2013\u2014][ \t]", re.IGNORE
 _ALONE = re.compile(rf"({_ANY_LABEL})[ \t]{{0,3}}:?", re.IGNORECASE)
 _LEADING = re.compile(r"^[\s>\u2022*\u00b7-]+")
 _TRIM = " \t.,;:|*\u2022"
+# "Client: Example Bank. Send resume." ends at the sentence; "U.S. Bank", "St. Louis", "Sr. Java
+# Developer" and "$65.50/hr" do not. shortcut: a value ending in an initialism followed by a new
+# sentence ("Example Bank N.A. Send resume") is not cut; add a word list if that shows up.
+_SENTENCE_END = re.compile(r"(?<!\b[A-Za-z])(?<!\b(?:St|Ft|Mt|Sr|Jr|Dr))\.\s+(?=[A-Z])")
 # Mail that only talks about a job is not a requirement: it needs a rate, a duration, a client or
 # a contract word.
 _VENDOR_WORDS = re.compile(
@@ -53,6 +57,15 @@ ROLE_NOUN = re.compile(
 _NOT_A_TITLE = re.compile(
     r"\b(?:ignore|instructions?|disregard|send|ssn|password|passport|click|reply|forward"
     r"|assistant)\b",
+    re.IGNORECASE,
+)
+# "We have an urgent need for a Senior Data Engineer with ...": the words after the ask, up to a
+# small word ("with", "to"), as a vendor writes a role in a sentence.
+_TITLE_WORD = r"(?!(?:to|with|for|at|in|on|who|that|and|our|the|from|based)\b)[\w.+#/&-]+"
+_BODY_ROLE = re.compile(
+    r"\b(?:we|i)(?: are| am)? (?:have|need|hiring|looking for)\b(?: an?)?"
+    r"(?: (?:urgent|immediate|new|open))?(?: (?:need|requirement|opening|position|role) for)?"
+    rf"(?: an?)? ({_TITLE_WORD}(?: {_TITLE_WORD}){{0,5}})",
     re.IGNORECASE,
 )
 _TITLE_CHARS = re.compile(r"[\w .+#/&,()'-]+")
@@ -148,8 +161,8 @@ def vendor_job(msg: Message) -> MailJob | None:
     subject = msg.subject[:300]
     fields = _fields(text)
     title = next((t for t in fields.get("title", []) if _title_ok(t)), None)
-    title = title or _subject_title(subject)
     has_terms = any(f in fields for f in ("rate", "duration", "client"))
+    title = title or _subject_title(subject) or (_body_title(text) if has_terms else None)
     from_subject = not (has_terms or _VENDOR_WORDS.search(text))
     if not title or (from_subject and not requirement_subject(subject)):
         return None
@@ -237,6 +250,7 @@ def _title_words(title: str) -> set[str]:
 def _fields(text: str) -> dict[str, list[str]]:
     fields: dict[str, list[str]] = {}
     for field, value in _pairs(_cells(text)):
+        value = _SENTENCE_END.split(value, maxsplit=1)[0]
         value = value.lstrip(_TRIM.replace(".", "")).rstrip(_TRIM)
         if value and len(fields.setdefault(field, [])) < _MAX_VALUES:
             fields[field].append(value)
@@ -300,6 +314,16 @@ def _subject_title(subject: str) -> str | None:
             signs = (_JOB_WORDS, _CONTRACT_SIGN, _PLACE, _WORKPLACE, _MARKETING)
             if _title_ok(part) and not any(p.search(part) for p in signs):
                 return part
+    return None
+
+
+def _body_title(text: str) -> str | None:
+    """A role named in a sentence, of two words or more, cut after its last role noun."""
+    for m in _BODY_ROLE.finditer(text):
+        ends = [r.end() for r in ROLE_NOUN.finditer(m[1])]
+        title = m[1][: ends[-1]] if ends else ""
+        if len(title.split()) >= 2 and _title_ok(title):
+            return title
     return None
 
 

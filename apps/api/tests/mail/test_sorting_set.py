@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from careeros_api import mailjobs, mailrules
-from careeros_api.mail import signals
+from careeros_api.mail import signals, sync
 from tests.mailrules.cases import message
 
 MAILS: list[dict[str, Any]] = json.loads(
@@ -25,8 +25,8 @@ def _as_job_mail(case: dict[str, Any]) -> mailjobs.Message:
 
 
 def _kept(case: dict[str, Any]) -> tuple[bool, str]:
-    jobs = mailjobs.jobs_from_mail(_as_job_mail(case))
     category = signals.read(message(case)).category
+    jobs = sync.jobs_in(_as_job_mail(case), category)
     hotlist = mailjobs.is_hotlist(_as_job_mail(case))
     return bool(jobs) or (category != "unknown" and not hotlist), category
 
