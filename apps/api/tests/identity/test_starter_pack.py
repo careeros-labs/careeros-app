@@ -84,7 +84,7 @@ def test_a_long_title_and_place_give_names_within_the_limit() -> None:
     assert len(names) == 2
     assert all(len(n) <= 100 for n in names)
     assert names[0] == "Senior Data Engineer / Big Data Engineer (Contract, C2C), remote contract"
-    assert names[1].startswith("Senior Data Engineer / Big Data Engineer (Contract, C2C), contract")
+    assert names[1].endswith(", contract near San Francisco Bay Area, California")
 
 
 def test_a_pack_that_cannot_be_saved_never_fails_the_welcome(
@@ -117,3 +117,12 @@ def test_two_welcome_finishes_at_once_make_one_pack(world: World) -> None:
         assert client.portal is not None
         client.portal.call(three_at_once)
         assert len(client.get(SAVED).json()) == 1
+
+
+def test_two_very_long_titles_keep_their_endings_and_differ() -> None:
+    prefs = Preferences(titles=["Principal Cloud Data Platform Engineer " * 2], places=["Austin"])
+    names = [s.name for s in starter_searches(prefs)]
+    assert names[0].endswith(", remote contract")
+    assert names[1].endswith(", contract near Austin")
+    assert names[0] != names[1]
+    assert all(len(n) <= 100 for n in names)
