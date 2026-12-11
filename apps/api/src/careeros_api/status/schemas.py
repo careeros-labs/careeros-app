@@ -86,6 +86,9 @@ class StatusRuleNotice(BaseModel):
     note: str
     source: str
     source_url: str
+    checked_on: date | None = Field(
+        description="The day a person read that page; null = not checked"
+    )
 
 
 class StatusOut(BaseModel):
