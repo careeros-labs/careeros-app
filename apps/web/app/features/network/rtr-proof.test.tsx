@@ -58,4 +58,11 @@ describe("RTR proof (CO-RTR-04)", () => {
       screen.getByRole("link", { name: "Proof: Senior Data Engineer" }).getAttribute("href"),
     ).toBe(`/network/rtr/${signed.id}/proof`);
   });
+
+  it("has a plain download link to the proof text file", async () => {
+    proof();
+    const link = await screen.findByRole("link", { name: "Download proof file (.txt)" });
+    expect(link.getAttribute("href")).toBe(`/api/v1/rtr/${signed.id}/proof`);
+    expect(link.hasAttribute("download")).toBe(true);
+  });
 });

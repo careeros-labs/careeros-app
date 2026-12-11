@@ -100,7 +100,18 @@ def read(title: str, text: str) -> list[str] | None:
                 "Is a full-time employee required? No.",
                 "Type: Full-time employee referral program",
                 "You will not be hired as a full-time employee.",
+                # "N/A" after a dash or in brackets answers no, like ": n/a" (pass 5).
+                "Employment: Full-time employee - N/A",
+                "Employment: Full-time employee \u2013 N/A",
+                "Employment: Full-time employee (N/A)",
+                "Employment: Full-time employee - not applicable",
             )
+        ),
+        # A "no" in the next clause is about something else (pass 5).
+        (
+            "Python Developer",
+            "We are hiring a full-time employee; no relocation needed.",
+            ["full_time"],
         ),
         (
             "Python Developer",

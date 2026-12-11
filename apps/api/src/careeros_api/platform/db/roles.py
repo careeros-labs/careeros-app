@@ -74,6 +74,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         # The daily digest: UPDATE on the settings is a column grant; a digest is never changed.
         "digest_settings": frozenset({"SELECT", "INSERT"}),
         "today_digests": frozenset({"SELECT", "INSERT"}),
+        # Reviewed weeks: UPDATE is a column grant (paused, reviewed_at), never the owner.
+        "reviewed_weeks": frozenset({"SELECT", "INSERT"}),
         # Saving replaces the whole set, so no UPDATE.
         "availability_windows": frozenset({"SELECT", "INSERT", "DELETE"}),
         # UPDATE is a column grant: the text and its time, never the owner or the date.

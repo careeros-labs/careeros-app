@@ -238,11 +238,13 @@ type FilterBarProps = {
   lead?: "tax" | "level";
   // The person's saved floor: "Above my floor" on the top row only when there is one.
   floor?: Floor;
+  // Chips that lead the quick row (Contract only / All), so they cost no extra row on a phone.
+  toggle?: ReactNode;
 };
 
 /** Research/10: a short top row (the person's chip, Remote, Posted within, Filters (n)), the
  * rest in Filters, and every filter that is on as a pill that removes it. */
-export function FilterBar({ filters, onChange, lead = "tax", floor }: FilterBarProps) {
+export function FilterBar({ filters, onChange, lead = "tax", floor, toggle }: FilterBarProps) {
   const [open, setOpen] = useState(false);
   const moreId = useId();
   const { tax_terms, workplace, posted_within } = filters;
@@ -254,6 +256,7 @@ export function FilterBar({ filters, onChange, lead = "tax", floor }: FilterBarP
       {/* On a phone the quick filters are one row that scrolls sideways; py-1 keeps focus rings. */}
       <fieldset className="flex min-w-0 items-center gap-1.5 overflow-x-auto py-1 *:shrink-0 lg:flex-wrap lg:overflow-visible">
         <legend className="sr-only">Quick filters</legend>
+        {toggle}
         {/* A disclosure, not a toggle: it opens the rest of the filters below. */}
         <button
           type="button"
