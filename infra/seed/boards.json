@@ -47,6 +47,11 @@
   "reader": "careers_site"
  },
  {
+  "company": "The Home Depot",
+  "url": "https://careers.homedepot.com",
+  "reader": "careers_site"
+ },
+ {
   "company": "Applied Materials",
   "url": "https://amat.wd1.myworkdayjobs.com/External"
  },
