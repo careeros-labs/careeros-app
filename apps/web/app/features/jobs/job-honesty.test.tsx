@@ -41,6 +41,8 @@ describe("Job honesty facts", () => {
     const fresh = makeJob({ requisition: null, quality: quality("Open 3 days", "Not reposted") });
     expect(honestyLine(fresh)).toBe("Not reposted");
     expect(honestyLine(makeJob({ quality: null }))).toBe("");
+    // A closed repost is not open at all.
+    expect(honestyLine({ ...reposted, closed: true })).toBe("Reposted 3 times");
   });
 
   it("co_ing_02_names_the_earliest_copy_so_a_repost_never_looks_new", () => {

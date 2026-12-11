@@ -100,9 +100,10 @@ export function kindLabel(kind: CompanyOutKind): string | null {
  * from the earliest copy, so it is kept only when that is older than the "Posted N days ago" line;
  * otherwise the two say the same thing and the posted line is its one home. */
 export function honestyLine(
-  job: Pick<JobCard, "quality" | "posted_at" | "first_seen_at" | "requisition">,
+  job: Pick<JobCard, "quality" | "posted_at" | "first_seen_at" | "requisition" | "closed">,
 ): string {
-  const older = earliestCopy(job) !== null;
+  // A closed job is not "open N days".
+  const older = earliestCopy(job) !== null && !job.closed;
   const glance = job.quality?.parts.filter(
     (p) => p.code === "reposts" || (older && p.code === "days_open"),
   );
