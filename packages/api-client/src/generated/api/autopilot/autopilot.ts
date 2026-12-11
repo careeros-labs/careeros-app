@@ -40,6 +40,10 @@ import type {
 } from '../../model/autonomyLevelsOut';
 
 import type {
+  AutopilotEffortOut
+} from '../../model/autopilotEffortOut';
+
+import type {
   AutopilotEvidenceOut
 } from '../../model/autopilotEvidenceOut';
 
@@ -332,6 +336,194 @@ export const usePutKillSwitch = <TError = ErrorOut | HTTPValidationError,
         TContext
       > => {
       return useMutation(getPutKillSwitchMutationOptions(options), queryClient);
+    }
+    export const getGetAutopilotEffortUrl = () => {
+
+
+
+
+  return `/api/v1/autopilot/effort`
+}
+
+/**
+ * The person's own active minutes today and this week (NFR-12: goal 10 a day).
+ * @summary Get Effort
+ */
+export const getAutopilotEffort = async ( options?: Parameters<typeof apiFetch>[1]): Promise<AutopilotEffortOut> => {
+
+  return apiFetch<AutopilotEffortOut>(getGetAutopilotEffortUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAutopilotEffortQueryKey = () => {
+    return [
+    `/api/v1/autopilot/effort`
+    ] as const;
+    }
+
+
+export const getGetAutopilotEffortQueryOptions = <TData = Awaited<ReturnType<typeof getAutopilotEffort>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotEffort>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAutopilotEffortQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAutopilotEffort>>> = ({ signal }) => getAutopilotEffort({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAutopilotEffort>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAutopilotEffortQueryResult = NonNullable<Awaited<ReturnType<typeof getAutopilotEffort>>>
+export type GetAutopilotEffortQueryError = ErrorOut
+
+
+/**
+ * The person's own active minutes today and this week (NFR-12: goal 10 a day).
+ * @summary Get Effort
+ */
+export function useGetAutopilotEffort<TData = Awaited<ReturnType<typeof getAutopilotEffort>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotEffort>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAutopilotEffort>>,
+          TError,
+          Awaited<ReturnType<typeof getAutopilotEffort>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's own active minutes today and this week (NFR-12: goal 10 a day).
+ * @summary Get Effort
+ */
+export function useGetAutopilotEffort<TData = Awaited<ReturnType<typeof getAutopilotEffort>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotEffort>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAutopilotEffort>>,
+          TError,
+          Awaited<ReturnType<typeof getAutopilotEffort>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's own active minutes today and this week (NFR-12: goal 10 a day).
+ * @summary Get Effort
+ */
+export function useGetAutopilotEffort<TData = Awaited<ReturnType<typeof getAutopilotEffort>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotEffort>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The person's own active minutes today and this week (NFR-12: goal 10 a day).
+ * @summary Get Effort
+ */
+export function useGetAutopilotEffort<TData = Awaited<ReturnType<typeof getAutopilotEffort>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotEffort>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAutopilotEffortQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getRecordActiveMinuteUrl = () => {
+
+
+
+
+  return `/api/v1/autopilot/effort/minute`
+}
+
+/**
+ * Counts this minute as active once; more pings in the same minute add nothing.
+ * @summary Record Active Minute
+ */
+export const recordActiveMinute = async ( options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getRecordActiveMinuteUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRecordActiveMinuteMutationKey = () => ['recordActiveMinute'] as const;
+
+export const getRecordActiveMinuteMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordActiveMinute>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recordActiveMinute>>, TError,void, TContext> => {
+
+const mutationKey = getRecordActiveMinuteMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recordActiveMinute>>, void> = () => {
+
+
+          return  recordActiveMinute(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecordActiveMinuteMutationResult = NonNullable<Awaited<ReturnType<typeof recordActiveMinute>>>
+
+    export type RecordActiveMinuteMutationError = ErrorOut
+
+
+    /**
+ * Counts this minute as active once; more pings in the same minute add nothing.
+ * @summary Record Active Minute
+ */
+export const useRecordActiveMinute = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordActiveMinute>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof recordActiveMinute>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRecordActiveMinuteMutationOptions(options), queryClient);
     }
     export const getGetAutopilotEvidenceUrl = () => {
 

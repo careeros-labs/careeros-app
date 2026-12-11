@@ -1,14 +1,16 @@
+from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 
-from careeros_api.autopilot import service
+from careeros_api.autopilot import effort, service
 from careeros_api.autopilot.schemas import (
     ApplyMetricsOut,
     AutonomyLevelIn,
     AutonomyLevelOut,
     AutonomyLevelsOut,
+    AutopilotEffortOut,
     AutopilotEvidenceOut,
     AutopilotSettingsIn,
     AutopilotSettingsOut,
@@ -42,6 +44,18 @@ Writer = Annotated[Principal, Depends(signed_in_write)]
 IfMatch = Annotated[
     str, Header(max_length=20, description='The ETag you loaded, e.g. "3"; an older one gives 409')
 ]
+
+
+@router.get("/effort", operation_id="getAutopilotEffort")
+async def get_effort(request: Request, who: Reader) -> AutopilotEffortOut:
+    """The person's own active minutes today and this week (NFR-12: goal 10 a day)."""
+    return await effort.effort(request.app.state.pool, who, datetime.now(UTC))
+
+
+@router.post("/effort/minute", operation_id="recordActiveMinute", status_code=204)
+async def record_active_minute(request: Request, who: Writer) -> None:
+    """Counts this minute as active once; more pings in the same minute add nothing."""
+    await effort.record(request.app.state.pool, who, datetime.now(UTC))
 
 
 @router.get("/settings", operation_id="getAutopilotSettings")
