@@ -50,6 +50,9 @@ export const NO_MAILBOX: MailStatusOut = {
 // No AI used yet, and AI is on.
 export const NO_AI_USE: UsageOut = {
   ai_paused: false,
+  ai_provider: "anthropic",
+  ai_label: "Claude",
+  ai_reachable: null,
   items: [
     { feature: "tailor", period: "day", used: 0, limit: 5, resets_at: "2026-12-10T00:00:00Z" },
     { feature: "tailor", period: "month", used: 0, limit: 100, resets_at: "2027-01-01T00:00:00Z" },

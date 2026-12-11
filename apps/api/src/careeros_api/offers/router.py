@@ -200,9 +200,15 @@ async def list_contracts(
     who: Reader,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
     cursor: Annotated[str | None, Query(max_length=300)] = None,
+    application_id: Annotated[
+        list[UUID] | None,
+        Query(max_length=MAX_LIMIT, description="Only the contracts of these applications"),
+    ] = None,
 ) -> ContractListOut:
     """Newest first."""
-    return await contracts.list_contracts(request.app.state.pool, who, cursor, limit)
+    return await contracts.list_contracts(
+        request.app.state.pool, who, cursor, limit, application_id
+    )
 
 
 @contracts_router.get("/{contract_id}", operation_id="getContract")

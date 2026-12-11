@@ -144,6 +144,9 @@ class UsageOut(BaseModel):
     """Counts and dates only: never credits, money or tokens."""
 
     ai_paused: bool
+    ai_provider: Literal["anthropic", "local"]
+    ai_label: str  # "Claude" or "free model on this Mac (<model>)"
+    ai_reachable: bool | None  # local only: does the model server answer; null for Claude
     items: list[UsageItem]
 
 
