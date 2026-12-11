@@ -131,7 +131,9 @@ def test_a_proxy_in_the_environment_is_never_used(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setenv("ALL_PROXY", "http://proxy.example.com:3128")
     monkeypatch.setenv("HTTP_PROXY", "http://proxy.example.com:3128")
     model = LocalModel("http://127.0.0.1:11434", "qwen3.5:9b")
-    transport = model._client._transport_for_url(httpx2.URL("http://127.0.0.1:11434/v1/chat/completions"))
+    transport = model._client._transport_for_url(
+        httpx2.URL("http://127.0.0.1:11434/v1/chat/completions")
+    )
     assert "Proxy" not in type(transport._pool).__name__
 
 
