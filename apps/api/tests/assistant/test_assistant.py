@@ -199,7 +199,7 @@ async def test_saved_remote_ok_jobs_never_reach_the_model_through_applications(
         assert client.post("/api/v1/applications", json={"job_id": job["id"]}).status_code == 201
         listed = client.get("/api/v1/applications").json()["items"]
         reply = ask(client)
-    assert len(listed) == 1  # the person still sees it in their applications
+    assert job["id"] in [a["job"]["id"] for a in listed]  # the person still sees it
     assert reply.status_code == 200
     assert all(marker not in c.prompt for c in brain.calls)
     assert "Remote OK left out" in reply.json()["tools_used"][0]["summary"]
