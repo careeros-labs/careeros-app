@@ -51,9 +51,13 @@ def test_co_usr_02_a_rule_not_in_force_needs_a_date_and_a_note() -> None:
 
 def test_co_usr_02_an_unknown_state_or_verdict_is_refused() -> None:
     data = load("work_status_us.json")
+    statuses = json.loads(json.dumps(data["statuses"]))
+    next(s for s in statuses if s["code"] == "h1b")["work_types"]["w2"]["answer"] = "maybe"
+    with pytest.raises(ValidationError, match="answer"):
+        WorkStatusFile.model_validate({**data, "statuses": statuses})
     rules = json.loads(json.dumps(data["rules"]))
-    rules["h1b"]["w2"]["verdict"] = "maybe"
-    with pytest.raises(ValidationError, match="verdict"):
+    rules[0]["state"] = "maybe"
+    with pytest.raises(ValidationError, match="state"):
         WorkStatusFile.model_validate({**data, "rules": rules})
 
 
@@ -77,7 +81,7 @@ def test_co_usr_02_a_checked_on_is_null_or_a_page_a_person_read() -> None:
             return [p for v in node for p in walk(v)]
         return []
 
-    found = walk(load("status_clocks.json"))
+    found = walk(load("status_clocks.json")) + walk(load("work_status_us.json"))
     assert found, "no rule carries a checked_on"
     for url, day in found:
         assert day is None or READ_ON.get(url or "") == day, f"{url} was not read on {day}"

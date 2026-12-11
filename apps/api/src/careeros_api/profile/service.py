@@ -448,6 +448,21 @@ async def _stale_core(conn: AsyncConnection, workspace_id: UUID, profile_id: UUI
     )
 
 
+async def work_status_trusted_at(conn: AsyncConnection, who: Principal) -> datetime | None:
+    """When the person last saved or confirmed their work status ("still true"); None when the
+    default profile is not theirs or has none."""
+    found = await repo.default_profile(conn, who.workspace_id)
+    if found is None or found[1] != who.user_id:
+        return None
+    status = (await repo.current_facts(conn, who.workspace_id, found[0], "pref.work_status")).get(
+        "pref.work_status"
+    )
+    if status is None:
+        return None
+    confirmed = await repo.current_facts(conn, who.workspace_id, found[0], LEGAL_CONFIRMED)
+    return max(status[4], confirmed[LEGAL_CONFIRMED][4]) if confirmed else status[4]
+
+
 def _fresh_status(prefs: dict[str, Any], stale: list[str]) -> dict[str, Any]:
     """A work status waiting for "still true" is not stated by any filler (CO-ANS-09)."""
     if legal_core.WORK_STATUS in stale:

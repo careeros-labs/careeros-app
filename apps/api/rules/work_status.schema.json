@@ -113,6 +113,15 @@
       "Rule": {
         "additionalProperties": false,
         "properties": {
+          "affects_status": {
+            "description": "Work statuses this rule touches; a state change asks them again",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Affects Status",
+            "type": "array"
+          },
           "checked_on": {
             "anyOf": [
               {
@@ -204,10 +213,11 @@
         "required": [
           "id",
           "state",
-          "sets",
+          "affects_status",
           "source",
-          "source_url",
-          "checked_on"
+          "checked_on",
+          "sets",
+          "source_url"
         ],
         "title": "Rule",
         "type": "object"
@@ -346,46 +356,131 @@
   },
   "work_status_us.json": {
     "$defs": {
-      "Cell": {
+      "StatusEntry": {
         "additionalProperties": false,
         "properties": {
-          "reason": {
+          "clocks": {
+            "description": "Ids in status_clocks.json `clocks`",
+            "items": {
+              "type": "string"
+            },
+            "title": "Clocks",
+            "type": "array"
+          },
+          "code": {
             "minLength": 1,
-            "title": "Reason",
+            "title": "Code",
             "type": "string"
+          },
+          "conditions": {
+            "description": "Condition codes behind a conditional answer",
+            "items": {
+              "type": "string"
+            },
+            "title": "Conditions",
+            "type": "array"
+          },
+          "duties": {
+            "description": "Sections of status_clocks.json: h1b_grace, reporting",
+            "items": {
+              "type": "string"
+            },
+            "title": "Duties",
+            "type": "array"
+          },
+          "label": {
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "needs_sponsorship": {
+            "title": "Needs Sponsorship",
+            "type": "boolean"
+          },
+          "work_types": {
+            "additionalProperties": {
+              "$ref": "#/$defs/WorkTypeCell"
+            },
+            "title": "Work Types",
+            "type": "object"
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "work_types",
+          "conditions",
+          "needs_sponsorship",
+          "clocks",
+          "duties"
+        ],
+        "title": "StatusEntry",
+        "type": "object"
+      },
+      "WorkRule": {
+        "additionalProperties": false,
+        "description": "A rule about what a status may do. Only an in_force rule is read by matching.",
+        "properties": {
+          "affects_status": {
+            "description": "Work statuses this rule touches; a state change asks them again",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Affects Status",
+            "type": "array"
+          },
+          "checked_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day a person read the page; null = not checked",
+            "title": "Checked On"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Published or blocked; not in force only",
+            "title": "Date"
+          },
+          "id": {
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The dated sentence shown as an info card",
+            "title": "Note"
           },
           "source": {
             "minLength": 1,
             "title": "Source",
             "type": "string"
           },
-          "verdict": {
-            "enum": [
-              "allowed",
-              "check",
-              "not_allowed"
-            ],
-            "title": "Verdict",
-            "type": "string"
-          }
-        },
-        "required": [
-          "verdict",
-          "reason",
-          "source"
-        ],
-        "title": "Cell",
-        "type": "object"
-      },
-      "Source": {
-        "additionalProperties": false,
-        "properties": {
-          "name": {
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          },
-          "url": {
+          "source_url": {
             "anyOf": [
               {
                 "pattern": "^https://",
@@ -395,15 +490,76 @@
                 "type": "null"
               }
             ],
-            "description": "None for 'other': no single page",
-            "title": "Url"
+            "description": "null only where no single page covers the status",
+            "title": "Source Url"
+          },
+          "state": {
+            "enum": [
+              "in_force",
+              "proposed",
+              "final_not_in_force",
+              "court_blocked",
+              "expired"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "state_since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "When the rule took its current state, when that is not `date`",
+            "title": "State Since"
           }
         },
         "required": [
-          "name",
-          "url"
+          "id",
+          "state",
+          "affects_status",
+          "source",
+          "checked_on",
+          "source_url"
         ],
-        "title": "Source",
+        "title": "WorkRule",
+        "type": "object"
+      },
+      "WorkTypeCell": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "enum": [
+              "allowed",
+              "conditional",
+              "blocked"
+            ],
+            "title": "Answer",
+            "type": "string"
+          },
+          "reason": {
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "rule": {
+            "description": "The in_force rule this answer comes from",
+            "minLength": 1,
+            "title": "Rule",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer",
+          "reason",
+          "rule"
+        ],
+        "title": "WorkTypeCell",
         "type": "object"
       }
     },
@@ -440,48 +596,35 @@
         "title": "Jurisdiction",
         "type": "string"
       },
-      "needs_sponsorship": {
-        "items": {
-          "type": "string"
-        },
-        "title": "Needs Sponsorship",
-        "type": "array"
-      },
       "rules": {
-        "additionalProperties": {
-          "additionalProperties": {
-            "$ref": "#/$defs/Cell"
-          },
-          "type": "object"
+        "items": {
+          "$ref": "#/$defs/WorkRule"
         },
         "title": "Rules",
-        "type": "object"
+        "type": "array"
       },
-      "sources": {
-        "additionalProperties": {
-          "$ref": "#/$defs/Source"
-        },
-        "title": "Sources",
-        "type": "object"
+      "schema_version": {
+        "const": "1.0",
+        "title": "Schema Version",
+        "type": "string"
       },
       "statuses": {
-        "additionalProperties": {
-          "type": "string"
+        "items": {
+          "$ref": "#/$defs/StatusEntry"
         },
         "title": "Statuses",
-        "type": "object"
+        "type": "array"
       }
     },
     "required": [
       "_about",
+      "schema_version",
       "jurisdiction",
       "checked",
-      "sources",
-      "statuses",
       "job_types",
-      "rules",
-      "needs_sponsorship",
-      "citizenship_ok"
+      "statuses",
+      "citizenship_ok",
+      "rules"
     ],
     "title": "WorkStatusFile",
     "type": "object"
