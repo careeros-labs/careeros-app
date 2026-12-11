@@ -41,6 +41,7 @@ from careeros_api.profile.schemas import (
     AnswerSuggestIn,
     AnswerSuggestOut,
     ContactDetails,
+    EeoPolicy,
     EngagementConfirmedOut,
     EngagementIn,
     FillSnapshot,
@@ -74,6 +75,7 @@ LINK_SITES = {"linkedin_url": "linkedin.com", "github_url": "github.com", "websi
 RATE_ORDER = ("c2c", "w2", "1099", "full_time")
 # The answer bank: every value is sealed (answers can hold work status and EEO facts).
 ANSWER = "answer."
+EEO = "eeo."
 MAX_TEXT = 2000
 MAX_YEARS = 60
 
@@ -522,6 +524,31 @@ async def get_contact(
     return ContactDetails.model_validate(_values(facts, CONTACT))
 
 
+async def get_eeo_policy(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, profile_id: UUID
+) -> EeoPolicy:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        owner = await repo.profile_owner(conn, who.workspace_id, profile_id)
+        if owner is None:
+            raise NotFoundError
+        facts = await _open_facts(conn, kek, who.workspace_id, profile_id, owner, EEO)
+    return EeoPolicy.model_validate(_values(facts, EEO))
+
+
+async def put_eeo_policy(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, profile_id: UUID, wanted: EeoPolicy
+) -> EeoPolicy:
+    """A choice, not EEO data: kept plain, as a new version only when it changes."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        owner = await repo.profile_owner(conn, who.workspace_id, profile_id)
+        if owner is None:
+            raise NotFoundError
+        await _write_facts(
+            conn, kek, who, (profile_id, owner), EEO, wanted.model_dump(), frozenset()
+        )
+    return wanted
+
+
 async def put_contact(
     pool: AsyncConnectionPool, kek: Kek, who: Principal, profile_id: UUID, wanted: ContactDetails
 ) -> ContactDetails:
@@ -660,6 +687,7 @@ async def match_answers(
     company: str | None = None
     stale: list[str] = []
     source: how_heard.Source | None = None
+    policy = EeoPolicy()
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         if job_id is not None:
             source = await _job_source(conn, job_id)
@@ -674,6 +702,7 @@ async def match_answers(
             saved = {k: v["answer"] for k, v in values.items() if k not in stale}
             # CO-PROF-10: learned answers are never legal, so never on hold.
             learned = {k: v for k, v in values.items() if k.startswith(answers.LEARNED_PREFIX)}
+            policy = EeoPolicy.model_validate(_values(await _open_facts(*where, EEO), EEO))
             years = _values(await _open_facts(*where, "contact.years_experience"), CONTACT)
             if years.get(answers.YEARS_TOTAL) is not None:
                 saved[answers.YEARS_TOTAL] = years[answers.YEARS_TOTAL]
@@ -681,7 +710,7 @@ async def match_answers(
         items=[
             how_heard.fill(source, q)
             if source is not None and answers.classify(q.text) == "how_heard"
-            else _learned(q, learned, company) or _match(q, saved, stale)
+            else _learned(q, learned, company) or _match(q, saved, stale, policy)
             for q in questions
         ]
     )
@@ -786,7 +815,12 @@ async def _job_source(conn: AsyncConnection, job_id: UUID) -> how_heard.Source |
     return ("company_site", None) if public else None
 
 
-def _match(question: FormQuestion, saved: dict[str, Any], stale: Collection[str] = ()) -> MatchItem:
+def _match(
+    question: FormQuestion,
+    saved: dict[str, Any],
+    stale: Collection[str] = (),
+    policy: EeoPolicy | None = None,
+) -> MatchItem:
     key = answers.classify(question.text)
     item = MatchItem(
         key=key, status="needs_answer", value=None, legal=answers.is_legal(key), reason=None
@@ -795,6 +829,17 @@ def _match(question: FormQuestion, saved: dict[str, Any], stale: Collection[str]
         return item.model_copy(update={"reason": "unknown_question"})
     if key in answers.NEVER:
         return item.model_copy(update={"reason": "never_filled"})
+    if key.startswith("eeo_"):
+        share = (policy or EeoPolicy()).share_policy
+        if share == "ask_me_each_time":
+            return item.model_copy(update={"reason": "never_filled", "eeo": "ask"})
+        if share == "always_decline":
+            decline = answers.decline_option(question.options)
+            if decline is None:
+                # No decline option, so nothing was declined: the person answers it.
+                return item.model_copy(update={"reason": "no_matching_option", "eeo": "ask"})
+            return item.model_copy(update={"status": "filled", "value": decline, "eeo": "declined"})
+        item = item.model_copy(update={"eeo": "mine"})
     if key not in saved:
         return item.model_copy(
             update={"reason": "no_saved_answer", "needs_reconfirm": key in stale}

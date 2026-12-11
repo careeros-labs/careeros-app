@@ -10,7 +10,7 @@ import pytest
 from careeros_api.jobs.facts import to_facts
 from careeros_api.jobs.quality import FREE_MAIL, quality_flags
 from careeros_api.jobs.schemas import RawJob
-from careeros_api.jobs.service import _quality_flags
+from careeros_api.jobs.service import stored_quality_flags
 from tests.support.timing import best_cpu_seconds
 
 # A made-up free-mail domain, so no test names a real mailbox.
@@ -181,8 +181,8 @@ def test_facts_carry_flags_from_the_text_and_the_apply_link() -> None:
 def test_cards_leave_out_stored_flags_this_api_does_not_know() -> None:
     known = {"code": "chat_app", "level": "high", "reason": "Chat app.", "quote": "on Telegram"}
     stored = [known, {**known, "code": "new_rule"}, {**known, "level": "info"}, "junk"]
-    assert [f.model_dump() for f in _quality_flags(stored)] == [known]
-    assert _quality_flags(None) == []
+    assert [f.model_dump() for f in stored_quality_flags(stored)] == [known]
+    assert stored_quality_flags(None) == []
 
 
 HOSTILE = [
