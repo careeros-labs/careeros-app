@@ -80,6 +80,7 @@ test("Esc and then Cards at once: the job closes and the cards show", async ({ p
   await expect(page.getByRole("article").first()).toBeVisible();
   await expect(page).toHaveURL(/view=cards/);
   await expect(page).not.toHaveURL(/open=/);
+});
 
 test("Apply, then Yes: the job is in Applications as Applied", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
