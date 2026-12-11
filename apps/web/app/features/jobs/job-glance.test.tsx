@@ -42,16 +42,28 @@ describe("Job page, F3.1", () => {
     expect(honesty.textContent).toContain("open, checked 3h ago");
   });
 
-  it("f3_honesty_keeps_open_days_when_an_earlier_copy_is_older_than_the_posted_date", async () => {
+  it("f3_the_header_holds_the_dated_facts_once_earliest_copy_copies_and_reposts", async () => {
     const requisition = {
       id: "x",
       copies: 2,
       first_seen_at: "2026-11-12T08:00:00Z",
       repost_count: 1,
     };
-    await open(makeJob({ requisition }));
+    const quality = {
+      score: 70,
+      parts: [
+        { code: "days_open", points: -5, reason: "Open 29 days" },
+        { code: "reposts", points: -10, reason: "Reposted once" },
+        { code: "pay", points: 0, reason: "Pay given" },
+      ],
+    } satisfies JobDetail["quality"];
+    await open(makeJob({ requisition, quality }));
     const honesty = screen.getByRole("region", { name: "Job honesty" });
-    expect(honesty.textContent).toContain("Open 3 days");
+    expect(honesty.textContent).not.toMatch(/Open \d+ days|eposted/);
+    const header = screen.getByText(/earliest copy/).closest("p")!;
+    expect(header.textContent).toContain("first seen Nov 12 (earliest copy)");
+    expect(header.textContent).toContain("2 copies open");
+    expect(screen.getAllByText(/Reposted once|Reposted \d+ times|Not reposted/)).toHaveLength(1);
   });
 
   it("f3_still_unknown_lists_what_the_posting_does_not_say", async () => {

@@ -110,6 +110,11 @@ export function honestyLine(
   return (glance ?? []).map((p) => p.reason).join(" · ");
 }
 
+/** "Reposted 3 times" or "Not reposted": the API's own words for the reposts fact. */
+export function repostsText(job: Pick<JobCard, "quality">): string | null {
+  return job.quality?.parts.find((p) => p.code === "reposts")?.reason ?? null;
+}
+
 const BAD_NEWS_FIRST = { miss: 0, check: 1, match: 2 } as const;
 
 /** "On-site; you asked for remote. · The title matches. · and 1 more": why the job fits or not,

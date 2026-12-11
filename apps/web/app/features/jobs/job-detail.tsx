@@ -8,7 +8,7 @@ import type { GlossaryWord } from "../../lib/glossary";
 import { SafeLink, safeHref } from "../../lib/safe-link";
 import { EMPLOYMENT_LABELS, TAX_TERM_LABELS, type TaxTerm } from "../../lib/job-labels";
 import { NoAccess, isForbidden } from "../../lib/no-access";
-import { earliestCopy, formatPay, seenText, shownFit } from "./format";
+import { earliestCopy, formatPay, repostsText, seenText, shownFit } from "./format";
 import {
   CompanyKindProof,
   CompanyLine,
@@ -156,8 +156,10 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
           {earliestCopy(job) && <> · {earliestCopy(job)}</>}
           {/* copies counts every open posting of the same opening, this one included. */}
           {job.requisition && job.requisition.copies > 1 && (
-            <> · Posted {job.requisition.copies} times</>
+            <> · {job.requisition.copies} copies open</>
           )}
+          {/* "Reposted 3 times" / "Not reposted" lives here with the other dated facts, once. */}
+          {repostsText(job) && <> · {repostsText(job)}</>}
           <StatusPills job={job} />
         </p>
       </header>
