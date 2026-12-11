@@ -1,3 +1,4 @@
+import { candidateOptions } from "./action-words";
 import {
   detectField,
   normalise,
@@ -14,6 +15,8 @@ export type FillStep = {
   value: string | null;
   confidence: Confidence;
   reason: string;
+  /** 2-3 answers to pick from when no single one is sure. */
+  choices?: string[];
 };
 
 const PLACEHOLDER = /^(select|choose|please select)\b|^$/;
@@ -56,7 +59,16 @@ function planField(field: FormField, profile: ProfileSnapshot, context: DetectCo
   let answer = value;
   if (field.options?.length) {
     const picked = pickOption(field.options, value);
-    if (!picked) return skip(field, key, "No choice matches your profile");
+    if (!picked) {
+      const choices = candidateOptions(field.options, value);
+      if (choices.length)
+        return {
+          ...skip(field, key, "Several choices could fit: pick one"),
+          confidence: "Check",
+          choices,
+        };
+      return skip(field, key, "No choice matches your profile");
+    }
     answer = picked.option;
     if (!picked.exact) confidence = "Check";
   }

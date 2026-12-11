@@ -15,6 +15,7 @@ from starlette.staticfiles import StaticFiles
 from starlette.types import Scope
 
 from careeros_api.account.router import router as account_router
+from careeros_api.activity.router import router as activity_router
 from careeros_api.applications.router import router as applications_router
 from careeros_api.autopilot.router import router as autopilot_router
 from careeros_api.availability.router import router as availability_router
@@ -39,6 +40,7 @@ from careeros_api.interviews.router import router as interviews_router
 from careeros_api.jobs.excludes_router import router as excludes_router
 from careeros_api.jobs.router import router as jobs_router
 from careeros_api.jobs.saved.router import router as saved_searches_router
+from careeros_api.jobtrust.router import router as job_trust_router
 from careeros_api.journal.router import router as journal_router
 from careeros_api.linkedin.router import router as linkedin_router
 from careeros_api.live.router import router as live_router
@@ -209,6 +211,7 @@ def create_app(
     app.include_router(admin_router, responses=errors.COUNTED)
     app.include_router(insights_router, responses=errors.COUNTED)
     app.include_router(today_router, responses=errors.COUNTED)
+    app.include_router(activity_router, responses=errors.COUNTED)
     app.include_router(autopilot_router, responses=errors.COUNTED)
     app.include_router(export_router, responses=errors.COUNTED)
     app.include_router(plan_router, responses=errors.COUNTED)
@@ -246,6 +249,7 @@ def create_app(
     app.include_router(signals_router, responses=errors.COUNTED)
     app.include_router(rubric_router, responses=errors.COUNTED)
     app.include_router(opening_origin_router, responses=errors.COUNTED)
+    app.include_router(job_trust_router, responses=errors.COUNTED)
     app.include_router(career_paths_router, responses=errors.COUNTED)
     app.include_router(support_router, responses=errors.COUNTED)
     app.include_router(bridge_work_router, responses=errors.COUNTED)

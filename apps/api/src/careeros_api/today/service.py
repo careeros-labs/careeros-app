@@ -52,7 +52,10 @@ NEXT_STEP = {
 }
 
 
-async def today(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> TodayOut:
+async def today(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, *, log_shown: bool = True
+) -> TodayOut:
+    """log_shown: False when nobody is looking (the daily digest), so no impressions are logged."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         everything_due = await follow_ups_due(
             conn, who.workspace_id, who.user_id, datetime.now(UTC).date()
@@ -70,7 +73,7 @@ async def today(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> TodayOut
             [job_card(row, None, prefs) for row in rows],
             contract_first=bool(CONTRACT_TYPES & set((prefs or {}).get("employment_types") or ())),
         )
-        if matches:
+        if matches and log_shown:
             await activity.jobs_shown(conn, "today", [card.id for card in matches[:MAX_MATCHES]])
     horizon = datetime.now(UTC) + SOON
     rounds = await interviews(pool, kek, who, upcoming=True, limit=50)

@@ -3,7 +3,7 @@ jobs without a vector yet come last. The model is replaced by the same word-hash
 job vector tests, so "sharing words" means "close in meaning" here."""
 
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from uuid import uuid7
@@ -59,7 +59,7 @@ def pages(client: TestClient, marker: str) -> list[dict[str, Any]]:
     """Every card of the match sort, one per page, following the page links."""
     cards: list[dict[str, Any]] = []
     params: dict[str, Any] = {"sort": "match", "q": marker, "limit": 1}
-    while True:
+    for _ in range(20):  # a page link that does not move on fails here instead of looping
         answer = client.get(SEARCH, params=params)
         assert answer.status_code == 200, answer.text
         body = answer.json()
@@ -67,6 +67,7 @@ def pages(client: TestClient, marker: str) -> list[dict[str, Any]]:
         if body["next_cursor"] is None:
             return cards
         params["cursor"] = body["next_cursor"]
+    raise AssertionError("the page links never ended")
 
 
 async def test_b18_closest_to_the_resume_first_and_jobs_without_a_vector_last(
@@ -146,3 +147,34 @@ def test_b18_match_sort_needs_sign_in(world: World) -> None:
     with signed_in_client("ravi@example.com") as client:
         client.cookies.clear()
         assert client.get(SEARCH, params={"sort": "match"}).status_code == 401
+
+
+async def test_b18_jobs_with_equal_closeness_page_once_each_newest_first(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    board = await new_board(ingest_pool)
+    marker = f"zt{uuid7().hex[-10:]}"
+    at = datetime.now(UTC)
+    same = "Spark and Airflow pipelines."
+    # Same title and text, so the same vector and the same score: only the date and id differ.
+    twins = [
+        RawJob(
+            source_job_id=f"{marker}-{n}",
+            title=f"Data Engineer {marker}",
+            url=f"https://jobs.example.com/{marker}/{n}",
+            text=same,
+            posted_at=at - timedelta(days=days),
+        )
+        for n, days in enumerate((3, 1, 1, 2, 1))
+    ]
+    await save(ingest_pool, board, twins, at)
+    await embed_all(ingest_pool)
+    with signed_in_client(f"match-{uuid7().hex[-10:]}@example.com") as client:
+        client.app.state.embedder = FakeModel()  # type: ignore[attr-defined]
+        upload(client, *RESUME)
+        cards = pages(client, marker)
+    assert len({c["id"] for c in cards}) == len(cards) == 5
+    dates = [c["posted_at"] for c in cards]
+    assert dates == sorted(dates, reverse=True)
+    same_day = [c["id"] for c in cards[:3]]  # three posted the same day: highest id first
+    assert same_day == sorted(same_day, reverse=True)

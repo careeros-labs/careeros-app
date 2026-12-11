@@ -63,6 +63,135 @@
         "title": "AcceptanceIn",
         "type": "object"
       },
+      "ActivityFeedOut": {
+        "properties": {
+          "items": {
+            "description": "Newest first",
+            "items": {
+              "$ref": "#/components/schemas/ActivityItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ActivityFeedOut",
+        "type": "object"
+      },
+      "ActivityItemOut": {
+        "properties": {
+          "application_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for stage_moved",
+            "title": "Application Id"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "company_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company Name"
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for stage_moved: the move, for undoMailMove",
+            "title": "Event Id"
+          },
+          "from_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for stage_moved: the stage it moved from",
+            "title": "From Stage"
+          },
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "job_title": {
+            "title": "Job Title",
+            "type": "string"
+          },
+          "kind": {
+            "description": "stage_moved: a mail moved an application; run_prepared: Autopilot got a job ready for you; run_skipped: Autopilot skipped a job for a safety reason",
+            "enum": [
+              "stage_moved",
+              "run_prepared",
+              "run_skipped"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "proof": {
+            "description": "An app link to what caused it: the mail, or Autopilot",
+            "title": "Proof",
+            "type": "string"
+          },
+          "text": {
+            "description": "What happened, in plain words",
+            "title": "Text",
+            "type": "string"
+          },
+          "undo": {
+            "description": "undo_move: undo it with undoMailMove(event_id); cannot_undo: older than 30 days, moved again since, or a safety skip; none: nothing to undo (a prepared job is only a suggestion)",
+            "enum": [
+              "undo_move",
+              "cannot_undo",
+              "none"
+            ],
+            "title": "Undo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "at",
+          "text",
+          "job_id",
+          "job_title",
+          "company_name",
+          "application_id",
+          "event_id",
+          "from_stage",
+          "proof",
+          "undo"
+        ],
+        "title": "ActivityItemOut",
+        "type": "object"
+      },
       "ActivityOut": {
         "properties": {
           "days_open": {
@@ -4803,6 +4932,66 @@
         "title": "DeletionOut",
         "type": "object"
       },
+      "DigestSettingsIn": {
+        "additionalProperties": false,
+        "description": "The daily digest: on or off, the time and the person's own time zone. Off by default: it is\nmade only once the person turns it on. Shown in the app only, never mailed or pushed.",
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "time": {
+            "description": "24-hour HH:MM",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Time",
+            "type": "string"
+          },
+          "time_zone": {
+            "maxLength": 64,
+            "title": "Time Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "on",
+          "time",
+          "time_zone"
+        ],
+        "title": "DigestSettingsIn",
+        "type": "object"
+      },
+      "DigestSettingsOut": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "time": {
+            "description": "24-hour HH:MM",
+            "title": "Time",
+            "type": "string"
+          },
+          "time_zone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null until the person saves the settings",
+            "title": "Time Zone"
+          }
+        },
+        "required": [
+          "on",
+          "time",
+          "time_zone"
+        ],
+        "title": "DigestSettingsOut",
+        "type": "object"
+      },
       "DismissIn": {
         "additionalProperties": false,
         "properties": {
@@ -4996,6 +5185,24 @@
           "sure"
         ],
         "title": "DraftRtrHolder",
+        "type": "object"
+      },
+      "EeoPolicy": {
+        "additionalProperties": false,
+        "description": "CO-ANS-05: what forms get for voluntary EEO questions (gender, race, Hispanic, veteran,\nprotected veteran, disability). always_decline (the default) picks the form's own \"Decline to\nself-identify\" option; use_my_answers uses the saved EEO answers; ask_me_each_time fills\nnone.",
+        "properties": {
+          "share_policy": {
+            "default": "always_decline",
+            "enum": [
+              "always_decline",
+              "use_my_answers",
+              "ask_me_each_time"
+            ],
+            "title": "Share Policy",
+            "type": "string"
+          }
+        },
+        "title": "EeoPolicy",
         "type": "object"
       },
       "EmailStartIn": {
@@ -10286,6 +10493,17 @@
       "MailDraftOut": {
         "description": "A reply to copy; CareerOS never sends it and does not keep it. Plain text.",
         "properties": {
+          "full": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplyFullOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The whole reply to copy, for a vendor requirement the person is interested in; null for other mail"
+          },
           "hints": {
             "description": "Shown next to the draft to help fill a gap, e.g. the rate floor for the job's tax term; the draft never states the floor",
             "items": {
@@ -11240,6 +11458,22 @@
       "MatchItem": {
         "description": "One per question, in the same order. `value` is what to type, or the option to choose; it\nis null unless status is filled. reason (null when filled): unknown_question = no rule is\nsure what it asks; never_filled = the person always answers it (IDs, criminal history, pay\nhistory, certify and consent boxes, how you heard, worked here before); no_saved_answer;\nno_matching_option = no option is exactly the saved answer.",
         "properties": {
+          "eeo": {
+            "anyOf": [
+              {
+                "enum": [
+                  "declined",
+                  "mine",
+                  "ask"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eeo"
+          },
           "key": {
             "anyOf": [
               {
@@ -16329,6 +16563,85 @@
           "rate"
         ],
         "title": "ReplyByDay",
+        "type": "object"
+      },
+      "ReplyFullOut": {
+        "description": "The whole reply to a vendor requirement. Every fact in it comes from the mail or from what\nthe person confirmed; any other fact is a {placeholder} the person fills before copying.",
+        "properties": {
+          "gaps": {
+            "description": "Skills the mail names that the person has no confirmed story for; never claimed in the draft",
+            "items": {
+              "type": "string"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "placeholders": {
+            "description": "Names of the {placeholders} still in subject and text, in order",
+            "items": {
+              "type": "string"
+            },
+            "title": "Placeholders",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ReplyFullSourceOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "subject": {
+            "description": "Quotes the vendor's own title and city",
+            "title": "Subject",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "text",
+          "placeholders",
+          "sources",
+          "gaps"
+        ],
+        "title": "ReplyFullOut",
+        "type": "object"
+      },
+      "ReplyFullSourceOut": {
+        "properties": {
+          "line": {
+            "description": "A line of the draft, exactly as it reads there",
+            "title": "Line",
+            "type": "string"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The mail's own words for it, when it has them",
+            "title": "Quote"
+          },
+          "source": {
+            "description": "Where it comes from: the mail, or a field the person saved",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line",
+          "source",
+          "quote"
+        ],
+        "title": "ReplyFullSourceOut",
         "type": "object"
       },
       "RequisitionOut": {
@@ -21572,6 +21885,48 @@
         "title": "TodayCounts",
         "type": "object"
       },
+      "TodayDigestOut": {
+        "description": "One day's digest: how many things wait for a decision, with the cost in the title (about\n45 seconds each, an estimate). Made once a day after the person's digest time.",
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/TodayCounts"
+          },
+          "decisions": {
+            "title": "Decisions",
+            "type": "integer"
+          },
+          "legal_due": {
+            "description": "The legal answers wait to be re-confirmed",
+            "title": "Legal Due",
+            "type": "boolean"
+          },
+          "local_date": {
+            "description": "The person's own day it was made for",
+            "format": "date",
+            "title": "Local Date",
+            "type": "string"
+          },
+          "made_at": {
+            "format": "date-time",
+            "title": "Made At",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "local_date",
+          "title",
+          "decisions",
+          "counts",
+          "legal_due",
+          "made_at"
+        ],
+        "title": "TodayDigestOut",
+        "type": "object"
+      },
       "TodayOut": {
         "properties": {
           "counts": {
@@ -21818,6 +22173,100 @@
           "text"
         ],
         "title": "TrustReason",
+        "type": "object"
+      },
+      "TrustScoreInputOut": {
+        "properties": {
+          "code": {
+            "enum": [
+              "posting_signs",
+              "sender_checks",
+              "sender_login_checks",
+              "your_history",
+              "h1b_filings",
+              "domain_age",
+              "e_verify"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "known": {
+            "description": "False: we do not have this; it never changes the score",
+            "title": "Known",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "points": {
+            "description": "Effect on the score: plus raises it, minus lowers it",
+            "title": "Points",
+            "type": "integer"
+          },
+          "source": {
+            "description": "Where the value comes from, or why it is not known",
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "description": "Plain words, or \"not known\"",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "known",
+          "value",
+          "source",
+          "points"
+        ],
+        "title": "TrustScoreInputOut",
+        "type": "object"
+      },
+      "TrustScoreOut": {
+        "description": "The inputs behind a rough 0-100 estimate for a job and its sender, each with its value,\nsource and effect. Rules only. It starts at 50; a warning sign removes points, only your own\nhistory with the vendor adds points, and an input we do not have adds nothing. Finding no\nwarning sign is not proof. A hint to check, never a verdict.",
+        "properties": {
+          "inputs": {
+            "items": {
+              "$ref": "#/components/schemas/TrustScoreInputOut"
+            },
+            "title": "Inputs",
+            "type": "array"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "rough_estimate": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Never a headline: our weights are not set yet; null if unknown",
+            "title": "Rough Estimate"
+          },
+          "weights_set": {
+            "description": "False until the owner has chosen the weights",
+            "title": "Weights Set",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "rough_estimate",
+          "weights_set",
+          "note",
+          "inputs"
+        ],
+        "title": "TrustScoreOut",
         "type": "object"
       },
       "UnemploymentIn": {
@@ -23574,6 +24023,80 @@
         "summary": "Server Metadata",
         "tags": [
           "oauth"
+        ]
+      }
+    },
+    "/api/v1/activity": {
+      "get": {
+        "description": "What CareerOS did on its own, newest first: application stages moved from a mail, and jobs\nAutopilot prepared or skipped for safety, each with a link to the proof and whether it can be\nundone. What the person did themself is not listed. Only this person's own data.",
+        "operationId": "listActivity",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityFeedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List Activity",
+        "tags": [
+          "activity"
         ]
       }
     },
@@ -38917,6 +39440,98 @@
         ]
       }
     },
+    "/api/v1/jobs/{job_id}/trust": {
+      "get": {
+        "description": "A 0-100 trust score for this job and, for a job from your mail, its sender. Every input\nshows its value, source and effect; an input we do not have says \"not known\" and adds\nnothing. Rules only, no network call; a hint to check, never a verdict.",
+        "operationId": "getJobTrust",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrustScoreOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Job Trust",
+        "tags": [
+          "jobs"
+        ]
+      }
+    },
     "/api/v1/journal": {
       "get": {
         "description": "The signed-in person's own entries, newest first. Nobody else, not even another member of\nthe workspace, can read them.",
@@ -46173,6 +46788,237 @@
         ]
       }
     },
+    "/api/v1/profiles/{profile_id}/eeo-policy": {
+      "get": {
+        "operationId": "getEeoPolicy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Profile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EeoPolicy"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Eeo Policy",
+        "tags": [
+          "profile"
+        ]
+      },
+      "put": {
+        "description": "CO-ANS-05: always_decline (default), use_my_answers or ask_me_each_time. EEO answers are\nvoluntary and never used for matching, ranking or AI.",
+        "operationId": "putEeoPolicy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Profile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EeoPolicy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EeoPolicy"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put Eeo Policy",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
     "/api/v1/profiles/{profile_id}/preferences": {
       "get": {
         "operationId": "getPreferences",
@@ -52106,6 +52952,181 @@
           }
         },
         "summary": "Get Today",
+        "tags": [
+          "today"
+        ]
+      }
+    },
+    "/api/v1/today/digest": {
+      "get": {
+        "description": "The newest daily digest, or null before the first one. In the app only.",
+        "operationId": "getTodayDigest",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TodayDigestOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Gettodaydigest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Digest",
+        "tags": [
+          "today"
+        ]
+      }
+    },
+    "/api/v1/today/digest/settings": {
+      "get": {
+        "description": "Off, at 08:30, until the person saves their own settings.",
+        "operationId": "getDigestSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DigestSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Digest Settings",
+        "tags": [
+          "today"
+        ]
+      },
+      "put": {
+        "operationId": "putDigestSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DigestSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DigestSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put Digest Settings",
         "tags": [
           "today"
         ]
