@@ -55,6 +55,18 @@ def test_the_rate_is_the_floor_for_the_mails_tax_term_and_never_less() -> None:
     assert "$" not in full_reply(facts(floors=())).text.split("Rate:")[1].split("\n")[0]
 
 
+def test_a_yearly_or_unknown_floor_never_crashes() -> None:
+    year = RateFloor(tax_term="full_time", amount=Decimal("150000"), currency="USD", period="year")
+    assert (
+        "Rate: $150,000 a year on full-time."
+        in full_reply(facts(floors=(year,), terms=("full_time",))).text
+    )
+    odd = RateFloor(tax_term="w2", amount=Decimal("55"), currency="USD", period="unknown")
+    out = full_reply(facts(floors=(odd,), terms=("w2",)))
+    assert "Rate: $55 {rate_period} on W2." in out.text
+    assert "rate_period" in out.placeholders
+
+
 def test_no_saved_work_status_is_a_placeholder() -> None:
     out = full_reply(facts(work_status=None))
     assert "Work status: {work_status}." in out.text

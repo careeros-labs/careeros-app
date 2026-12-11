@@ -53,7 +53,13 @@ _FLOOR_FOR = {
     "full_time": "full_time",
 }
 _TERM_WORDS = {"c2c": "C2C", "w2": "W2", "1099": "1099", "full_time": "full-time"}
-_PER = {"hour": " an hour", "day": " a day", "week": " a week", "month": " a month"}
+_PER = {
+    "hour": " an hour",
+    "day": " a day",
+    "week": " a week",
+    "month": " a month",
+    "year": " a year",
+}
 
 
 @dataclass(frozen=True)
@@ -240,7 +246,8 @@ def full_reply(f: FullFacts) -> FullDraft:
     floor = next(iter(_floors_for(f.floors, f.terms)), None)
     term = _TERM_WORDS.get(floor.tax_term if floor else next(iter(f.terms), ""), "{tax_term}")
     if floor:
-        per = "/hr" if floor.period == "hour" else _PER[floor.period]
+        # an unknown period is a placeholder: the draft never guesses how the floor is paid
+        per = "/hr" if floor.period == "hour" else _PER.get(floor.period, " {rate_period}")
         rate = line(
             f"Rate: {_money(floor.amount, floor.currency)}{per} on {term}.",
             "Your rate floor for this tax term (Profile)",
