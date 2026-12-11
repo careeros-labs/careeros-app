@@ -10686,6 +10686,115 @@
         "title": "Metric",
         "type": "object"
       },
+      "MetricDefOut": {
+        "description": "One written definition: what a number means and exactly how it is counted.",
+        "properties": {
+          "definition": {
+            "title": "Definition",
+            "type": "string"
+          },
+          "denominator": {
+            "title": "Denominator",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "numerator": {
+            "title": "Numerator",
+            "type": "string"
+          },
+          "small_number_rule": {
+            "title": "Small Number Rule",
+            "type": "string"
+          },
+          "window": {
+            "title": "Window",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "definition",
+          "numerator",
+          "denominator",
+          "window",
+          "small_number_rule"
+        ],
+        "title": "MetricDefOut",
+        "type": "object"
+      },
+      "MetricDictionaryOut": {
+        "properties": {
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/MetricDefOut"
+            },
+            "title": "Metrics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "metrics"
+        ],
+        "title": "MetricDictionaryOut",
+        "type": "object"
+      },
+      "MetricsOut": {
+        "description": "The tracker numbers beyond /insights, each named by its key in the metric dictionary.",
+        "properties": {
+          "applied": {
+            "title": "Applied",
+            "type": "integer"
+          },
+          "by_resume": {
+            "items": {
+              "$ref": "#/components/schemas/ResumeGroup"
+            },
+            "title": "By Resume",
+            "type": "array"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "interviews_per_week": {
+            "items": {
+              "$ref": "#/components/schemas/WeekInterviews"
+            },
+            "title": "Interviews Per Week",
+            "type": "array"
+          },
+          "positive_response": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "screen": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          }
+        },
+        "required": [
+          "days",
+          "since",
+          "applied",
+          "positive_response",
+          "screen",
+          "interviews_per_week",
+          "by_resume"
+        ],
+        "title": "MetricsOut",
+        "type": "object"
+      },
       "Money": {
         "properties": {
           "amount": {
@@ -15167,6 +15276,42 @@
           "items"
         ],
         "title": "ResumeEngagementsOut",
+        "type": "object"
+      },
+      "ResumeGroup": {
+        "description": "Applications sent with one resume file, or \"not recorded\". key is the resume's id (two files\nmay share a name); label is the file name, with the day it was added when names clash.",
+        "properties": {
+          "applied": {
+            "title": "Applied",
+            "type": "integer"
+          },
+          "applied_to_interview": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "applied_to_positive": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "applied_to_reply": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "applied",
+          "applied_to_reply",
+          "applied_to_positive",
+          "applied_to_interview"
+        ],
+        "title": "ResumeGroup",
         "type": "object"
       },
       "ResumeLine": {
@@ -21374,6 +21519,26 @@
           "applied"
         ],
         "title": "WeekCount",
+        "type": "object"
+      },
+      "WeekInterviews": {
+        "description": "Applications whose first interview step was in the week (Monday to Sunday, UTC).",
+        "properties": {
+          "interviews": {
+            "title": "Interviews",
+            "type": "integer"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "interviews"
+        ],
+        "title": "WeekInterviews",
         "type": "object"
       },
       "WeekOut": {
@@ -32005,6 +32170,157 @@
           }
         },
         "summary": "Approve Plan",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/api/v1/insights/metrics": {
+      "get": {
+        "description": "Positive response rate, screen rate, interviews per week and results by resume, for the\napplications you sent in the last 7, 30 or 90 days. Each number is defined in the metric\ndictionary and follows its small-number rule.",
+        "operationId": "getMetrics",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Period",
+              "default": 30
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Metrics",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/api/v1/insights/metrics/dictionary": {
+      "get": {
+        "description": "What every tracker number means: its plain definition, what is counted over what, the\nwindow and the small-number rule. The same words the code counts by.",
+        "operationId": "getMetricDictionary",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricDictionaryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Metric Dictionary",
         "tags": [
           "insights"
         ]
