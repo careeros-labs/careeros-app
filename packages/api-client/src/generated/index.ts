@@ -54,6 +54,8 @@ export * from "./api/referrals/referrals";
 
 export * from "./api/rtr/rtr";
 
+export * from "./api/rules/rules";
+
 export * from "./api/saved-searches/saved-searches";
 
 export * from "./api/signals/signals";
@@ -1116,6 +1118,12 @@ export * from "./model/rtrOutTaxTerm";
 
 export * from "./model/rtrPatch";
 
+export * from "./model/ruleFileOut";
+
+export * from "./model/ruleFileOutState";
+
+export * from "./model/rulesFreshnessOut";
+
 export * from "./model/runCounts";
 
 export * from "./model/runJobOut";
@@ -1151,6 +1159,12 @@ export * from "./model/savedSearchOutFrequency";
 export * from "./model/savedSearchPatch";
 
 export * from "./model/savedSearchPatchFrequency";
+
+export * from "./model/scanHit";
+
+export * from "./model/scanIn";
+
+export * from "./model/scanOut";
 
 export * from "./model/searchFilters";
 
