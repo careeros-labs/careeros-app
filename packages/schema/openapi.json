@@ -8665,6 +8665,19 @@
             "title": "Title",
             "type": "string"
           },
+          "unchecked_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the job's board is paused, so nobody checks it any more: when it was last seen open. Show 'Not checked since <date>: its board is paused'. It is not closed.",
+            "title": "Unchecked Since"
+          },
           "via": {
             "anyOf": [
               {
@@ -8983,6 +8996,19 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "unchecked_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the job's board is paused, so nobody checks it any more: when it was last seen open. Show 'Not checked since <date>: its board is paused'. It is not closed.",
+            "title": "Unchecked Since"
           },
           "via": {
             "anyOf": [

@@ -321,6 +321,9 @@ j.id, j.title, j.status, j.url, j.apply_url, j.source, j.posted_at, j.first_seen
 -- Only a board read moves last_seen_at: a closed or private job was not checked open.
 CASE WHEN j.owner_workspace_id IS NULL AND j.status = 'active' THEN j.last_seen_at END
   AS last_seen_at,
+-- A paused board is never read again: when its open job was last seen, so the card can say so.
+(SELECT j.last_seen_at FROM boards b WHERE b.id = j.board_id AND b.status = 'paused'
+   AND j.owner_workspace_id IS NULL AND j.status = 'active') AS unchecked_since,
 c.id AS company_id, c.name AS company_name,
 coalesce(f.facts, '{}'::jsonb) AS facts, j.raw_text,
 j.description_words,
@@ -451,8 +454,16 @@ def _watching(terms: tuple[query.Term, ...]) -> tuple[sql.Composable, list[objec
     return sql.SQL("array_remove(ARRAY[{}]::text[], NULL) AS watching").format(names), params
 
 
+# A paused board's job is never closed without proof; after this long unseen it leaves the lists.
+PAUSED_UNSEEN = "30 days"
+_NOT_STALE_ON_PAUSED = sql.SQL(
+    "NOT EXISTS (SELECT 1 FROM boards b WHERE b.id = j.board_id AND b.status = 'paused'"
+    " AND j.last_seen_at < now() - {}::interval)"
+).format(sql.Literal(PAUSED_UNSEEN))
+
+
 def _where(filters: JobFilters) -> tuple[sql.Composable, list[object]]:
-    parts: list[sql.Composable] = [sql.SQL("j.status = 'active'")]
+    parts: list[sql.Composable] = [sql.SQL("j.status = 'active'"), _NOT_STALE_ON_PAUSED]
     params: list[object] = []
     if filters.q:
         found, found_params = _search_text(query.parse(filters.q))
@@ -794,6 +805,9 @@ async def fresh_jobs(
                 " AND p.job_id IS NULL"
                 " AND NOT EXISTS (SELECT 1 FROM applications a"
                 "  WHERE a.workspace_id = %s AND a.job_id = j.id)"
+                # Nobody checks a paused board's jobs, so none is new today.
+                " AND NOT EXISTS (SELECT 1 FROM boards b WHERE b.id = j.board_id"
+                "  AND b.status = 'paused')"
                 " ORDER BY j.title ILIKE ANY(%s) DESC, j.first_seen_at DESC, j.id DESC LIMIT %s"
             ).format(cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM)),
             (seen_after, workspace_id, workspace_id, [_contains(w) for w in title_words], limit),
