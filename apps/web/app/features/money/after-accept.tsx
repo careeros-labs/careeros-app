@@ -49,7 +49,7 @@ export function AfterAccept({ offerId }: { offerId: string }) {
                 min={tomorrow}
                 value={picked}
                 onChange={(e) => setPicked(e.target.value)}
-                className="rounded border border-line p-1"
+                className="min-h-11 rounded border border-line px-2"
               />
             </label>
           )}

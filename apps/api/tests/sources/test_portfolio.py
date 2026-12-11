@@ -65,6 +65,7 @@ LEVER = "https://api.lever.co/v0/postings/"
 ASHBY = "https://api.ashbyhq.com/posting-api/job-board/"
 WORKABLE = "https://apply.workable.com/api/v1/widget/accounts/"
 SR = "https://api.smartrecruiters.com/v1/companies/"
+GEM = "https://api.gem.com/job_board/v0/"
 
 
 async def test_c10_a_greenhouse_board_with_the_same_name_is_a_match() -> None:
@@ -163,6 +164,47 @@ async def test_c10_a_smartrecruiters_company_with_no_postings_is_not_a_board() -
         }
     )
     assert await find(fake, "Sam Software") == []
+
+
+async def test_c10_a_breezy_board_names_its_company_on_each_job() -> None:
+    fake = FakeApis(
+        {
+            "https://lina-health.breezy.hr/json": (
+                b'[{"id": "a1", "company": {"name": "Lina Health, Inc."}}]'
+            ),
+        }
+    )
+    [found] = await find(fake, "Lina Health")
+    assert (found.reader, found.url, found.board_name, found.match) == (
+        "breezy",
+        "https://lina-health.breezy.hr",
+        "Lina Health, Inc.",
+        "same",
+    )
+
+
+async def test_c10_a_breezy_board_with_no_jobs_or_a_gem_board_is_for_a_person_to_check() -> None:
+    fake = FakeApis(
+        {
+            "https://arjunlabs.breezy.hr/json": b"[]",
+            f"{GEM}arjunlabs/job_posts/": b"[]",
+        }
+    )
+    found = await find(fake, "Arjun Labs")
+    assert [(f.reader, f.url, f.match) for f in found] == [
+        ("breezy", "https://arjunlabs.breezy.hr", "unknown"),
+        ("gem", "https://jobs.gem.com/arjunlabs", "unknown"),
+    ]
+
+
+async def test_c10_a_slug_that_cannot_be_a_breezy_site_name_is_never_asked() -> None:
+    fake = FakeApis({})
+    await find(fake, "Sam & Co. Ünïcode Bänk")
+    assert not [url for url in fake.asked if ".breezy.hr" in url and "/json" not in url]
+    for url in fake.asked:
+        if ".breezy.hr" in url:
+            host = url.split("/")[2]
+            assert host.removesuffix(".breezy.hr").replace("-", "").isalnum()
 
 
 async def test_c10_a_board_name_is_cut_to_plain_printable_text() -> None:

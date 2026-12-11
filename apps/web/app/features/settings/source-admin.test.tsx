@@ -16,6 +16,8 @@ const lina: MeOut = {
   flags: { jobs: true, tracker: true, profile: true },
   needs_acceptance: false,
   timezone: null,
+  locale: "en-US",
+  currency: "USD",
 };
 const [acme, bank, lakeside] = SOURCES as [SourceHealth, SourceHealth, SourceHealth];
 
