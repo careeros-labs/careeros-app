@@ -102,6 +102,27 @@ describe("Work permit dates", () => {
     expect(screen.queryByText(/rules may have changed/i)).toBeNull();
   });
 
+  it("shows a rule that is not in force as a dated info card, never as a number", async () => {
+    fake([], {
+      rule_notices: [
+        {
+          id: "h1b_grace_end_proposed",
+          state: "proposed",
+          published: "2026-09-11",
+          note: "DHS proposed ending this grace period; it is a proposal and not in force.",
+          source: "Federal Register 2026-18631",
+          source_url: "https://www.federalregister.gov/d/2026-18631",
+        },
+      ],
+    });
+    open();
+
+    const card = await screen.findByRole("article", { name: "Proposed rule, 11 Sept 2026" });
+    expect(card.textContent).toContain("not in force");
+    const link = within(card).getByRole("link", { name: "Federal Register 2026-18631" });
+    expect(link.getAttribute("href")).toBe("https://www.federalregister.gov/d/2026-18631");
+  });
+
   it("shows the H-1B grace period in calm words with the estimate note", async () => {
     fake([], {
       h1b_grace: {

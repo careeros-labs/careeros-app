@@ -1258,6 +1258,10 @@ export * from "./model/statusDateIn";
 
 export * from "./model/statusOut";
 
+export * from "./model/statusRuleNotice";
+
+export * from "./model/statusRuleNoticeState";
+
 export * from "./model/storyCheckDifference";
 
 export * from "./model/storyCheckDifferenceField";

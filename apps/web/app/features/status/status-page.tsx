@@ -1,6 +1,7 @@
 import {
   type H1bGraceOut,
   type StatusClock,
+  type StatusRuleNotice,
   getGetStatusClocksQueryKey,
   useDeleteStatusDates,
   useGetStatusClocks,
@@ -93,6 +94,39 @@ function GraceCard({ grace }: { grace: H1bGraceOut }) {
       </p>
       <p className="text-small text-muted">
         Change your last day of work in Me, under Work status.
+      </p>
+    </article>
+  );
+}
+
+const NOTICE_TITLES: Record<StatusRuleNotice["state"], string> = {
+  proposed: "Proposed rule",
+  final_not_in_force: "Final rule, not in force yet",
+  court_blocked: "Rule blocked by a court",
+};
+
+/** A rule that is not in force yet: dated words and a link, never a number in a clock. */
+function RuleNoticeCard({ notice }: { notice: StatusRuleNotice }) {
+  const id = useId();
+  return (
+    <article
+      aria-labelledby={id}
+      className="flex flex-col gap-1 rounded-2xl border border-line p-4"
+    >
+      <h3 id={id} className="font-semibold">
+        {NOTICE_TITLES[notice.state]}, {dateText(notice.published)}
+      </h3>
+      <p>{notice.note}</p>
+      <p className="text-small text-muted">
+        Source:{" "}
+        <a
+          href={notice.source_url}
+          target="_blank"
+          rel="noreferrer noopener"
+          className="inline-flex min-h-11 items-center underline"
+        >
+          {notice.source}
+        </a>
       </p>
     </article>
   );
@@ -215,6 +249,9 @@ export function StatusPage() {
           <p>Rules checked {dateText(data.checked)}.</p>
         </div>
         {data.h1b_grace && <GraceCard grace={data.h1b_grace} />}
+        {data.rule_notices?.map((notice) => (
+          <RuleNoticeCard key={notice.id} notice={notice} />
+        ))}
         {data.clocks.length === 0 ? (
           <p>No dates stored. Add one below if you want a countdown.</p>
         ) : (

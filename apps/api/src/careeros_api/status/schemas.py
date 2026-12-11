@@ -77,6 +77,17 @@ class H1bGraceOut(BaseModel):
     source: str
 
 
+class StatusRuleNotice(BaseModel):
+    """A rule that would change a number but is not in force: an info card, never a number."""
+
+    id: str
+    state: Literal["proposed", "final_not_in_force", "court_blocked"]
+    published: date = Field(description="When it was published or blocked")
+    note: str
+    source: str
+    source_url: str
+
+
 class StatusOut(BaseModel):
     """Worked out on read from the person's own dates; nothing here is stored."""
 
@@ -85,6 +96,9 @@ class StatusOut(BaseModel):
     rules_may_have_changed: bool = Field(description="The rules were checked over 90 days ago")
     note: str
     unemployment: UnemploymentOut | None = None
+    rule_notices: list[StatusRuleNotice] = Field(
+        default_factory=list, description="Dated cards for rules not in force; they change no clock"
+    )
     h1b_grace: H1bGraceOut | None = Field(
         default=None, description="Only for an H-1B work status with a last work day saved"
     )

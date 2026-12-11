@@ -26,6 +26,7 @@ from careeros_api.status.schemas import (
     StatusDateIn,
     StatusKind,
     StatusOut,
+    StatusRuleNotice,
     UnemploymentIn,
     UnemploymentOut,
 )
@@ -63,6 +64,15 @@ def not_in_force_notes(entries: list[dict[str, Any]], name: str) -> list[str]:
         r["note"]
         for r in entries
         if name in r["sets"] and r["state"] not in ("in_force", "expired")
+    ]
+
+
+def rule_notices(entries: list[dict[str, Any]]) -> list[StatusRuleNotice]:
+    """One dated card for each rule that is proposed, final but not in force, or court-blocked."""
+    return [
+        StatusRuleNotice.model_validate({**r, "published": r["date"]})
+        for r in entries
+        if r["state"] in ("proposed", "final_not_in_force", "court_blocked")
     ]
 
 
@@ -150,6 +160,7 @@ async def status(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> StatusO
         rules_may_have_changed=rules_may_have_changed(checked, datetime.now(UTC).date()),
         note=rules()["note"] if lawyer_checked else f"{rules()['note']} {NOT_REVIEWED}",
         unemployment=unemployment,
+        rule_notices=rule_notices(rules()["rules"]),
         h1b_grace=h1b,
     )
 

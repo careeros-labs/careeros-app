@@ -6,6 +6,7 @@
  */
 import type { H1bGraceOut } from './h1bGraceOut';
 import type { StatusClock } from './statusClock';
+import type { StatusRuleNotice } from './statusRuleNotice';
 import type { UnemploymentOut } from './unemploymentOut';
 
 /**
@@ -19,6 +20,8 @@ export interface StatusOut {
   /** Only for an H-1B work status with a last work day saved */
   h1b_grace?: H1bGraceOut | null;
   note: string;
+  /** Dated cards for rules not in force; they change no clock */
+  rule_notices?: StatusRuleNotice[];
   /** The rules were checked over 90 days ago */
   rules_may_have_changed: boolean;
   unemployment?: UnemploymentOut | null;

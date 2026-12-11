@@ -1,5 +1,6 @@
 {
   "_about": "L1 work permit clocks. Sources for the EAD rule: the interim final rule 2025-19702 text was read on 2026-12-09 on govinfo.gov (https://www.govinfo.gov/content/pkg/FR-2025-10-30/html/2025-19702.htm): renewals filed on or after 30 Oct 2025 get no automatic extension; EADs extended before that date, extensions by law or Federal Register notice, and TPS documents are not affected. The final rule 2026-20955 (14 Oct 2026) and the STEM OPT 180-day exception are known from summaries, not yet read in full. The OPT and STEM OPT clocks only count days and point to the DSO. General information, not legal advice. Change `checked` only when a person re-reads the sources; after `review_days` the page says the rules may have changed.",
+  "jurisdiction": "US",
   "checked": "2026-12-09",
   "review_days": 90,
   "confirm_days": 90,
@@ -49,7 +50,9 @@
       "sets": {
         "h1b_grace_days": 60
       },
-      "source": "8 CFR 214.1(l)(2)"
+      "source": "8 CFR 214.1(l)(2)",
+      "source_url": "https://www.ecfr.gov/current/title-8/chapter-I/subchapter-B/part-214/section-214.1",
+      "checked_on": "2026-12-09"
     },
     {
       "id": "h1b_grace_end_proposed",
@@ -59,7 +62,9 @@
         "h1b_grace_days": 0
       },
       "source": "Federal Register 2026-18631",
-      "note": "DHS proposed ending this grace period (Federal Register 2026-18631, 11 Sep 2026); it is a proposal and not in force, so the 60 days still apply today."
+      "note": "DHS proposed ending this grace period (Federal Register 2026-18631, 11 Sep 2026); it is a proposal and not in force, so the 60 days still apply today.",
+      "source_url": "https://www.federalregister.gov/d/2026-18631",
+      "checked_on": "2026-12-09"
     },
     {
       "id": "opt_unemployment_90",
@@ -67,7 +72,9 @@
       "sets": {
         "opt_unemployment_days": 90
       },
-      "source": "see unemployment.source"
+      "source": "see unemployment.source",
+      "source_url": "https://studyinthestates.dhs.gov/sevis-help-hub/student-records/fm-student-employment/unemployment-counter",
+      "checked_on": "2026-12-09"
     },
     {
       "id": "stem_unemployment_150",
@@ -75,7 +82,9 @@
       "sets": {
         "stem_unemployment_days": 150
       },
-      "source": "see unemployment.source"
+      "source": "see unemployment.source",
+      "source_url": "https://studyinthestates.dhs.gov/sevis-help-hub/student-records/fm-student-employment/unemployment-counter",
+      "checked_on": "2026-12-09"
     }
   ]
 }

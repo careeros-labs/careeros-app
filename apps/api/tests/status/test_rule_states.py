@@ -7,7 +7,13 @@ from typing import Any
 
 import pytest
 
-from careeros_api.status.clocks import STATES, in_force_value, not_in_force_notes, rules
+from careeros_api.status.clocks import (
+    STATES,
+    in_force_value,
+    not_in_force_notes,
+    rule_notices,
+    rules,
+)
 from careeros_api.status.grace import grace
 
 GRACE = "h1b_grace_days"
@@ -22,6 +28,8 @@ def grace_rules(proposal_state: str, today_state: str = "in_force") -> list[dict
             "date": "2026-09-11",
             "sets": {GRACE: 0},
             "note": "A proposal would end this grace period.",
+            "source": "Example notice",
+            "source_url": "https://example.com/notice",
         },
     ]
 
@@ -66,3 +74,16 @@ def test_co_usr_03_the_shipped_rules_are_well_formed_and_the_grace_proposal_stay
     assert in_force_value(shipped, GRACE) == 60
     proposal = next(r for r in shipped if r["id"] == "h1b_grace_end_proposed")
     assert (proposal["state"], proposal["sets"]) == ("proposed", {GRACE: 0})
+
+
+def test_co_usr_03_the_not_yet_in_force_rules_become_dated_info_cards() -> None:
+    cards = rule_notices(grace_rules("proposed") + grace_rules("expired")[1:])
+    assert [c.state for c in cards] == ["proposed"]  # in force and expired rules make no card
+    assert cards[0].published == date(2026, 9, 11)
+    assert cards[0].note == "A proposal would end this grace period."
+
+
+def test_co_usr_03_the_status_page_lists_the_shipped_proposal_and_its_source_link() -> None:
+    [card] = rule_notices(rules()["rules"])
+    assert (card.id, card.state) == ("h1b_grace_end_proposed", "proposed")
+    assert card.source_url.startswith("https://www.federalregister.gov/")

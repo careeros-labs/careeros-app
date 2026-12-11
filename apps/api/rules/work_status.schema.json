@@ -1,0 +1,350 @@
+{
+  "status_clocks.json": {
+    "$defs": {
+      "ClockRule": {
+        "additionalProperties": false,
+        "properties": {
+          "act": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Act"
+          },
+          "act_from_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Act From Days"
+          },
+          "label": {
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "source": {
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "act_from_days",
+          "act",
+          "source"
+        ],
+        "title": "ClockRule",
+        "type": "object"
+      },
+      "Rule": {
+        "additionalProperties": false,
+        "properties": {
+          "checked_on": {
+            "format": "date",
+            "title": "Checked On",
+            "type": "string"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Published or blocked; not in force only",
+            "title": "Date"
+          },
+          "id": {
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The dated sentence shown as an info card",
+            "title": "Note"
+          },
+          "sets": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Sets",
+            "type": "object"
+          },
+          "source": {
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          },
+          "source_url": {
+            "pattern": "^https://",
+            "title": "Source Url",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "in_force",
+              "proposed",
+              "final_not_in_force",
+              "court_blocked",
+              "expired"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "sets",
+          "source",
+          "source_url",
+          "checked_on"
+        ],
+        "title": "Rule",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "_about": {
+        "title": "About",
+        "type": "string"
+      },
+      "_rules_about": {
+        "title": "Rules About",
+        "type": "string"
+      },
+      "checked": {
+        "format": "date",
+        "title": "Checked",
+        "type": "string"
+      },
+      "clocks": {
+        "additionalProperties": {
+          "$ref": "#/$defs/ClockRule"
+        },
+        "title": "Clocks",
+        "type": "object"
+      },
+      "confirm_days": {
+        "exclusiveMinimum": 0,
+        "title": "Confirm Days",
+        "type": "integer"
+      },
+      "h1b_grace": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "title": "H1B Grace",
+        "type": "object"
+      },
+      "jurisdiction": {
+        "const": "US",
+        "title": "Jurisdiction",
+        "type": "string"
+      },
+      "note": {
+        "minLength": 1,
+        "title": "Note",
+        "type": "string"
+      },
+      "review_days": {
+        "exclusiveMinimum": 0,
+        "title": "Review Days",
+        "type": "integer"
+      },
+      "rules": {
+        "items": {
+          "$ref": "#/$defs/Rule"
+        },
+        "title": "Rules",
+        "type": "array"
+      },
+      "unemployment": {
+        "additionalProperties": true,
+        "title": "Unemployment",
+        "type": "object"
+      }
+    },
+    "required": [
+      "_about",
+      "jurisdiction",
+      "checked",
+      "review_days",
+      "confirm_days",
+      "note",
+      "clocks",
+      "h1b_grace",
+      "unemployment",
+      "_rules_about",
+      "rules"
+    ],
+    "title": "StatusClocksFile",
+    "type": "object"
+  },
+  "work_status_us.json": {
+    "$defs": {
+      "Cell": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "source": {
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "allowed",
+              "check",
+              "not_allowed"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verdict",
+          "reason",
+          "source"
+        ],
+        "title": "Cell",
+        "type": "object"
+      },
+      "Source": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "pattern": "^https://",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None for 'other': no single page",
+            "title": "Url"
+          }
+        },
+        "required": [
+          "name",
+          "url"
+        ],
+        "title": "Source",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "_about": {
+        "title": "About",
+        "type": "string"
+      },
+      "checked": {
+        "format": "date",
+        "title": "Checked",
+        "type": "string"
+      },
+      "citizenship_ok": {
+        "additionalProperties": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "title": "Citizenship Ok",
+        "type": "object"
+      },
+      "job_types": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "title": "Job Types",
+        "type": "object"
+      },
+      "jurisdiction": {
+        "const": "US",
+        "title": "Jurisdiction",
+        "type": "string"
+      },
+      "needs_sponsorship": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Needs Sponsorship",
+        "type": "array"
+      },
+      "rules": {
+        "additionalProperties": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Cell"
+          },
+          "type": "object"
+        },
+        "title": "Rules",
+        "type": "object"
+      },
+      "sources": {
+        "additionalProperties": {
+          "$ref": "#/$defs/Source"
+        },
+        "title": "Sources",
+        "type": "object"
+      },
+      "statuses": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "title": "Statuses",
+        "type": "object"
+      }
+    },
+    "required": [
+      "_about",
+      "jurisdiction",
+      "checked",
+      "sources",
+      "statuses",
+      "job_types",
+      "rules",
+      "needs_sponsorship",
+      "citizenship_ok"
+    ],
+    "title": "WorkStatusFile",
+    "type": "object"
+  }
+}
