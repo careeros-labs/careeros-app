@@ -302,6 +302,8 @@ export * from "./model/contactDetails";
 
 export * from "./model/contactRef";
 
+export * from "./model/contractInsuranceOut";
+
 export * from "./model/contractListOut";
 
 export * from "./model/contractOut";
@@ -558,6 +560,30 @@ export * from "./model/importRowOutStatus";
 
 export * from "./model/insightsOut";
 
+export * from "./model/insurancePolicyIn";
+
+export * from "./model/insurancePolicyInKind";
+
+export * from "./model/insurancePolicyListOut";
+
+export * from "./model/insurancePolicyOut";
+
+export * from "./model/insurancePolicyOutKind";
+
+export * from "./model/insurancePolicyOutStatus";
+
+export * from "./model/insurancePolicyPatch";
+
+export * from "./model/insuranceRequirementIn";
+
+export * from "./model/insuranceRequirementInKind";
+
+export * from "./model/insuranceRequirementOut";
+
+export * from "./model/insuranceRequirementOutKind";
+
+export * from "./model/insuranceRequirementOutStatus";
+
 export * from "./model/interviewListOut";
 
 export * from "./model/interviewOut";
@@ -787,6 +813,12 @@ export * from "./model/meUpdateInLocale";
 export * from "./model/metric";
 
 export * from "./model/money";
+
+export * from "./model/moneyDueItem";
+
+export * from "./model/moneyDueItemKind";
+
+export * from "./model/moneyDueListOut";
 
 export * from "./model/moneyPeriod";
 
