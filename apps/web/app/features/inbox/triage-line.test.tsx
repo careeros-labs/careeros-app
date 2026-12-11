@@ -90,4 +90,32 @@ describe("Mail verdict", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Report as fine" }));
     expect(await screen.findByRole("list", { name: "Suggestions" })).toBeTruthy();
   });
+
+  it("hides the interview Confirm button on a scam-risk mail until it is reported as fine", async () => {
+    opened({
+      ...scam,
+      application: makeApplication({ id: "app-r", stage: "interview", version: 1 }),
+      suggestions: [
+        {
+          id: "s-round",
+          kind: "round",
+          application: null,
+          proposed_stage: null,
+          interview: {
+            starts_at: "2027-03-16T15:30:00Z",
+            ends_at: "2027-03-16T16:30:00Z",
+            time_zone: "America/Chicago",
+            title: "Technical interview",
+            place: null,
+            meeting_link: "https://meet.example.com/abc-defg",
+            organizer: "Lee Park",
+          },
+        },
+      ],
+    });
+    await screen.findByLabelText("Mail text");
+    expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Report as fine" }));
+    expect(await screen.findByRole("button", { name: "Confirm" })).toBeTruthy();
+  });
 });

@@ -62,7 +62,7 @@ export function MailView({
             End client not named; ask before any RTR.
           </p>
         )}
-        <InterviewCard mail={mail.data} />
+        {!isFlagged(mail.data) && <InterviewCard mail={mail.data} />}
         <pre
           aria-label="Mail text"
           className="overflow-auto whitespace-pre-wrap break-words font-sans"

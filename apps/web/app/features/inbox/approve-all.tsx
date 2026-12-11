@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { SecondaryButton } from "../../components/button";
 import { refreshMail } from "./suggestion-row";
+import { isFlagged } from "./triage-line";
 
 const LIVE = new Set(["interview", "offer", "negotiating"]);
 
@@ -12,9 +13,10 @@ const LIVE = new Set(["interview", "offer", "negotiating"]);
  * still need their own answer. */
 export function ApproveAll({ mails }: { mails: MailMessageOut[] }) {
   const queryClient = useQueryClient();
-  const all = mails.flatMap((mail) =>
-    mail.suggestions.filter((s) => s.kind === "stage" && s.application),
-  );
+  // A scam-risk mail keeps its moves until the person reports it as fine.
+  const all = mails
+    .filter((mail) => !isFlagged(mail))
+    .flatMap((mail) => mail.suggestions.filter((s) => s.kind === "stage" && s.application));
   // A rejection after an interview may hide a live job: the person looks at each one alone.
   const risky = (s: (typeof all)[number]) =>
     s.proposed_stage === "rejected" && LIVE.has(s.application?.stage ?? "");
