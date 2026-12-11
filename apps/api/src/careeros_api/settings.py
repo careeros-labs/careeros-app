@@ -100,7 +100,8 @@ class Settings(BaseSettings):
     def check_local_url(cls, value: str) -> str:
         # Nothing leaves the Mac: "local" means a loopback address only.
         parts = urlsplit(value)
-        if parts.scheme not in ("http", "https") or parts.hostname not in ("127.0.0.1", "localhost", "::1"):
+        loopback = parts.hostname in ("127.0.0.1", "localhost", "::1")
+        if parts.scheme not in ("http", "https") or not loopback:
             raise ValueError("CAREEROS_LOCAL_AI_URL must be on this Mac (127.0.0.1 or localhost)")
         return value.rstrip("/")
 

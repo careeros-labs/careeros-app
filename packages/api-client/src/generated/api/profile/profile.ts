@@ -1864,6 +1864,83 @@ export const usePutContact = <TError = ErrorOut,
       > => {
       return useMutation(getPutContactMutationOptions(options), queryClient);
     }
+    export const getMakeDefaultProfileUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/profiles/${profileId}/default`
+}
+
+/**
+ * CO-PROF-04: this profile becomes your one default (forms, matching and the extension use
+ * it); your earlier default stays as it is, only no longer the default. 404 for anyone else's.
+ * @summary Make Default Profile
+ */
+export const makeDefaultProfile = async (profileId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ProfileOut> => {
+
+  return apiFetch<ProfileOut>(getMakeDefaultProfileUrl(profileId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getMakeDefaultProfileMutationKey = () => ['makeDefaultProfile'] as const;
+
+export const getMakeDefaultProfileMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof makeDefaultProfile>>, TError,MakeDefaultProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof makeDefaultProfile>>, TError,MakeDefaultProfileMutationVariables, TContext> => {
+
+const mutationKey = getMakeDefaultProfileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof makeDefaultProfile>>, MakeDefaultProfileMutationVariables> = (props) => {
+          const {profileId} = props ?? {};
+
+          return  makeDefaultProfile(profileId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MakeDefaultProfileMutationResult = NonNullable<Awaited<ReturnType<typeof makeDefaultProfile>>>
+
+    export type MakeDefaultProfileMutationError = ErrorOut
+    export type MakeDefaultProfileMutationVariables = {profileId: string}
+
+    /**
+ * CO-PROF-04: this profile becomes your one default (forms, matching and the extension use
+ * it); your earlier default stays as it is, only no longer the default. 404 for anyone else's.
+ * @summary Make Default Profile
+ */
+export const useMakeDefaultProfile = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof makeDefaultProfile>>, TError,MakeDefaultProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof makeDefaultProfile>>,
+        TError,
+        MakeDefaultProfileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMakeDefaultProfileMutationOptions(options), queryClient);
+    }
     export const getGetPreferencesUrl = (profileId: string,) => {
 
 

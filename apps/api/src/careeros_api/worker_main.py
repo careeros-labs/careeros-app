@@ -5,6 +5,7 @@ python -m careeros_api.worker_main scheduler   # queue all of that when due; one
 python -m careeros_api.worker_main relay       # number new live events, wake the API; one leader
 python -m careeros_api.worker_main add-board https://jobs.lever.co/example --company "Example"
 python -m careeros_api.worker_main add-board https://careers.example.com --company X --careers-site
+python -m careeros_api.worker_main add-board https://careers.example.com --company X --page-text
 python -m careeros_api.worker_main add-board https://careers.example.com/feed --company X --feed
 python -m careeros_api.worker_main add-board https://jobs.example.com --company X --bullhorn
 python -m careeros_api.worker_main add-boards infra/seed/boards.json   # a list of {company, url}
@@ -366,6 +367,13 @@ def main() -> None:
         action="store_const",
         const="careers_site",
         help="the company's own https site, by its sitemaps",
+    )
+    own.add_argument(
+        "--page-text",
+        dest="reader",
+        action="store_const",
+        const="careers_page_text",
+        help="the company's own https site, where job pages without job data are read as text",
     )
     own.add_argument(
         "--feed",
