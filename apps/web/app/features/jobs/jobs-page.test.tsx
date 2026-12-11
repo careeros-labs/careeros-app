@@ -58,7 +58,8 @@ describe("Jobs list", () => {
     expect(second).toContain("Found");
     // Unknown kind and unknown tax terms show nothing; the match only when there is one.
     expect(third).not.toContain("Unknown");
-    expect(third).not.toMatch(/C2C|W2|1099/);
+    // The why line may say "didn't say C2C or W2"; the tag list itself must be absent.
+    expect(within(rows()[2]!).queryByRole("list", { name: "Tax terms" })).toBeNull();
     expect(third).toContain("84 · Good");
     expect(first).not.toContain("Good");
     expect(within(rows()[2]!).getByText("Closed")).toBeTruthy();
