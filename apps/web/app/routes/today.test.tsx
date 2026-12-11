@@ -73,13 +73,22 @@ describe("Today", () => {
       http.get("/api/v1/mail/status", () => HttpResponse.json(CONNECTED)),
       http.get("/api/v1/mail/messages", () =>
         HttpResponse.json({
-          items: [1, 2].map((n) =>
+          items: [
+            ...[1, 2].map((n) =>
+              makeMail({
+                id: `0193b0a0-0000-7000-8000-00000000e00${n}`,
+                category: "recruiter_outreach",
+                application: null,
+              }),
+            ),
+            // A scam-risk mail is not a card and not counted until the person reports it fine.
             makeMail({
-              id: `0193b0a0-0000-7000-8000-00000000e00${n}`,
+              id: "0193b0a0-0000-7000-8000-00000000e003",
               category: "recruiter_outreach",
               application: null,
+              triage: { verdict: "scam risk", overridden: false, reasons: [] },
             }),
-          ),
+          ],
           next_cursor: null,
         }),
       ),

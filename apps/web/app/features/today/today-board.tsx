@@ -11,6 +11,7 @@ import { Link } from "react-router";
 import { ScrollBox } from "../../components/scroll-box";
 import { LoadError } from "../../lib/load-error";
 import { useTrackerToday } from "../applications/waiting-applications";
+import { isFlagged } from "../inbox/triage-line";
 import {
   type BriefAction,
   type Card,
@@ -390,8 +391,9 @@ export function TodayBoard({ quiet }: { quiet: boolean }) {
     );
   if (!today.data || !apps.data) return <p className="text-muted">Loading your applications…</p>;
   const items = apps.data.items;
-  const waitingMail = mail.filter((m) =>
-    ["recruiter_outreach", "info_request"].includes(m.category),
+  // A scam-risk mail never becomes a Today card until the person reports it as fine.
+  const waitingMail = mail.filter(
+    (m) => ["recruiter_outreach", "info_request"].includes(m.category) && !isFlagged(m),
   );
   const ghosted = today.data.counts.maybe_ghosted;
   const columns = buildColumns(items, today.data, now);
