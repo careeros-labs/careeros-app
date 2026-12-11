@@ -7,6 +7,7 @@ import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
 import { useDefaultProfile } from "../../lib/default-profile";
 import { AnswersSection } from "./answers-section";
+import { EeoPolicySection } from "./eeo-policy-section";
 import { MoneyClockSection } from "../money-clock/money-clock";
 import { PaySection } from "./pay-section";
 import { KnownSummary } from "./known-summary";
@@ -109,7 +110,10 @@ export function ProfilePage() {
           Answers to form questions
         </h2>
         {profile ? (
-          <AnswersSection profileId={profile.id} />
+          <>
+            <AnswersSection profileId={profile.id} />
+            <EeoPolicySection profileId={profile.id} />
+          </>
         ) : (
           <p>Save what you are looking for first. Then add your answers here.</p>
         )}

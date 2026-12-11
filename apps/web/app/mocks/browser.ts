@@ -186,6 +186,7 @@ const DEMO_MAIL: MailMessageOut[] = [
   }),
 ];
 let fillSharing = true;
+let eeoPolicy = "always_decline";
 // Signed in until Sign out; a reload signs in again.
 let signedIn = true;
 const NOTICE = "draft-2026-12";
@@ -1622,6 +1623,15 @@ export const worker = setupWorker(
     return new HttpResponse(null, { status: 204 });
   }),
   http.get("/api/v1/resumes", () => HttpResponse.json([])),
+  // EEO questions: "always decline" unless changed (kept in this page only).
+  http.get("/api/v1/profiles/:profileId/eeo-policy", () =>
+    HttpResponse.json({ share_policy: eeoPolicy }),
+  ),
+  http.put("/api/v1/profiles/:profileId/eeo-policy", async ({ request }) => {
+    const body = (await request.json()) as { share_policy: string };
+    eeoPolicy = body.share_policy;
+    return HttpResponse.json({ share_policy: eeoPolicy });
+  }),
   // "Help others fill forms": on unless turned off (kept in this page only).
   http.get("/api/v1/fill/question-map/sharing", () =>
     HttpResponse.json({

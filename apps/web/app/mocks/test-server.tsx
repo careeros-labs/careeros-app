@@ -265,6 +265,10 @@ export const server = setupServer(
   http.get("/api/v1/mail/status", () => HttpResponse.json(NO_MAILBOX)),
   // No pinned resume versions, unless a test says otherwise.
   http.get("/api/v1/jobs/:jobId/resume-pins", () => HttpResponse.json([])),
+  // EEO questions: "always decline" unless a test says otherwise (CO-ANS-05).
+  http.get("/api/v1/profiles/:profileId/eeo-policy", () =>
+    HttpResponse.json({ share_policy: "always_decline" }),
+  ),
   http.get("/api/v1/fill/question-map/sharing", () =>
     HttpResponse.json({
       share: true,

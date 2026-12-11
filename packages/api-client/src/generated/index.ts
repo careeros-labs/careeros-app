@@ -416,6 +416,10 @@ export * from "./model/downloadDocumentDocxParams";
 
 export * from "./model/draftRtrHolder";
 
+export * from "./model/eeoPolicy";
+
+export * from "./model/eeoPolicySharePolicy";
+
 export * from "./model/emailStartIn";
 
 export * from "./model/emailVerifyIn";
@@ -849,6 +853,8 @@ export * from "./model/markFindableParams";
 export * from "./model/matchIn";
 
 export * from "./model/matchItem";
+
+export * from "./model/matchItemEeo";
 
 export * from "./model/matchItemReason";
 
