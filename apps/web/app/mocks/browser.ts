@@ -828,6 +828,16 @@ export const worker = setupWorker(
     );
     return HttpResponse.json(next);
   }),
+  http.post("/api/v1/assistant/ask", () =>
+    HttpResponse.json({
+      answer: "One job fits: Spark Engineer at Acme Analytics.",
+      certainty: "Fairly sure",
+      tools_used: [
+        { tool: "search_jobs", args: { q: "spark" }, summary: "Searched your jobs: 1 jobs shown" },
+      ],
+      drafts: [],
+    }),
+  ),
   // shortcut: new matches are the jobs the mock fit calls excellent; follow-ups and saved jobs stay empty.
   // No weekly review yet, unless a test says otherwise.
   http.get("/api/v1/weeks/rhythm", () => HttpResponse.json(NO_RHYTHM)),

@@ -8,6 +8,8 @@ export * from "./api/admin/admin";
 
 export * from "./api/applications/applications";
 
+export * from "./api/assistant/assistant";
+
 export * from "./api/autopilot/autopilot";
 
 export * from "./api/availability/availability";
@@ -175,6 +177,18 @@ export * from "./model/applyMetricsRow";
 export * from "./model/askedBefore";
 
 export * from "./model/askedBeforeRoundType";
+
+export * from "./model/assistantAskIn";
+
+export * from "./model/assistantAskOut";
+
+export * from "./model/assistantAskOutCertainty";
+
+export * from "./model/assistantDraft";
+
+export * from "./model/assistantToolUsed";
+
+export * from "./model/assistantToolUsedArgs";
 
 export * from "./model/assumptionOut";
 
