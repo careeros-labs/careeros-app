@@ -1524,6 +1524,27 @@
         "title": "AuthServerMetadata",
         "type": "object"
       },
+      "AutopilotEvidenceOut": {
+        "properties": {
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/AutopilotTaskEvidenceOut"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tasks",
+          "note"
+        ],
+        "title": "AutopilotEvidenceOut",
+        "type": "object"
+      },
       "AutopilotOfferOut": {
         "properties": {
           "pause_path": {
@@ -1734,6 +1755,75 @@
           "still_looking_due"
         ],
         "title": "AutopilotSettingsOut",
+        "type": "object"
+      },
+      "AutopilotTaskEvidenceOut": {
+        "properties": {
+          "clean": {
+            "description": "Submitted, no skip of it undone, and none of its review answers saved between prepare and submit",
+            "title": "Clean",
+            "type": "integer"
+          },
+          "clean_in_a_row": {
+            "description": "Clean runs since the last edit or undo",
+            "title": "Clean In A Row",
+            "type": "integer"
+          },
+          "edited": {
+            "description": "Submitted after you saved one of its review answers",
+            "title": "Edited",
+            "type": "integer"
+          },
+          "needed": {
+            "description": "Clean runs in a row a promotion would need (CO-AUTO-03)",
+            "title": "Needed",
+            "type": "integer"
+          },
+          "submitted": {
+            "description": "Runs you marked submitted",
+            "title": "Submitted",
+            "type": "integer"
+          },
+          "task": {
+            "const": "apply",
+            "title": "Task",
+            "type": "string"
+          },
+          "text": {
+            "description": "e.g. \"12 of 30 clean in a row \u00b7 1 edited \u00b7 0 undone\"",
+            "title": "Text",
+            "type": "string"
+          },
+          "undone": {
+            "description": "Runs whose skip you undid",
+            "title": "Undone",
+            "type": "integer"
+          },
+          "would_drop": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the task would drop a level (CO-AUTO-04); shown only, never applied",
+            "title": "Would Drop"
+          }
+        },
+        "required": [
+          "task",
+          "submitted",
+          "clean",
+          "edited",
+          "undone",
+          "clean_in_a_row",
+          "needed",
+          "text",
+          "would_drop"
+        ],
+        "title": "AutopilotTaskEvidenceOut",
         "type": "object"
       },
       "Availability": {
@@ -27574,6 +27664,96 @@
         "summary": "Get Auth Options",
         "tags": [
           "identity"
+        ]
+      }
+    },
+    "/api/v1/autopilot/evidence": {
+      "get": {
+        "description": "Read-only evidence for the apply task (CO-AUTO-03/04): runs you submitted, how many were\nclean (no skip of it undone, none of its review answers saved between prepare and submit),\nedited or undone, clean runs in a row toward 30, and why the task would drop a level. Nothing\nhere changes what autopilot may do: nothing moves above L1 until the owner decides.",
+        "operationId": "getAutopilotEvidence",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutopilotEvidenceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Evidence",
+        "tags": [
+          "autopilot"
         ]
       }
     },
