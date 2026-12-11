@@ -10,7 +10,7 @@ tickets. No rows are changed except the new column's default.
 from alembic import op
 
 revision = "0227"
-down_revision = "0226"
+down_revision = "0223"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
