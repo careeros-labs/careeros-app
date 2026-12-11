@@ -7,6 +7,7 @@ import type {
   ApplicationUpdateIn,
   ApplicationViewIn,
   ApplicationViewOut,
+  ApplyRunOut,
   Availability,
   BulkResult,
   BulkUpdateIn,
@@ -261,6 +262,8 @@ function statusClock({ kind, ends_on }: { kind: string; ends_on: string }) {
     version: 1,
   };
 }
+const runs = new Map<string, ApplyRunOut[]>();
+const runsOf = (applicationId: string) => runs.get(applicationId) ?? [];
 const receipts = new Map<string, { id: string }[]>();
 const receiptsOf = (applicationId: string) => receipts.get(applicationId) ?? [];
 
@@ -907,6 +910,43 @@ export const worker = setupWorker(
       ],
     }),
   ),
+  // Apply runs: no browser helper in the mock, so a new run waits for the person (this page only).
+  http.get("/api/v1/applications/:id/runs", ({ params }) =>
+    HttpResponse.json({ items: runsOf(String(params.id)) }),
+  ),
+  http.post("/api/v1/applications/:id/runs", ({ params }) => {
+    const run: ApplyRunOut = {
+      id: crypto.randomUUID(),
+      application_id: String(params.id),
+      job_id: crypto.randomUUID(),
+      state: "needs_person",
+      reason: "The browser helper fills the form; you press Submit.",
+      started_at: new Date().toISOString(),
+      finished_at: null,
+      proof_text: null,
+      proof_url: null,
+      failure_reason: null,
+    };
+    runs.set(run.application_id, [run, ...runsOf(run.application_id)]);
+    return HttpResponse.json(run, { status: 202 });
+  }),
+  http.post("/api/v1/runs/:id/:end", ({ params }) => {
+    const state: ApplyRunOut["state"] = params.end === "cancel" ? "cancelled" : "submitted";
+    for (const [key, list] of runs) {
+      const found = list.find((r) => r.id === params.id);
+      if (!found) continue;
+      const ended = { ...found, state, reason: null, finished_at: new Date().toISOString() };
+      runs.set(
+        key,
+        list.map((r) => (r === found ? ended : r)),
+      );
+      return HttpResponse.json(ended);
+    }
+    return HttpResponse.json(
+      { error: { code: "not_found", message: "Not found." } },
+      { status: 404 },
+    );
+  }),
   // Proof per application: kept in this page only.
   http.get("/api/v1/applications/:id/receipts", ({ params }) =>
     HttpResponse.json({ items: receiptsOf(String(params.id)) }),

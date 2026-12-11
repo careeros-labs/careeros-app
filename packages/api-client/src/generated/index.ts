@@ -8,6 +8,8 @@ export * from "./api/admin/admin";
 
 export * from "./api/applications/applications";
 
+export * from "./api/apply-runs/apply-runs";
+
 export * from "./api/autopilot/autopilot";
 
 export * from "./api/availability/availability";
@@ -167,6 +169,14 @@ export * from "./model/applyAtSourceOutMatch";
 export * from "./model/applyMetricsOut";
 
 export * from "./model/applyMetricsRow";
+
+export * from "./model/applyRunListOut";
+
+export * from "./model/applyRunOut";
+
+export * from "./model/applyRunOutState";
+
+export * from "./model/applyRunSubmittedIn";
 
 export * from "./model/askedBefore";
 

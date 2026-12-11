@@ -17,6 +17,7 @@ from starlette.types import Scope
 from careeros_api.account.router import router as account_router
 from careeros_api.activity.router import router as activity_router
 from careeros_api.applications.router import router as applications_router
+from careeros_api.apply_runs.router import router as apply_runs_router
 from careeros_api.autopilot.router import router as autopilot_router
 from careeros_api.availability.router import router as availability_router
 from careeros_api.bench.router import router as bench_router
@@ -201,6 +202,7 @@ def create_app(
     app.include_router(jobs_router, responses=errors.COUNTED)
     app.include_router(saved_searches_router)  # 429 per route: it also has the public unsubscribe
     app.include_router(applications_router, responses=errors.COUNTED)
+    app.include_router(apply_runs_router, responses=errors.COUNTED)
     app.include_router(interviews_router, responses=errors.COUNTED)
     app.include_router(followups_router, responses=errors.COUNTED)
     app.include_router(availability_router, responses=errors.COUNTED)
