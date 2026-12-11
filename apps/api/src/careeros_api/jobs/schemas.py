@@ -329,6 +329,11 @@ class JobCard(BaseModel):
     level: LevelFact
     pay: PayOut | None
     end_client: TextFact
+    end_client_unknown: bool = Field(
+        False,
+        description="A staffing or vendor posting that names no end client: ask before any RTR"
+        " (CO-RTR-03). False for an employer's own posting",
+    )
     posted_at: datetime | None
     first_seen_at: datetime
     # The last time a read saw the posting still open; None for rows built without it.
@@ -343,6 +348,11 @@ class JobCard(BaseModel):
     passed: PassedOut | None = None  # only ever your own pass
     quality: JobQualityOut | None = None
     from_mail: FromMailOut | None = None  # None unless the job came from the person's mail
+    via: str | None = Field(
+        default=None,
+        description="A board whose terms ask us to name it as the source (e.g. Remote OK);"
+        " show it next to the posted line",
+    )
     watching: list[str] = Field(
         default=[],
         description="Your watched companies and skills this job matches (search and job detail)",

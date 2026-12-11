@@ -451,7 +451,9 @@ export const worker = setupWorker(
   ),
   // shortcut: any name is saved here; the real API accepts only real IANA zones.
   http.patch("/api/v1/me", async ({ request }) => {
-    timezone = ((await request.json()) as MeUpdateIn).timezone;
+    // Each field may be left out: only what is sent changes.
+    const changes = (await request.json()) as MeUpdateIn;
+    if ("timezone" in changes) timezone = changes.timezone ?? null;
     return HttpResponse.json<MeOut>(me());
   }),
   // No live stream in the mocks (204 closes it): the screens poll for their answers, as they do
@@ -1082,6 +1084,8 @@ export const worker = setupWorker(
       ],
     });
   }),
+  // Notes to send after a round: none in the demo.
+  http.get("/api/v1/rounds/:id/drafts", () => HttpResponse.json({})),
   // Interview prep: a fixed demo plan that adds up to the time chosen; the API fills it from records.
   http.get("/api/v1/rounds/:id/prep", ({ request }) => {
     const minutes = Number(new URL(request.url).searchParams.get("minutes"));
@@ -1546,6 +1550,8 @@ export const worker = setupWorker(
       needs_reconnect: false,
       paused: false,
       still_looking_due: false,
+      window_months: 24,
+      check_every_minutes: 15,
       last_run: null,
       skip_streak: 0,
       reading_broken: false,
@@ -1562,6 +1568,7 @@ export const worker = setupWorker(
       unknown_share: null,
     }),
   ),
+  http.post("/api/v1/mail/backfill", () => new HttpResponse(null, { status: 202 })),
   http.get("/api/v1/mail/messages", ({ request }) => {
     const category = new URL(request.url).searchParams.get("category");
     const items = PIPELINE
@@ -1705,5 +1712,7 @@ function me(): MeOut {
     flags: { jobs: true, tracker: true, profile: true },
     needs_acceptance: !accepted,
     timezone,
+    locale: "en-US",
+    currency: "USD",
   };
 }

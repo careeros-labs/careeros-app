@@ -14,7 +14,7 @@ import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { LoadError } from "../../lib/load-error";
 import { REFERRAL_STATUS_LABELS, askedFor, dayText, daysSince } from "./referral-words";
 
-const box = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
+const box = "min-h-11 rounded-xl border border-line-strong bg-surface px-3";
 // The book's rule of thumb: give a person 30 days before asking them again.
 const WAIT_DAYS = 30;
 

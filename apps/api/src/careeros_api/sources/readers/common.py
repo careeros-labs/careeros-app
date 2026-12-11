@@ -39,6 +39,7 @@ class BoardRead:
     postings: list[RawJob]
     seen_ids: tuple[str, ...] = ()  # stored jobs listed again but not re-read
     complete: bool = True  # False: part of the list was not read, so no job may be expired
+    waiting: bool = False  # True: new jobs are left for the next read, so it should come soon
 
 
 # (method, url, json body) -> the 200 answer's body; other answers raise BoardReadError.
@@ -58,6 +59,8 @@ class Reader:
     reread_textless: bool = False  # stored jobs with no text are not "known", so read again
     same_host: bool = False  # a redirect to another site is refused (robots.txt covers one site)
     known_open_only: bool = False  # the paged reader is told only the stored jobs still open
+    # A feed of only the newest jobs: a job missing from full reads closes after this long unseen.
+    missing_grace: timedelta = timedelta(0)
 
 
 def load_json(body: bytes) -> Any:
