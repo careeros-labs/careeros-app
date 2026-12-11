@@ -25,6 +25,7 @@ from careeros_api.sources.readers.jsonld import parse_job_postings
 from careeros_api.sources.readers.page_text import posting_from_text
 from careeros_api.sources.readers.sitemaps import (
     MAX_LOCATIONS,
+    MAX_UNPACKED,
     Robots,
     parse_lastmods,
     parse_robots,
@@ -82,14 +83,16 @@ async def read(
     since: datetime | None = None,
     skip: frozenset[str] = frozenset(),
     page_text: bool = False,
+    listed: Fetch | None = None,
 ) -> BoardRead:
     """since: the board's last good read; a stored page changed after it is read again.
     skip: pages that lately held no job; they are not read, so they cannot hide the jobs.
-    page_text: a page with no JobPosting data block may still be a job read as plain text."""
+    page_text: a page with no JobPosting data block may still be a job read as plain text.
+    listed: asks for the sitemaps robots.txt names, and may follow a redirect to another site."""
     robots = await _robots(fetch, root)
     if robots.delay() > MAX_CRAWL_DELAY:
         raise BoardReadError("crawl_delay")
-    pages, changed_at, walked_all = await _job_pages(fetch, root, robots)
+    pages, changed_at, walked_all = await _job_pages(fetch, listed or fetch, root, robots)
     if not pages:
         raise BadExtractionError("no job pages in the sitemaps")
     seen = tuple(page for page in pages if page in known)
@@ -151,10 +154,12 @@ async def _robots(fetch: Fetch, root: str) -> Robots:
 
 
 async def _job_pages(
-    fetch: Fetch, root: str, robots: Robots
+    fetch: Fetch, listed: Fetch, root: str, robots: Robots
 ) -> tuple[list[str], dict[str, datetime], bool]:
     """Allowed job pages from the sitemaps, when each last changed (if the sitemap says), and
-    whether every sitemap was read whole."""
+    whether every sitemap was read whole. Only a sitemap robots.txt names may be kept on another
+    site (the sitemap standard allows it: the site's owner named it); what it lists must still be
+    on this site."""
     waiting = list(robots.sitemaps or (f"{root}/sitemap.xml",))
     done: set[str] = set()
     pages: dict[str, None] = {}
@@ -168,7 +173,8 @@ async def _job_pages(
         if not robots.allows(sitemap):
             continue
         try:
-            body = await fetch("GET", sitemap, None)
+            asker = listed if sitemap in robots.sitemaps else fetch
+            body = await asker("GET", sitemap, None)
         except BoardReadError as exc:
             if exc.code in _GONE:
                 continue
@@ -188,5 +194,13 @@ def _one_answer_is_not_enough(body: bytes, root: str) -> list[RawJob]:
     raise BadExtractionError("a careers site is read page by page")
 
 
-READER = Reader(NAME, "", lambda root: root, _one_answer_is_not_enough, paged=read, same_host=True)
+READER = Reader(
+    NAME,
+    "",
+    lambda root: root,
+    _one_answer_is_not_enough,
+    max_bytes=MAX_UNPACKED,  # a big sitemap (one real one is 5.7 MB) is read whole, not refused
+    paged=read,
+    same_host=True,
+)
 TEXT_READER = replace(READER, name=TEXT_NAME)

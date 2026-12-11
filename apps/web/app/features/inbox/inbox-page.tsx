@@ -22,6 +22,7 @@ import {
   isCategory,
   needsYou,
 } from "./inbox-words";
+import { ApproveAll } from "./approve-all";
 import { MailCard } from "./mail-card";
 import { MailView } from "./mail-view";
 import { useDoneMail } from "./use-done-mail";
@@ -155,12 +156,15 @@ function Mailbox({
     );
   } else {
     list = (
-      <MailList
-        mails={shown}
-        selected={open}
-        hrefFor={(id) => withParams({ mail: id })}
-        grouped={!category && !needs}
-      />
+      <>
+        {needs && <ApproveAll mails={shown} />}
+        <MailList
+          mails={shown}
+          selected={open}
+          hrefFor={(id) => withParams({ mail: id })}
+          grouped={!category && !needs}
+        />
+      </>
     );
   }
   return (

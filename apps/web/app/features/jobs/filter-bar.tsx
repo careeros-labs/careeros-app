@@ -400,12 +400,17 @@ export function FilterBar({ filters, onChange, lead = "tax", floor }: FilterBarP
               <Chip
                 key={key}
                 selected={filters[key] ?? false}
+                describedBy={key === "no_citizenship_required" ? "citizens-only-note" : undefined}
                 onClick={() => onChange({ [key]: filters[key] ? undefined : true })}
               >
                 {CHIPS[key]}
               </Chip>
             ))}
           </Group>
+          <p id="citizens-only-note" className="basis-full text-small text-muted">
+            Jobs that say citizens only (this may be unlawful unless required by law).{" "}
+            <SafeLink href="https://www.justice.gov/crt/employer-information">DOJ IER</SafeLink>
+          </p>
           <Group label="Job asks for">
             <select
               aria-label="Years of experience up to"
@@ -520,14 +525,6 @@ export function FilterBar({ filters, onChange, lead = "tax", floor }: FilterBarP
             onChange={(location) => onChange({ location })}
           />
         </section>
-      )}
-      {filters.no_citizenship_required && (
-        <p className="text-small text-muted">
-          A job that says &quot;citizens only&quot; may be unlawful unless a law requires it.{" "}
-          <SafeLink href="https://www.justice.gov/crt/immigrant-and-employee-rights-section">
-            Your rights (US Department of Justice)
-          </SafeLink>
-        </p>
       )}
     </div>
   );

@@ -84,7 +84,7 @@ describe("CommandPalette", () => {
     open();
     const list = screen.getByRole("region", { name: "Keyboard shortcuts" });
     expect(within(list).getByText("G then J")).toBeTruthy();
-    for (const keys of ["J / K", "Enter or O", "S", "A", "E"]) {
+    for (const keys of ["J / K", "Enter or O", "S", "P", "A", "E", "?"]) {
       expect(within(list).getByText(keys)).toBeTruthy();
     }
   });
