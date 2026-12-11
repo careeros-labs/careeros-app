@@ -35,10 +35,15 @@ function useJobPages(filters: JobFilters, onlyNew: boolean, visited: boolean) {
   });
 }
 
+const ERROR_TEXT: Record<string, string> = {
+  rate_limited: "Too many searches at once. Wait a minute, then try again.",
+  // sort=match compares jobs with the newest resume on CareerOS's own server.
+  resume_required: "Best fit first needs a resume with text. Add one on Me, or pick another sort.",
+  not_configured: "Best fit first is not set up on this server. Pick another sort.",
+};
+
 function errorText(error: unknown): string {
-  return error instanceof ApiError && error.code === "rate_limited"
-    ? "Too many searches at once. Wait a minute, then try again."
-    : "Jobs could not be loaded.";
+  return (error instanceof ApiError && ERROR_TEXT[error.code]) || "Jobs could not be loaded.";
 }
 
 type JobResultsProps = {

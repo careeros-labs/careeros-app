@@ -16,6 +16,8 @@ import {
   type JobFilters,
   myFloor,
   rateText,
+  SORT_LABELS,
+  SORTS,
   toggleValue,
 } from "./filters";
 import {
@@ -125,8 +127,7 @@ function activePills(f: JobFilters, lead: "tax" | "level", floor?: Floor): Pill[
       remove: { min_rate: undefined, min_rate_unit: undefined },
     });
   }
-  if (f.sort === "quality")
-    pills.push({ label: "Best quality first", remove: { sort: undefined } });
+  if (f.sort) pills.push({ label: SORT_LABELS[f.sort], remove: { sort: undefined } });
   return pills;
 }
 
@@ -515,13 +516,16 @@ export function FilterBar({ filters, onChange, lead = "tax", floor, toggle }: Fi
             >
               Newest first
             </Chip>
-            <Chip
-              kind="choice"
-              selected={filters.sort === "quality"}
-              onClick={() => onChange({ sort: "quality" })}
-            >
-              Best quality first
-            </Chip>
+            {SORTS.map((sort) => (
+              <Chip
+                key={sort}
+                kind="choice"
+                selected={filters.sort === sort}
+                onClick={() => onChange({ sort })}
+              >
+                {SORT_LABELS[sort]}
+              </Chip>
+            ))}
           </Group>
           <LocationField
             value={filters.location ?? ""}

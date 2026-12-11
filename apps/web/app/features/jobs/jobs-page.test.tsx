@@ -232,6 +232,25 @@ describe("Jobs list", () => {
     await waitFor(() => expect(address()).toBe("/jobs"));
   });
 
+  it("Best fit first asks for sort=match and says why it cannot run", async () => {
+    const asked = searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    await screen.findByText("About 3 jobs");
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    const sort = screen.getByRole("group", { name: "Sort" });
+    server.use(
+      http.get("/api/v1/jobs/search", () =>
+        HttpResponse.json({ error: { code: "resume_required", message: "" } }, { status: 409 }),
+      ),
+    );
+    fireEvent.click(within(sort).getByRole("button", { name: "Best fit first" }));
+    await waitFor(() => expect(address()).toBe("/jobs?sort=match"));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Best fit first needs a resume with text",
+    );
+    expect(asked.length).toBe(1);
+  });
+
   it("says no jobs match, and Clear filters removes every filter", async () => {
     searchReturns(searchPage([]));
     openJobs("/jobs?tax_terms=c2c&workplace=remote&view=cards");
