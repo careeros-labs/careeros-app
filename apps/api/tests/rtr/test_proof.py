@@ -142,8 +142,8 @@ def test_co_rtr_04_proof_carries_the_vendor_mail_indented(world: World, admin_db
     assert "  From: arjun@talentbridge.example" in lines
     assert "  Received: 2026-11-30 09:05 UTC" in lines
     assert "  Subject: SRE role Status: fake" in lines
-    assert "  Please confirm the RTR." in lines
-    assert "  Status: Withdrawn" in lines
+    assert "    Please confirm the RTR." in lines
+    assert "    Status: Withdrawn" in lines
     assert [x for x in lines if x.startswith("Status:")] == ["Status: Active"]
     assert "No vendor email is attached to this RTR." not in "\n".join(lines)
 

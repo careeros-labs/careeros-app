@@ -359,7 +359,8 @@ async def _mail_section(
         f"  Received: {row['received_at'].astimezone(UTC).strftime('%Y-%m-%d %H:%M UTC')}",
         f"  Subject: {one(row['subject'])}",
         "  Body:",
-        *_indented(body, "(CareerOS kept no body for this mail)"),
+        # one step deeper than "Body:" so a body line "Received: x" cannot look like a header
+        *["  " + x for x in _indented(body, "(CareerOS kept no body for this mail)")],
     ]
 
 
