@@ -106,3 +106,27 @@ def test_co_ctr_01_a_strange_if_match_is_a_422_not_a_crash(world: World) -> None
             headers={b"If-Match": "²".encode("latin-1")},
         )
     assert answer.status_code == 422
+
+
+def test_co_ctr_05_deleting_a_week_checks_an_optional_if_match(world: World) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        c = contract(client)
+        weeks = [
+            client.post(
+                "/api/v1/timesheets",
+                json={"contract_id": c["id"], "week_start": monday, "hours": "40"},
+            ).json()
+            for monday in ("2026-01-05", "2026-01-12", "2026-01-19")
+        ]
+        stale = client.delete(f"/api/v1/timesheets/{weeks[0]['id']}", headers={"If-Match": '"7"'})
+        fresh = client.delete(f"/api/v1/timesheets/{weeks[1]['id']}", headers={"If-Match": '"1"'})
+        missing = client.delete(f"/api/v1/timesheets/{weeks[2]['id']}")
+        left = [
+            t["id"]
+            for t in client.get("/api/v1/timesheets", params={"contract_id": c["id"]}).json()[
+                "items"
+            ]
+        ]
+    assert (stale.status_code, stale.json()["error"]["code"]) == (409, "conflict")
+    assert (fresh.status_code, missing.status_code) == (204, 204)
+    assert left == [weeks[0]["id"]]

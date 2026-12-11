@@ -1,6 +1,6 @@
 """Job search and job detail for a signed-in user."""
 
-from collections.abc import Collection
+from collections.abc import Awaitable, Callable, Collection
 from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any, Literal, get_args
@@ -33,6 +33,7 @@ from careeros_api.jobs.schemas import (
     EmploymentType,
     ExportControlFact,
     FitOut,
+    FitPartOut,
     FitReason,
     FromMailOut,
     JobCaptureIn,
@@ -91,6 +92,8 @@ async def search(
 ) -> JobSearchOut:
     """Every page is logged as shown (impressions with their positions in the whole list); a
     page link from before the cursor kept the count has no position and is not logged."""
+    if sort == "match":
+        raise NotBuiltError
     read = read_ranked_cursor if sort == "quality" else read_cursor
     after = read(cursor) if cursor else None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
@@ -268,22 +271,36 @@ async def passed(
 
 
 async def capture_job(
-    pool: AsyncConnectionPool, kek: Kek, who: Principal, body: JobCaptureIn
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    who: Principal,
+    body: JobCaptureIn,
+    read_link: Callable[[str, str], Awaitable[capture.Captured]],
 ) -> tuple[JobCard, bool]:
     """The job for a page the person found: a public job with that link, this workspace's earlier
-    capture, or a new private job. Returns the card and whether it is new. Nothing is fetched."""
+    capture, or a new private job. Returns the card and whether it is new. A link alone is read
+    once (read_link(key, link)), outside any transaction, only when the job is not known yet."""
     link = capture.canonical_url(body.url)
     key = capture.source_job_id(who.workspace_id, link)
     found = capture.read(key, link, body.posting, body.text, datetime.now(UTC))
     if found is None and (body.posting is not None or body.text is not None):
         raise NothingToCaptureError
+    links = [link, body.url.strip()]
+    if found is None:
+        async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+            known = await repo.public_job_with_link(conn, links) or await repo.captured_job(
+                conn, who.workspace_id, key
+            )
+        if known is None:
+            found = await read_link(key, link)
+            links += [found.job.url, found.job.apply_url or link]
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        job_id = await repo.public_job_with_link(conn, [link, body.url.strip()])
+        job_id = await repo.public_job_with_link(conn, links)
         job_id = job_id or await repo.captured_job(conn, who.workspace_id, key)
         created = job_id is None
         if job_id is None:
             if found is None:
-                raise NotBuiltError  # only a link: reading the page ourselves comes later
+                raise NotFoundError  # known a moment ago, gone now
             job_id = await repo.add_private_job(
                 conn, who.workspace_id, who.user_id, found.job, found.facts, found.raw
             )
@@ -307,7 +324,7 @@ def _work_authorization(facts: dict[str, Any]) -> WorkAuthorizationOut:
 
 
 # Boards whose terms ask us to name them as the source, not only link to them.
-NAMED_SOURCES = {"remoteok": "Remote OK"}
+NAMED_SOURCES = {"remoteok": "Remote OK", "dice": "Dice"}
 
 
 def job_card(
@@ -351,11 +368,12 @@ def job_card(
         posted_at=row["posted_at"],
         first_seen_at=row["first_seen_at"],
         last_checked_at=row.get("last_seen_at"),
+        unchecked_since=row.get("unchecked_since"),
         fit=None,
         closed=row["status"] != "active",
         my_application=mine,
         apply_url=row["apply_url"],
-        quality_flags=_quality_flags(facts.get("quality_flags")),
+        quality_flags=stored_quality_flags(facts.get("quality_flags")),
         watching=row.get("watching") or [],
         requisition=RequisitionOut(
             id=row["requisition_id"],
@@ -391,6 +409,11 @@ def job_card(
         score=result.score,
         label=result.label,
         reasons=[FitReason(fact=p.name, status=p.status, text=p.reason) for p in result.parts],
+        parts=[
+            FitPartOut(name=p.name, points=p.points, max=p.max, status=p.status)
+            for p in result.parts
+        ]
+        + ([FitPartOut(name="cap", points=result.cap, max=0, status="miss")] if result.cap else []),
     )
     return card
 
@@ -446,7 +469,7 @@ def _allowed(value: Any, choices: Any) -> Any:
     return value if value in get_args(choices) else None
 
 
-def _quality_flags(stored: Any) -> list[QualityFlagOut]:
+def stored_quality_flags(stored: Any) -> list[QualityFlagOut]:
     """Flags whose code and level this API version knows; others are left out, never an error."""
     if not isinstance(stored, list):
         return []

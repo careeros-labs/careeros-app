@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { BENCH_CARD, PREFERENCES, PROFILE } from "../../mocks/profile";
 import { renderScreens, server } from "../../mocks/test-server";
-import { MoneyPage } from "./money-page";
+import { SubmitCard } from "./submit-card";
 
 function person(preferences: PreferencesOutput = PREFERENCES, card: Partial<BenchCardOut> = {}) {
   const converted: unknown[] = [];
@@ -73,7 +73,7 @@ function forWhom(name: string) {
 }
 
 function open() {
-  return renderScreens({ "/money": MoneyPage }, "/money?tab=card");
+  return renderScreens({ "/money": SubmitCard }, "/money");
 }
 
 const card = () => screen.getByRole("region", { name: "Your submit card" }).textContent ?? "";

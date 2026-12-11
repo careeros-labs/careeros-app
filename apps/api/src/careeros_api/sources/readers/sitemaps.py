@@ -18,9 +18,9 @@ from careeros_api.platform.net.fetch import USER_AGENT
 # Per sitemap file: the protocol's own limit (sitemaps.org). A lower cap hid job pages for good:
 # one real sitemap lists 5,056 search pages before its first job page. The byte limits still apply.
 MAX_LOCATIONS = 50_000
-# A gzipped sitemap unpacked, at most (about 25,000 links of ~200 bytes); the rest of a bigger
-# file is not read, and the read counts as not whole. More than this is often padding or a bomb.
-MAX_UNPACKED = 5_000_000
+# One sitemap file, read or unpacked, at most: about 50,000 links of ~230 bytes, the protocol's
+# row limit. The rest of a bigger file is not read, and the read counts as not whole.
+MAX_UNPACKED = 12_000_000
 _GZIP = b"\x1f\x8b"
 MAX_ROBOTS_LINES = 2_000
 # Each pattern looks at one tag at a time, so a file is read in linear time.

@@ -101,10 +101,15 @@ export function questionsFromMap(raw: unknown, ats: Ats): { yours: Questions; sh
   return { yours: [...yours], shared: [...shared] };
 }
 
+/** The resume file for this click only; Chrome messages carry JSON, so the bytes are base64. */
+export type ResumeFile = { name: string; type: string; base64: string };
+const MAX_RESUME_BYTES = 10 * 1024 * 1024;
+
 /** What the content script receives: the profile, once, for this click. */
 export type FillMessage = {
   type: "fill-page";
   profile: ProfileSnapshot;
+  resume?: ResumeFile;
   label?: string;
   /** Your own confirmations ("Sure") and other people's ("Check"). */
   questions?: Questions;
@@ -145,6 +150,27 @@ async function loadQuestions(
   return { yours: [], shared: [] };
 }
 
+/** The person's newest resume, or nothing: a missing, failed or too big file never stops the fill. */
+async function loadResume(auth: Auth): Promise<ResumeFile | undefined> {
+  try {
+    const response = await auth.apiFetch("/api/v1/profiles/default/fill-resume");
+    if (!response.ok) return undefined;
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.length === 0 || bytes.length > MAX_RESUME_BYTES) return undefined;
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 0x8000)
+      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    const name = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1];
+    return {
+      name: name ?? "resume.pdf",
+      type: response.headers.get("Content-Type") ?? "application/pdf",
+      base64: btoa(binary),
+    };
+  } catch {
+    return undefined;
+  }
+}
+
 /** Answers a "fill-page" click from our own pages; anything else gets no answer. */
 export async function fillReply(
   message: unknown,
@@ -174,10 +200,12 @@ export async function fillReply(
   if (!frame) return { ok: false, error: FILL_MESSAGES.notAts, profile };
   const { yours, shared } =
     frame.ats && !deps.sample ? await loadQuestions(auth, frame.ats) : { yours: [], shared: [] };
+  const resume = deps.sample ? undefined : await loadResume(auth);
   try {
     const answer = await deps.sendToFrame(tabId, frame, {
       type: "fill-page",
       profile,
+      ...(resume ? { resume } : {}),
       ...(label ? { label } : {}),
       ...(yours.length ? { questions: yours } : {}),
       ...(shared.length ? { shared } : {}),

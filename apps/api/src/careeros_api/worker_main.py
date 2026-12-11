@@ -5,6 +5,7 @@ python -m careeros_api.worker_main scheduler   # queue all of that when due; one
 python -m careeros_api.worker_main relay       # number new live events, wake the API; one leader
 python -m careeros_api.worker_main add-board https://jobs.lever.co/example --company "Example"
 python -m careeros_api.worker_main add-board https://careers.example.com --company X --careers-site
+python -m careeros_api.worker_main add-board https://careers.example.com --company X --page-text
 python -m careeros_api.worker_main add-board https://careers.example.com/feed --company X --feed
 python -m careeros_api.worker_main add-board https://jobs.example.com --company X --bullhorn
 python -m careeros_api.worker_main add-boards infra/seed/boards.json   # a list of {company, url}
@@ -12,6 +13,7 @@ python -m careeros_api.worker_main export-boards boards.json   # with reader, ti
 python -m careeros_api.worker_main find-boards companies.json --out pack.json   # VC portfolio
 python -m careeros_api.worker_main read-now    # every board due now (after fact rules change)
 python -m careeros_api.worker_main re-enrich   # stored jobs get the current fact rules
+python -m careeros_api.worker_main fetch-model   # the job-vector model files (once per machine)
 python -m careeros_api.worker_main encrypt-existing   # seal resumes/work status stored before
 python -m careeros_api.worker_main shred-key <user-id> --yes   # that person's sealed data: gone
 python -m careeros_api.worker_main legal-log-export --since 2027-02-01 --until 2027-02-02 [--json]
@@ -47,7 +49,7 @@ from careeros_api.live import repo as live_events
 from careeros_api.mail import pages as alert_pages
 from careeros_api.mail import sync as mail_sync
 from careeros_api.notify.messages import render
-from careeros_api.platform import clock, crypto, legal_log, rules_release
+from careeros_api.platform import ai_budget, clock, crypto, embed, legal_log, rules_release
 from careeros_api.platform.db import make_pool, scoped_tx
 from careeros_api.platform.mail import Email, Mailer, mailer_for
 from careeros_api.platform.rules_release import ReviewState
@@ -60,7 +62,8 @@ from careeros_api.sources import portfolio, service
 from careeros_api.sponsors.load import load_file as load_lca
 from careeros_api.support_tickets import team as support
 from careeros_api.tailor import service as tailoring
-from careeros_api.tailor.ai import AnthropicModel
+from careeros_api.tailor.ai import AnthropicModel, Model
+from careeros_api.tailor.local_ai import LocalModel
 
 SCHEDULER_EVERY = timedelta(seconds=10)
 LEADER_LEASE = timedelta(seconds=30)
@@ -98,11 +101,25 @@ async def run_worker() -> None:
             alert_pages.TASK_KIND: alert_pages.make_read_alert_pages(app_pool),
             award_reading.TASK_KIND: award_reading.make_read_awards(ingest_pool),
         }
-        if settings.anthropic_api_key is not None:
+        model: Model | None = None
+        if settings.ai_provider == "local":
+            model = LocalModel(settings.local_ai_url, settings.local_ai_model)
+        elif settings.anthropic_api_key is not None:
             model = AnthropicModel(settings.anthropic_api_key.get_secret_value())
+        if model is not None:
             kek = crypto.load_kek(settings)
-            handlers[tailoring.TASK_KIND] = tailoring.make_run_tailoring(
-                app_pool, kek, model, settings
+            secret = settings.secret_key or settings.data_key
+            if secret is None:
+                raise RuntimeError("CAREEROS_DATA_KEY must be set.")
+            budgeted = ai_budget.BudgetedModel(
+                model,
+                app_pool,
+                secret.get_secret_value().encode(),
+                ai_budget.load_rules(),
+                settings.ai_provider,
+            )
+            handlers[tailoring.TASK_KIND] = ai_budget.with_user(
+                tailoring.make_run_tailoring(app_pool, kek, budgeted, settings)
             )
         try:
             await work(queue_pool, handlers)
@@ -243,6 +260,12 @@ async def run_re_enrich() -> None:
     sys.stdout.write("Re-enrich queued.\n" if queued else "A re-enrich is already queued.\n")
 
 
+async def run_fetch_model(path: Path | None) -> None:
+    folder = path or get_settings().embed_model_dir
+    await asyncio.to_thread(embed.fetch, folder)
+    sys.stdout.write(f"Model ready in {folder}\n")
+
+
 async def run_encrypt_existing() -> None:
     settings = get_settings()
     kek = crypto.load_kek(settings)
@@ -363,6 +386,13 @@ def main() -> None:
         help="the company's own https site, by its sitemaps",
     )
     own.add_argument(
+        "--page-text",
+        dest="reader",
+        action="store_const",
+        const="careers_page_text",
+        help="the company's own https site, where job pages without job data are read as text",
+    )
+    own.add_argument(
         "--feed",
         dest="reader",
         action="store_const",
@@ -397,6 +427,13 @@ def main() -> None:
         const="remoteok",
         help="Remote OK's remote jobs (https://remoteok.com/api[?tag=python]); never sent to AI",
     )
+    own.add_argument(
+        "--dice",
+        dest="reader",
+        action="store_const",
+        const="dice",
+        help="one Dice search through its MCP (https://mcp.dice.com/mcp?q=python&types=CONTRACTS)",
+    )
     many = commands.add_parser(
         "add-boards",
         help="add a JSON list of {company, url, reader?, tier?, status?} (a board pack)",
@@ -426,6 +463,10 @@ def main() -> None:
     pack.add_argument("path", nargs="?", help="file to write; standard output when left out")
     commands.add_parser("read-now", help="make every active board due now")
     commands.add_parser("re-enrich", help="give stored jobs the current fact rules")
+    fetch = commands.add_parser("fetch-model", help="download the pinned job-vector model files")
+    fetch.add_argument(
+        "path", nargs="?", type=Path, help="folder; CAREEROS_EMBED_MODEL_DIR if left out"
+    )
     commands.add_parser("encrypt-existing", help="seal resumes and work status stored in plain")
     shred = commands.add_parser("shred-key", help="forget one person's data key (cannot be undone)")
     shred.add_argument("user_id", type=UUID)
@@ -455,6 +496,7 @@ def main() -> None:
         "relay": run_relay,
         "read-now": run_read_now,
         "re-enrich": run_re_enrich,
+        "fetch-model": lambda: run_fetch_model(args.path),
         "encrypt-existing": run_encrypt_existing,
         "support-tickets": run_support_tickets,
         "add-boards": lambda: run_add_boards(args.path, args.tier),

@@ -89,6 +89,14 @@ describe("seenText", () => {
     );
   });
 
+  it("says when a job on a paused board was last seen open, never that it closed", () => {
+    const seen = { posted_at: "2026-12-07T09:00:00Z", first_seen_at: "2026-12-09T00:00:00Z" };
+    expect(seenText({ ...seen, unchecked_since: "2026-12-09T12:00:00Z" }, now)).toBe(
+      "Posted 3 days ago · Not checked since Dec 9: its board is paused",
+    );
+    expect(seenText({ ...seen, unchecked_since: null }, now)).toBe("Posted 3 days ago");
+  });
+
   it("names the board when its terms ask for it (via Remote OK)", () => {
     const seen = { posted_at: "2026-12-07T09:00:00Z", first_seen_at: "2026-12-09T00:00:00Z" };
     expect(seenText({ ...seen, via: "Remote OK" }, now)).toBe("Posted 3 days ago · via Remote OK");

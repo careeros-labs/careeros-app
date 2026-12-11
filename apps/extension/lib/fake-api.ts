@@ -39,6 +39,8 @@ export function fakeApi() {
     captureAnswers: [] as Response[],
     snapshotAnswers: [] as Response[],
     questionMapAnswers: [] as Response[],
+    // Forced answers for the next resume downloads; with none the person has no resume (404).
+    resumeAnswers: [] as Response[],
     confirmAnswers: [] as Response[],
     // Forced answers for the next refresh requests; like the real server, they leave the token unused.
     refreshAnswers: [] as Response[],
@@ -146,6 +148,11 @@ export function fakeApi() {
         if (forced) return forced;
         if (!signedIn) return new Response(null, { status: 401 });
         return Response.json(MEERA_SNAPSHOT, { headers: { "Cache-Control": "no-store" } });
+      }
+      if (path === "/api/v1/profiles/default/fill-resume") {
+        const forced = api.resumeAnswers.shift();
+        if (forced) return forced;
+        return new Response(null, { status: signedIn ? 404 : 401 });
       }
       if (path === "/api/v1/fill/question-map" && method === "PUT") {
         const forced = api.confirmAnswers.shift();

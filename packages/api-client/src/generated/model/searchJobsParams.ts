@@ -5,13 +5,14 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { PostedWithin } from './postedWithin';
+import type { SearchJobsMaxEducation } from './searchJobsMaxEducation';
 import type { SearchJobsMinRateUnit } from './searchJobsMinRateUnit';
 import type { SearchJobsSort } from './searchJobsSort';
 
 export type SearchJobsParams = {
   /** last_visit: only jobs first seen after you last looked at the jobs list before this visit (the `since` of visitJobs); none on a first visit. */
   since?: 'last_visit' | null;
-  /** newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match; a page link from one sort does not work in the other. */
+  /** newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match. match: closest in meaning to your newest resume first (compared by a model on CareerOS's own server; no resume text leaves it), then newest, among the same newest 1,000; jobs not compared yet come last, newest first. match answers 409 resume_required without a resume, and 501 not_built for now. A page link from one sort does not work in another. */
   sort?: SearchJobsSort;
   /**
    * @minimum 1
@@ -48,6 +49,20 @@ export type SearchJobsParams = {
   opt_cpt_ok?: boolean;
   /** The posting says the employer is a non-profit or cap-exempt */
   nonprofit?: boolean;
+  /** Only jobs that ask for at most this many years of experience. A job that does not say stays unless hide_unknown. */
+  max_years?: number | null;
+  /** Only jobs whose lowest asked degree is this or lower. A job that does not say stays unless hide_unknown. */
+  max_education?: SearchJobsMaxEducation;
+  /** Leave out jobs that require a security clearance (preferred stays) */
+  no_clearance?: boolean;
+  /** Who posted the job. unknown is a kind too; it stays unless hide_unknown. */
+  company_kind?: ('employer' | 'staffing_agency' | 'prime_vendor' | 'implementation_partner' | 'consulting' | 'unknown')[] | null;
+  city?: string | null;
+  /** A US state: TX or Texas */
+  state?: string | null;
+  country?: string | null;
+  /** Also hide jobs that do not say (years, degree, who posted, place) for the filters you chose; without it they stay. */
+  hide_unknown?: boolean;
   /** Hide jobs whose posting clearly refuses your work status (open_to_you not_open); needs a saved work status. It only filters within the newest 1,000 matches, so older jobs can still show, and JobSearchOut.hidden_not_open is a lower bound. */
   hide_not_open?: boolean;
   /** Minimum pay. Hides only jobs whose stated USD pay (its top figure) is below it, compared per hour or per year (2,080 hours a year). A job with no stated pay, another currency or a per-day/week/month figure stays; hidden_below_floor counts the ones hidden. The tax term is not compared: pass the floor you chose. */

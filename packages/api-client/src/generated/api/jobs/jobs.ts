@@ -107,6 +107,10 @@ import type {
   SearchJobsParams
 } from '../../model/searchJobsParams';
 
+import type {
+  TrustScoreOut
+} from '../../model/trustScoreOut';
+
 import { apiFetch } from '../../../fetcher';
 
 
@@ -282,15 +286,17 @@ export const getCaptureJobUrl = () => {
 
 /**
  * Add a job you found on any page as a private job only your workspace sees.
- * Send the page's url plus the posting fields the extension read (at least a title), or job text
- * you pasted. The url is never opened yet: a url with nothing else answers 501 not_built unless
- * the job is already known. Tracking parameters (utm_*, gclid, fbclid) and the #part are dropped
- * from the url. 201 for a new private job; 200 when a public job has that page or apply link, or
- * your workspace captured it before (the earlier capture is kept as it was). 422
- * url_not_allowed for links that are not plain public http(s). Also takes `Authorization:
- * Bearer` with scope jobs:save (the browser extension), then no cookie and no X-CSRF-Token.
- * Then call createApplication with the returned id to save it. At most 30 captures an hour per
- * person (429 rate_limited with Retry-After).
+ * Send the page's url plus the posting fields the extension read (at least a title), or job
+ * text you pasted. A url with nothing else is read once, on this click: a job on a known ATS
+ * board comes from that board's list, any other page from its JobPosting data or its text. A
+ * page that is not a job, is blocked, behind a sign-in or gone answers 422 page_not_readable
+ * (paste the text instead). Nothing is read when the job is already known. Tracking parameters
+ * (utm_*, gclid, fbclid) and the #part are dropped from the url. 201 for a new private job; 200
+ * when a public job has that page or apply link, or your workspace captured it before (the
+ * earlier capture is kept as it was). 422 url_not_allowed for links that are not plain public
+ * http(s). Also takes `Authorization: Bearer` with scope jobs:save (the browser extension), then
+ * no cookie and no X-CSRF-Token. Then call createApplication with the returned id to save it. At
+ * most 30 captures an hour per person (429 rate_limited with Retry-After).
  * @summary Capture Job
  */
 export const captureJob = async (jobCaptureIn: JobCaptureIn, options?: Parameters<typeof apiFetch>[1]): Promise<JobCard> => {
@@ -344,15 +350,17 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * Add a job you found on any page as a private job only your workspace sees.
- * Send the page's url plus the posting fields the extension read (at least a title), or job text
- * you pasted. The url is never opened yet: a url with nothing else answers 501 not_built unless
- * the job is already known. Tracking parameters (utm_*, gclid, fbclid) and the #part are dropped
- * from the url. 201 for a new private job; 200 when a public job has that page or apply link, or
- * your workspace captured it before (the earlier capture is kept as it was). 422
- * url_not_allowed for links that are not plain public http(s). Also takes `Authorization:
- * Bearer` with scope jobs:save (the browser extension), then no cookie and no X-CSRF-Token.
- * Then call createApplication with the returned id to save it. At most 30 captures an hour per
- * person (429 rate_limited with Retry-After).
+ * Send the page's url plus the posting fields the extension read (at least a title), or job
+ * text you pasted. A url with nothing else is read once, on this click: a job on a known ATS
+ * board comes from that board's list, any other page from its JobPosting data or its text. A
+ * page that is not a job, is blocked, behind a sign-in or gone answers 422 page_not_readable
+ * (paste the text instead). Nothing is read when the job is already known. Tracking parameters
+ * (utm_*, gclid, fbclid) and the #part are dropped from the url. 201 for a new private job; 200
+ * when a public job has that page or apply link, or your workspace captured it before (the
+ * earlier capture is kept as it was). 422 url_not_allowed for links that are not plain public
+ * http(s). Also takes `Authorization: Bearer` with scope jobs:save (the browser extension), then
+ * no cookie and no X-CSRF-Token. Then call createApplication with the returned id to save it. At
+ * most 30 captures an hour per person (429 rate_limited with Retry-After).
  * @summary Capture Job
  */
 export const useCaptureJob = <TError = ErrorOut,
@@ -489,7 +497,7 @@ export const getSearchJobsUrl = (params?: SearchJobsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["workplace","employment_type","tax_terms","level"];
+    const explodeParameters = ["workplace","employment_type","tax_terms","level","company_kind"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -604,7 +612,7 @@ export const getCountJobChipsUrl = (params?: CountJobChipsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
-    const explodeParameters = ["workplace","employment_type","tax_terms","level"];
+    const explodeParameters = ["workplace","employment_type","tax_terms","level","company_kind"];
 
     if (Array.isArray(value) && explodeParameters.includes(key)) {
       value.forEach((v) => {
@@ -1300,6 +1308,129 @@ export function useGetJobRubric<TData = Awaited<ReturnType<typeof getJobRubric>>
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetJobRubricQueryOptions(jobId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetJobTrustUrl = (jobId: string,) => {
+
+
+
+
+  return `/api/v1/jobs/${jobId}/trust`
+}
+
+/**
+ * A 0-100 trust score for this job and, for a job from your mail, its sender. Every input
+ * shows its value, source and effect; an input we do not have says "not known" and adds
+ * nothing. Rules only, no network call; a hint to check, never a verdict.
+ * @summary Get Job Trust
+ */
+export const getJobTrust = async (jobId: string, options?: Parameters<typeof apiFetch>[1]): Promise<TrustScoreOut> => {
+
+  return apiFetch<TrustScoreOut>(getGetJobTrustUrl(jobId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetJobTrustQueryKey = (jobId: string,) => {
+    return [
+    `/api/v1/jobs/${jobId}/trust`
+    ] as const;
+    }
+
+
+export const getGetJobTrustQueryOptions = <TData = Awaited<ReturnType<typeof getJobTrust>>, TError = ErrorOut | HTTPValidationError>(jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobTrust>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetJobTrustQueryKey(jobId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getJobTrust>>> = ({ signal }) => getJobTrust(jobId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: jobId !== null && jobId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getJobTrust>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetJobTrustQueryResult = NonNullable<Awaited<ReturnType<typeof getJobTrust>>>
+export type GetJobTrustQueryError = ErrorOut | HTTPValidationError
+
+
+/**
+ * A 0-100 trust score for this job and, for a job from your mail, its sender. Every input
+ * shows its value, source and effect; an input we do not have says "not known" and adds
+ * nothing. Rules only, no network call; a hint to check, never a verdict.
+ * @summary Get Job Trust
+ */
+export function useGetJobTrust<TData = Awaited<ReturnType<typeof getJobTrust>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobTrust>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getJobTrust>>,
+          TError,
+          Awaited<ReturnType<typeof getJobTrust>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A 0-100 trust score for this job and, for a job from your mail, its sender. Every input
+ * shows its value, source and effect; an input we do not have says "not known" and adds
+ * nothing. Rules only, no network call; a hint to check, never a verdict.
+ * @summary Get Job Trust
+ */
+export function useGetJobTrust<TData = Awaited<ReturnType<typeof getJobTrust>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobTrust>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getJobTrust>>,
+          TError,
+          Awaited<ReturnType<typeof getJobTrust>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A 0-100 trust score for this job and, for a job from your mail, its sender. Every input
+ * shows its value, source and effect; an input we do not have says "not known" and adds
+ * nothing. Rules only, no network call; a hint to check, never a verdict.
+ * @summary Get Job Trust
+ */
+export function useGetJobTrust<TData = Awaited<ReturnType<typeof getJobTrust>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobTrust>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * A 0-100 trust score for this job and, for a job from your mail, its sender. Every input
+ * shows its value, source and effect; an input we do not have says "not known" and adds
+ * nothing. Rules only, no network call; a hint to check, never a verdict.
+ * @summary Get Job Trust
+ */
+export function useGetJobTrust<TData = Awaited<ReturnType<typeof getJobTrust>>, TError = ErrorOut | HTTPValidationError>(
+ jobId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJobTrust>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetJobTrustQueryOptions(jobId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

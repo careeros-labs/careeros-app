@@ -1,5 +1,5 @@
-import { MoneyPage } from "../features/money/money-page";
+import { MoneyRedirect } from "../features/money/money-redirect";
 
 export default function Money() {
-  return <MoneyPage />;
+  return <MoneyRedirect />;
 }

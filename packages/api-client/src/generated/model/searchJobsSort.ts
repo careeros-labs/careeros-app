@@ -11,4 +11,5 @@ export type SearchJobsSort = typeof SearchJobsSort[keyof typeof SearchJobsSort];
 export const SearchJobsSort = {
   newest: 'newest',
   quality: 'quality',
+  match: 'match',
 } as const;

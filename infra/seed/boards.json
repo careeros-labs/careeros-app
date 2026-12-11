@@ -33,6 +33,25 @@
   "reader": "careers_site"
  },
  {
+  "company": "Dell Technologies",
+  "url": "https://enterpriseplatform.dell.com/hcmUI/CandidateExperience/en/sites/careers"
+ },
+ {
+  "company": "Verizon",
+  "url": "https://mycareer.verizon.com",
+  "reader": "careers_page_text"
+ },
+ {
+  "company": "UnitedHealth Group",
+  "url": "https://careers.unitedhealthgroup.com",
+  "reader": "careers_site"
+ },
+ {
+  "company": "The Home Depot",
+  "url": "https://careers.homedepot.com",
+  "reader": "careers_site"
+ },
+ {
   "company": "Applied Materials",
   "url": "https://amat.wd1.myworkdayjobs.com/External"
  },

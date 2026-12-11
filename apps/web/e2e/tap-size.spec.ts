@@ -71,6 +71,20 @@ for (const path of ["/me", "/settings"]) {
   });
 }
 
+test("F3.1: every control on Jobs, with its folds open, is at least 44 px tall at 390 px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/jobs");
+  await expect(page.getByRole("list", { name: "Jobs" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  // The folds hold most of the controls on a phone, so they are measured open.
+  const main = page.locator("main");
+  await main.getByText("More", { exact: true }).click();
+  await main.getByText("Search options", { exact: true }).click();
+  expect(await tooSmall(page)).toEqual([]);
+});
+
 test("F3.1: every control on Today, with a full pipeline (the new parts), is at least 44 px tall at 390 px", async ({
   page,
 }) => {
@@ -91,10 +105,8 @@ const formPages = [
   "/jobs",
   "/jobs/paste",
   "/saved-searches",
-  "/money?tab=contracts",
-  "/money?tab=invoices",
-  "/money?tab=timesheets",
-  "/money?tab=card",
+  "/applications?open=0193b0a0-0000-7000-8000-00000000c010&section=Offer",
+  "/applications?open=0193b0a0-0000-7000-8000-00000000c009&section=Contract",
   "/network?tab=rtr",
   "/network?tab=vendors",
   "/network/contacts",
@@ -106,6 +118,7 @@ const formPages = [
 
 for (const path of formPages) {
   test(`F3.1: every control on ${path} is at least 44 px tall at 390 px`, async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("careeros.mock.pipeline", "1"));
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(path);
     await expect(page.locator("main h1")).toBeAttached();
@@ -121,6 +134,7 @@ test.describe("touch tablet, 820 px", () => {
     test(`F3.1: every field on ${path} is at least 44 px tall on a touch tablet`, async ({
       page,
     }) => {
+      await page.addInitScript(() => localStorage.setItem("careeros.mock.pipeline", "1"));
       await page.goto(path);
       await expect(page.locator("main h1")).toBeAttached();
       await page.waitForLoadState("networkidle");

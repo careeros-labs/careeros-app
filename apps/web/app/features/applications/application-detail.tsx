@@ -7,27 +7,23 @@ import {
   useListFollowUps,
   useListVendors,
 } from "@careeros/api-client";
-import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useId, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useId, useState } from "react";
+import { Link, useSearchParams } from "react-router";
 
 import { SecondaryButton } from "../../components/button";
-import { letterKeysOn } from "../../lib/letter-keys";
+import { DetailPane, SLIDE_IN, Tabs } from "../../components/detail-pane";
 import { SafeLink, safeHref } from "../../lib/safe-link";
 import { STAGE_LABELS } from "../../lib/stages";
-import { isTyping } from "../../shell/shortcuts";
 import { isProfileGap, kindLabel, payLine, shownFit } from "../jobs/format";
 import { placeLine } from "../jobs/job-facts";
 import { AddEventForm } from "./add-event-form";
 import { nextStep } from "./application-list";
+import { ContractPanel, OfferPanel, hasOfferTab, useApplicationContracts } from "./money-tabs";
+import { RoundsPanel } from "./rounds-panel";
 import { StageSelect } from "./stage-select";
 import { TimelinePanel } from "./timeline-panel";
 
 type OnMoved = (updated: ApplicationOut, from: ApplicationOut["stage"]) => void;
-
-// The owner's one detail pattern (design v6): the list slides narrow, the item fills the right.
-// It slides in with transform and opacity only; reduced motion shows it at once.
-export const SLIDE_IN =
-  "transition-[translate,opacity] duration-250 ease-out starting:opacity-0 motion-reduce:transition-none";
 
 const shortDay = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
 
@@ -90,69 +86,21 @@ type Props = {
 
 /** One application: header with its actions, a three-line verdict, then Timeline | Job | Vendor | Notes. */
 export function ApplicationDetail({ id, items, hrefFor, wide, onMoved }: Props) {
-  const navigate = useNavigate();
-  const at = items.findIndex((item) => item.id === id);
-  const loaded = items[at];
+  const loaded = items.find((item) => item.id === id);
   // An address with an id that is not on the loaded page (a later page, or a reload) asks for it.
   const fetched = useGetApplication(id, { query: { enabled: !loaded } });
   const application = loaded ?? fetched.data;
   const [drafting, setDrafting] = useState(false);
-
-  const go = (to: string | null) => void navigate(hrefFor(to));
-  const step = (by: number) => {
-    const next = items[at + by];
-    if (at >= 0 && next) go(next.id);
-  };
-  // J / K move the open item, Esc slides back; never while typing or with a dialog open.
-  useEffect(() => {
-    const keys = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (isTyping(event.target) || document.querySelector("dialog[open]")) return;
-      if (event.key === "Escape") return void navigate(hrefFor(null));
-      if (!letterKeysOn()) return;
-      const key = event.key.toLowerCase();
-      if (key === "j" || key === "k") {
-        const next = items[at + (key === "j" ? 1 : -1)];
-        if (at >= 0 && next) void navigate(hrefFor(next.id));
-      }
-    };
-    window.addEventListener("keydown", keys);
-    return () => window.removeEventListener("keydown", keys);
-  }, [items, at, hrefFor, navigate]);
-
   return (
-    <section
-      aria-label="Application details"
-      className={`flex min-w-0 flex-col gap-4 rounded-card bg-surface p-4 shadow-sm md:p-6 ${SLIDE_IN} starting:translate-x-6`}
+    <DetailPane
+      label="Application details"
+      id={id}
+      ids={items.map((item) => item.id)}
+      hrefFor={hrefFor}
+      wide={wide}
+      plural="applications"
+      singular="application"
     >
-      <div className="flex flex-wrap items-center gap-2 text-small">
-        <Link
-          to={hrefFor(null)}
-          aria-label={wide ? "Close the details" : undefined}
-          className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full font-medium text-primary underline"
-        >
-          {wide ? (
-            <span aria-hidden="true" className="text-h2 leading-none">
-              ×
-            </span>
-          ) : (
-            "Back to applications"
-          )}
-        </Link>
-        {at >= 0 && (
-          <>
-            <span className="ml-auto text-muted">
-              {at + 1} of {items.length}
-            </span>
-            <SecondaryButton onClick={() => step(-1)}>
-              Prev<span className="sr-only"> application</span>
-            </SecondaryButton>
-            <SecondaryButton onClick={() => step(1)}>
-              Next<span className="sr-only"> application</span>
-            </SecondaryButton>
-          </>
-        )}
-      </div>
       {application ? (
         <Body
           application={application}
@@ -165,7 +113,7 @@ export function ApplicationDetail({ id, items, hrefFor, wide, onMoved }: Props) 
       ) : (
         <p className="text-muted">Loading…</p>
       )}
-    </section>
+    </DetailPane>
   );
 }
 
@@ -203,7 +151,7 @@ function Body({
       </header>
       <Verdict application={application} draftButton={draftButton} />
       {drafting && <FollowUpDraft application={application} />}
-      <Tabs application={application} />
+      <Sections application={application} />
     </>
   );
 }
@@ -299,59 +247,39 @@ function FollowUpDraft({ application }: { application: ApplicationOut }) {
   );
 }
 
-const TABS = ["Timeline", "Job", "Vendor", "Notes"] as const;
-type TabName = (typeof TABS)[number];
-
-/** Tabs as the ARIA pattern: one tab stop, arrow keys, Home and End move between them. */
-function Tabs({ application }: { application: ApplicationOut }) {
-  const base = useId();
-  const [shown, setShown] = useState<TabName>("Timeline");
-  const tabId = (name: TabName) => `${base}-${name}-tab`;
-  function onKey(event: ReactKeyboardEvent) {
-    const at = TABS.indexOf(shown);
-    const to = {
-      ArrowRight: (at + 1) % TABS.length,
-      ArrowLeft: (at - 1 + TABS.length) % TABS.length,
-      Home: 0,
-      End: TABS.length - 1,
-    }[event.key];
-    if (to === undefined) return;
-    event.preventDefault();
-    const name = TABS[to] ?? "Timeline";
-    setShown(name);
-    document.getElementById(tabId(name))?.focus();
-  }
+function Sections({ application }: { application: ApplicationOut }) {
+  const contracts = useApplicationContracts(application.id);
+  const [url] = useSearchParams();
   return (
-    <div className="flex flex-col gap-3">
-      <div
-        role="tablist"
-        aria-label="Application sections"
-        className="flex gap-1 border-b border-line"
-      >
-        {TABS.map((name) => (
-          <button
-            key={name}
-            id={tabId(name)}
-            type="button"
-            role="tab"
-            aria-selected={shown === name}
-            aria-controls={`${base}-${name}-panel`}
-            tabIndex={shown === name ? 0 : -1}
-            onClick={() => setShown(name)}
-            onKeyDown={onKey}
-            className="-mb-px min-h-11 border-b-2 border-transparent px-3 font-medium text-muted aria-selected:border-primary aria-selected:text-ink"
-          >
-            {name}
-          </button>
-        ))}
-      </div>
-      <div role="tabpanel" id={`${base}-${shown}-panel`} aria-labelledby={tabId(shown)}>
-        {shown === "Timeline" && <TimelinePanel application={application} />}
-        {shown === "Job" && <JobTab jobId={application.job.id} />}
-        {shown === "Vendor" && <VendorTab jobId={application.job.id} />}
-        {shown === "Notes" && <NotesTab applicationId={application.id} />}
-      </div>
-    </div>
+    <Tabs
+      label="Application sections"
+      initial={url.get("section") ?? undefined}
+      tabs={[
+        {
+          name: "Timeline",
+          panel: (
+            <div className="flex flex-col gap-4">
+              <RoundsPanel application={application} />
+              <TimelinePanel application={application} />
+            </div>
+          ),
+        },
+        { name: "Job", panel: <JobTab jobId={application.job.id} /> },
+        { name: "Vendor", panel: <VendorTab jobId={application.job.id} /> },
+        { name: "Notes", panel: <NotesTab applicationId={application.id} /> },
+        ...(hasOfferTab(application.stage)
+          ? [{ name: "Offer", panel: <OfferPanel applicationId={application.id} /> }]
+          : []),
+        ...(contracts.length
+          ? [
+              {
+                name: "Contract",
+                panel: <ContractPanel contractIds={contracts.map((c) => c.id)} />,
+              },
+            ]
+          : []),
+      ]}
+    />
   );
 }
 
