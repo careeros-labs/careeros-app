@@ -19680,6 +19680,18 @@
           "version": {
             "title": "Version",
             "type": "integer"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the rule's warn_at days: the closest mark the date is inside",
+            "title": "Warning"
           }
         },
         "required": [
@@ -19718,6 +19730,46 @@
         "title": "StatusDateIn",
         "type": "object"
       },
+      "StatusDeadlineOffer": {
+        "description": "The person's shortest clock is shorter than a typical search: deadline mode is worth\noffering. Only an offer; the person decides.",
+        "properties": {
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "days_left": {
+            "title": "Days Left",
+            "type": "integer"
+          },
+          "label": {
+            "description": "The clock that is shortest",
+            "title": "Label",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "typical_days": {
+            "title": "Typical Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "days_left",
+          "typical_days",
+          "as_of",
+          "source",
+          "source_url"
+        ],
+        "title": "StatusDeadlineOffer",
+        "type": "object"
+      },
       "StatusOut": {
         "description": "Worked out on read from the person's own dates; nothing here is stored.",
         "properties": {
@@ -19735,6 +19787,17 @@
             "title": "Clocks",
             "type": "array"
           },
+          "deadline_offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatusDeadlineOffer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when a clock ends before a typical search would"
+          },
           "h1b_grace": {
             "anyOf": [
               {
@@ -19749,6 +19812,22 @@
           "note": {
             "title": "Note",
             "type": "string"
+          },
+          "reporting": {
+            "description": "Only on STEM OPT: one per job that started lately",
+            "items": {
+              "$ref": "#/components/schemas/StatusReportingReminder"
+            },
+            "title": "Reporting",
+            "type": "array"
+          },
+          "rule_notices": {
+            "description": "Dated cards for rules not in force; they change no clock",
+            "items": {
+              "$ref": "#/components/schemas/StatusRuleNotice"
+            },
+            "title": "Rule Notices",
+            "type": "array"
           },
           "rules_may_have_changed": {
             "description": "The rules were checked over 90 days ago",
@@ -19773,6 +19852,113 @@
           "note"
         ],
         "title": "StatusOut",
+        "type": "object"
+      },
+      "StatusReportingReminder": {
+        "description": "A new job on STEM OPT starts a short window to tell the school's DSO. An estimate.",
+        "properties": {
+          "act": {
+            "title": "Act",
+            "type": "string"
+          },
+          "days_left": {
+            "description": "Below 0 once the window has passed",
+            "title": "Days Left",
+            "type": "integer"
+          },
+          "due_on": {
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_date",
+          "due_on",
+          "days_left",
+          "label",
+          "act",
+          "source",
+          "source_url"
+        ],
+        "title": "StatusReportingReminder",
+        "type": "object"
+      },
+      "StatusRuleNotice": {
+        "description": "A rule that would change a number but is not in force: an info card, never a number.",
+        "properties": {
+          "checked_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day a person read that page; null = not checked",
+            "title": "Checked On"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "published": {
+            "description": "When it was published or blocked",
+            "format": "date",
+            "title": "Published",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "proposed",
+              "final_not_in_force",
+              "court_blocked"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "published",
+          "note",
+          "source",
+          "source_url",
+          "checked_on"
+        ],
+        "title": "StatusRuleNotice",
         "type": "object"
       },
       "StoryCheckDifference": {

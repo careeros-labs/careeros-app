@@ -1,0 +1,1 @@
+- 2026-12-10 Status: `GET /api/v1/me/status` adds an optional list `reporting` (only for a STEM OPT work status: one 10-day "tell your DSO" reminder per job that started in the last 30 days or starts in the next 14; fields `start_date`, `due_on`, `days_left`, `label`, `act`, `source`, `source_url`). No existing field changes. New schema name: `StatusReportingReminder`.
