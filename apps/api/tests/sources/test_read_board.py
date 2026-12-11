@@ -117,6 +117,12 @@ async def test_co_ing_04_scheduler_queues_each_due_board_once(
     ingest_pool: AsyncConnectionPool, queue_pool: AsyncConnectionPool, admin_db: str
 ) -> None:
     board_id = await new_board(ingest_pool)
+    # The scheduler takes the 500 oldest due boards; other tests leave many, so put this one first.
+    with psycopg.connect(admin_db) as conn:
+        conn.execute(
+            "UPDATE boards SET next_read_at = now() - interval '10 years' WHERE id = %s",
+            (board_id,),
+        )
     first = await service.enqueue_due_boards(ingest_pool, queue_pool)
     again = await service.enqueue_due_boards(ingest_pool, queue_pool)
     assert first >= 1
