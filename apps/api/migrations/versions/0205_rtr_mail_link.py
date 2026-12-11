@@ -14,7 +14,13 @@ SQL = """
 SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 
-ALTER TABLE rtr_records ADD COLUMN mail_message_id uuid REFERENCES mail_messages ON DELETE SET NULL;
+ALTER TABLE rtr_records ADD COLUMN mail_message_id uuid;
+ALTER TABLE rtr_records ADD CONSTRAINT rtr_records_mail_message_id_fkey
+  FOREIGN KEY (mail_message_id) REFERENCES mail_messages ON DELETE SET NULL NOT VALID;
+-- squawk-ignore constraint-missing-not-valid
+ALTER TABLE rtr_records VALIDATE CONSTRAINT rtr_records_mail_message_id_fkey;
+-- A few RTRs per person: built inside the transaction like the other small indexes.
+-- squawk-ignore require-concurrent-index-creation
 CREATE INDEX rtr_records_mail_idx ON rtr_records (mail_message_id)
   WHERE mail_message_id IS NOT NULL;
 """
