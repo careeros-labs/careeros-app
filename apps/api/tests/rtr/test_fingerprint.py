@@ -28,13 +28,15 @@ def check(client: TestClient, **fields: Any) -> dict[str, Any]:
 def held(client: TestClient, bank: str, days: int, **fields: Any) -> dict[str, Any]:
     made = log(
         client,
-        vendor="Apex Staffing",
-        end_client=bank,
-        title="Sr Python Engineer",
-        rate_per_hour="70",
-        rtr_text=TEXT,
-        signed_at=days_ago(days),
-        **fields,
+        **{
+            "vendor": "Apex Staffing",
+            "end_client": bank,
+            "title": "Sr Python Engineer",
+            "rate_per_hour": "70",
+            "rtr_text": TEXT,
+            "signed_at": days_ago(days),
+            **fields,
+        },
     )
     assert made.status_code == 201, made.text
     return made.json()  # type: ignore[no-any-return]
@@ -101,3 +103,23 @@ def test_co_rtr_07_another_persons_rtrs_are_never_counted(world: World) -> None:
 @pytest.mark.parametrize(("a", "b", "same"), [("70", "68", True), ("70", "50", False)])
 def test_co_rtr_07_rate_band_is_about_ten_percent(a: str, b: str, same: bool) -> None:
     assert same_rate_band(Decimal(a), Decimal(b)) is same
+
+
+def test_co_rtr_07_top_skills_follow_the_order_the_text_names_them() -> None:
+    from careeros_api.rtr.service import top_skills
+
+    text = "Must have Docker, Kafka, Python, AWS and Django. Nice to have Go."
+    assert top_skills(text) == ["Docker", "Kafka", "Python"]
+    assert top_skills("Nice to have Go. Must have Kafka and Docker.") == ["Kafka", "Docker", "Go"]
+
+
+def test_co_rtr_07_two_wordings_of_one_job_with_skills_in_another_order_still_match(
+    world: World,
+) -> None:
+    bank = client_name()
+    with signed_in_client("ravi@example.com") as client:
+        held(client, bank, 2, rtr_text="Must have Python, Django, AWS, Kafka and Docker.")
+        out = check(
+            client, end_client=bank, rtr_text="Must have Django, Python, Docker, AWS, Kafka."
+        )
+    assert len(out["same_job_hints"]) == 1

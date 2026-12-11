@@ -128,9 +128,18 @@ def same_rate_band(a: Decimal, b: Decimal) -> bool:
 
 
 def top_skills(text: str | None) -> list[str]:
-    """The first 3 skills the text names, in its order (required ones first); [] when none."""
-    found = job_skills(text or "", [])
-    return [s["name"] for s in (found["required"] + found["nice_to_have"])[:3]]
+    """The first 3 skills the text names, in the order the text names them (required ones
+    first, then nice-to-have); [] when none."""
+    text = text or ""
+    found = job_skills(text, [])
+    low = text.casefold()
+
+    def first(skill: dict[str, Any]) -> int:  # shortcut: an alias spelled differently sorts last
+        at = low.find(skill["name"].casefold())
+        return at if at >= 0 else len(low)
+
+    ordered = sorted(found["required"], key=first) + sorted(found["nice_to_have"], key=first)
+    return [s["name"] for s in ordered[:3]]
 
 
 def fingerprint(

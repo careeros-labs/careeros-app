@@ -203,6 +203,48 @@ describe("RTR ledger", () => {
     await waitFor(() => expect(fake.created).toHaveLength(1));
   });
 
+  it("shows the old same-client warning and the same-job facts as one block", async () => {
+    const fake = api();
+    server.use(
+      http.post("/api/v1/rtr/check", () =>
+        HttpResponse.json({
+          conflicts: [
+            {
+              vendor: "Arjun Staffing",
+              end_client: "Example Bank",
+              signed_at: "2026-12-08T12:00:00Z",
+              title: "Senior Data Engineer",
+            },
+          ],
+          blocked: false,
+          client_unknown: false,
+          vendor_trust: UNKNOWN_TRUST,
+          same_job_hints: [
+            {
+              rtr_id: "00000000-0000-4000-8000-000000000009",
+              vendor: "Arjun Staffing",
+              signed_at: "2026-12-08T12:00:00Z",
+              days_apart: 2,
+              facts: [{ fact: "End client", ours: "Example Bank", theirs: "Example Bank" }],
+            },
+          ],
+        }),
+      ),
+    );
+    open();
+    await logRtr();
+
+    const notice = await screen.findByRole("alertdialog", {
+      name: "Another vendor may have sent you for this job",
+    });
+    expect(screen.getAllByRole("alertdialog")).toHaveLength(1);
+    expect(within(notice).getAllByText("Arjun Staffing")).toHaveLength(1);
+    expect(within(notice).queryByText(/already holds your RTR/)).toBeNull();
+    fireEvent.click(within(notice).getByRole("button", { name: "Log it anyway" }));
+    expect(await within(notice).findByText("Write why, so you remember later.")).toBeTruthy();
+    expect(fake.created).toHaveLength(0);
+  });
+
   it("warns about a risky vendor with its trust line, and still lets you log it", async () => {
     const fake = api();
     fake.trust.set("meera tech", RISKY);
