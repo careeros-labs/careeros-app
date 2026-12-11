@@ -198,7 +198,7 @@ def create_app(
     drop_query_strings()
     app.include_router(router)
     app.include_router(identity_router)
-    app.include_router(tasks_router)
+    app.include_router(tasks_router, responses=errors.COUNTED)
     app.include_router(oauth_router)
     app.include_router(jobs_router, responses=errors.COUNTED)
     app.include_router(saved_searches_router)  # 429 per route: it also has the public unsubscribe
