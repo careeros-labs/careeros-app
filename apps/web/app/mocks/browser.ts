@@ -70,6 +70,7 @@ import { makeEvent, timelineApi } from "./timeline";
 import { PIPELINE_APPS, PIPELINE_MAIL, pipelineToday } from "./pipeline";
 import { demoLegal, makeToday, makeTodayApplication } from "./today";
 import { watchesApi } from "./watches";
+import { NO_RHYTHM } from "./weeks";
 import {
   CONTRACT_JOB,
   JOB_RUBRIC,
@@ -828,6 +829,9 @@ export const worker = setupWorker(
     return HttpResponse.json(next);
   }),
   // shortcut: new matches are the jobs the mock fit calls excellent; follow-ups and saved jobs stay empty.
+  // No weekly review yet, unless a test says otherwise.
+  http.get("/api/v1/weeks/rhythm", () => HttpResponse.json(NO_RHYTHM)),
+  http.get("/api/v1/today/something-different", () => HttpResponse.json(null)),
   http.get("/api/v1/today", () => {
     if (PIPELINE) return HttpResponse.json(pipelineToday());
     const now = Date.now();
@@ -1221,6 +1225,33 @@ export const worker = setupWorker(
       stories: [],
       say_for: minutes <= 10 ? "short" : minutes <= 30 ? "medium" : "long",
       notes: [],
+      likely_questions: [
+        {
+          text: "Tell me about your work with Spark.",
+          reason: "Because the posting asks for Spark.",
+          source: "posting",
+        },
+      ],
+    });
+  }),
+  // Take-home task check: the demo flags one fictional sign.
+  http.post("/api/v1/rounds/:id/task-check", async ({ request }) => {
+    const { text } = (await request.json()) as { text: string };
+    const chat = /telegram/i.test(text);
+    return HttpResponse.json({
+      verdict: chat ? "careful" : "fine",
+      line: chat
+        ? "Be careful: this task shows signs of a scam. Do not spend time or share anything."
+        : "No warning signs found in this task. Still read it with care.",
+      signals: chat
+        ? [
+            {
+              code: "chat_app",
+              text: "Asks you to move the talk to a chat app.",
+              quote: "Telegram",
+            },
+          ]
+        : [],
     });
   }),
   // Counts before a delete: the demo counts its stories only.

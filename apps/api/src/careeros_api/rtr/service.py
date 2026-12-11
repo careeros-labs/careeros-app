@@ -404,6 +404,52 @@ async def update_rtr(
         return await opener.out(who.workspace_id, row)
 
 
+async def proof_text(pool: AsyncConnectionPool, kek: Kek, who: Principal, rtr_id: UUID) -> str:
+    """One RTR as a plain-text file for the user's own records. Stored data only, no mail text."""
+    rtr = await get_rtr(pool, kek, who, rtr_id)
+
+    def utc(moment: datetime) -> str:
+        return moment.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
+
+    def one(value: str | None) -> str:
+        return " ".join(value.split()) if value else ""
+
+    def block(value: str | None, empty: str) -> list[str]:
+        # Every user line is indented so none can look like a header line of this file.
+        return (
+            ["  " + line for line in value.splitlines()]
+            if value and value.strip()
+            else [f"  {empty}"]
+        )
+
+    lines = [
+        "CareerOS copy of your own records; times are UTC; CareerOS cannot sign or notarise this.",
+        "",
+        f"RTR id: {rtr.id}",
+        f"Vendor: {one(rtr.vendor)}",
+        f"Prime vendor: {one(rtr.prime_vendor) or '-'}",
+        f"End client: {one(rtr.end_client) or 'not named by the vendor'}",
+        f"Job title: {one(rtr.title)}",
+        f"Rate per hour: {rtr.rate_per_hour if rtr.rate_per_hour is not None else '-'}",
+        f"Tax term: {rtr.tax_term.upper() if rtr.tax_term else '-'}",
+        f"Blanket (any job at this client): {'Yes' if rtr.blanket else 'No'}",
+        f"Signed: {utc(rtr.signed_at)}",
+        f"Logged in CareerOS: {utc(rtr.created_at)}",
+        f"Expires on: {rtr.expires_on.isoformat()}",
+        f"Status: {rtr.status.capitalize()}",
+        "",
+        "RTR text:",
+        *block(rtr.rtr_text, "(none saved)"),
+        "",
+        "Your notes:",
+        *block(rtr.notes, "(none)"),
+        "",
+        "Vendor email: No vendor email is attached to this RTR.",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 async def export_csv(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> str:
     """Every RTR of the workspace, opened, as CSV text for Excel: a BOM first, CRLF line ends."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:

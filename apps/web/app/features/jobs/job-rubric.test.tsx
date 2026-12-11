@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
@@ -54,6 +54,27 @@ describe("Job rubric", () => {
       await screen.findByText("We found no skills or limits in this posting's words."),
     ).toBeTruthy();
     expect(screen.queryByRole("region", { name: /What recruiters check/ })).toBeNull();
+  });
+
+  it("remembers Learn later or Not for me on a gap row, per skill, and lets you change it", async () => {
+    localStorage.clear();
+    showRubric(JOB_RUBRIC);
+
+    const rubric = await screen.findByRole("region", { name: "What this job asks for" });
+    const row = within(rubric).getByText("On-call ownership").closest("li")!;
+    fireEvent.click(within(row).getByRole("button", { name: "Learn later" }));
+    expect(row.textContent).toContain("You will learn this later.");
+    expect(within(row).queryByRole("button", { name: "Not for me" })).toBeNull();
+    expect(JSON.parse(localStorage.getItem("careeros.skill-plans")!)).toEqual({
+      "On-call ownership": "learn_later",
+    });
+
+    fireEvent.click(within(row).getByRole("button", { name: "Change" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Not for me" }));
+    expect(row.textContent).toContain("Not for you.");
+    // Another skill's row is not touched.
+    const airflow = within(rubric).getByText("Airflow").closest("li")!;
+    expect(within(airflow).getByRole("button", { name: "Learn later" })).toBeTruthy();
   });
 
   it("offers a retry when the rubric cannot be loaded", async () => {

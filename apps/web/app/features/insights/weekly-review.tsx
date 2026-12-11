@@ -8,6 +8,7 @@ import { SignalOutcomes } from "./signal-outcomes";
 import { BridgeWork } from "./bridge-work";
 import { CareerPaths } from "./career-paths";
 import { ChannelShares } from "./channel-shares";
+import { WeekDone } from "./week-done";
 import { WhatIf } from "./what-if";
 
 const PERIODS = Object.values(Period);
@@ -155,6 +156,7 @@ export function WeeklyReview() {
       <ChannelShares />
       <CareerPaths />
       <BridgeWork />
+      <WeekDone />
     </div>
   );
 }

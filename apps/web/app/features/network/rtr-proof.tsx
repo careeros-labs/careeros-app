@@ -1,4 +1,4 @@
-import { useGetRtr } from "@careeros/api-client";
+import { getGetRtrProofUrl, useGetRtr } from "@careeros/api-client";
 import { useParams } from "react-router";
 
 import { SecondaryButton } from "../../components/button";
@@ -73,7 +73,14 @@ export function RtrProof() {
           Logged in CareerOS on {moment.format(new Date(r.created_at))}. This copy cannot be changed
           in CareerOS: only notes and a withdrawal can be added later.
         </p>
-        <div className="print:hidden">
+        <div className="flex flex-wrap items-center gap-3 print:hidden">
+          <a
+            href={getGetRtrProofUrl(r.id)}
+            download
+            className="inline-flex min-h-11 items-center font-medium text-primary underline"
+          >
+            Download proof file (.txt)
+          </a>
           <SecondaryButton onClick={() => window.print()}>Print or save as PDF</SecondaryButton>
         </div>
       </article>
