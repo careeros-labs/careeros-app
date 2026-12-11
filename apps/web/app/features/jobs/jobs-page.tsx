@@ -15,7 +15,14 @@ import { AddJob } from "./add-job";
 import { CompareBar } from "./compare-picker";
 import { Excludes } from "./excludes";
 import { FilterBar } from "./filter-bar";
-import { type JobFilters, hasFilters, myFloor, readFilters, writeFilters } from "./filters";
+import {
+  type JobFilters,
+  hasFilters,
+  myFloor,
+  myJobFilters,
+  readFilters,
+  writeFilters,
+} from "./filters";
 import { JobResults } from "./job-results";
 import { useSaveJob } from "./save-button";
 import { SaveSearch } from "./save-search";
@@ -46,9 +53,33 @@ export function JobsPage() {
   const newCount = visit.data?.count ?? 0;
   const onlyNew = url.get("since") === "last_visit";
 
-  const filters = readFilters(url);
   // Students and new graduates get "Entry level" first; everyone else the contract tax terms.
-  const prefs = useDefaultProfile().preferences.data;
+  const { profiles, profile, preferences } = useDefaultProfile();
+  const prefs = preferences.data;
+  // Contracts first: with no filter in the address, the saved job types and tax terms are the
+  // start. "?mine=off" is the person taking them away. An address with filters always wins.
+  const withMine = (params: URLSearchParams): JobFilters => {
+    const asked = readFilters(params);
+    return hasFilters(asked) || params.get("mine") === "off"
+      ? asked
+      : { ...asked, ...myJobFilters(prefs) };
+  };
+  const filters = withMine(url);
+  const mine = !hasFilters(readFilters(url)) && hasFilters(filters);
+  // Until the saved choices are known, the list would flash every job first.
+  const waiting =
+    !hasFilters(readFilters(url)) && (profiles.isPending || (!!profile && preferences.isPending));
+  const myLabel =
+    (filters.employment_type ?? []).some((t) => t.startsWith("contract")) ||
+    filters.tax_terms?.length
+      ? "My contract jobs"
+      : "My job types";
+  // Anything that shows every job also says so, or the saved choices would come back.
+  const writeAll = (next: JobFilters) => {
+    const params = writeFilters(next, url);
+    if (!hasFilters(next) && myJobFilters(prefs)) params.set("mine", "off");
+    setUrl(params);
+  };
   const student =
     prefs?.work_status === "opt" || (prefs?.employment_types ?? []).includes("internship");
   const asked = url.get("view");
@@ -59,7 +90,12 @@ export function JobsPage() {
 
   // Merged into the newest URL, so a late debounced edit never undoes a newer click.
   const change = (changed: JobFilters) =>
-    setUrl((current) => writeFilters({ ...readFilters(current), ...changed }, current));
+    setUrl((current) => {
+      const next = { ...withMine(current), ...changed };
+      const params = writeFilters(next, current);
+      if (!hasFilters(next) && myJobFilters(prefs)) params.set("mine", "off");
+      return params;
+    });
 
   function withParam(key: string, value: string | null): URLSearchParams {
     const next = new URLSearchParams(url);
@@ -162,7 +198,7 @@ export function JobsPage() {
         {hasFilters(filters) && (
           <button
             type="button"
-            onClick={() => setUrl(writeFilters({ sort: filters.sort }, url))}
+            onClick={() => writeAll({ sort: filters.sort })}
             className="inline-flex min-h-11 items-center font-medium text-primary underline"
           >
             Clear filters
@@ -226,7 +262,7 @@ export function JobsPage() {
         {wide && (
           <SavedViewTabs
             current={filters}
-            onPick={(picked) => setUrl(writeFilters({ ...picked, sort: filters.sort }, url))}
+            onPick={(picked) => writeAll({ ...picked, sort: filters.sort })}
           />
         )}
         <SearchBar
@@ -235,6 +271,19 @@ export function JobsPage() {
           value={filters.q ?? ""}
           onSearch={(q) => change({ q })}
         />
+        {mine && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Chip selected onClick={() => writeAll({ sort: filters.sort })}>
+              {myLabel}
+            </Chip>
+            <Chip
+              selected={false}
+              onClick={() => change({ employment_type: ["full_time"], tax_terms: undefined })}
+            >
+              Full-time
+            </Chip>
+          </div>
+        )}
         <FilterBar
           filters={filters}
           onChange={change}
@@ -252,30 +301,32 @@ export function JobsPage() {
         <CompareBar />
       </div>
       <div className="lg:mt-4">
-        <JobResults
-          filters={filters}
-          onlyNew={onlyNew}
-          newSince={visit.isPending ? undefined : (visit.data?.since ?? null)}
-          // A wide table does not fit a phone (design v3): the same jobs as cards there.
-          view={view === "table" && !wide ? "cards" : view}
-          openId={openId}
-          wide={wide}
-          focusRef={focusRef}
-          jobHref={jobHref}
-          onPick={() => (focusRef.current = true)}
-          onShowBelow={() => change({ min_rate: undefined, min_rate_unit: undefined })}
-          floors={prefs?.rate_floors ?? []}
-          compact={compact}
-          onClear={() => setUrl(writeFilters({ sort: filters.sort }, url))}
-          more={
-            !wide && (
-              <More>
-                {savedSearches}
-                {extras}
-              </More>
-            )
-          }
-        />
+        {!waiting && (
+          <JobResults
+            filters={filters}
+            onlyNew={onlyNew}
+            newSince={visit.isPending ? undefined : (visit.data?.since ?? null)}
+            // A wide table does not fit a phone (design v3): the same jobs as cards there.
+            view={view === "table" && !wide ? "cards" : view}
+            openId={openId}
+            wide={wide}
+            focusRef={focusRef}
+            jobHref={jobHref}
+            onPick={() => (focusRef.current = true)}
+            onShowBelow={() => change({ min_rate: undefined, min_rate_unit: undefined })}
+            floors={prefs?.rate_floors ?? []}
+            compact={compact}
+            onClear={() => writeAll({ sort: filters.sort })}
+            more={
+              !wide && (
+                <More>
+                  {savedSearches}
+                  {extras}
+                </More>
+              )
+            }
+          />
+        )}
       </div>
     </>
   );
