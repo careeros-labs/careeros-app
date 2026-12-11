@@ -8,6 +8,9 @@ import type { Rate } from './rate';
 
 export interface CompareSide {
   applied: number;
+  /** A source name, or a resume's id (or "not recorded") */
   key: string;
+  /** What to show: the source name, or the resume file name */
+  label: string;
   reply: Rate;
 }

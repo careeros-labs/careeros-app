@@ -11,7 +11,9 @@ import type { CompareSide } from './compareSide';
 /**
  * Two sources, or two resumes, side by side on the reply rate. Each side needs 20 applications.
  * p_a_better is the chance A's true reply rate is higher, from a Beta(1+replies, 1+silent) model
- * of each side; a winner is named only at 0.9 or more (0.1 or less for B).
+ * of each side; a winner is named only at 0.9 or more (0.1 or less for B). Only applications sent
+ * 30 or more days ago count, on both sides, so a side with many new applications is not
+ * penalised for answers still to come.
  */
 export interface CompareOut {
   a: CompareSide;

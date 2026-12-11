@@ -1,7 +1,7 @@
 """Metric dictionary and the numbers beyond /insights. Fictional data only; every test signs in
 a new person."""
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -371,11 +371,53 @@ def test_co_met_04_compares_resumes_and_never_a_teammates_data(admin_db: str) ->
             for _ in range(20):
                 add(conn, who, day(-1), [("applied", APPLY)], "ashby")
                 add_resume_document(conn, who, "resume-a.docx", "sent")
-        body = compare(client, "resume", "resume-a.docx", "not recorded")
+            resume_a = conn.execute(
+                "SELECT id FROM resumes WHERE user_id = %s", (who[0],)
+            ).fetchone()
+            assert resume_a is not None
+        body = compare(client, "resume", str(resume_a[0]), "not recorded")
         none = compare(client, "source", "greenhouse", "lever")
     assert (body["a"]["applied"], body["b"]["applied"]) == (20, 0)
     assert body["verdict"] == "not_enough_data"
     assert none["a"]["applied"] == 0
+
+
+def test_co_met_04_young_silence_is_not_counted_against_a_side(admin_db: str) -> None:
+    email = new_email()
+    now = datetime.now(UTC) - timedelta(days=3)
+    with signed_in_client(email) as client:
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            who = owner(conn, email)
+            seed_group(conn, who, "greenhouse", 10, 20)
+            seed_group(conn, who, "lever", 10, 20)
+            # 30 applications sent 3 days ago on one side: too young to call them silent.
+            for _ in range(30):
+                add(conn, who, now, [("applied", now)], "greenhouse")
+        body = compare(client, "source", "greenhouse", "lever")
+    assert counts(body["a"]["reply"]) == (10, 20)
+    assert body["a"]["applied"] == 20
+    assert body["verdict"] == "no_clear_winner"
+    assert body["p_a_better"] == pytest.approx(0.5)
+
+
+def test_co_met_04_two_resumes_with_one_file_name_compare_by_id(admin_db: str) -> None:
+    email = new_email()
+    with signed_in_client(email) as client:
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            who = owner(conn, email)
+            for _ in range(20):
+                add(conn, who, day(-1), [("applied", APPLY), ("rejected", day(3))])
+                add_resume_document(conn, who, "Resume.pdf", "sent", new=True)
+            ids = [
+                r[0]
+                for r in conn.execute(
+                    "SELECT id FROM resumes WHERE user_id = %s ORDER BY id", (who[0],)
+                ).fetchall()
+            ]
+        body = compare(client, "resume", str(ids[0]), str(ids[1]))
+    assert (body["a"]["applied"], body["b"]["applied"]) == (1, 1)
+    assert body["a"]["label"].startswith("Resume.pdf (added ")
+    assert body["a"]["label"] != body["b"]["label"]
 
 
 def test_co_met_04_needs_two_different_sides(admin_db: str) -> None:
