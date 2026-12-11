@@ -84,6 +84,11 @@ export function NotificationBell() {
           aria-label="Notifications panel"
           className="absolute inset-x-3 top-full z-20 mt-2 flex max-h-[70dvh] flex-col gap-2 overflow-y-auto rounded-2xl border border-line-strong bg-surface p-3 text-body text-ink shadow-lg md:left-auto md:w-96"
         >
+          {shown.quiet && (
+            <p className="p-2 text-small text-muted">
+              Quiet hours: nothing shows as new until they end.
+            </p>
+          )}
           {shown.items.length === 0 ? (
             <p className="p-2 text-muted">Nothing new in the last 14 days.</p>
           ) : (

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Request, Response
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.notifications import service
-from careeros_api.notifications.schemas import NotificationsOut
+from careeros_api.notifications.schemas import NotificationSettings, NotificationsOut
 from careeros_api.platform.errors import ErrorOut
 
 router = APIRouter(
@@ -29,3 +29,29 @@ async def read_notifications(
     """Opening the bell: everything shown until now counts as seen."""
     await service.mark_seen(request.app.state.pool, who)
     return Response(status_code=204)
+
+
+settings_router = APIRouter(
+    prefix="/api/v1/notification-settings",
+    tags=["notifications"],
+    responses={401: {"model": ErrorOut}},
+)
+
+
+@settings_router.get("", operation_id="getNotificationSettings")
+async def get_settings(
+    request: Request, who: Annotated[Principal, Depends(signed_in)]
+) -> NotificationSettings:
+    """CO-AUTO-06 (part): quiet hours, in the person's time zone (null = none)."""
+    return NotificationSettings(quiet_hours=await service.quiet_hours(request.app.state.pool, who))
+
+
+@settings_router.put("", operation_id="putNotificationSettings")
+async def put_settings(
+    request: Request,
+    body: NotificationSettings,
+    who: Annotated[Principal, Depends(signed_in_write)],
+) -> NotificationSettings:
+    """Between these times nothing is shown as new and opening the bell does not mark it seen."""
+    await service.set_quiet_hours(request.app.state.pool, who, body.quiet_hours)
+    return body

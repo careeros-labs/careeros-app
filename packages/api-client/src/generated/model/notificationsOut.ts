@@ -12,5 +12,7 @@ import type { NotificationOut } from './notificationOut';
  */
 export interface NotificationsOut {
   items: NotificationOut[];
+  /** Now is inside the person's quiet hours: nothing counts as new. */
+  quiet: boolean;
   unread: number;
 }

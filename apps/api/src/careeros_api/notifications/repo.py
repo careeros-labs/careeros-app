@@ -4,6 +4,7 @@ from uuid import UUID
 
 from psycopg import AsyncConnection
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 
 
 async def seen_at(conn: AsyncConnection, user_id: UUID) -> datetime | None:
@@ -69,3 +70,34 @@ async def support_replies(
         (user_id, since, limit),
     )
     return await cur.fetchall()
+
+
+async def quiet_hours(conn: AsyncConnection, user_id: UUID) -> dict[str, str] | None:
+    cur = await conn.execute(
+        "SELECT settings->'notify'->'quiet_hours' FROM users WHERE id = %s", (user_id,)
+    )
+    row = await cur.fetchone()
+    return row[0] if row else None
+
+
+async def set_quiet_hours(
+    conn: AsyncConnection, user_id: UUID, window: dict[str, str] | None
+) -> None:
+    await conn.execute(
+        "UPDATE users SET settings = settings || jsonb_build_object('notify',"
+        " coalesce(settings->'notify', '{}') || jsonb_build_object('quiet_hours', %s::jsonb))"
+        " WHERE id = %s",
+        (Jsonb(window), user_id),
+    )
+
+
+async def open_mail_suggestions(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID
+) -> tuple[int, datetime | None]:
+    cur = await conn.execute(
+        "SELECT count(*), max(created_at) FROM mail_suggestions"
+        " WHERE workspace_id = %s AND user_id = %s AND status = 'proposed'",
+        (workspace_id, user_id),
+    )
+    row = await cur.fetchone()
+    return (row[0], row[1]) if row else (0, None)

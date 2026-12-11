@@ -9,6 +9,7 @@ import { NotificationBell } from "./notification-bell";
 // Fictional data only.
 const FEED: NotificationsOut = {
   unread: 2,
+  quiet: false,
   items: [
     {
       id: "stage_changed:1",
@@ -40,6 +41,7 @@ function bell(feed: NotificationsOut = FEED) {
       read += 1;
       now = {
         unread: 0,
+        quiet: false,
         items: now.items.map((item) => ({ ...item, unread: false })),
       };
       return new HttpResponse(null, { status: 204 });
@@ -73,10 +75,16 @@ describe("Notification bell (CO-NTF-03)", () => {
   });
 
   it("says plainly when there is nothing, and never marks seen without news", async () => {
-    const api = bell({ unread: 0, items: [] });
+    const api = bell({ unread: 0, quiet: false, items: [] });
     fireEvent.click(await screen.findByRole("button", { name: "Notifications" }));
     expect(screen.getByText("Nothing new in the last 14 days.")).toBeTruthy();
     expect(api.reads()).toBe(0);
+  });
+
+  it("says so in quiet hours: nothing is new until they end", async () => {
+    bell({ ...FEED, unread: 0, quiet: true });
+    fireEvent.click(await screen.findByRole("button", { name: "Notifications" }));
+    expect(screen.getByText("Quiet hours: nothing shows as new until they end.")).toBeTruthy();
   });
 
   it("Esc closes it and gives focus back to the bell", async () => {

@@ -892,6 +892,8 @@ export * from "./model/myApplicationStage";
 
 export * from "./model/notificationOut";
 
+export * from "./model/notificationSettings";
+
 export * from "./model/notificationsOut";
 
 export * from "./model/oAuthErrorOut";
@@ -1103,6 +1105,8 @@ export * from "./model/questionMark";
 export * from "./model/questionReview";
 
 export * from "./model/questionReviewIn";
+
+export * from "./model/quietHours";
 
 export * from "./model/rankingQualityOut";
 

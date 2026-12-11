@@ -11939,7 +11939,7 @@
         "type": "object"
       },
       "NotificationOut": {
-        "description": "One thing that happened to the person or needs them. kind is one of stage_changed,\nreply_received, interview_soon, follow_up_due, run_needs_you, run_submitted, run_failed,\nsupport_reply (more may come; a client shows unknown kinds by their title and text).",
+        "description": "One thing that happened to the person or needs them. kind is one of stage_changed,\nreply_received, interview_soon, follow_up_due, run_needs_you, run_submitted, run_failed,\nsupport_reply, new_matches, mail_needs_you (more may come; a client shows unknown kinds by\ntheir title and text).",
         "properties": {
           "at": {
             "format": "date-time",
@@ -11983,6 +11983,25 @@
         "title": "NotificationOut",
         "type": "object"
       },
+      "NotificationSettings": {
+        "properties": {
+          "quiet_hours": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuietHours"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "quiet_hours"
+        ],
+        "title": "NotificationSettings",
+        "type": "object"
+      },
       "NotificationsOut": {
         "description": "Newest news first (at most 30, from the last 14 days); unread counts the items after the\nperson last opened the bell.",
         "properties": {
@@ -11993,6 +12012,11 @@
             "title": "Items",
             "type": "array"
           },
+          "quiet": {
+            "description": "Now is inside the person's quiet hours: nothing counts as new.",
+            "title": "Quiet",
+            "type": "boolean"
+          },
           "unread": {
             "title": "Unread",
             "type": "integer"
@@ -12000,6 +12024,7 @@
         },
         "required": [
           "unread",
+          "quiet",
           "items"
         ],
         "title": "NotificationsOut",
@@ -15306,6 +15331,27 @@
           "step"
         ],
         "title": "QuestionReviewIn",
+        "type": "object"
+      },
+      "QuietHours": {
+        "description": "Local time of day, \"HH:MM\", in the person's time zone; the window may cross midnight.",
+        "properties": {
+          "end": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "End",
+            "type": "string"
+          },
+          "start": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "QuietHours",
         "type": "object"
       },
       "RankingQualityOut": {
@@ -43175,6 +43221,124 @@
         "summary": "Get Vendor Trust",
         "tags": [
           "network"
+        ]
+      }
+    },
+    "/api/v1/notification-settings": {
+      "get": {
+        "description": "CO-AUTO-06 (part): quiet hours, in the person's time zone (null = none).",
+        "operationId": "getNotificationSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Settings",
+        "tags": [
+          "notifications"
+        ]
+      },
+      "put": {
+        "description": "Between these times nothing is shown as new and opening the bell does not mark it seen.",
+        "operationId": "putNotificationSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationSettings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettings"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put Settings",
+        "tags": [
+          "notifications"
         ]
       }
     },
