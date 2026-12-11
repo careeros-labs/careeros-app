@@ -65,6 +65,8 @@ from careeros_api.sources.schemas import (
 TASK_KIND = "ingest.board"
 READ_EVERY = {"hot": timedelta(minutes=15), "normal": timedelta(hours=8), "cold": timedelta(days=7)}
 CATCH_UP = timedelta(minutes=15)  # next read while a board still has new jobs left to read
+RECHECK_EMPTY_PAGES = timedelta(days=30)  # a careers-site page with no job is read again after
+FORGET_EMPTY_PAGES = timedelta(days=90)
 PAUSE_AFTER_FAILURES = 6
 MAX_WAIT = timedelta(hours=24)
 # One read of one board (Workday: 1 request a second, at most 120 a read).
@@ -296,14 +298,19 @@ def make_read_board(
             return
         reader, slug = reader_for_board(board.reader, board.url)
         known: frozenset[str] = frozenset()
+        skip: frozenset[str] = frozenset()
         if reader.paged is not None:
             async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
                 known = await jobs_repo.board_job_ids(
                     conn, board.id, reader.reread_textless, reader.known_open_only
                 )
+                if reader.name == careers_site.NAME:
+                    skip = await repo.pages_without_job(conn, board.id, now - RECHECK_EMPTY_PAGES)
         try:
             # No transaction is open while we wait on the network.
-            got, etag = await _read_once(http, resolver, spacing, board, (reader, slug), known, now)
+            got, etag = await _read_once(
+                http, resolver, spacing, board, (reader, slug), (known, skip), now
+            )
         except (BoardReadError, BadExtractionError, AppError, httpx2.TransportError) as exc:
             await _record_failure(ingest_pool, board, exc)
             return
@@ -330,6 +337,10 @@ def make_read_board(
                 conn, board.id, now, min(every, CATCH_UP) if got.waiting else every
             )
             await repo.keep_etag(conn, board.id, etag, now)
+            if reader.name == careers_site.NAME:
+                await repo.remember_pages_without_job(
+                    conn, board.id, got.no_job, now, now - FORGET_EMPTY_PAGES
+                )
         logger.info(
             "board.read",
             extra={
@@ -339,6 +350,7 @@ def make_read_board(
                 "seen": counts.seen + len(got.seen_ids),
                 "complete": got.complete,
                 "waiting": got.waiting,
+                "no_job": len(got.no_job),
                 "expired": expired,
             },
         )
@@ -352,16 +364,18 @@ async def _read_once(
     spacing: HostSpacing,
     board: repo.Board,
     reading: tuple[Reader, str],
-    known: frozenset[str],
+    stored: tuple[frozenset[str], frozenset[str]],
     now: datetime,
 ) -> tuple[BoardRead | None, str | None]:
-    """(the read, the ETag worth keeping); no read when a one-answer board did not change."""
+    """(the read, the ETag worth keeping); no read when a one-answer board did not change.
+    stored: (the board's stored job ids, careers-site pages to skip as they lately held no job)."""
     reader, slug = reading
+    known, skip = stored
     fetch = fetcher(http, resolver, reader.max_bytes, spacing, reader.same_host)
     if reader.name == careers_site.NAME:
         # Only a careers site says when a page changed (sitemap lastmod), so only it is told when
         # the board was last read well.
-        return await careers_site.read(fetch, slug, known, now, board.last_ok_at), None
+        return await careers_site.read(fetch, slug, known, now, board.last_ok_at, skip), None
     if reader.paged is not None:
         return await reader.paged(fetch, slug, known, now), None
     etag = board.etag if board.etag_at and now - board.etag_at < ETAG_FOR else None

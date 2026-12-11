@@ -22,7 +22,7 @@ test("Ravi adds an interview round, sees it under Interviews and on Today, and s
   await expect(page).toHaveURL(/\/applications/); // Jobs has its own Table button
   await page.getByRole("button", { name: "Table" }).click(); // rounds, history and bulk live in the table
 
-  await page.getByRole("button", { name: "Rounds for Senior Data Engineer" }).click();
+  await page.getByRole("link", { name: "Rounds for Senior Data Engineer" }).click();
   const panel = page.getByRole("region", { name: "Rounds for Senior Data Engineer" });
   await expect(panel.getByText("No rounds yet.")).toBeVisible();
   await panel.getByRole("button", { name: "Add a round" }).click();

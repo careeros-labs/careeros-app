@@ -137,6 +137,18 @@
             ],
             "title": "Answer"
           },
+          "company": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
           "consent": {
             "default": false,
             "title": "Consent",
@@ -250,6 +262,65 @@
           "updated_at"
         ],
         "title": "AnswerOut",
+        "type": "object"
+      },
+      "AnswerSuggestIn": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The job this form is for: its company becomes {company}",
+            "title": "Job Id"
+          },
+          "question": {
+            "$ref": "#/components/schemas/FormQuestion"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "AnswerSuggestIn",
+        "type": "object"
+      },
+      "AnswerSuggestOut": {
+        "description": "Where a typed answer would be saved if the person says yes to \"Save this answer?\". Nothing\nis saved here.",
+        "properties": {
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The answer-bank key to save under; null for a legal question or one the person always answers (never learned from typing)",
+            "title": "Key"
+          },
+          "legal": {
+            "title": "Legal",
+            "type": "boolean"
+          },
+          "normalised": {
+            "description": "Lower case, no punctuation, the company as {company}",
+            "title": "Normalised",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "normalised",
+          "legal"
+        ],
+        "title": "AnswerSuggestOut",
         "type": "object"
       },
       "ApplicationCreateIn": {
@@ -3839,6 +3910,28 @@
         "title": "ContactRef",
         "type": "object"
       },
+      "ContractInsuranceOut": {
+        "properties": {
+          "contract_id": {
+            "format": "uuid",
+            "title": "Contract Id",
+            "type": "string"
+          },
+          "requirements": {
+            "items": {
+              "$ref": "#/components/schemas/InsuranceRequirementOut"
+            },
+            "title": "Requirements",
+            "type": "array"
+          }
+        },
+        "required": [
+          "contract_id",
+          "requirements"
+        ],
+        "title": "ContractInsuranceOut",
+        "type": "object"
+      },
       "ContractListOut": {
         "properties": {
           "items": {
@@ -6436,6 +6529,14 @@
             "title": "Label",
             "type": "string"
           },
+          "parts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FitPartOut"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
           "reasons": {
             "items": {
               "$ref": "#/components/schemas/FitReason"
@@ -6454,6 +6555,51 @@
           "reasons"
         ],
         "title": "FitOut",
+        "type": "object"
+      },
+      "FitPartOut": {
+        "description": "One part's share of the score: points earned of its max. Points add up to the score and\nmaxes to 100; \"cap\" is the points a blocker took away (below 0, max 0).",
+        "properties": {
+          "max": {
+            "title": "Max",
+            "type": "integer"
+          },
+          "name": {
+            "enum": [
+              "title",
+              "skills",
+              "employment_type",
+              "tax_terms",
+              "workplace",
+              "pay",
+              "eligibility",
+              "level",
+              "cap"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "match",
+              "miss",
+              "check"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "points",
+          "max",
+          "status"
+        ],
+        "title": "FitPartOut",
         "type": "object"
       },
       "FitReason": {
@@ -7408,6 +7554,328 @@
           "weekly"
         ],
         "title": "InsightsOut",
+        "type": "object"
+      },
+      "InsurancePolicyIn": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_on": {
+            "format": "date",
+            "title": "Expires On",
+            "type": "string"
+          },
+          "insurer": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Insurer",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "general_liability",
+              "professional_liability",
+              "workers_comp",
+              "cyber",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "limit_amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100000000.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Cover per claim, in dollars",
+            "title": "Limit Amount"
+          },
+          "policy_number": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Number"
+          }
+        },
+        "required": [
+          "kind",
+          "insurer",
+          "limit_amount",
+          "expires_on"
+        ],
+        "title": "InsurancePolicyIn",
+        "type": "object"
+      },
+      "InsurancePolicyListOut": {
+        "properties": {
+          "items": {
+            "description": "Soonest expiry first",
+            "items": {
+              "$ref": "#/components/schemas/InsurancePolicyOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "InsurancePolicyListOut",
+        "type": "object"
+      },
+      "InsurancePolicyOut": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "currency": {
+            "const": "USD",
+            "default": "USD",
+            "title": "Currency",
+            "type": "string"
+          },
+          "days_left": {
+            "title": "Days Left",
+            "type": "integer"
+          },
+          "expires_on": {
+            "format": "date",
+            "title": "Expires On",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "insurer": {
+            "title": "Insurer",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "general_liability",
+              "professional_liability",
+              "workers_comp",
+              "cyber",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "limit_amount": {
+            "title": "Limit Amount",
+            "type": "string"
+          },
+          "policy_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sealed at rest. Only getPolicy shows it whole; elsewhere \"\u2022\u2022\u2022\u2022 4821\"",
+            "title": "Policy Number"
+          },
+          "status": {
+            "description": "expiring: 30 days or fewer left (UTC today)",
+            "enum": [
+              "ok",
+              "expiring",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "insurer",
+          "policy_number",
+          "limit_amount",
+          "expires_on",
+          "status",
+          "days_left",
+          "created_at"
+        ],
+        "title": "InsurancePolicyOut",
+        "type": "object"
+      },
+      "InsurancePolicyPatch": {
+        "additionalProperties": false,
+        "description": "Send only what changes; null clears the policy number.",
+        "properties": {
+          "expires_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires On"
+          },
+          "insurer": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insurer"
+          },
+          "limit_amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100000000.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit Amount"
+          },
+          "policy_number": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "minLength": 1,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Number"
+          }
+        },
+        "title": "InsurancePolicyPatch",
+        "type": "object"
+      },
+      "InsuranceRequirementIn": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "general_liability",
+              "professional_liability",
+              "workers_comp",
+              "cyber",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "minimum_amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 100000000.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "The cover per claim the client or vendor asks for",
+            "title": "Minimum Amount"
+          }
+        },
+        "required": [
+          "kind",
+          "minimum_amount"
+        ],
+        "title": "InsuranceRequirementIn",
+        "type": "object"
+      },
+      "InsuranceRequirementOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "general_liability",
+              "professional_liability",
+              "workers_comp",
+              "cyber",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "minimum_amount": {
+            "title": "Minimum Amount",
+            "type": "string"
+          },
+          "policy": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InsurancePolicyOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your policy of this kind that covers it best"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "missing",
+              "too_low",
+              "expiring",
+              "expired"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "minimum_amount",
+          "status",
+          "policy",
+          "message"
+        ],
+        "title": "InsuranceRequirementOut",
         "type": "object"
       },
       "InterviewListOut": {
@@ -9068,6 +9536,148 @@
         "title": "JournalListOut",
         "type": "object"
       },
+      "KeywordCheckOut": {
+        "description": "CO-ATS-01/02: the job's skills against the document. Parts, label first; never a pass.",
+        "properties": {
+          "coverage_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0-100: must and listed skills shown; null when the posting names none",
+            "title": "Coverage Score"
+          },
+          "fixes": {
+            "description": "What to do, one plain sentence per missing skill",
+            "items": {
+              "type": "string"
+            },
+            "title": "Fixes",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/KeywordItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "label": {
+            "description": "e.g. \"Good \u00b7 7 of 9 must-haves shown\"",
+            "title": "Label",
+            "type": "string"
+          },
+          "listed": {
+            "$ref": "#/components/schemas/KeywordCount"
+          },
+          "must": {
+            "$ref": "#/components/schemas/KeywordCount"
+          },
+          "nice": {
+            "$ref": "#/components/schemas/KeywordCount"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "coverage_score",
+          "must",
+          "listed",
+          "nice",
+          "items",
+          "fixes",
+          "note"
+        ],
+        "title": "KeywordCheckOut",
+        "type": "object"
+      },
+      "KeywordCount": {
+        "properties": {
+          "shown": {
+            "title": "Shown",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "shown",
+          "total"
+        ],
+        "title": "KeywordCount",
+        "type": "object"
+      },
+      "KeywordItem": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "need": {
+            "enum": [
+              "must",
+              "nice",
+              "listed"
+            ],
+            "title": "Need",
+            "type": "string"
+          },
+          "proof": {
+            "anyOf": [
+              {
+                "enum": [
+                  "proven",
+                  "mentioned",
+                  "none"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proof"
+          },
+          "quote": {
+            "description": "The posting's own words it came from",
+            "title": "Quote",
+            "type": "string"
+          },
+          "status": {
+            "description": "shown: the document names it (synonyms count); missing_with_evidence: you have proof, tailor again; missing: no proof, add it only if true (I have this)",
+            "enum": [
+              "shown",
+              "missing_with_evidence",
+              "missing"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "stories": {
+            "title": "Stories",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "need",
+          "quote",
+          "status",
+          "proof",
+          "stories"
+        ],
+        "title": "KeywordItem",
+        "type": "object"
+      },
       "LegalReconfirmOut": {
         "description": "The legal facts waiting for \"still true\", as plain questions; empty when all are fresh.",
         "properties": {
@@ -10414,6 +11024,17 @@
               }
             ],
             "title": "Value"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning"
           }
         },
         "required": [
@@ -10627,6 +11248,107 @@
           "period"
         ],
         "title": "Money",
+        "type": "object"
+      },
+      "MoneyDueItem": {
+        "properties": {
+          "contract_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Id"
+          },
+          "due_on": {
+            "description": "The day it is about: expiry, end, submit or due date",
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          },
+          "invoice_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Invoice Id"
+          },
+          "kind": {
+            "enum": [
+              "insurance_expiring",
+              "contract_ending",
+              "timesheet_waiting",
+              "invoice_overdue"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "policy_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Id"
+          },
+          "timesheet_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timesheet Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "due_on",
+          "title",
+          "message"
+        ],
+        "title": "MoneyDueItem",
+        "type": "object"
+      },
+      "MoneyDueListOut": {
+        "properties": {
+          "items": {
+            "description": "Soonest first; read only",
+            "items": {
+              "$ref": "#/components/schemas/MoneyDueItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "MoneyDueListOut",
         "type": "object"
       },
       "MonthTotal": {
@@ -11631,6 +12353,139 @@
           "vendor"
         ],
         "title": "OpeningOriginRateOut",
+        "type": "object"
+      },
+      "ParserViewFields": {
+        "properties": {
+          "dates": {
+            "title": "Dates",
+            "type": "integer"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "links": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "sections": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "phone",
+          "links",
+          "sections",
+          "dates"
+        ],
+        "title": "ParserViewFields",
+        "type": "object"
+      },
+      "ParserViewOut": {
+        "description": "CO-ATS-03: what a parser reads back from the exported Word file. A parse check only: it\nnever says the resume passes an ATS.",
+        "properties": {
+          "columns": {
+            "title": "Columns",
+            "type": "integer"
+          },
+          "fields": {
+            "$ref": "#/components/schemas/ParserViewFields"
+          },
+          "label": {
+            "description": "Good, Fair or Check; or why there is no score",
+            "title": "Label",
+            "type": "string"
+          },
+          "lines": {
+            "description": "The text read back, in reading order",
+            "items": {
+              "type": "string"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "over_size_limit": {
+            "description": "Over 2.5 MB: Greenhouse cannot parse it",
+            "title": "Over Size Limit",
+            "type": "boolean"
+          },
+          "parse_score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0-100 for the fields and order that survived; null when it cannot be read",
+            "title": "Parse Score"
+          },
+          "readable": {
+            "title": "Readable",
+            "type": "boolean"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "unreadable_lines": {
+            "description": "Lines of the document not found in the read-back",
+            "title": "Unreadable Lines",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "readable",
+          "parse_score",
+          "label",
+          "lines",
+          "fields",
+          "columns",
+          "unreadable_lines",
+          "size_bytes",
+          "over_size_limit"
+        ],
+        "title": "ParserViewOut",
         "type": "object"
       },
       "PassIn": {
@@ -22034,6 +22889,116 @@
         ]
       }
     },
+    "/api/v1/answers/suggest": {
+      "post": {
+        "description": "CO-PROF-10: where a typed answer would be saved if the person says yes to \"Save this\nanswer?\" (save it with putAnswer under `key`). Never saves; null key for a legal question.",
+        "operationId": "suggestAnswerKey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerSuggestIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerSuggestOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Suggest Answer Key",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
     "/api/v1/applications": {
       "get": {
         "description": "Newest stage change first (sort=changed_asc: oldest first). Archived ones are left out\nunless archived=true, which lists only them. A cursor belongs to the sort it came from.",
@@ -27922,6 +28887,29 @@
               ],
               "title": "Cursor"
             }
+          },
+          {
+            "description": "Only the contracts of these applications",
+            "in": "query",
+            "name": "application_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "maxItems": 100,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only the contracts of these applications",
+              "title": "Application Id"
+            }
           }
         ],
         "responses": {
@@ -28416,6 +29404,322 @@
           }
         },
         "summary": "Extend Contract",
+        "tags": [
+          "offers"
+        ]
+      }
+    },
+    "/api/v1/contracts/{contract_id}/insurance": {
+      "get": {
+        "description": "Each insurance the contract requires, with your best matching policy and a status:\nmissing, too_low (your cover is below the minimum), expired, expiring (30 days) or ok.",
+        "operationId": "getContractInsurance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contract_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contract Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractInsuranceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Contract Insurance",
+        "tags": [
+          "offers"
+        ]
+      },
+      "post": {
+        "description": "409 conflict when the contract already requires this kind; change it by removing it.",
+        "operationId": "addContractInsurance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contract_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contract Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InsuranceRequirementIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractInsuranceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Add Contract Insurance",
+        "tags": [
+          "offers"
+        ]
+      }
+    },
+    "/api/v1/contracts/{contract_id}/insurance/{requirement_id}": {
+      "delete": {
+        "operationId": "removeContractInsurance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contract_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contract Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "requirement_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Requirement Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Remove Contract Insurance",
         "tags": [
           "offers"
         ]
@@ -29614,6 +30918,244 @@
           }
         },
         "summary": "Download Document Docx",
+        "tags": [
+          "tailor"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/keyword-check": {
+      "post": {
+        "description": "CO-ATS-01/02 parse and keyword check: the job's skills against the document, as parts,\nlabel first (\"Good \u00b7 7 of 9 must-haves shown\"); missing skills split into \"you have proof,\ntailor again\" and \"add only if true\". Rules only; never \"passes the ATS\".",
+        "operationId": "checkDocumentKeywords",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeywordCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Document Keyword Check",
+        "tags": [
+          "tailor"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/parser-view": {
+      "get": {
+        "description": "CO-ATS-03 \"What an ATS reads\": the document exported in the same layout as the Word download\nand read back by our parser, with the fields and order that survived. A parse check, never a\npass or fail.",
+        "operationId": "getDocumentParserView",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "layout",
+            "required": false,
+            "schema": {
+              "default": "plain",
+              "enum": [
+                "plain",
+                "consultant"
+              ],
+              "title": "Layout",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParserViewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Document Parser View",
         "tags": [
           "tailor"
         ]
@@ -31763,6 +33305,496 @@
         "summary": "Get What If",
         "tags": [
           "insights"
+        ]
+      }
+    },
+    "/api/v1/insurance/policies": {
+      "get": {
+        "operationId": "listPolicies",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsurancePolicyListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List Policies",
+        "tags": [
+          "offers"
+        ]
+      },
+      "post": {
+        "description": "The policy number is stored sealed with your own key.",
+        "operationId": "createPolicy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InsurancePolicyIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsurancePolicyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create Policy",
+        "tags": [
+          "offers"
+        ]
+      }
+    },
+    "/api/v1/insurance/policies/{policy_id}": {
+      "delete": {
+        "operationId": "deletePolicy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Policy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Delete Policy",
+        "tags": [
+          "offers"
+        ]
+      },
+      "get": {
+        "description": "The one answer with the whole policy number; lists show only the last 4.",
+        "operationId": "getPolicy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Policy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsurancePolicyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Policy",
+        "tags": [
+          "offers"
+        ]
+      },
+      "patch": {
+        "operationId": "updatePolicy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "policy_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Policy Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InsurancePolicyPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsurancePolicyOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Update Policy",
+        "tags": [
+          "offers"
         ]
       }
     },
@@ -38212,6 +40244,66 @@
         "summary": "Put Status Date",
         "tags": [
           "status"
+        ]
+      }
+    },
+    "/api/v1/money/due": {
+      "get": {
+        "description": "Insurance expiring within 30 days or expired, running contracts ending within 30 days,\ntimesheets waiting too long, and invoices overdue or short paid; soonest first.",
+        "operationId": "listMoneyDue",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyDueListOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List Money Due",
+        "tags": [
+          "offers"
         ]
       }
     },
@@ -46840,6 +48932,7 @@
     },
     "/api/v1/timesheets/{timesheet_id}": {
       "delete": {
+        "description": "If-Match (optional for now): an older version gives 409 conflict and deletes nothing.",
         "operationId": "deleteTimesheet",
         "parameters": [
           {
@@ -46850,6 +48943,25 @@
               "format": "uuid",
               "title": "Timesheet Id",
               "type": "string"
+            }
+          },
+          {
+            "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The ETag you loaded, e.g. \"3\"; an older one gives 409. Optional for now.",
+              "title": "If-Match"
             }
           }
         ],

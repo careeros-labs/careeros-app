@@ -155,8 +155,15 @@ async def update(
     return _out(rows[0])
 
 
-async def delete(pool: AsyncConnectionPool, who: Principal, timesheet_id: UUID) -> None:
+async def delete(
+    pool: AsyncConnectionPool, who: Principal, timesheet_id: UUID, version: int | None = None
+) -> None:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        if version is not None:
+            rows = await _rows(conn, who.workspace_id, "id = %s", (timesheet_id,), "FOR UPDATE")
+            if not rows:
+                raise NotFoundError
+            check_version(version, rows[0]["version"])
         cur = await conn.execute(
             "DELETE FROM timesheets WHERE workspace_id = %s AND id = %s",
             (who.workspace_id, timesheet_id),

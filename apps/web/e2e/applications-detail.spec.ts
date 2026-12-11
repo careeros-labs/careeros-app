@@ -10,16 +10,6 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("careeros.mock.pipeline", "1"));
 });
 
-// The slide is 250 ms of opacity and transform; check colours only once it has ended.
-const slidIn = async (page: import("@playwright/test").Page) =>
-  expect
-    .poll(() =>
-      page
-        .getByRole("region", { name: "Application details" })
-        .evaluate((el) => getComputedStyle(el).opacity),
-    )
-    .toBe("1");
-
 const noSidewaysScroll = () =>
   document.documentElement.scrollWidth <= document.documentElement.clientWidth;
 
@@ -40,7 +30,6 @@ test("Applications at 1440: the list slides narrow beside the detail; J, Esc and
   await expect(pane.getByRole("list", { name: "Verdict" })).toBeVisible();
   await expect(pane.getByRole("tab")).toHaveText(["Timeline", "Job", "Vendor", "Notes"]);
   expect(await page.evaluate(noSidewaysScroll)).toBe(true);
-  await slidIn(page);
   await expectNoSeriousAccessibilityProblems(page);
   await page.screenshot({ path: "test-results/applications-detail-1440.png" });
 
@@ -68,7 +57,6 @@ test("Applications at 390: the detail is full screen with Back, controls are 44 
     expect((await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
   }
   expect(await page.evaluate(noSidewaysScroll)).toBe(true);
-  await slidIn(page);
   await expectNoSeriousAccessibilityProblems(page);
   await page.screenshot({ path: "test-results/applications-detail-390.png" });
   await back.click();
