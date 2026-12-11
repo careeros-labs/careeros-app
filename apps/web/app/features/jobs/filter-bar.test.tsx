@@ -113,6 +113,23 @@ describe("Filter bar", () => {
     ).toBeTruthy();
   });
 
+  it.each([false, true])(
+    "co_legal_02_citizens_only_notice_and_doj_link_show_with_the_chip_on=%s",
+    (on) => {
+      bar({ no_citizenship_required: on });
+      fireEvent.click(within(top()).getByRole("button", { name: /^Filters/ }));
+      const notice = screen.getByText(
+        "Jobs that say citizens only (this may be unlawful unless required by law).",
+        { exact: false },
+      );
+      const chip = screen.getByRole("button", { name: "No citizenship needed" });
+      expect(chip.getAttribute("aria-describedby")).toBe(notice.id);
+      expect(screen.getByRole("link", { name: "DOJ IER" }).getAttribute("href")).toBe(
+        "https://www.justice.gov/crt/employer-information",
+      );
+    },
+  );
+
   it("srch01_what_the_job_asks_for_is_in_filters_and_unknown_stays_unless_hidden", () => {
     const onChange = bar();
     fireEvent.click(within(top()).getByRole("button", { name: "Filters" }));

@@ -31,7 +31,11 @@ export function JobsPage() {
   const wide = useWideScreen();
   const focusRef = useRef(false);
   const save = useSaveJob();
-  useListKeys({ s: (id) => save.mutate({ data: { job_id: id } }) });
+  useListKeys({
+    s: (id) => save.mutate({ data: { job_id: id } }),
+    // The same Pass button the row has: it asks for a reason, then says "Passed" with Undo.
+    p: (_, item) => item.querySelector<HTMLElement>('button[aria-label^="Pass "]')?.click(),
+  });
   // A POST, but read once per opening of the list: filters, paging and a refocus never move the
   // visit again, so the "New" marks stay.
   const visit = useQuery({
