@@ -530,3 +530,14 @@ async def test_c2_a_changed_page_is_read_again_and_its_job_updated_end_to_end(
         (f"{root}/jobs/2", "Analyst"),
         (f"{root}/jobs/3", "Tester"),
     ]
+
+
+async def test_c2_job_pages_listed_after_5000_other_rows_are_found() -> None:
+    # A real sitemap (10 Dec) lists 5,056 search and category pages before its first job page.
+    others = [f"/employment/city-{n}-jobs/117/{n}" for n in range(5_100)]
+    fake = simple_site()
+    fake.pages[f"{ROOT}/sitemap.xml"] = sitemap(*others, "/jobs/1", "/jobs/2")
+    fake.pages.update({f"{ROOT}/jobs/{n}": job_page(n) for n in (1, 2)})
+    got = await site.read(fake, ROOT, frozenset(), NOW)
+    assert [j.source_job_id for j in got.postings] == [f"{ROOT}/jobs/1", f"{ROOT}/jobs/2"]
+    assert got.complete

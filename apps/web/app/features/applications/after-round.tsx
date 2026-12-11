@@ -1,12 +1,10 @@
 import {
-  type ApplicationJobOut,
   type Debrief,
   type DebriefPromise,
   GetInterviewPrepMinutes,
   type QuestionMark,
   type RoundOut,
   useGetInterviewPrep,
-  useGetMe,
 } from "@careeros/api-client";
 import { type FormEvent, useId, useState } from "react";
 
@@ -14,7 +12,7 @@ import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { Checkbox } from "../../components/checkbox";
 import { DayChecklist, useChangeRound } from "./day-checklist";
 import { failureText } from "./round-reload";
-import { thankYouDraft } from "./thank-you";
+import { RoundNotes } from "./round-notes";
 
 const HOUR = 3_600_000;
 const box = "min-h-11 rounded-xl border border-line-strong bg-surface px-3";
@@ -240,42 +238,6 @@ function DebriefForm({ round }: { round: RoundOut }) {
   );
 }
 
-function ThankYou({ round, job }: { round: RoundOut; job: ApplicationJobOut }) {
-  const me = useGetMe();
-  const [said, setSaid] = useState("");
-  const id = useId();
-  const draft = thankYouDraft({
-    job,
-    withWhom: round.with_whom,
-    topic: round.debrief?.topic,
-    myName: me.data?.name,
-  });
-  return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-small font-medium">
-        Thank-you draft
-      </label>
-      <p className="text-small text-muted">
-        A draft only: copy it into your own email. CareerOS never sends it.
-      </p>
-      <textarea id={id} readOnly rows={9} value={draft} className={`${box} py-2`} />
-      <div className="flex flex-wrap items-center gap-2">
-        <SecondaryButton
-          onClick={() =>
-            navigator.clipboard.writeText(draft).then(
-              () => setSaid("Copied. CareerOS never sends it."),
-              () => setSaid("Could not copy. Select the text and copy it."),
-            )
-          }
-        >
-          Copy draft
-        </SecondaryButton>
-        <output className="text-small">{said}</output>
-      </div>
-    </div>
-  );
-}
-
 function OpenPromises({ round }: { round: RoundOut }) {
   const [today] = useState(() => new Date().toLocaleDateString("en-CA"));
   const open = (round.debrief?.promises ?? []).filter((p) => !p.done);
@@ -305,8 +267,8 @@ function OpenPromises({ round }: { round: RoundOut }) {
 }
 
 /** Before the round: the interview-day checklist. Once it has started: the debrief, the promises
- * made and a thank-you draft. */
-export function AfterRound({ round, job }: { round: RoundOut; job: ApplicationJobOut }) {
+ * made and the notes to send. */
+export function AfterRound({ round }: { round: RoundOut }) {
   const [now] = useState(() => Date.now());
   const start = Date.parse(round.starts_at);
   const end = round.ends_at ? Date.parse(round.ends_at) : start + HOUR;
@@ -316,13 +278,13 @@ export function AfterRound({ round, job }: { round: RoundOut; job: ApplicationJo
       {now >= start && (
         <>
           <OpenPromises round={round} />
+          <RoundNotes round={round} />
           <details>
             <summary className="cursor-pointer text-small font-medium">
-              Debrief and thank-you note
+              Debrief after the round
             </summary>
             <div className="mt-2 flex flex-col gap-4">
               <DebriefForm round={round} />
-              <ThankYou round={round} job={job} />
             </div>
           </details>
         </>

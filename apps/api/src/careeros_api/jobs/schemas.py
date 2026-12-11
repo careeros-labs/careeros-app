@@ -337,6 +337,11 @@ class JobCard(BaseModel):
     passed: PassedOut | None = None  # only ever your own pass
     quality: JobQualityOut | None = None
     from_mail: FromMailOut | None = None  # None unless the job came from the person's mail
+    via: str | None = Field(
+        default=None,
+        description="A board whose terms ask us to name it as the source (e.g. Remote OK);"
+        " show it next to the posted line",
+    )
     watching: list[str] = Field(
         default=[],
         description="Your watched companies and skills this job matches (search and job detail)",
