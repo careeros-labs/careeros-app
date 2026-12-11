@@ -7,6 +7,7 @@
 import type { JobPriorityKind } from './jobPriorityKind';
 import type { JobPriorityNeed } from './jobPriorityNeed';
 import type { JobPriorityProof } from './jobPriorityProof';
+import type { JobPrioritySkillPlan } from './jobPrioritySkillPlan';
 
 export interface JobPriority {
   kind: JobPriorityKind;
@@ -19,6 +20,8 @@ export interface JobPriority {
   proof_note?: string | null;
   /** The posting's own words it came from */
   quote: string;
+  /** The person's answer on this gap row, "Learn later" or "Not for me" (CO-EVAL-06); the same for the skill on every posting. Null when not answered */
+  skill_plan?: JobPrioritySkillPlan;
   /** Your confirmed stories that show it */
   stories: number;
   /** For a hidden priority: what the phrase points to */

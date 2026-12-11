@@ -75,6 +75,7 @@ from careeros_api.rules_check.router import router as rules_check_router
 from careeros_api.security_headers import SecurityHeaders
 from careeros_api.settings import Settings, get_settings
 from careeros_api.signals.router import router as signals_router
+from careeros_api.skill_plans.router import router as skill_plans_router
 from careeros_api.sources.router import admin_router
 from careeros_api.sources.router import router as sources_router
 from careeros_api.status.clocks import check_rules as check_clocks
@@ -206,6 +207,7 @@ def create_app(
     app.include_router(interviews_router, responses=errors.COUNTED)
     app.include_router(followups_router, responses=errors.COUNTED)
     app.include_router(availability_router, responses=errors.COUNTED)
+    app.include_router(skill_plans_router, responses=errors.COUNTED)
     app.include_router(journal_router, responses=errors.COUNTED)
     app.include_router(profile_router, responses=errors.COUNTED)
     app.include_router(tailor_router, responses=errors.COUNTED)

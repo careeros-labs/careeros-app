@@ -36,6 +36,7 @@ from careeros_api.roles.schemas import (
     RolePriority,
     RoleRubricOut,
 )
+from careeros_api.skill_plans.service import key_of, plans_by_key
 
 RULES_FILE = Path(__file__).resolve().parents[3] / "rules" / "role_rubrics.json"
 Prove = Callable[[list[str]], tuple[ProofLevel, int]]
@@ -354,5 +355,9 @@ async def job_rubric(
     mine = [s for s in prefs.get("skills") or [] if isinstance(s, str)]
     titles = [t for t in prefs.get("titles") or [] if isinstance(t, str)]
     entries = await export_engagements(pool, kek, who)
+    plans = await plans_by_key(pool, who)
     # Pure CPU (the resume tools too): off the event loop, so other requests keep moving.
-    return await anyio.to_thread.run_sync(_build, row, titles, mine, bank.items, entries)
+    out = await anyio.to_thread.run_sync(_build, row, titles, mine, bank.items, entries)
+    for p in out.priorities:
+        p.skill_plan = plans.get(key_of(p.name))
+    return out

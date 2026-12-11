@@ -67,6 +67,7 @@ from careeros_api.receipts.service import export_receipts
 from careeros_api.referrals import every_referral
 from careeros_api.roles.briefs import export_briefs
 from careeros_api.signals.service import export_signals
+from careeros_api.skill_plans import list_plans
 from careeros_api.status import clocks as work_permits
 from careeros_api.status.money import export_money_clock
 from careeros_api.support_tickets.service import export_tickets
@@ -134,6 +135,7 @@ EXPORTED = {
     "plans": "plan",
     "application_views": "application_views",
     "watches": "watches",
+    "skill_plans": "skill_plans",
     "contacts": "contacts",
     "contact_applications": "contacts",
     "calls": "calls",
@@ -249,6 +251,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "saved_searches": [s.model_dump(mode="json") for s in await list_searches(pool, who)],
         "application_views": [v.model_dump(mode="json") for v in await list_views(pool, who)],
         "watches": (await list_watches(pool, who)).model_dump(mode="json")["items"],
+        "skill_plans": (await list_plans(pool, who)).model_dump(mode="json")["items"],
         "consents": consents,
         "captured_jobs": captured,
         "contacts": await _contacts(pool, kek, who),

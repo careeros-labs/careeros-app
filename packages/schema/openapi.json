@@ -9740,6 +9740,22 @@
             "title": "Quote",
             "type": "string"
           },
+          "skill_plan": {
+            "anyOf": [
+              {
+                "enum": [
+                  "learn_later",
+                  "not_for_me"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person's answer on this gap row, \"Learn later\" or \"Not for me\" (CO-EVAL-06); the same for the skill on every posting. Null when not answered",
+            "title": "Skill Plan"
+          },
           "stories": {
             "description": "Your confirmed stories that show it",
             "title": "Stories",
@@ -19584,6 +19600,91 @@
           "skill"
         ],
         "title": "SkillIn",
+        "type": "object"
+      },
+      "SkillPlanIn": {
+        "additionalProperties": false,
+        "properties": {
+          "plan": {
+            "anyOf": [
+              {
+                "enum": [
+                  "learn_later",
+                  "not_for_me"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null clears the answer",
+            "title": "Plan"
+          }
+        },
+        "required": [
+          "plan"
+        ],
+        "title": "SkillPlanIn",
+        "type": "object"
+      },
+      "SkillPlanList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SkillPlanOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SkillPlanList",
+        "type": "object"
+      },
+      "SkillPlanOut": {
+        "properties": {
+          "plan": {
+            "anyOf": [
+              {
+                "enum": [
+                  "learn_later",
+                  "not_for_me"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null after a clear",
+            "title": "Plan"
+          },
+          "skill": {
+            "title": "Skill",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "skill",
+          "plan",
+          "updated_at"
+        ],
+        "title": "SkillPlanOut",
         "type": "object"
       },
       "SkillProof": {
@@ -42977,6 +43078,169 @@
         "summary": "Put Money Clock",
         "tags": [
           "money-clock"
+        ]
+      }
+    },
+    "/api/v1/me/skill-plans": {
+      "get": {
+        "description": "Every skill the person answered \"Learn later\" or \"Not for me\" on, A to Z.",
+        "operationId": "listSkillPlans",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillPlanList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List Skill Plans",
+        "tags": [
+          "skill-plans"
+        ]
+      }
+    },
+    "/api/v1/me/skill-plans/{skill}": {
+      "put": {
+        "description": "Sets the answer for one skill (create or change, both 200); a null plan clears it.",
+        "operationId": "putSkillPlan",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "skill",
+            "required": true,
+            "schema": {
+              "maxLength": 80,
+              "minLength": 1,
+              "title": "Skill",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkillPlanIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillPlanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put Skill Plan",
+        "tags": [
+          "skill-plans"
         ]
       }
     },
