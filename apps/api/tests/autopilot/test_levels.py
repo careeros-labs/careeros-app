@@ -5,7 +5,7 @@ from typing import get_args
 
 import pytest
 
-from careeros_api.autopilot.levels import CEILING, DEFAULT, TASKS
+from careeros_api.autopilot.levels import ALLOWED, CEILING, DEFAULT, TASKS
 from careeros_api.mailrules import Category
 from tests.autopilot.test_runs import fresh_email
 from tests.support.client import signed_in_client
@@ -17,6 +17,11 @@ SENSITIVE = ("email_offer", "email_document_request", "email_vendor_requirement"
 def test_co_auto_01_every_task_has_a_default_within_its_ceiling() -> None:
     assert set(DEFAULT) == set(CEILING) == set(TASKS)
     assert all(0 <= DEFAULT[t] <= CEILING[t] <= 4 for t in TASKS)
+
+
+def test_co_auto_03_without_evidence_a_task_goes_no_higher_than_its_default_or_l1() -> None:
+    assert all(ALLOWED[t] == min(CEILING[t], max(DEFAULT[t], 1)) for t in TASKS)
+    assert ALLOWED["pick"] == ALLOWED["tailor"] == ALLOWED["apply_greenhouse_lever_ashby"] == 1
 
 
 def test_co_auto_01_the_fixed_ceilings_never_move() -> None:
@@ -47,14 +52,17 @@ def test_co_auto_01_a_set_level_round_trips_and_is_private(admin_db: str) -> Non
         assert set(first) == set(TASKS)
         assert first["pick"]["level"] == first["pick"]["default"] == DEFAULT["pick"]
         assert first["pick"]["ceiling"] == CEILING["pick"]
+        assert first["pick"]["allowed"] == ALLOWED["pick"]
         assert first["pick"]["label"]
-        done = client.put(f"{URL}/pick", json={"level": 3})
+        done = client.put(f"{URL}/pick", json={"level": 0})
         assert done.status_code == 200, done.text
-        assert done.json()["level"] == 3
-        client.put(f"{URL}/pick", json={"level": 2})
+        assert done.json()["level"] == 0
+        assert client.put(f"{URL}/pick", json={"level": 1}).status_code == 200
+        assert client.put(f"{URL}/find", json={"level": 2}).status_code == 200
         mine = {t["task"]: t for t in client.get(URL).json()["tasks"]}
-        assert mine["pick"]["level"] == 2
-        assert mine["find"]["level"] == DEFAULT["find"]
+        assert mine["pick"]["level"] == 1
+        assert mine["find"]["level"] == 2
+        assert mine["tailor"]["level"] == DEFAULT["tailor"]
         with signed_in_client(fresh_email()) as other:
             theirs = {t["task"]: t for t in other.get(URL).json()["tasks"]}
         assert theirs["pick"]["level"] == DEFAULT["pick"]
@@ -71,4 +79,17 @@ def test_co_auto_01_above_the_ceiling_is_refused_and_changes_nothing(
     assert refused.status_code == 422
     assert refused.json()["error"]["code"] == "level_above_ceiling"
     assert unknown.status_code == 404
+    assert after[task]["level"] == DEFAULT[task]
+
+
+@pytest.mark.parametrize("task", ["pick", "tailor", "apply_greenhouse_lever_ashby"])
+def test_co_auto_03_a_brand_new_account_cannot_raise_a_task_above_l1(
+    admin_db: str, task: str
+) -> None:
+    with signed_in_client(fresh_email()) as client:
+        refused = client.put(f"{URL}/{task}", json={"level": 3})
+        after = {t["task"]: t for t in client.get(URL).json()["tasks"]}
+    assert refused.status_code == 422
+    assert refused.json()["error"]["code"] == "level_needs_evidence"
+    assert refused.json()["error"]["details"]["allowed"] == ALLOWED[task]
     assert after[task]["level"] == DEFAULT[task]

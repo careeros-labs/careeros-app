@@ -396,6 +396,14 @@ class LevelAboveCeilingError(AppError):
     message = "This task cannot go that high. Pick a lower level."
 
 
+class LevelNeedsEvidenceError(AppError):
+    """CO-AUTO-03: higher levels need clean runs plus one tap; details.allowed is the top."""
+
+    status = 422
+    code = "level_needs_evidence"
+    message = "This task needs a record of clean runs before it can go higher."
+
+
 class UpstreamUnavailableError(AppError):
     """The other service (for example Gmail) failed or asked us to slow down."""
 

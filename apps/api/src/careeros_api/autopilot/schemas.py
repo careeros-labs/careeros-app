@@ -163,6 +163,9 @@ class AutonomyLevelOut(BaseModel):
     level: int
     default: int
     ceiling: int = Field(description="The highest level this task may ever have; fixed in code")
+    allowed: int = Field(
+        description="The highest level the person may pick today; higher needs clean runs + a tap"
+    )
 
 
 class AutonomyLevelsOut(BaseModel):

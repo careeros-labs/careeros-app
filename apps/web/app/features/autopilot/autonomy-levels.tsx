@@ -14,7 +14,8 @@ const WORDS = [
   "Silent: it happens and shows only in the log.",
 ];
 
-/** How much CareerOS may do alone, per task. A select never offers more than the task's ceiling. */
+/** How much CareerOS may do alone, per task. A select offers only up to `allowed`:
+ * higher levels are earned by clean runs and one tap (CO-AUTO-03), not picked. */
 export function AutonomyLevels() {
   const queryClient = useQueryClient();
   const levels = useGetAutonomyLevels();
@@ -34,7 +35,8 @@ export function AutonomyLevels() {
         Autopilot levels
       </h2>
       <p className="text-small text-muted">
-        A task never goes above its limit. Anything that sends in your name starts at Prepare.
+        A task goes higher only after a record of clean runs. Anything that sends in your name
+        starts at Prepare.
       </p>
       <ul className="flex flex-col gap-3">
         {levels.data.tasks.map((t) => (
@@ -49,7 +51,7 @@ export function AutonomyLevels() {
                 }
                 className="min-h-9 rounded-full border border-line-strong bg-surface px-3"
               >
-                {WORDS.slice(0, t.ceiling + 1).map((words, level) => (
+                {WORDS.slice(0, Math.max(t.allowed, t.level) + 1).map((words, level) => (
                   <option key={level} value={level}>
                     {`L${level}`}
                   </option>

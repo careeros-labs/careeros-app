@@ -1106,6 +1106,11 @@
       },
       "AutonomyLevelOut": {
         "properties": {
+          "allowed": {
+            "description": "The highest level the person may pick today; higher needs clean runs + a tap",
+            "title": "Allowed",
+            "type": "integer"
+          },
           "ceiling": {
             "description": "The highest level this task may ever have; fixed in code",
             "title": "Ceiling",
@@ -1133,7 +1138,8 @@
           "label",
           "level",
           "default",
-          "ceiling"
+          "ceiling",
+          "allowed"
         ],
         "title": "AutonomyLevelOut",
         "type": "object"
@@ -24548,7 +24554,7 @@
     },
     "/api/v1/autopilot/levels/{task}": {
       "put": {
-        "description": "Above the task's ceiling: 422 level_above_ceiling. Unknown task: 404.",
+        "description": "Above the ceiling: 422 level_above_ceiling. Above `allowed` (no promotion yet, CO-AUTO-03):\n422 level_needs_evidence. Unknown task: 404.",
         "operationId": "setAutonomyLevel",
         "parameters": [
           {

@@ -459,6 +459,8 @@ export interface AutonomyLevelIn {
 }
 
 export interface AutonomyLevelOut {
+  /** The highest level the person may pick today; higher needs clean runs + a tap */
+  allowed: number;
   /** The highest level this task may ever have; fixed in code */
   ceiling: number;
   default: number;
@@ -11406,7 +11408,8 @@ export const getSetAutonomyLevelUrl = (task: string,) => {
 }
 
 /**
- * Above the task's ceiling: 422 level_above_ceiling. Unknown task: 404.
+ * Above the ceiling: 422 level_above_ceiling. Above `allowed` (no promotion yet, CO-AUTO-03):
+ * 422 level_needs_evidence. Unknown task: 404.
  * @summary Set Level
  */
 export const setAutonomyLevel = async (task: string,
@@ -11460,7 +11463,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SetAutonomyLevelMutationVariables = {task: string;data: AutonomyLevelIn}
 
     /**
- * Above the task's ceiling: 422 level_above_ceiling. Unknown task: 404.
+ * Above the ceiling: 422 level_above_ceiling. Above `allowed` (no promotion yet, CO-AUTO-03):
+ * 422 level_needs_evidence. Unknown task: 404.
  * @summary Set Level
  */
 export const useSetAutonomyLevel = <TError = ErrorOut,

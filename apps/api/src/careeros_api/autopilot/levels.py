@@ -69,4 +69,7 @@ _SPEC: dict[str, tuple[int, int, str]] = {  # task: (default, ceiling, plain wor
 TASKS = tuple(_SPEC)
 DEFAULT = {t: d for t, (d, _, _) in _SPEC.items()}
 CEILING = {t: c for t, (_, c, _) in _SPEC.items()}
+# CO-AUTO-03: a task goes above its default (or L1) only after clean runs and one tap; until that
+# promotion path exists, this is as high as a person may set it.
+ALLOWED = {t: min(CEILING[t], max(DEFAULT[t], 1)) for t in _SPEC}
 LABEL = {t: w for t, (_, _, w) in _SPEC.items()}

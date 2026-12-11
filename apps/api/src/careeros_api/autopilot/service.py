@@ -46,6 +46,7 @@ from careeros_api.platform.errors import (
     AppError,
     ConflictError,
     LevelAboveCeilingError,
+    LevelNeedsEvidenceError,
     NotFoundError,
 )
 from careeros_api.platform.pagination import read_cursor, write_cursor
@@ -110,6 +111,7 @@ def _level_out(task: str, level: int) -> AutonomyLevelOut:
         level=level,
         default=levels.DEFAULT[task],
         ceiling=levels.CEILING[task],
+        allowed=levels.ALLOWED[task],
     )
 
 
@@ -132,6 +134,8 @@ async def set_level(
         raise NotFoundError()
     if level > levels.CEILING[task]:
         raise LevelAboveCeilingError(ceiling=levels.CEILING[task])
+    if level > levels.ALLOWED[task]:
+        raise LevelNeedsEvidenceError(allowed=levels.ALLOWED[task])
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         await repo.save_level(conn, who.workspace_id, who.user_id, task, level)
     return _level_out(task, level)

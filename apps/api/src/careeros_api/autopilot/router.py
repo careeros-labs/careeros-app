@@ -156,5 +156,6 @@ async def get_levels(request: Request, who: Reader) -> AutonomyLevelsOut:
 async def set_level(
     task: str, body: AutonomyLevelIn, request: Request, who: Writer
 ) -> AutonomyLevelOut:
-    """Above the task's ceiling: 422 level_above_ceiling. Unknown task: 404."""
+    """Above the ceiling: 422 level_above_ceiling. Above `allowed` (no promotion yet, CO-AUTO-03):
+    422 level_needs_evidence. Unknown task: 404."""
     return await service.set_level(request.app.state.pool, who, task, body.level)

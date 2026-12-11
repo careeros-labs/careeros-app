@@ -140,9 +140,23 @@ export function autopilotApi(start: { settings?: AutopilotSettingsOut; runs?: Ru
   const note = (request: Request, body: unknown) =>
     sent.push({ path: new URL(request.url).pathname, body, headers: request.headers });
   const levels: AutonomyLevelOut[] = [
-    { task: "pick", label: "Pick jobs to apply to", level: 1, default: 1, ceiling: 3 },
-    { task: "cold_outreach", label: "Write to a new person", level: 1, default: 1, ceiling: 1 },
-    { task: "apply_other", label: "Apply on other sites", level: 0, default: 0, ceiling: 0 },
+    { task: "pick", label: "Pick jobs to apply to", level: 1, default: 1, ceiling: 3, allowed: 1 },
+    {
+      task: "cold_outreach",
+      label: "Write to a new person",
+      level: 1,
+      default: 1,
+      ceiling: 1,
+      allowed: 1,
+    },
+    {
+      task: "apply_other",
+      label: "Apply on other sites",
+      level: 0,
+      default: 0,
+      ceiling: 0,
+      allowed: 0,
+    },
   ];
   const handlers = [
     http.get("/api/v1/autopilot/levels", () => HttpResponse.json({ tasks: levels })),
