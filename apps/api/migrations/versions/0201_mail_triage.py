@@ -6,7 +6,7 @@ no verdict (null) and shows none.
 from alembic import op
 
 revision = "0201"
-down_revision = "0223"
+down_revision = "0211"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
