@@ -470,6 +470,12 @@ export * from "./model/fitOut";
 
 export * from "./model/fitOutLabel";
 
+export * from "./model/fitPartOut";
+
+export * from "./model/fitPartOutName";
+
+export * from "./model/fitPartOutStatus";
+
 export * from "./model/fitReason";
 
 export * from "./model/fitReasonFact";

@@ -246,17 +246,18 @@ describe("RTR ledger", () => {
         }),
       ),
     );
-    open("/network?tab=rtr&status=active&vendor=arjun");
+    open("/network?tab=rtr&status=active&vendor=arjun&client=bank");
 
     expect(await screen.findAllByRole("article")).toHaveLength(25);
     expect(asked[0]?.get("status")).toBe("active");
     expect(asked[0]?.get("vendor")).toBe("arjun");
+    expect(asked[0]?.get("end_client")).toBe("bank"); // CO-RTR-05: vendor, client and status
     fireEvent.click(screen.getByRole("button", { name: "Show more" }));
     await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(26));
 
     fireEvent.click(screen.getByRole("button", { name: "Expired" }));
     expect(screen.getByLabelText("Address").textContent).toBe(
-      "/network?tab=rtr&status=expired&vendor=arjun",
+      "/network?tab=rtr&status=expired&vendor=arjun&client=bank",
     );
     expect(await screen.findByText("No RTRs match these filters.")).toBeTruthy();
     server.events.removeAllListeners();
