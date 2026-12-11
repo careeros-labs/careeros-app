@@ -135,6 +135,7 @@ describe("quality sort (CO-ING-06)", () => {
     const url = writeFilters({ q: "data", sort: "quality" }, new URLSearchParams());
     expect(url.toString()).toBe("q=data&sort=quality");
     expect(readFilters(url).sort).toBe("quality");
+    expect(readFilters(new URLSearchParams("sort=match")).sort).toBe("match");
     expect(readFilters(new URLSearchParams("sort=best")).sort).toBeUndefined();
     expect(hasFilters({ sort: "quality" })).toBe(false);
     expect(describeFilters({ q: "data", sort: "quality" })).toBe("data");
