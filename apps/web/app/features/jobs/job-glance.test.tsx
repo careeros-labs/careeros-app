@@ -37,8 +37,21 @@ describe("Job page, F3.1", () => {
   it("f3_honesty_says_how_long_it_is_open_and_when_it_was_last_checked", async () => {
     await open(makeJob({ last_checked_at: hoursAgo(3) }));
     const honesty = screen.getByRole("region", { name: "Job honesty" });
-    expect(honesty.textContent).toContain("Open 3 days");
+    // "Open 3 days" is the posted line's fact ("Posted 3 days ago"), so it is said once, there.
+    expect(honesty.textContent).not.toContain("Open 3 days");
     expect(honesty.textContent).toContain("open, checked 3h ago");
+  });
+
+  it("f3_honesty_keeps_open_days_when_an_earlier_copy_is_older_than_the_posted_date", async () => {
+    const requisition = {
+      id: "x",
+      copies: 2,
+      first_seen_at: "2026-11-12T08:00:00Z",
+      repost_count: 1,
+    };
+    await open(makeJob({ requisition }));
+    const honesty = screen.getByRole("region", { name: "Job honesty" });
+    expect(honesty.textContent).toContain("Open 3 days");
   });
 
   it("f3_still_unknown_lists_what_the_posting_does_not_say", async () => {

@@ -227,4 +227,27 @@ describe("Autopilot runs", () => {
     fireEvent.click(within(skipped).getByRole("button", { name: /Undo skip/ }));
     expect(await screen.findByRole("button", { name: /^Skipped 1$/ })).toBeTruthy();
   });
+
+  it("offers each task only the levels it may pick today and saves a choice", async () => {
+    const api = autopilotApi();
+    server.use(...api.handlers);
+    open();
+
+    const pick = await screen.findByRole<HTMLSelectElement>("combobox", {
+      name: /Pick jobs to apply to/,
+    });
+    expect([...pick.options].map((o) => o.text)).toEqual(["L0", "L1"]);
+    const cold = screen.getByRole<HTMLSelectElement>("combobox", { name: /Write to a new person/ });
+    expect(cold.options.length).toBe(2);
+    expect(
+      screen.getByRole<HTMLSelectElement>("combobox", { name: /Apply on other sites/ }).options
+        .length,
+    ).toBe(1);
+
+    fireEvent.change(pick, { target: { value: "0" } });
+    await screen.findByText(/Suggest: you do it/);
+    expect(api.sent.filter((s) => s.path === "/api/v1/autopilot/levels/pick")[0]?.body).toEqual({
+      level: 0,
+    });
+  });
 });

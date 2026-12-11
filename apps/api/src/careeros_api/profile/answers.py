@@ -266,6 +266,13 @@ def suggest(question: str, company: str | None = None) -> tuple[str | None, str,
     return key or learned_key(normalised), normalised, False
 
 
+def is_legal_question(question: str, company: str | None = None) -> bool:
+    """CO-TLR-08 (H2): a legal, work-status or self-ID question, which no AI and no evidence
+    search may answer; a question the rules cannot read but that names such a topic counts."""
+    normalised = normalise(question, company)
+    return is_legal(classify(normalised)) or _LEGAL_TOPIC.search(normalised) is not None
+
+
 def learnable(question: str, company: str | None = None) -> bool:
     """A question the rules do not know and that is not legal: a learned answer may fill it."""
     normalised = normalise(question, company)

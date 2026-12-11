@@ -70,6 +70,7 @@ import { makeEvent, timelineApi } from "./timeline";
 import { PIPELINE_APPS, PIPELINE_MAIL, pipelineToday } from "./pipeline";
 import { demoLegal, makeToday, makeTodayApplication } from "./today";
 import { watchesApi } from "./watches";
+import { NO_RHYTHM } from "./weeks";
 import {
   CONTRACT_JOB,
   JOB_RUBRIC,
@@ -827,7 +828,19 @@ export const worker = setupWorker(
     );
     return HttpResponse.json(next);
   }),
+  http.post("/api/v1/assistant/ask", () =>
+    HttpResponse.json({
+      answer: "One job fits: Spark Engineer at Acme Analytics.",
+      certainty: "Fairly sure",
+      tools_used: [
+        { tool: "search_jobs", args: { q: "spark" }, summary: "Searched your jobs: 1 jobs shown" },
+      ],
+      drafts: [],
+    }),
+  ),
   // shortcut: new matches are the jobs the mock fit calls excellent; follow-ups and saved jobs stay empty.
+  // No weekly review yet, unless a test says otherwise.
+  http.get("/api/v1/weeks/rhythm", () => HttpResponse.json(NO_RHYTHM)),
   http.get("/api/v1/today/something-different", () => HttpResponse.json(null)),
   http.get("/api/v1/today", () => {
     if (PIPELINE) return HttpResponse.json(pipelineToday());
@@ -1222,6 +1235,33 @@ export const worker = setupWorker(
       stories: [],
       say_for: minutes <= 10 ? "short" : minutes <= 30 ? "medium" : "long",
       notes: [],
+      likely_questions: [
+        {
+          text: "Tell me about your work with Spark.",
+          reason: "Because the posting asks for Spark.",
+          source: "posting",
+        },
+      ],
+    });
+  }),
+  // Take-home task check: the demo flags one fictional sign.
+  http.post("/api/v1/rounds/:id/task-check", async ({ request }) => {
+    const { text } = (await request.json()) as { text: string };
+    const chat = /telegram/i.test(text);
+    return HttpResponse.json({
+      verdict: chat ? "careful" : "fine",
+      line: chat
+        ? "Be careful: this task shows signs of a scam. Do not spend time or share anything."
+        : "No warning signs found in this task. Still read it with care.",
+      signals: chat
+        ? [
+            {
+              code: "chat_app",
+              text: "Asks you to move the talk to a chat app.",
+              quote: "Telegram",
+            },
+          ]
+        : [],
     });
   }),
   // Counts before a delete: the demo counts its stories only.
@@ -1655,6 +1695,16 @@ export const worker = setupWorker(
     });
   }),
   http.get("/api/v1/usage", () => HttpResponse.json(usage)),
+  http.get("/api/v1/usage/today", () => {
+    const resets_at = "2026-12-12T00:00:00Z";
+    return HttpResponse.json({
+      items: [
+        { key: "tailorings", label: "Tailorings", used: 2, limit: 5, resets_at },
+        { key: "auto_applies", label: "Auto-applies", used: 0, limit: 10, resets_at },
+        { key: "screening_answers", label: "Screening answers", used: 0, limit: 20, resets_at },
+      ],
+    });
+  }),
   http.patch("/api/v1/usage", async ({ request }) => {
     usage.ai_paused = ((await request.json()) as { ai_paused: boolean }).ai_paused;
     return HttpResponse.json(usage);
@@ -1678,6 +1728,12 @@ export const worker = setupWorker(
       last_run: null,
       skip_streak: 0,
       reading_broken: false,
+      keep_mail: "until_deleted",
+      older_mail: null,
+      auto_move: false,
+      rejections_to_confirm: 10,
+      rejections_warmup_total: 10,
+      accuracy: { mails: 0, categories: [] },
       counts: MAIL_ON
         ? {
             messages: DEMO_MAIL.length,

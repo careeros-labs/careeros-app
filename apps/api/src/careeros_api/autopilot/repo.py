@@ -90,6 +90,19 @@ async def run_history(
         return await cur.fetchall()
 
 
+async def counted_since(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, since: datetime
+) -> int:
+    """Runs made since `since` that were not skipped or failed (the usage limit's count)."""
+    cur = await conn.execute(
+        "SELECT count(*) FROM autopilot_runs WHERE workspace_id = %s AND user_id = %s"
+        " AND created_at > %s AND state NOT IN ('skipped', 'failed')",
+        (workspace_id, user_id, since),
+    )
+    row = await cur.fetchone()
+    return row[0] if row else 0
+
+
 async def next_interview(
     conn: AsyncConnection, workspace_id: UUID, user_id: UUID, start: datetime, end: datetime
 ) -> datetime | None:
@@ -210,3 +223,90 @@ async def newest_resume(
             (workspace_id, user_id),
         )
         return await cur.fetchone()
+
+
+async def evidence_runs(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, answer_keys: list[str]
+) -> list[dict[str, Any]]:
+    """The person's runs: state, when prepared, when last changed (the submit time for a submitted
+    run), when one of its review answers was last saved between the two (edited_at), and when its
+    skip was undone (or null)."""
+    async with conn.cursor(row_factory=dict_row) as cur:
+        await cur.execute(
+            "SELECT *, edited_at IS NOT NULL AS edited FROM (SELECT r.id, r.state, r.created_at,"
+            " r.updated_at,"
+            " (SELECT max(f.created_at) FROM profile_facts f JOIN profiles p ON p.id = f.profile_id"
+            "  WHERE p.user_id = r.user_id AND p.workspace_id = r.workspace_id"
+            "  AND f.key = ANY(%(keys)s) AND f.created_at > r.created_at"
+            "  AND f.created_at <= r.updated_at) AS edited_at,"
+            " (SELECT max(e.occurred_at) FROM action_events e WHERE e.user_id = r.user_id"
+            "  AND e.workspace_id = r.workspace_id AND e.type = 'autopilot.undo_skip'"
+            "  AND e.data->>'run_id' = r.id::text) AS undone_at"
+            " FROM autopilot_runs r WHERE r.workspace_id = %(ws)s AND r.user_id = %(user)s) runs",
+            {"keys": answer_keys, "ws": workspace_id, "user": user_id},
+        )
+        return await cur.fetchall()
+
+
+async def levels(conn: AsyncConnection, user_id: UUID) -> dict[str, tuple[Any, ...]]:
+    """task -> (level, dropped_at, dropped_reason, updated_at)."""
+    cur = await conn.execute(
+        "SELECT task, level, dropped_at, dropped_reason, updated_at FROM autonomy_levels"
+        " WHERE user_id = %s",
+        (user_id,),
+    )
+    return {row[0]: row[1:] for row in await cur.fetchall()}
+
+
+async def drop_level(
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    user_id: UUID,
+    task: str,
+    was: int,
+    prev_drop: datetime | None,
+    now: datetime,
+    reason: str,
+) -> None:
+    """Lower the level by one, but only if the row is still as the caller read it: a second
+    reader with the same events changes nothing."""
+    await conn.execute(
+        "INSERT INTO autonomy_levels (workspace_id, user_id, task, level, dropped_at,"
+        " dropped_reason) VALUES (%(ws)s, %(user)s, %(task)s, %(new)s, %(now)s, %(why)s)"
+        " ON CONFLICT (user_id, task) DO UPDATE SET level = EXCLUDED.level,"
+        " dropped_at = EXCLUDED.dropped_at, dropped_reason = EXCLUDED.dropped_reason,"
+        " updated_at = now() WHERE autonomy_levels.level = %(was)s"
+        " AND autonomy_levels.dropped_at IS NOT DISTINCT FROM %(prev)s",
+        {
+            "ws": workspace_id,
+            "user": user_id,
+            "task": task,
+            "new": was - 1,
+            "now": now,
+            "why": reason,
+            "was": was,
+            "prev": prev_drop,
+        },
+    )
+
+
+async def save_level(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, task: str, level: int
+) -> None:
+    await conn.execute(
+        "INSERT INTO autonomy_levels (workspace_id, user_id, task, level)"
+        " VALUES (%s, %s, %s, %s)"
+        " ON CONFLICT (user_id, task) DO UPDATE SET level = EXCLUDED.level, updated_at = now(),"
+        " dropped_reason = NULL",
+        (workspace_id, user_id, task, level),
+    )
+
+
+async def job_sources(conn: AsyncConnection, job_ids: list[UUID]) -> dict[UUID, str]:
+    """Each job's ATS: its board's reader (lever, greenhouse…), else the job's own source."""
+    cur = await conn.execute(
+        "SELECT j.id, coalesce(b.reader, j.source) FROM jobs j"
+        " LEFT JOIN boards b ON b.id = j.board_id WHERE j.id = ANY(%s)",
+        (job_ids,),
+    )
+    return {job: source for job, source in await cur.fetchall()}

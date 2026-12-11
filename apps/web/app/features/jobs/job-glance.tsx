@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { Term } from "../../components/term";
 import { TruthTag } from "../../components/truth-tag";
 import { TAX_TERM_LABELS } from "../../lib/job-labels";
-import { FIT_LABELS, formatPay, shownFit } from "./format";
+import { FIT_LABELS, earliestCopy, formatPay, shownFit } from "./format";
 
 /** "checked 3h ago": when a read last saw the posting open. */
 export function checkedAgo(iso: string, now: Date): string {
@@ -76,8 +76,12 @@ const WARNING_PARTS = new Set(["always_open", "scam_signs", "check_signs"]);
 /** "Open 41 days · Reposted 3 times · No pay given · open, checked 3h ago": the job's plain
  * dated facts, good and bad (CO-ING-08); the quality number is for ranking, never shown. */
 export function Honesty({ job, now }: { job: JobDetail; now: Date }) {
-  // A closed job is not "open N days": one freshness truth.
-  const hidden = job.closed ? new Set([...WARNING_PARTS, "days_open"]) : WARNING_PARTS;
+  // "Open N days" counts from the earliest copy: said here only when that is older than the
+  // "Posted N days ago" line above, and never for a closed job (one freshness truth).
+  const hidden =
+    job.closed || earliestCopy(job) === null
+      ? new Set([...WARNING_PARTS, "days_open"])
+      : WARNING_PARTS;
   const parts = [
     job.closed && "Closed",
     ...(job.quality?.parts ?? []).filter((p) => !hidden.has(p.code)).map((p) => p.reason),

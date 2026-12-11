@@ -676,3 +676,126 @@ export const useUpdateRtr = <TError = ErrorOut,
       > => {
       return useMutation(getUpdateRtrMutationOptions(options), queryClient);
     }
+    export const getGetRtrProofUrl = (rtrId: string,) => {
+
+
+
+
+  return `/api/v1/rtr/${rtrId}/proof`
+}
+
+/**
+ * The RTR as stored (vendor, client, rate, signed time, text, notes, status) as a text file to
+ * keep or show in a dispute. Times are UTC. CareerOS cannot sign or notarise it. It does not hold
+ * the vendor's email yet: an RTR has no link to a mail.
+ * @summary Get Rtr Proof
+ */
+export const getRtrProof = async (rtrId: string, options?: Parameters<typeof apiFetch>[1]): Promise<string> => {
+
+  return apiFetch<string>(getGetRtrProofUrl(rtrId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetRtrProofQueryKey = (rtrId: string,) => {
+    return [
+    `/api/v1/rtr/${rtrId}/proof`
+    ] as const;
+    }
+
+
+export const getGetRtrProofQueryOptions = <TData = Awaited<ReturnType<typeof getRtrProof>>, TError = ErrorOut>(rtrId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRtrProof>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRtrProofQueryKey(rtrId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRtrProof>>> = ({ signal }) => getRtrProof(rtrId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: rtrId !== null && rtrId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRtrProof>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetRtrProofQueryResult = NonNullable<Awaited<ReturnType<typeof getRtrProof>>>
+export type GetRtrProofQueryError = ErrorOut
+
+
+/**
+ * The RTR as stored (vendor, client, rate, signed time, text, notes, status) as a text file to
+ * keep or show in a dispute. Times are UTC. CareerOS cannot sign or notarise it. It does not hold
+ * the vendor's email yet: an RTR has no link to a mail.
+ * @summary Get Rtr Proof
+ */
+export function useGetRtrProof<TData = Awaited<ReturnType<typeof getRtrProof>>, TError = ErrorOut>(
+ rtrId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRtrProof>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRtrProof>>,
+          TError,
+          Awaited<ReturnType<typeof getRtrProof>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The RTR as stored (vendor, client, rate, signed time, text, notes, status) as a text file to
+ * keep or show in a dispute. Times are UTC. CareerOS cannot sign or notarise it. It does not hold
+ * the vendor's email yet: an RTR has no link to a mail.
+ * @summary Get Rtr Proof
+ */
+export function useGetRtrProof<TData = Awaited<ReturnType<typeof getRtrProof>>, TError = ErrorOut>(
+ rtrId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRtrProof>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRtrProof>>,
+          TError,
+          Awaited<ReturnType<typeof getRtrProof>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The RTR as stored (vendor, client, rate, signed time, text, notes, status) as a text file to
+ * keep or show in a dispute. Times are UTC. CareerOS cannot sign or notarise it. It does not hold
+ * the vendor's email yet: an RTR has no link to a mail.
+ * @summary Get Rtr Proof
+ */
+export function useGetRtrProof<TData = Awaited<ReturnType<typeof getRtrProof>>, TError = ErrorOut>(
+ rtrId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRtrProof>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The RTR as stored (vendor, client, rate, signed time, text, notes, status) as a text file to
+ * keep or show in a dispute. Times are UTC. CareerOS cannot sign or notarise it. It does not hold
+ * the vendor's email yet: an RTR has no link to a mail.
+ * @summary Get Rtr Proof
+ */
+export function useGetRtrProof<TData = Awaited<ReturnType<typeof getRtrProof>>, TError = ErrorOut>(
+ rtrId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRtrProof>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetRtrProofQueryOptions(rtrId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+

@@ -35,12 +35,14 @@ const reposted = makeJob({
 });
 
 describe("Job honesty facts", () => {
-  it("co_ing_08_shows_days_open_and_reposts_good_or_bad", () => {
+  it("co_ing_08_keeps_days_open_only_when_an_earlier_copy_makes_it_older_than_posted", () => {
+    // Posted Dec 3, but the earliest copy was seen Nov 12: the row must not look new.
     expect(honestyLine(reposted)).toBe("Open 41 days · Reposted 3 times");
-    expect(honestyLine(makeJob({ quality: quality("Open 3 days", "Not reposted") }))).toBe(
-      "Open 3 days · Not reposted",
-    );
+    const fresh = makeJob({ requisition: null, quality: quality("Open 3 days", "Not reposted") });
+    expect(honestyLine(fresh)).toBe("Not reposted");
     expect(honestyLine(makeJob({ quality: null }))).toBe("");
+    // A closed repost is not open at all.
+    expect(honestyLine({ ...reposted, closed: true })).toBe("Reposted 3 times");
   });
 
   it("co_ing_02_names_the_earliest_copy_so_a_repost_never_looks_new", () => {
@@ -62,6 +64,7 @@ describe("Job honesty facts", () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
+    // The earliest copy is older than the posted date, so "Open 41 days" adds a fact here.
     expect(screen.getAllByText("Open 41 days · Reposted 3 times")).toHaveLength(2);
     expect(document.body.textContent).not.toMatch(/sponsor/i);
   });
@@ -99,10 +102,12 @@ describe("Job honesty facts", () => {
 
   it("f3_mock_jobs_count_days_open_from_their_own_dates_like_the_api", () => {
     // One freshness truth: the fake data counts from posted_at, else first_seen_at.
-    expect(JOBS.map((j) => [j.activity.days_open, honestyLine(toCard(j))])).toEqual([
+    const daysPart = (j: (typeof JOBS)[number]) =>
+      j.quality?.parts.find((p) => p.code === "days_open")?.reason;
+    expect(JOBS.map((j) => [j.activity.days_open, daysPart(j)])).toEqual([
       [3, "Open 3 days"],
       [1, "Open 1 day"],
-      [20, ""], // closed, so the row does not say "Open"
+      [20, "Open 20 days"],
     ]);
   });
 
