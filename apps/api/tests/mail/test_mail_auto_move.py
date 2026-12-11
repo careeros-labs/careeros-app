@@ -6,6 +6,8 @@ made up.
 """
 
 from collections.abc import Iterator
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid7
 
@@ -781,3 +783,25 @@ async def test_co_mail_04_a_dismissed_rejection_starts_the_count_again(
 
         assert stage(client, app)["stage"] == "saved"
         assert [s["proposed_stage"] for s in inbox(client)[0]["suggestions"]] == ["rejected"]
+
+
+async def test_co_mail_old_mail_never_moves_a_stage_on_its_own_only_suggests(
+    app_pool: AsyncConnectionPool,
+    ingest_pool: AsyncConnectionPool,
+    connected: Person,  # noqa: F811
+    gmail: FakeGmail,  # noqa: F811
+    admin_db: str,
+    auto_off_after: None,
+) -> None:
+    name = company()
+    with signed_in_client("ravi@example.com") as client:
+        turn_on(client)
+        app = apply_to(client, await posting(ingest_pool, "Platform Engineer", name))
+        confirmed_rejections(admin_db, connected, app["id"], 10)
+        old = replace(rejection(name), date=datetime.now(UTC) - timedelta(days=200))
+        thread(gmail, name, old, "t-old")
+
+        await run_sync(app_pool, gmail, connected)
+
+        assert stage(client, app)["stage"] == "saved"  # the same mail 5 minutes old would move
+        assert [s["proposed_stage"] for s in inbox(client)[-1]["suggestions"]] == ["rejected"]

@@ -12,6 +12,11 @@ import type { QuestionMark } from './questionMark';
  * for the thank-you note, and the promises made.
  */
 export interface Debrief {
+  /**
+     * The days you sent a follow-up yourself; at most two
+     * @maxItems 2
+     */
+  follow_ups_sent?: string[];
   /** Who interviewed you and how to reach them, in your words */
   interviewer?: string | null;
   /**
@@ -22,6 +27,10 @@ export interface Debrief {
   /** @maxItems 20 */
   promises?: DebriefPromise[];
   questions?: string | null;
+  /** The day the recruiter said you would hear back */
+  reply_by?: string | null;
+  /** You sent the thank-you note yourself; CareerOS sends nothing */
+  thank_you_sent?: boolean;
   topic?: string | null;
   went_well?: string | null;
 }
