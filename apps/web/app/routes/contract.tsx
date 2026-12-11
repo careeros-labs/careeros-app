@@ -1,5 +1,5 @@
-import { ContractPage } from "../features/money/contract-page";
+import { ContractRedirect } from "../features/money/contract-redirect";
 
 export default function Contract() {
-  return <ContractPage />;
+  return <ContractRedirect />;
 }

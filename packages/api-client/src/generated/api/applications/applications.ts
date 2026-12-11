@@ -48,6 +48,14 @@ import type {
 } from '../../model/applicationOut';
 
 import type {
+  ApplicationSubmittedIn
+} from '../../model/applicationSubmittedIn';
+
+import type {
+  ApplicationSubmittedOut
+} from '../../model/applicationSubmittedOut';
+
+import type {
   ApplicationUpdateIn
 } from '../../model/applicationUpdateIn';
 
@@ -727,6 +735,89 @@ export const usePreviewApplicationImport = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getPreviewApplicationImportMutationOptions(options), queryClient);
+    }
+    export const getMarkApplicationSubmittedUrl = () => {
+
+
+
+
+  return `/api/v1/applications/submitted`
+}
+
+/**
+ * The person's "Yes, I submitted it" after Apply (in Jobs or the browser extension): creates
+ * the application as applied, or moves a saved one to applied, with today's date; a later stage
+ * stays. Marks the resume version they sent as sent (frozen). Nothing calls this without that
+ * click. 404 for a job they cannot see or a named version that is not theirs for this job.
+ * Also takes `Authorization: Bearer` with scope jobs:save (the browser extension).
+ * @summary Mark Submitted
+ */
+export const markApplicationSubmitted = async (applicationSubmittedIn: ApplicationSubmittedIn, options?: Parameters<typeof apiFetch>[1]): Promise<ApplicationSubmittedOut> => {
+
+  return apiFetch<ApplicationSubmittedOut>(getMarkApplicationSubmittedUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(applicationSubmittedIn)
+  }
+);}
+
+
+
+
+
+export const getMarkApplicationSubmittedMutationKey = () => ['markApplicationSubmitted'] as const;
+
+export const getMarkApplicationSubmittedMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markApplicationSubmitted>>, TError,MarkApplicationSubmittedMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markApplicationSubmitted>>, TError,MarkApplicationSubmittedMutationVariables, TContext> => {
+
+const mutationKey = getMarkApplicationSubmittedMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markApplicationSubmitted>>, MarkApplicationSubmittedMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  markApplicationSubmitted(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkApplicationSubmittedMutationResult = NonNullable<Awaited<ReturnType<typeof markApplicationSubmitted>>>
+    export type MarkApplicationSubmittedMutationBody = ApplicationSubmittedIn
+    export type MarkApplicationSubmittedMutationError = ErrorOut
+    export type MarkApplicationSubmittedMutationVariables = {data: ApplicationSubmittedIn}
+
+    /**
+ * The person's "Yes, I submitted it" after Apply (in Jobs or the browser extension): creates
+ * the application as applied, or moves a saved one to applied, with today's date; a later stage
+ * stays. Marks the resume version they sent as sent (frozen). Nothing calls this without that
+ * click. 404 for a job they cannot see or a named version that is not theirs for this job.
+ * Also takes `Authorization: Bearer` with scope jobs:save (the browser extension).
+ * @summary Mark Submitted
+ */
+export const useMarkApplicationSubmitted = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markApplicationSubmitted>>, TError,MarkApplicationSubmittedMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markApplicationSubmitted>>,
+        TError,
+        MarkApplicationSubmittedMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMarkApplicationSubmittedMutationOptions(options), queryClient);
     }
     export const getListApplicationViewsUrl = () => {
 

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { makeContract, moneyApi } from "../../mocks/money";
 import { renderScreens, server } from "../../mocks/test-server";
-import { MoneyPage } from "./money-page";
+import { ContractPage } from "../../mocks/money-pages";
 
 const inDays = (days: number) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
 
@@ -17,7 +17,10 @@ function openTab(endsIn: number, status: "active" | "ended" = "active") {
     }),
     ...fake.handlers,
   );
-  renderScreens({ "/money": MoneyPage }, "/money?tab=contracts");
+  renderScreens(
+    { "/money/contracts/:contractId": ContractPage },
+    `/money/contracts/${makeContract().id}`,
+  );
   return asked;
 }
 
@@ -46,18 +49,19 @@ describe("Line up your next contract", () => {
 
   it("before 6 weeks it waits for a click on Show contacts", async () => {
     const asked = openTab(100);
-    const card = await screen.findByRole("article", { name: "Example Bank" });
+    const show = await screen.findByRole("button", { name: "Show contacts" });
     expect(screen.queryByRole("region", { name: "Line up your next contract" })).toBeNull();
     expect(asked).toEqual([]);
-    fireEvent.click(within(card).getByRole("button", { name: "Show contacts" }));
+    fireEvent.click(show);
     expect(await screen.findByText(/ends in 14 weeks/)).toBeTruthy();
     expect(asked).toHaveLength(1);
   });
 
   it("shows nothing for an ended contract", async () => {
     const asked = openTab(35, "ended");
-    const card = await screen.findByRole("article", { name: "Example Bank" });
-    expect(within(card).queryByRole("button", { name: "Show contacts" })).toBeNull();
+    await screen.findByRole("form", { name: "Extend the contract" }).catch(() => null);
+    await screen.findByText("Ended");
+    expect(screen.queryByRole("button", { name: "Show contacts" })).toBeNull();
     expect(asked).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { questionKey, readForm, type FillStep } from "@careeros/fill-core";
-import { fillSure, planPage } from "./fill-page";
+import { attachResume, fillSure, planPage } from "./fill-page";
 import { showPanel } from "./panel";
 import { SAMPLE_LABEL, SAMPLE_PROFILE } from "./sample-profile";
 
@@ -127,6 +127,18 @@ describe("showPanel", () => {
     expect(root?.querySelector("img")).toBeNull();
   });
 
+  it("co_app_02_shows_fill_for_a_form_with_only_a_resume_field", () => {
+    document.body.innerHTML = `<label for="cv">Resume</label><input id="cv" type="file">`;
+    const resume = { name: "ravi-kumar.pdf", type: "application/pdf", base64: "JVBERi0=" };
+    const plan = planPage(document, SAMPLE_PROFILE);
+    const names = (root: ShadowRoot) =>
+      [...root.querySelectorAll("button")].map((b) => b.textContent);
+    // Nothing else is Sure, so without a resume there is no Fill; with one there is.
+    expect(names(showPanel(document, plan, SAMPLE_PROFILE))).not.toContain("Fill");
+    const withResume = showPanel(document, plan, SAMPLE_PROFILE, undefined, undefined, resume);
+    expect(names(withResume)).toContain("Fill");
+  });
+
   it("offers a copy list instead of Fill when nothing is Sure", () => {
     document.body.innerHTML = `<label for="why">Why us?</label><textarea id="why"></textarea>`;
     const root = showPanel(document, planPage(document, SAMPLE_PROFILE), SAMPLE_PROFILE);
@@ -227,5 +239,56 @@ describe("remembering a question from the panel (CO-APP-14)", () => {
     // Country is Check (the page says "United States of America"); First name and Email are Sure;
     // "Why us?" has no key.
     expect(offered).toEqual(["Yes, this is my Country: remember it"]);
+  });
+});
+
+describe("attachResume", () => {
+  const RESUME = { name: "ravi-kumar.pdf", type: "application/pdf", base64: btoa("%PDF-1") };
+  const upload = `<div id="box"><label for="cv">Resume/CV</label><input id="cv" type="file"><span id="shown"></span></div>`;
+  const click = vi.fn<() => void>();
+  const showName = () =>
+    byId("cv").addEventListener("change", () => {
+      byId("shown").textContent = byId<HTMLInputElement>("cv").files?.[0]?.name ?? "";
+    });
+
+  beforeEach(() => {
+    document.body.innerHTML = upload;
+    click.mockReset();
+    document.addEventListener("click", click, true);
+  });
+  afterEach(() => document.removeEventListener("click", click, true));
+
+  it("co_app_02_puts_the_file_in_the_input_and_says_the_page_shows_its_name", async () => {
+    showName();
+    const plan = planPage(document, SAMPLE_PROFILE);
+    await expect(attachResume(plan, RESUME)).resolves.toBe("Attached ravi-kumar.pdf.");
+    const file = byId<HTMLInputElement>("cv").files?.[0];
+    expect(file?.name).toBe("ravi-kumar.pdf");
+    expect(await file?.text()).toBe("%PDF-1");
+    expect(click).not.toHaveBeenCalled();
+  });
+
+  it("co_app_02_says_to_check_when_the_page_does_not_show_the_name", async () => {
+    const plan = planPage(document, SAMPLE_PROFILE);
+    await expect(attachResume(plan, RESUME)).resolves.toBe(
+      "Attached ravi-kumar.pdf, but the page does not show its name: check it.",
+    );
+  });
+
+  it("co_app_02_leaves_a_chosen_file_alone_and_says_when_there_is_no_resume", async () => {
+    const input = byId<HTMLInputElement>("cv");
+    const chosen = new DataTransfer();
+    chosen.items.add(new File(["mine"], "mine.pdf"));
+    input.files = chosen.files;
+    await expect(attachResume(planPage(document, SAMPLE_PROFILE), RESUME)).resolves.toContain(
+      "left as it is",
+    );
+    expect(input.files?.[0]?.name).toBe("mine.pdf");
+    input.value = "";
+    await expect(attachResume(planPage(document, SAMPLE_PROFILE))).resolves.toBe(
+      "No resume to attach: upload one in CareerOS (Me).",
+    );
+    document.body.innerHTML = "<label for='x'>Email</label><input id='x'>";
+    await expect(attachResume(planPage(document, SAMPLE_PROFILE), RESUME)).resolves.toBe("");
   });
 });

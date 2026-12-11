@@ -1,6 +1,6 @@
 """Job search and job detail for a signed-in user."""
 
-from collections.abc import Collection
+from collections.abc import Awaitable, Callable, Collection
 from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any, Literal, get_args
@@ -69,7 +69,7 @@ from careeros_api.matching import score
 from careeros_api.matching.coverage import job_skills
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
-from careeros_api.platform.errors import NotBuiltError, NotFoundError, NothingToCaptureError
+from careeros_api.platform.errors import NotFoundError, NothingToCaptureError
 from careeros_api.platform.pagination import (
     read_cursor,
     read_ranked_cursor,
@@ -269,22 +269,36 @@ async def passed(
 
 
 async def capture_job(
-    pool: AsyncConnectionPool, kek: Kek, who: Principal, body: JobCaptureIn
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    who: Principal,
+    body: JobCaptureIn,
+    read_link: Callable[[str, str], Awaitable[capture.Captured]],
 ) -> tuple[JobCard, bool]:
     """The job for a page the person found: a public job with that link, this workspace's earlier
-    capture, or a new private job. Returns the card and whether it is new. Nothing is fetched."""
+    capture, or a new private job. Returns the card and whether it is new. A link alone is read
+    once (read_link(key, link)), outside any transaction, only when the job is not known yet."""
     link = capture.canonical_url(body.url)
     key = capture.source_job_id(who.workspace_id, link)
     found = capture.read(key, link, body.posting, body.text, datetime.now(UTC))
     if found is None and (body.posting is not None or body.text is not None):
         raise NothingToCaptureError
+    links = [link, body.url.strip()]
+    if found is None:
+        async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+            known = await repo.public_job_with_link(conn, links) or await repo.captured_job(
+                conn, who.workspace_id, key
+            )
+        if known is None:
+            found = await read_link(key, link)
+            links += [found.job.url, found.job.apply_url or link]
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        job_id = await repo.public_job_with_link(conn, [link, body.url.strip()])
+        job_id = await repo.public_job_with_link(conn, links)
         job_id = job_id or await repo.captured_job(conn, who.workspace_id, key)
         created = job_id is None
         if job_id is None:
             if found is None:
-                raise NotBuiltError  # only a link: reading the page ourselves comes later
+                raise NotFoundError  # known a moment ago, gone now
             job_id = await repo.add_private_job(
                 conn, who.workspace_id, who.user_id, found.job, found.facts, found.raw
             )
@@ -308,7 +322,7 @@ def _work_authorization(facts: dict[str, Any]) -> WorkAuthorizationOut:
 
 
 # Boards whose terms ask us to name them as the source, not only link to them.
-NAMED_SOURCES = {"remoteok": "Remote OK"}
+NAMED_SOURCES = {"remoteok": "Remote OK", "dice": "Dice"}
 
 
 def job_card(

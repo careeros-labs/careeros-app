@@ -6,7 +6,7 @@ import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { SaveButton } from "./save-button";
 
 const ERRORS: Record<string, string> = {
-  not_built: "We cannot read that page yet. Paste the job text too.",
+  page_not_readable: "We could not read that page. Paste the job text instead.",
   url_not_allowed: "That link cannot be used. Use a public web address.",
   rate_limited: "You added many jobs this hour. Wait a bit, then try again.",
 };
