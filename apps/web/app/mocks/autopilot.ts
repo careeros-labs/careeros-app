@@ -140,7 +140,16 @@ export function autopilotApi(start: { settings?: AutopilotSettingsOut; runs?: Ru
   const note = (request: Request, body: unknown) =>
     sent.push({ path: new URL(request.url).pathname, body, headers: request.headers });
   const levels: AutonomyLevelOut[] = [
-    { task: "pick", label: "Pick jobs to apply to", level: 1, default: 1, ceiling: 3, allowed: 1 },
+    {
+      task: "pick",
+      label: "Pick jobs to apply to",
+      level: 1,
+      default: 1,
+      ceiling: 3,
+      allowed: 1,
+      dropped_at: null,
+      dropped_reason: null,
+    },
     {
       task: "cold_outreach",
       label: "Write to a new person",
@@ -148,6 +157,8 @@ export function autopilotApi(start: { settings?: AutopilotSettingsOut; runs?: Ru
       default: 1,
       ceiling: 1,
       allowed: 1,
+      dropped_at: "2026-12-10T08:00:00Z",
+      dropped_reason: "Dropped to L0: not used for 30 days.",
     },
     {
       task: "apply_other",
@@ -156,6 +167,8 @@ export function autopilotApi(start: { settings?: AutopilotSettingsOut; runs?: Ru
       default: 0,
       ceiling: 0,
       allowed: 0,
+      dropped_at: null,
+      dropped_reason: null,
     },
   ];
   const handlers = [

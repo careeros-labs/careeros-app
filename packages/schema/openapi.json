@@ -1672,6 +1672,31 @@
             "title": "Default",
             "type": "integer"
           },
+          "dropped_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When this task last dropped a level by itself (CO-AUTO-04)",
+            "title": "Dropped At"
+          },
+          "dropped_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One line on why; cleared when the person sets a level",
+            "title": "Dropped Reason"
+          },
           "label": {
             "title": "Label",
             "type": "string"
@@ -1691,7 +1716,9 @@
           "level",
           "default",
           "ceiling",
-          "allowed"
+          "allowed",
+          "dropped_at",
+          "dropped_reason"
         ],
         "title": "AutonomyLevelOut",
         "type": "object"

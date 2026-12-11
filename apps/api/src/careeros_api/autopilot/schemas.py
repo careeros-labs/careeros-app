@@ -192,6 +192,12 @@ class AutonomyLevelOut(BaseModel):
     allowed: int = Field(
         description="The highest level the person may pick today; higher needs clean runs + a tap"
     )
+    dropped_at: datetime | None = Field(
+        default=None, description="When this task last dropped a level by itself (CO-AUTO-04)"
+    )
+    dropped_reason: str | None = Field(
+        default=None, description="One line on why; cleared when the person sets a level"
+    )
 
 
 class AutonomyLevelsOut(BaseModel):

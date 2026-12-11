@@ -11,6 +11,10 @@ export interface AutonomyLevelOut {
   /** The highest level this task may ever have; fixed in code */
   ceiling: number;
   default: number;
+  /** When this task last dropped a level by itself (CO-AUTO-04) */
+  dropped_at: string | null;
+  /** One line on why; cleared when the person sets a level */
+  dropped_reason: string | null;
   label: string;
   level: number;
   task: string;
