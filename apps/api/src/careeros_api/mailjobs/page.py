@@ -8,8 +8,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from careeros_api.jobs.schemas import SHORT_FIELD, CapturedPostingIn
-from careeros_api.jobs.text import MAX_TEXT, html_to_text, safe_text
-from careeros_api.mailjobs.message import drop_style_script
+from careeros_api.jobs.text import MAX_TEXT, drop_style_script, html_to_text, safe_text
 
 _LD_OPEN = re.compile(r"<script\b[^<>]*application/ld\+json[^<>]*>", re.IGNORECASE)
 _LD_CLOSE = re.compile(r"</script\s*>", re.IGNORECASE)
@@ -54,6 +53,7 @@ def _job_posting(block: str) -> CapturedPostingIn | None:
 def _fields(item: dict[str, Any]) -> CapturedPostingIn:
     employment = [_text(e) for e in _list(item.get("employmentType"))]
     return CapturedPostingIn(
+        title=_text(item.get("title") or item.get("name")),
         company=_text(_name(item.get("hiringOrganization"))),
         location=_place(item),
         employment_type=", ".join(e for e in employment if e)[:SHORT_FIELD] or None,

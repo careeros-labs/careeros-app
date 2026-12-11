@@ -34,6 +34,16 @@ export function savedFilters({
   sort: _sort,
   min_rate: _rate,
   min_rate_unit: _unit,
+  // shortcut: the CO-SRCH-01 filters (years, degree, clearance, who posted, city/state/country)
+  // are not in saved searches yet; add them to the saved filters and the alert run together.
+  max_years: _years,
+  max_education: _education,
+  no_clearance: _clearance,
+  company_kind: _kind,
+  city: _city,
+  state: _state,
+  country: _country,
+  hide_unknown: _unknown,
   ...rest
 }: JobFilters): SearchFilters {
   return {
@@ -44,6 +54,17 @@ export function savedFilters({
     level: level ?? undefined,
   };
 }
+
+const UNSAVED: [keyof JobFilters, string][] = [
+  ["max_years", "years"],
+  ["max_education", "degree"],
+  ["no_clearance", "clearance"],
+  ["company_kind", "posted by"],
+  ["city", "city"],
+  ["state", "state"],
+  ["country", "country"],
+  ["hide_unknown", "hide unknown"],
+];
 
 export function SaveSearch({ filters }: { filters: JobFilters }) {
   const queryClient = useQueryClient();
@@ -63,6 +84,10 @@ export function SaveSearch({ filters }: { filters: JobFilters }) {
     },
   });
   const summary = defaultSearchName(filters);
+  const unsaved = UNSAVED.filter(([key]) => {
+    const value = filters[key];
+    return Array.isArray(value) ? value.length > 0 : value != null;
+  }).map(([, word]) => word);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -91,6 +116,11 @@ export function SaveSearch({ filters }: { filters: JobFilters }) {
         >
           Save this search
         </SecondaryButton>
+        {unsaved.length > 0 && (
+          <span className="text-small text-muted">
+            These filters are not saved yet: {unsaved.join(", ")}.
+          </span>
+        )}
         {save.isSuccess && (
           <output>
             Saved.{" "}

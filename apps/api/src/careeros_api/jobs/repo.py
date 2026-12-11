@@ -12,8 +12,8 @@ from psycopg import AsyncConnection, sql
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from careeros_api.jobs import place, query, requisitions
 from careeros_api.jobs import quality_score as w
-from careeros_api.jobs import query, requisitions
 from careeros_api.jobs.facts import (
     RULES_VERSION,
     SCHEMA_VERSION,
@@ -321,6 +321,9 @@ j.id, j.title, j.status, j.url, j.apply_url, j.source, j.posted_at, j.first_seen
 -- Only a board read moves last_seen_at: a closed or private job was not checked open.
 CASE WHEN j.owner_workspace_id IS NULL AND j.status = 'active' THEN j.last_seen_at END
   AS last_seen_at,
+-- A paused board is never read again: when its open job was last seen, so the card can say so.
+(SELECT j.last_seen_at FROM boards b WHERE b.id = j.board_id AND b.status = 'paused'
+   AND j.owner_workspace_id IS NULL AND j.status = 'active') AS unchecked_since,
 c.id AS company_id, c.name AS company_name,
 coalesce(f.facts, '{}'::jsonb) AS facts, j.raw_text,
 j.description_words,
@@ -379,6 +382,16 @@ class JobFilters:
     new_grad: bool = False
     opt_cpt_ok: bool = False
     nonprofit: bool = False
+    # CO-SRCH-01: what the posting asks of you and where it is. A job whose fact is unknown stays
+    # unless hide_unknown is on.
+    max_years: int | None = None
+    max_education: str | None = None
+    no_clearance: bool = False  # a clearance the posting only prefers, or never names, stays
+    company_kind: tuple[str, ...] = ()
+    city: str | None = None
+    state: str | None = None
+    country: str | None = None
+    hide_unknown: bool = False
     # Minimum pay: hides only jobs whose STATED USD hourly/yearly pay is below it (2,080 h a year).
     min_rate: Decimal | None = None
     min_rate_unit: str = "hour"
@@ -388,6 +401,58 @@ class JobFilters:
     # hide_not_open is read by the service, which turns it into exclude_ids (jobs to leave out).
     hide_not_open: bool = False
     exclude_ids: tuple[UUID, ...] = ()
+
+
+_EDUCATION = ("high_school", "associate", "bachelor", "master", "doctorate")
+
+
+def _fact_or_unknown(fact: str, known_sql: str, hide_unknown: bool) -> sql.Composable:
+    """A job passes when its fact is known and known_sql ({} = the fact's value) holds, or the
+    fact is unknown and the person did not ask to hide those. known_sql runs only for known."""
+    path = sql.SQL("f.facts->{}->>'value'").format(sql.Literal(fact))
+    return sql.SQL(
+        "CASE WHEN coalesce({path}, 'unknown') = 'unknown' THEN {unknown} ELSE ({known}) END"
+    ).format(
+        path=path,
+        unknown=sql.SQL("false" if hide_unknown else "true"),
+        known=sql.SQL(known_sql).format(path),
+    )
+
+
+def _asked(filters: JobFilters) -> tuple[list[sql.Composable], list[object]]:
+    """The CO-SRCH-01 filters on what a posting asks for and where it is."""
+    parts: list[sql.Composable] = []
+    params: list[object] = []
+    hide = filters.hide_unknown
+    if filters.max_years is not None:
+        parts.append(_fact_or_unknown("years_experience", "({})::int <= %s", hide))
+        params.append(filters.max_years)
+    if filters.max_education:
+        allowed = _EDUCATION[: _EDUCATION.index(filters.max_education) + 1]
+        parts.append(_fact_or_unknown("education", "{} = ANY(%s)", hide))
+        params.append(list(allowed))
+    if filters.no_clearance:
+        parts.append(sql.SQL("coalesce(f.facts->'clearance'->>'value', '') <> 'required'"))
+    if filters.company_kind:
+        parts.append(_fact_or_unknown("poster_kind", "{} = ANY(%s)", hide))
+        params.append(list(filters.company_kind))
+    for pattern in (
+        place.city_pattern(filters.city) if filters.city else None,
+        place.state_pattern(filters.state) if filters.state else None,
+        place.country_pattern(filters.country) if filters.country else None,
+    ):
+        if pattern:
+            parts.append(_place_matches(hide))
+            params.append(pattern)
+    return parts, params
+
+
+def _place_matches(hide_unknown: bool) -> sql.Composable:
+    places = sql.SQL("f.facts->'location'->'value'")
+    return sql.SQL(
+        "CASE WHEN jsonb_typeof({places}) <> 'array' THEN {unknown} ELSE EXISTS (SELECT 1"
+        " FROM jsonb_array_elements_text({places}) AS place WHERE place ~* %s) END"
+    ).format(places=places, unknown=sql.SQL("false" if hide_unknown else "true"))
 
 
 def _contains(text: str) -> str:
@@ -451,8 +516,16 @@ def _watching(terms: tuple[query.Term, ...]) -> tuple[sql.Composable, list[objec
     return sql.SQL("array_remove(ARRAY[{}]::text[], NULL) AS watching").format(names), params
 
 
+# A paused board's job is never closed without proof; after this long unseen it leaves the lists.
+PAUSED_UNSEEN = "30 days"
+_NOT_STALE_ON_PAUSED = sql.SQL(
+    "NOT EXISTS (SELECT 1 FROM boards b WHERE b.id = j.board_id AND b.status = 'paused'"
+    " AND j.last_seen_at < now() - {}::interval)"
+).format(sql.Literal(PAUSED_UNSEEN))
+
+
 def _where(filters: JobFilters) -> tuple[sql.Composable, list[object]]:
-    parts: list[sql.Composable] = [sql.SQL("j.status = 'active'")]
+    parts: list[sql.Composable] = [sql.SQL("j.status = 'active'"), _NOT_STALE_ON_PAUSED]
     params: list[object] = []
     if filters.q:
         found, found_params = _search_text(query.parse(filters.q))
@@ -467,6 +540,9 @@ def _where(filters: JobFilters) -> tuple[sql.Composable, list[object]]:
             )
         )
         params.append(_contains(filters.location))
+    asked, asked_params = _asked(filters)
+    parts += asked
+    params += asked_params
     if filters.workplace:
         parts.append(sql.SQL("f.facts->'workplace'->>'value' = ANY(%s)"))
         params.append(list(filters.workplace))
@@ -794,6 +870,9 @@ async def fresh_jobs(
                 " AND p.job_id IS NULL"
                 " AND NOT EXISTS (SELECT 1 FROM applications a"
                 "  WHERE a.workspace_id = %s AND a.job_id = j.id)"
+                # Nobody checks a paused board's jobs, so none is new today.
+                " AND NOT EXISTS (SELECT 1 FROM boards b WHERE b.id = j.board_id"
+                "  AND b.status = 'paused')"
                 " ORDER BY j.title ILIKE ANY(%s) DESC, j.first_seen_at DESC, j.id DESC LIMIT %s"
             ).format(cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM)),
             (seen_after, workspace_id, workspace_id, [_contains(w) for w in title_words], limit),

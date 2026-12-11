@@ -369,7 +369,9 @@ describe("Applications", () => {
     const contract = makeContract({ application_id: ravisJob.id, end_date: "2099-12-31" });
     server.use(
       http.get("/api/v1/contracts", ({ request }) => {
-        asked.push(new URL(request.url).searchParams.getAll("application_id"));
+        // The unlinked-contracts section asks without application ids; only the column's asks count.
+        const ids = new URL(request.url).searchParams.getAll("application_id");
+        if (ids.length) asked.push(ids);
         return HttpResponse.json({ items: [contract], next_cursor: null });
       }),
     );

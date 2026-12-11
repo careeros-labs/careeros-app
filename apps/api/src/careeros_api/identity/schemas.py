@@ -1,7 +1,14 @@
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, StringConstraints, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from careeros_api.platform.clock import TimeZone
 
@@ -87,3 +94,24 @@ class AuthOptionsOut(BaseModel):
     """Which sign-in ways this server offers, for the sign-in page (no sign-in needed)."""
 
     google: bool
+
+
+# CO-UX-02: the welcome steps in their order (the web's /welcome?step=1..7).
+ONBOARDING_STEPS = ("path", "work_status", "titles", "places", "jobs_and_pay", "skills", "matches")
+OnboardingStep = Literal[
+    "path", "work_status", "titles", "places", "jobs_and_pay", "skills", "matches"
+]
+
+
+class OnboardingOut(BaseModel):
+    """The welcome steps this person has done, in the steps' order, so they can stop and come back.
+    Values: path, work_status, titles, places, jobs_and_pay, skills, matches."""
+
+    steps_done: list[str]
+
+
+class OnboardingIn(BaseModel):
+    """Steps to add to the done list; steps already done stay done."""
+
+    model_config = ConfigDict(extra="forbid")
+    done: Annotated[list[OnboardingStep], Field(min_length=1, max_length=len(ONBOARDING_STEPS))]

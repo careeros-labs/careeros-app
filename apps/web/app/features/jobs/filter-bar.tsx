@@ -7,6 +7,9 @@ import { useDebouncedText } from "../../lib/use-debounced-text";
 import { useDefaultProfile } from "../../lib/default-profile";
 import {
   CHIPS,
+  COMPANY_KIND_LABELS,
+  EDUCATION_LABELS,
+  type Education,
   type ChipKey,
   ENTRY_LEVELS,
   type Floor,
@@ -43,6 +46,13 @@ const PILL_WORDS: Record<string, string> = {
   hide_ghost: "Hide likely ghost jobs",
   hide_applied: "Hide jobs I applied to",
 };
+
+const PLACE_PARTS = [
+  ["city", "City"],
+  ["state", "State"],
+  ["country", "Country"],
+] as const;
+const YEAR_CHOICES = [1, 2, 3, 5, 8, 10];
 
 type Pill = { label: string; remove: JobFilters };
 
@@ -85,6 +95,29 @@ function activePills(f: JobFilters, lead: "tax" | "level", floor?: Floor): Pill[
   for (const key of [...TERM_CHIPS, ...HIDE_CHIPS]) {
     if (f[key]) pills.push({ label: PILL_WORDS[key] ?? CHIPS[key], remove: { [key]: undefined } });
   }
+  if (f.max_years !== undefined) {
+    pills.push({ label: `Up to ${f.max_years} years`, remove: { max_years: undefined } });
+  }
+  if (f.max_education) {
+    pills.push({
+      label: `Degree up to ${EDUCATION_LABELS[f.max_education]}`,
+      remove: { max_education: undefined },
+    });
+  }
+  if (f.no_clearance)
+    pills.push({ label: "No clearance needed", remove: { no_clearance: undefined } });
+  for (const kind of f.company_kind ?? []) {
+    pills.push({
+      label: COMPANY_KIND_LABELS[kind as keyof typeof COMPANY_KIND_LABELS] ?? kind,
+      remove: { company_kind: f.company_kind?.filter((k) => k !== kind) },
+    });
+  }
+  for (const [key, label] of PLACE_PARTS) {
+    if (f[key]) pills.push({ label: `${label} ${f[key]}`, remove: { [key]: undefined } });
+  }
+  if (f.hide_unknown) {
+    pills.push({ label: "Hide jobs that do not say", remove: { hide_unknown: undefined } });
+  }
   if (f.location) pills.push({ label: `Near ${f.location}`, remove: { location: undefined } });
   if (f.min_rate && !onFloor(f, floor)) {
     pills.push({
@@ -116,6 +149,33 @@ function LocationField({ value, onChange }: { value: string; onChange: (text: st
       value={text}
       onChange={(event) => type(event.target.value)}
       className="min-h-11 w-40 shrink-0 rounded-full border border-line-strong bg-surface px-3"
+    />
+  );
+}
+
+function PlaceField({
+  part,
+  label,
+  value,
+  onChange,
+}: {
+  part: "city" | "state" | "country";
+  label: string;
+  value: string;
+  onChange: (changed: JobFilters) => void;
+}) {
+  const { text, type } = useDebouncedText(value, (next) =>
+    onChange({ [part]: next.trim() || undefined }),
+  );
+  return (
+    <input
+      type="text"
+      aria-label={label}
+      placeholder={label}
+      maxLength={60}
+      value={text}
+      onChange={(event) => type(event.target.value)}
+      className="min-h-11 w-32 shrink-0 rounded-full border border-line-strong bg-surface px-3"
     />
   );
 }
@@ -345,6 +405,87 @@ export function FilterBar({ filters, onChange, lead = "tax", floor }: FilterBarP
                 {CHIPS[key]}
               </Chip>
             ))}
+          </Group>
+          <Group label="Job asks for">
+            <select
+              aria-label="Years of experience up to"
+              value={filters.max_years ?? ""}
+              onChange={(event) =>
+                onChange({ max_years: event.target.value ? Number(event.target.value) : undefined })
+              }
+              className="min-h-11 rounded-full border border-line-strong bg-surface px-3"
+            >
+              <option value="">Any years of experience</option>
+              {YEAR_CHOICES.map((years) => (
+                <option key={years} value={years}>
+                  {`Up to ${years} ${years === 1 ? "year" : "years"}`}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Degree asked up to"
+              value={filters.max_education ?? ""}
+              onChange={(event) =>
+                onChange({
+                  max_education: (event.target.value || undefined) as Education | undefined,
+                })
+              }
+              className="min-h-11 rounded-full border border-line-strong bg-surface px-3"
+            >
+              <option value="">Any degree</option>
+              {Object.entries(EDUCATION_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {`Degree up to ${label}`}
+                </option>
+              ))}
+            </select>
+            <Chip
+              selected={filters.no_clearance ?? false}
+              onClick={() => onChange({ no_clearance: filters.no_clearance ? undefined : true })}
+            >
+              No clearance needed
+            </Chip>
+          </Group>
+          <Group label="Posted by">
+            {Object.entries(COMPANY_KIND_LABELS).map(([kind, label]) => {
+              const kinds = filters.company_kind as string[] | null | undefined;
+              return (
+                <Chip
+                  key={kind}
+                  selected={kinds?.includes(kind) ?? false}
+                  onClick={() =>
+                    onChange({
+                      company_kind: toggleValue(kinds, kind) as JobFilters["company_kind"],
+                    })
+                  }
+                >
+                  {label}
+                </Chip>
+              );
+            })}
+          </Group>
+          <Group label="Place">
+            {PLACE_PARTS.map(([part, label]) => (
+              <PlaceField
+                key={part}
+                part={part}
+                label={label}
+                value={filters[part] ?? ""}
+                onChange={onChange}
+              />
+            ))}
+          </Group>
+          <Group label="Jobs that do not say">
+            <Chip
+              selected={filters.hide_unknown ?? false}
+              onClick={() => onChange({ hide_unknown: filters.hide_unknown ? undefined : true })}
+            >
+              Hide jobs that do not say
+            </Chip>
+            <span className="text-small text-muted">
+              A job that does not say its years, degree, poster or place stays in the list unless
+              you tick this.
+            </span>
           </Group>
           <Group label="Hide">
             {HIDE_CHIPS.map((key) => (

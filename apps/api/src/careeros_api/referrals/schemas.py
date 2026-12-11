@@ -74,3 +74,11 @@ class ReferralOut(BaseModel):
 
 class ReferralListOut(BaseModel):
     items: list[ReferralOut]
+
+
+class RepeatCheckOut(BaseModel):
+    """recent_ask_on: the newest ask of this person in the 30 days up to `on`; ask_again_on: the
+    day that warning ends. Both null when the person has not been asked lately."""
+
+    recent_ask_on: date | None
+    ask_again_on: date | None
