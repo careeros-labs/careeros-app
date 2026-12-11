@@ -32,7 +32,11 @@ export function AiUseSection() {
       <>
         <p>
           AI: {ai_label}
-          {ai_reachable === null ? "" : ai_reachable ? " (reachable)" : " (not reachable: is Ollama running?)"}
+          {ai_reachable === null
+            ? ""
+            : ai_reachable
+              ? " (reachable)"
+              : " (not reachable: is Ollama running?)"}
         </p>
         {items.map((item) => (
           <p key={item.period}>{line(item)}</p>
