@@ -34,6 +34,8 @@ SAVED_DAYS = 3
 MAX_ITEMS = 7  # the decision inbox shows at most 7 cards
 MAX_MATCHES = 5  # Today shows at most 5 job cards
 STRONG = ("excellent", "good")
+CONTRACT_TYPES = {"contract", "contract_to_hire"}
+CONTRACT_TERMS = {"c2c", "w2", "1099", "corp_to_corp_ok", "w2_only"}
 NEW_FOR = timedelta(hours=24)
 SOON = timedelta(days=7)  # interviews in the coming week
 PAST_ROUNDS = 100
@@ -63,7 +65,10 @@ async def today(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> TodayOut
             words = [word for title in prefs.get("titles") or [] for word in title.split()]
             since = datetime.now(UTC) - NEW_FOR
             rows = await fresh_jobs(conn, who.workspace_id, since, words, CANDIDATES)
-        matches = strong_matches([job_card(row, None, prefs) for row in rows])
+        matches = strong_matches(
+            [job_card(row, None, prefs) for row in rows],
+            contract_first=bool(CONTRACT_TYPES & set((prefs or {}).get("employment_types") or ())),
+        )
         if matches:
             await activity.jobs_shown(conn, "today", [card.id for card in matches[:MAX_MATCHES]])
     horizon = datetime.now(UTC) + SOON
@@ -106,11 +111,23 @@ async def today(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> TodayOut
     )
 
 
-def strong_matches(cards: list[JobCard]) -> list[JobCard]:
-    """Excellent or good fit, best score first, then the newest."""
+def is_contract(card: JobCard) -> bool:
+    """The posting itself says contract (or contract-to-hire) or names a tax term to work under."""
+    kinds = set(card.employment_type.value or ()) & CONTRACT_TYPES
+    return bool(kinds or set(card.tax_terms.value or ()) & CONTRACT_TERMS)
+
+
+def strong_matches(cards: list[JobCard], contract_first: bool = False) -> list[JobCard]:
+    """Excellent or good fit, best score first, then the newest. For someone who takes contract
+    work, confirmed contract jobs come first (a full-time job is still here, just after them)."""
     strong = [card for card in cards if card.fit is not None and card.fit.label in STRONG]
     return sorted(
-        strong, key=lambda c: (-(c.fit.score if c.fit else 0), -c.first_seen_at.timestamp())
+        strong,
+        key=lambda c: (
+            not (contract_first and is_contract(c)),
+            -(c.fit.score if c.fit else 0),
+            -c.first_seen_at.timestamp(),
+        ),
     )
 
 
