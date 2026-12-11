@@ -13,6 +13,7 @@ max_tokens 1,000 reserves 1,000 x $2 + 1,000 x $10 = $0.012.
 """
 
 import json
+import logging
 import math
 import time
 from contextvars import ContextVar
@@ -30,6 +31,7 @@ from careeros_api.platform.worker.queue import Task
 from careeros_api.tailor.ai import AiFailedError, Call, Model
 
 DAY = 86400
+logger = logging.getLogger(__name__)
 RULES = Path(__file__).resolve().parents[3] / "rules"
 # Whose call this is. The worker sets it from the task (with_user); no user = service cap only.
 current_user: ContextVar[UUID | None] = ContextVar("ai_budget_user", default=None)
@@ -46,7 +48,7 @@ def load_rules() -> Rules:
     models = json.loads((RULES / "ai_models.json").read_text())["anthropic"]
     prices = {name: (p["input"], p["output"]) for name, p in models.items()}
     limits = json.loads((RULES / "limits.json").read_text())
-    return Rules(prices, {k: v for k, v in limits.items() if not k.startswith("_")})
+    return Rules(prices, {k: v for k, v in limits.items() if isinstance(v, int | float)})
 
 
 def _estimate_micro_usd(rules: Rules, call: Call) -> int:
@@ -54,6 +56,7 @@ def _estimate_micro_usd(rules: Rules, call: Call) -> int:
     shortcut: input tokens are guessed at 1 per 3 characters (a safe over-count); use the
     provider's token counter when the real bill drifts from this."""
     if call.model not in rules.prices:
+        logger.warning("AI call refused: no price for model %s", call.model)
         raise AiFailedError("ai_price_missing")
     price_in, price_out = rules.prices[call.model]
     tokens_in = len(call.system + call.prompt) // 3 + 1

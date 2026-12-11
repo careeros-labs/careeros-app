@@ -9,6 +9,7 @@ function setup() {
     foldSidebar: vi.fn<() => void>(),
     go: vi.fn<(path: string) => void>(),
     openHelp: vi.fn<() => void>(),
+    openAssistant: vi.fn<() => void>(),
   };
   let now = 0;
   const handle = createShortcuts(actions, () => now);
@@ -33,6 +34,14 @@ describe("keyboard shortcuts", () => {
     press("b", { metaKey: true });
     expect(actions.openPalette).toHaveBeenCalledTimes(2);
     expect(actions.foldSidebar).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens the assistant with Cmd+J or Ctrl+J, but not while typing", () => {
+    const { actions, press } = setup();
+    press("j", { metaKey: true });
+    press("j", { ctrlKey: true });
+    press("j", { metaKey: true }, document.createElement("textarea"));
+    expect(actions.openAssistant).toHaveBeenCalledTimes(2);
   });
 
   it("goes to a place with G then T, J, A or M", () => {
