@@ -654,12 +654,14 @@ describe("AI use", () => {
     ],
   };
 
-  it("shows runs today and this month against the limits, and when they start again", async () => {
+  it("shows runs this month against the limit and when it starts again; today is said once, under Usage left today", async () => {
     server.use(http.get("/api/v1/usage", () => HttpResponse.json(USED)));
     open();
     const section = await screen.findByRole("region", { name: "AI use" });
-    expect(await within(section).findByText(/AI runs today: 2 of 5\. More from /)).toBeTruthy();
-    expect(within(section).getByText(/AI runs this month: 7 of 100\. More from /)).toBeTruthy();
+    expect(
+      await within(section).findByText(/AI runs this month: 7 of 100\. More from /),
+    ).toBeTruthy();
+    expect(section.textContent).not.toMatch(/today/);
     expect(section.textContent).not.toMatch(/credit|\$|token/i);
     expect(section.textContent).toMatch(/Runs stopped before the AI was called do not count\./);
   });
