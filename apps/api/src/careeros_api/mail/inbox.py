@@ -11,6 +11,8 @@ it is returned as plain text only.
 """
 
 import json
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -32,7 +34,8 @@ from careeros_api.interviews import RoundIn, add_round
 from careeros_api.jobs.requisitions import end_client
 from careeros_api.jobs.schemas import TextFact
 from careeros_api.jobs.service import pay_out, tax_terms_fact
-from careeros_api.mail import repo, signals
+from careeros_api.mail import drafts, repo, signals
+from careeros_api.mail import gmail as gmail_scopes
 from careeros_api.mail.reader import (
     Fetched,
     Gmail,
@@ -49,6 +52,8 @@ from careeros_api.mail.schemas import (
     InterviewProposalOut,
     MailDraftHint,
     MailDraftOut,
+    MailGmailDraftIn,
+    MailGmailDraftOut,
     MailMessageDetailOut,
     MailMessageListOut,
     MailMessageOut,
@@ -58,7 +63,7 @@ from careeros_api.mail.schemas import (
 )
 from careeros_api.mailjobs import MailJob
 from careeros_api.mailrules import ITEM_NAMES, InterviewProposal
-from careeros_api.platform import crypto
+from careeros_api.platform import crypto, legal_log
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import (
@@ -69,6 +74,7 @@ from careeros_api.platform.errors import (
     MailNotConnectedError,
     MailNotLinkedError,
     MailPausedError,
+    MailScopeMissingError,
     NotFoundError,
     SuggestionDecidedError,
     UpstreamUnavailableError,
@@ -255,6 +261,11 @@ async def draft(
     is stored or sent. The mail is read again now and the rules decide on that text: raises
     DraftNotAllowedError with the plain reason, and the errors of message()."""
     _, row, mail = await _read(pool, kek, google, who, mail_id)
+    _may_draft(row, mail)
+    return await _template(pool, kek, who, (row, mail), interested)
+
+
+def _may_draft(row: dict[str, Any], mail: mailrules.Message) -> None:
     allowed, reason = mailrules.may_draft(mail)
     # A vendor mail kept only its address: the flags read at sync saw its full sender. A weak
     # flag alone is only a note and leaves the draft (mailrules/senders.py).
@@ -262,6 +273,17 @@ async def draft(
         allowed, reason = False, f"Check the sender first: {signals.warnings(strong)[0]}"
     if not allowed:
         raise DraftNotAllowedError(reason=reason)
+
+
+async def _template(
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    who: Principal,
+    read: tuple[dict[str, Any], mailrules.Message],
+    interested: bool,
+) -> MailDraftOut:
+    """read: the mail's row and the mail as read now."""
+    row, mail = read
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         job = await repo.reply_job(conn, _scope(who), row["provider_id"], row["application_id"])
         prefs = Preferences.model_validate(
@@ -362,25 +384,79 @@ async def _no_wait(_: float) -> None:
     raise GmailBusyError  # the person is waiting: say Gmail is busy at once instead of retrying
 
 
-async def _from_gmail(
-    pool: AsyncConnectionPool, google: Google, who: Principal, token: str, provider_id: str
-) -> mailrules.Message:
-    """No transaction is open during these calls."""
+@asynccontextmanager
+async def _gmail_calls(pool: AsyncConnectionPool, who: Principal) -> AsyncIterator[None]:
+    """Gmail's failures as the person's errors. No transaction is open during the calls."""
     try:
-        gmail = Gmail(
-            google.http, await access_token(google.settings, google.http, token), _no_wait
-        )
-        fetched = await gmail.message(provider_id)
+        yield
     except ReconnectNeededError:
         async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
             run = {"result": "reconnect", "at": datetime.now(UTC).isoformat()}
             await repo.needs_reconnect(conn, _scope(who), run)
         raise MailNotConnectedError from None
+    except drafts.ScopeMissingError:
+        raise MailScopeMissingError from None
     except GmailBusyError, GmailError, httpx2.HTTPError:
         raise UpstreamUnavailableError from None
+
+
+async def _from_gmail(
+    pool: AsyncConnectionPool, google: Google, who: Principal, token: str, provider_id: str
+) -> mailrules.Message:
+    async with _gmail_calls(pool, who):
+        gmail = Gmail(
+            google.http, await access_token(google.settings, google.http, token), _no_wait
+        )
+        fetched = await gmail.message(provider_id)
     if fetched is None:
         raise MailGoneError
     return fetched.rules
+
+
+async def save_to_gmail(
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    google: Google,
+    who: Principal,
+    mail_id: UUID,
+    reply: MailGmailDraftIn,
+) -> MailGmailDraftOut:
+    """The reply as a draft in the person's Gmail, in the mail's thread, to the address the mail
+    came from only. Raises MailScopeMissingError when drafts are off or Google has not granted
+    them, the errors of draft() (the rules decide again on the mail as it is now), and
+    MailGoneError when Gmail no longer has the mail. Never sends; nothing is kept here."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        await _one(conn, kek, who, mail_id)
+        if not await repo.drafts_on(conn, _scope(who), gmail_scopes.COMPOSE):
+            raise MailScopeMissingError
+        mailbox = await repo.account(conn, kek, _scope(who))
+        if mailbox is None:
+            raise MailPausedError if await repo.paused(conn, _scope(who)) else MailNotConnectedError
+    _, row, mail = await _read(pool, kek, google, who, mail_id)
+    _may_draft(row, mail)
+    text = reply.text
+    if text is None:
+        text = (await _template(pool, kek, who, (row, mail), reply.interested)).text
+    async with _gmail_calls(pool, who):
+        token = await access_token(google.settings, google.http, mailbox.refresh_token)
+        gmail = Gmail(google.http, token, _no_wait)
+        found = await drafts.original(gmail, row["provider_id"])
+        if found is None:
+            raise MailGoneError
+        thread_id, message_id = found
+        raw = drafts.reply(row["from_address"], row["subject"], text, message_id)
+        if raw is None:
+            raise DraftNotAllowedError(reason="The sender's address cannot be read.")
+        draft_id = await drafts.create(gmail, raw, thread_id)
+    await legal_log.record(
+        "mail.draft_saved",
+        "ok",
+        actor_id=who.user_id,
+        workspace_id=who.workspace_id,
+        object_type="mail_message",
+        object_id=mail_id,
+    )
+    return MailGmailDraftOut(draft_id=draft_id, open_url=drafts.DRAFTS_LINK)
 
 
 async def confirm(

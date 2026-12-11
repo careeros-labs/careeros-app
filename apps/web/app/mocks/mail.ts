@@ -33,6 +33,7 @@ export const CONNECTED: MailStatusOut = {
   scopes: ["https://www.googleapis.com/auth/gmail.readonly"],
   connected_at: "2026-12-01T09:00:00Z",
   last_sync_at: "2026-12-08T15:05:00Z",
+  last_checked_at: "2026-12-08T15:05:00Z",
   counts: {
     messages: 2,
     jobs: 0,

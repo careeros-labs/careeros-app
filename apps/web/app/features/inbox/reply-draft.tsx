@@ -1,8 +1,16 @@
-import { ApiError, type MailMessageOut, useDraftMailReply } from "@careeros/api-client";
+import {
+  ApiError,
+  type MailMessageOut,
+  useDraftMailReply,
+  useGetMailStatus,
+  useSaveMailReplyToGmail,
+} from "@careeros/api-client";
 import { useRef, useState } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { Checkbox } from "../../components/checkbox";
+import { SafeLink } from "../../lib/safe-link";
+import { errorCode } from "../auth/query-client";
 import { RtrHolders } from "./rtr-holders";
 
 // CareerOS offers a reply draft only for these; the server decides again on every request.
@@ -14,6 +22,15 @@ function refusal(error: unknown): string {
     if (typeof details.reason === "string") return `No reply draft: ${details.reason}`;
   }
   return "The draft could not be made. Try again.";
+}
+
+function notSaved(error: unknown): string {
+  if (errorCode(error) === "draft_not_allowed") return refusal(error);
+  if (errorCode(error) === "mail_scope_missing") {
+    return "Turn on Save reply drafts to Gmail in Settings first.";
+  }
+  if (errorCode(error) === "rate_limited") return "Too many drafts today. Try again tomorrow.";
+  return "The draft could not be saved to Gmail. Try again, or copy it.";
 }
 
 function noDraftReason(mail: MailMessageOut): string | null {
@@ -32,6 +49,10 @@ export function ReplyDraft({ mail }: { mail: MailMessageOut }) {
   const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
   const reply = useRef<HTMLTextAreaElement>(null);
   const draft = useDraftMailReply();
+  const toGmail = useSaveMailReplyToGmail();
+  // isPending shows only after a render; a quick second click must not make a second draft.
+  const saving = useRef(false);
+  const status = useGetMailStatus();
   if (!DRAFTED.has(mail.category)) return null;
   const reason = noDraftReason(mail);
   if (reason) return <p className="text-small">{reason}</p>;
@@ -49,6 +70,7 @@ export function ReplyDraft({ mail }: { mail: MailMessageOut }) {
         busy={draft.isPending}
         onClick={() => {
           setCopied(null);
+          toGmail.reset();
           draft.mutate({ mailId: mail.id, data: { interested: !notInterested } });
         }}
       >
@@ -94,7 +116,39 @@ export function ReplyDraft({ mail }: { mail: MailMessageOut }) {
               </ul>
             </div>
           )}
-          <SecondaryButton onClick={copy}>Copy</SecondaryButton>
+          <div className="flex flex-wrap gap-3">
+            <SecondaryButton onClick={copy}>Copy</SecondaryButton>
+            {status.data?.drafts_enabled && (
+              <SecondaryButton
+                disabled={toGmail.isPending}
+                onClick={() => {
+                  if (saving.current) return;
+                  saving.current = true;
+                  toGmail.mutate(
+                    { mailId: mail.id, data: { text: reply.current?.value ?? "" } },
+                    {
+                      onSettled: () => {
+                        saving.current = false;
+                      },
+                    },
+                  );
+                }}
+              >
+                Save to Gmail Drafts
+              </SecondaryButton>
+            )}
+          </div>
+          {toGmail.data && (
+            <output className="text-small">
+              Saved in your Gmail Drafts. Check it there and press Send yourself; CareerOS never
+              sends. <SafeLink href={toGmail.data.open_url}>Open Gmail drafts</SafeLink>
+            </output>
+          )}
+          {toGmail.isError && (
+            <p role="alert" className="text-small text-danger">
+              {notSaved(toGmail.error)}
+            </p>
+          )}
           {copied && (
             <output className="text-small">
               {copied === "yes"

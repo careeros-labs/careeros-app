@@ -144,6 +144,14 @@ class MailNotConnectedError(AppError):
     message = "Connect Gmail first (or connect it again) in Settings."
 
 
+class MailScopeMissingError(AppError):
+    """Drafts to Gmail are off, or Google has not given CareerOS the permission to make drafts."""
+
+    status = 409
+    code = "mail_scope_missing"
+    message = "Turn on Save reply drafts to Gmail in Settings first."
+
+
 class MailPausedError(AppError):
     """The person paused mail reading."""
 

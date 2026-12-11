@@ -10876,6 +10876,54 @@
         "title": "MailDraftOut",
         "type": "object"
       },
+      "MailGmailDraftIn": {
+        "additionalProperties": false,
+        "properties": {
+          "interested": {
+            "default": true,
+            "description": "Only when text is left out: as for draftMailReply",
+            "title": "Interested",
+            "type": "boolean"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The reply as the person edited it; left out = CareerOS's own draft (as draftMailReply). Links are taken out",
+            "title": "Text"
+          }
+        },
+        "title": "MailGmailDraftIn",
+        "type": "object"
+      },
+      "MailGmailDraftOut": {
+        "description": "The draft is in the person's Gmail Drafts folder; CareerOS keeps nothing and never sends.",
+        "properties": {
+          "draft_id": {
+            "description": "Gmail's id of the new draft",
+            "title": "Draft Id",
+            "type": "string"
+          },
+          "open_url": {
+            "description": "Gmail's Drafts folder: the person checks the draft and sends",
+            "title": "Open Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "draft_id",
+          "open_url"
+        ],
+        "title": "MailGmailDraftOut",
+        "type": "object"
+      },
       "MailLinkIn": {
         "additionalProperties": false,
         "properties": {
@@ -11372,6 +11420,18 @@
             "description": "Move stages automatically when sure: needs no mailbox to change",
             "title": "Auto Move"
           },
+          "drafts_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Save reply drafts to Gmail. true needs Google's drafts permission first (connectGmail with drafts=true): without it 409 mail_scope_missing. false keeps the permission (Google cannot take back only part of a grant); CareerOS stops using it",
+            "title": "Drafts Enabled"
+          },
           "keep_mail": {
             "anyOf": [
               {
@@ -11507,6 +11567,11 @@
           "counts": {
             "$ref": "#/components/schemas/MailCountsOut"
           },
+          "drafts_enabled": {
+            "description": "Save reply drafts to Gmail is on and Google allowed it (gmail.compose)",
+            "title": "Drafts Enabled",
+            "type": "boolean"
+          },
           "keep_mail": {
             "description": "How long kept job mail stays: until the person deletes it (default), or 90 days or 1 year after CareerOS stored it",
             "enum": [
@@ -11516,6 +11581,19 @@
             ],
             "title": "Keep Mail",
             "type": "string"
+          },
+          "last_checked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When CareerOS last asked Gmail for new mail (a quick check every couple of minutes, or a sync); null until mail is read for the first time",
+            "title": "Last Checked At"
           },
           "last_run": {
             "anyOf": [
@@ -11629,8 +11707,10 @@
           "scopes",
           "connected_at",
           "last_sync_at",
+          "last_checked_at",
           "needs_reconnect",
           "paused",
+          "drafts_enabled",
           "keep_mail",
           "window_months",
           "check_every_minutes",
@@ -42068,7 +42148,7 @@
     },
     "/api/v1/mail/callback/google": {
       "get": {
-        "description": "Google sends the browser here. Connected: the refresh token is stored sealed and the browser\ngoes to /settings?mail=connected. Otherwise /settings?mail_error= with one of not_configured,\nunauthenticated, acceptance_required, rate_limited, denied, bad_state, wrong_person,\ngoogle_unavailable, bad_token, scope_missing, not_allowed, internal.",
+        "description": "Google sends the browser here. Connected: the refresh token is stored sealed and the browser\ngoes to /settings?mail=connected, or mail=drafts_on when drafts were asked for and granted.\nOtherwise /settings?mail_error= with one of not_configured, unauthenticated,\nacceptance_required, rate_limited, denied, bad_state, wrong_person, google_unavailable,\nbad_token, scope_missing, not_allowed, internal, or drafts_not_granted (mail reading stays\nconnected, drafts stay off).",
         "operationId": "finishGmailConnect",
         "parameters": [
           {
@@ -42125,7 +42205,7 @@
         ],
         "responses": {
           "302": {
-            "description": "To /settings?mail=connected or /settings?mail_error=<code>"
+            "description": "To /settings?mail=connected (or mail=drafts_on) or /settings?mail_error=<code>"
           },
           "401": {
             "content": {
@@ -42174,8 +42254,22 @@
     },
     "/api/v1/mail/connect/google": {
       "post": {
-        "description": "The Google page that asks to read this person's Gmail (gmail.readonly only, offline,\nPKCE); the web app opens it as a full-page visit. 403 not_allowed when the person's address\nis not on CAREEROS_GMAIL_ALLOWED_EMAILS (empty = nobody); 503 not_configured without a\nGoogle client.",
+        "description": "The Google page that asks to read this person's Gmail (gmail.readonly only, offline,\nPKCE); the web app opens it as a full-page visit. drafts=true also asks for gmail.compose,\nto put reply drafts in the person's Gmail Drafts (never to send). 403 not_allowed when the\nperson's address is not on CAREEROS_GMAIL_ALLOWED_EMAILS (empty = nobody); 503\nnot_configured without a Google client.",
         "operationId": "connectGmail",
+        "parameters": [
+          {
+            "description": "Turn Save reply drafts to Gmail on: also ask for gmail.compose",
+            "in": "query",
+            "name": "drafts",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Turn Save reply drafts to Gmail on: also ask for gmail.compose",
+              "title": "Drafts",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -42206,6 +42300,16 @@
               }
             },
             "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           },
           "429": {
             "content": {
@@ -42678,6 +42782,120 @@
           }
         },
         "summary": "Draft Mail Reply",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/api/v1/mail/messages/{mail_id}/draft/gmail": {
+      "post": {
+        "description": "Put the reply into the person's Gmail Drafts folder (cookie + CSRF), as a reply in the\nmail's thread to the address it came from only, plain text, links taken out, no attachments.\nThe person opens it in Gmail and sends it; CareerOS never sends and keeps nothing. Needs Save\nreply drafts to Gmail on (409 mail_scope_missing, also when Google refuses the draft). The\nreply rules decide again on the mail as it is now (409 draft_not_allowed with\ndetails.reason, as for draftMailReply). A daily limit per person (429 rate_limited with\nRetry-After); other errors as for getMailMessage.",
+        "operationId": "saveMailReplyToGmail",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mail_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Mail Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailGmailDraftIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailGmailDraftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          }
+        },
+        "summary": "Save Mail Reply To Gmail",
         "tags": [
           "mail"
         ]

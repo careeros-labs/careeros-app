@@ -50,6 +50,12 @@ class MailPauseIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     paused: bool | None = None
     keep_mail: KeepMail | None = Field(None, description="How long kept job mail stays")
+    drafts_enabled: bool | None = Field(
+        None,
+        description="Save reply drafts to Gmail. true needs Google's drafts permission first"
+        " (connectGmail with drafts=true): without it 409 mail_scope_missing. false keeps the"
+        " permission (Google cannot take back only part of a grant); CareerOS stops using it",
+    )
     auto_move: bool | None = Field(
         None,
         description="Move stages automatically when sure: needs no mailbox to change",
@@ -97,11 +103,18 @@ class MailStatusOut(BaseModel):
     scopes: list[str] = Field(description="What Google allowed; gmail.readonly = read only")
     connected_at: datetime | None
     last_sync_at: datetime | None = Field(description="null until mail is read for the first time")
+    last_checked_at: datetime | None = Field(
+        description="When CareerOS last asked Gmail for new mail (a quick check every couple of"
+        " minutes, or a sync); null until mail is read for the first time"
+    )
     needs_reconnect: bool = Field(
         description="Google no longer accepts the connection: connect again to keep syncing"
     )
     paused: bool = Field(
         description="The person paused mail reading; nothing is read until resumed"
+    )
+    drafts_enabled: bool = Field(
+        description="Save reply drafts to Gmail is on and Google allowed it (gmail.compose)"
     )
     keep_mail: KeepMail = Field(
         description="How long kept job mail stays: until the person deletes it (default), or 90"
@@ -314,4 +327,25 @@ class MailDraftOut(BaseModel):
         default=None,
         description="The whole reply to copy, for a vendor requirement the person is interested in;"
         " null for other mail",
+    )
+
+
+class MailGmailDraftIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: str | None = Field(
+        None,
+        min_length=1,
+        max_length=5000,
+        description="The reply as the person edited it; left out = CareerOS's own draft (as"
+        " draftMailReply). Links are taken out",
+    )
+    interested: bool = Field(True, description="Only when text is left out: as for draftMailReply")
+
+
+class MailGmailDraftOut(BaseModel):
+    """The draft is in the person's Gmail Drafts folder; CareerOS keeps nothing and never sends."""
+
+    draft_id: str = Field(description="Gmail's id of the new draft")
+    open_url: str = Field(
+        description="Gmail's Drafts folder: the person checks the draft and sends"
     )

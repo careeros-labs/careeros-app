@@ -13,9 +13,9 @@ const outreach = makeMail({
 });
 const DRAFT = "Hello,\n\n<b>Thank you</b> for your email about this role.\n\nBest regards,\nRavi";
 
-function opened(mail = outreach, drafted?: (body: unknown) => Response) {
+function opened(mail = outreach, drafted?: (body: unknown) => Response, status = CONNECTED) {
   server.use(
-    http.get("/api/v1/mail/status", () => HttpResponse.json(CONNECTED)),
+    http.get("/api/v1/mail/status", () => HttpResponse.json(status)),
     http.get("/api/v1/mail/messages", () =>
       HttpResponse.json({ items: [mail], next_cursor: null }),
     ),
@@ -111,6 +111,66 @@ describe("Reply draft", () => {
     );
     expect(screen.queryByRole("textbox", { name: /Your reply/ })).toBeNull();
   });
+
+  it("saves the edited reply to Gmail Drafts when the person turned that on", async () => {
+    const saved: unknown[] = [];
+    server.use(
+      http.post("/api/v1/mail/messages/:id/draft/gmail", async ({ request }) => {
+        saved.push(await request.json());
+        return HttpResponse.json({
+          draft_id: "r-draft-7",
+          open_url: "https://mail.google.com/mail/#drafts",
+        });
+      }),
+    );
+    opened(outreach, undefined, { ...CONNECTED, drafts_enabled: true });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Draft a reply" }));
+    const box = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: /Your reply/ });
+    fireEvent.change(box, { target: { value: `${DRAFT}\nPS: edited` } });
+    fireEvent.click(await screen.findByRole("button", { name: "Save to Gmail Drafts" }));
+
+    await waitFor(() => expect(saved).toEqual([{ text: `${DRAFT}\nPS: edited` }]));
+    expect(await screen.findByText(/Saved in your Gmail Drafts/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open Gmail drafts" }).getAttribute("href")).toBe(
+      "https://mail.google.com/mail/#drafts",
+    );
+  });
+
+  it("makes one Gmail draft when Save to Gmail Drafts is pressed twice quickly", async () => {
+    let calls = 0;
+    let answer: () => void = () => {};
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    server.use(
+      http.post("/api/v1/mail/messages/:id/draft/gmail", async () => {
+        calls += 1;
+        await answered;
+        return HttpResponse.json({ draft_id: "r-1", open_url: "https://mail.google.com/mail/" });
+      }),
+    );
+    opened(outreach, undefined, { ...CONNECTED, drafts_enabled: true });
+
+    fireEvent.click(await screen.findByRole("button", { name: "Draft a reply" }));
+    const save = await screen.findByRole("button", { name: "Save to Gmail Drafts" });
+    fireEvent.click(save);
+    fireEvent.click(save);
+    answer();
+
+    expect(await screen.findByText(/Saved in your Gmail Drafts/)).toBeTruthy();
+    expect(calls).toBe(1);
+  });
+
+  it("offers no Save to Gmail Drafts while that is off", async () => {
+    opened();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Draft a reply" }));
+    await screen.findByRole("textbox", { name: /Your reply/ });
+    expect(screen.getByRole("button", { name: "Copy" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save to Gmail Drafts" })).toBeNull();
+  });
+
   it("lists the RTRs already given for a vendor's job before the draft, never in it", async () => {
     opened(outreach, () =>
       HttpResponse.json({

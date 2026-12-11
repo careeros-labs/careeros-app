@@ -12,6 +12,8 @@ import type { MailPauseInKeepMail } from './mailPauseInKeepMail';
 export interface MailPauseIn {
   /** Move stages automatically when sure: needs no mailbox to change */
   auto_move?: boolean | null;
+  /** Save reply drafts to Gmail. true needs Google's drafts permission first (connectGmail with drafts=true): without it 409 mail_scope_missing. false keeps the permission (Google cannot take back only part of a grant); CareerOS stops using it */
+  drafts_enabled?: boolean | null;
   /** How long kept job mail stays */
   keep_mail?: MailPauseInKeepMail;
   paused?: boolean | null;

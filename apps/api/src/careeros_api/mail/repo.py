@@ -63,6 +63,17 @@ async def account(conn: AsyncConnection, kek: Kek, who: Scope) -> Account | None
     return Account(row[0], token, row[2], list(row[3]), row[4], list(row[5]))
 
 
+async def drafts_on(conn: AsyncConnection, who: Scope, compose: str) -> bool:
+    """Save reply drafts to Gmail is on and the granted scopes include `compose`."""
+    cur = await conn.execute(
+        "SELECT drafts_enabled AND %s = ANY(scopes) FROM mail_accounts"
+        " WHERE workspace_id = %s AND user_id = %s",
+        (compose, who.workspace_id, who.user_id),
+    )
+    row = await cur.fetchone()
+    return bool(row and row[0])
+
+
 async def paused(conn: AsyncConnection, who: Scope) -> bool:
     cur = await conn.execute(
         "SELECT paused FROM mail_accounts WHERE workspace_id = %s AND user_id = %s",
@@ -77,6 +88,21 @@ async def needs_reconnect(conn: AsyncConnection, who: Scope, run: dict[str, Any]
         "UPDATE mail_accounts SET needs_reconnect = true, last_run = %s"
         " WHERE workspace_id = %s AND user_id = %s",
         (Jsonb(run), who.workspace_id, who.user_id),
+    )
+
+
+async def quick_checked(conn: AsyncConnection, who: Scope) -> None:
+    await conn.execute(
+        "UPDATE mail_accounts SET quick_checked_at = now()"
+        " WHERE workspace_id = %s AND user_id = %s",
+        (who.workspace_id, who.user_id),
+    )
+
+
+async def rest_quick_checks(conn: AsyncConnection, who: Scope, until: datetime) -> None:
+    await conn.execute(
+        "UPDATE mail_accounts SET quick_check_after = %s WHERE workspace_id = %s AND user_id = %s",
+        (until, who.workspace_id, who.user_id),
     )
 
 
