@@ -703,6 +703,22 @@ async def test_co_mail_16_own_name_on_a_hotlist_keeps_it_with_a_warning(
 
 
 @pytest.mark.usefixtures("named")
+@pytest.mark.parametrize(
+    "cells", ["Ravi&nbsp;Kumar", "<td>Ravi</td><td>Kumar</td>", "Kumar,&nbsp;Ravi"]
+)
+async def test_co_mail_16_own_name_in_an_html_only_hotlist_is_kept(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str, cells: str
+) -> None:
+    page = f"<table><tr><td>Hotlist of available consultants</td><td>{cells}</td></tr></table>"
+    gmail.add(at(replace(listed("x"), text="", html=page), 3))
+
+    await run_sync(app_pool, gmail, connected)
+
+    [row] = stored(admin_db)
+    assert "Your name is on this vendor's hotlist" in row["reason"]
+
+
+@pytest.mark.usefixtures("named")
 @pytest.mark.parametrize("who", ["Ravi Kumarasamy", "Aravi Kumar", "Arjun Rao"])
 async def test_co_mail_16_another_name_on_a_hotlist_is_still_not_kept(
     app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str, who: str

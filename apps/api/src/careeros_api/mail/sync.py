@@ -54,6 +54,7 @@ from careeros_api.mail.reader import (
 )
 from careeros_api.mail.repo import Scope
 from careeros_api.mailjobs import Message, is_hotlist, jobs_from_mail, might_hold_jobs
+from careeros_api.mailjobs.message import body_text
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.queue import NewTask, Task
@@ -288,8 +289,8 @@ def _names_me(msg: Message, name: tuple[str, str]) -> bool:
     """A hotlist that lists the person: "First Last" or "Last, First" as whole words, in the
     subject or the first 20,000 characters of the body. The text is only searched, never obeyed."""
     first, last = (re.escape(n) for n in name)
-    pattern = rf"(?<!\w)(?:{first}\s+{last}|{last}\s*,\s*{first})(?!\w)"
-    return re.search(pattern, f"{msg.subject}\n{msg.text or msg.html}"[:20_000], re.I) is not None
+    pattern = rf"(?<!\w)(?:{first}[\s|]+{last}|{last}\s*,\s*{first})(?!\w)"
+    return re.search(pattern, f"{msg.subject}\n{body_text(msg)}"[:20_000], re.I) is not None
 
 
 def _read_sent(mail: Fetched, run: Run) -> None:
