@@ -198,7 +198,11 @@ async def get_contract(pool: AsyncConnectionPool, who: Principal, contract_id: U
 
 
 async def list_contracts(
-    pool: AsyncConnectionPool, who: Principal, cursor: str | None, limit: int
+    pool: AsyncConnectionPool,
+    who: Principal,
+    cursor: str | None,
+    limit: int,
+    application_ids: list[UUID] | None = None,
 ) -> ContractListOut:
     after = read_cursor(cursor) if cursor else None
     where, params = ("(created_at, id) < (%s, %s)", after) if after else ("true", ())
@@ -207,7 +211,8 @@ async def list_contracts(
             conn,
             who.workspace_id,
             where,
-            (*params, limit + 1),
+            (*params, application_ids, application_ids, limit + 1),
+            " AND (%s::uuid[] IS NULL OR application_id = ANY(%s))"
             " ORDER BY created_at DESC, id DESC LIMIT %s",
         )
     last = rows[limit - 1] if len(rows) > limit else None
@@ -218,7 +223,8 @@ async def list_contracts(
 
 
 # Statuses after which a contract is over: no extensions, no reminders.
-_OVER = ("ended", "cut_early", "converted")
+OVER_STATUSES = ("ended", "cut_early", "converted")
+_OVER = OVER_STATUSES
 Days = Literal[60, 45, 30, 0]
 REMINDER_DAYS: tuple[Days, ...] = (60, 45, 30, 0)
 DEFAULT_WINDOW_DAYS = 60

@@ -43,7 +43,7 @@ describe("frameReply: ATS frames say where they are", () => {
   it("records a ready frame of a tab, without any page data", async () => {
     await expect(say("ready", frame(3, "doc-a"))).resolves.toEqual({ ok: true });
     expect(stored.get("fillFrames:7")).toEqual({
-      "doc-a": { frameId: 3, documentId: "doc-a", activeAt: 0 },
+      "doc-a": { frameId: 3, documentId: "doc-a", ats: "greenhouse", activeAt: 0 },
     });
   });
 
@@ -52,7 +52,7 @@ describe("frameReply: ATS frames say where they are", () => {
     await say("active", frame(3, "doc-a"), 5_000);
     await say("ready", frame(3, "doc-a"), 6_000);
     expect(stored.get("fillFrames:7")).toEqual({
-      "doc-a": { frameId: 3, documentId: "doc-a", activeAt: 5_000 },
+      "doc-a": { frameId: 3, documentId: "doc-a", ats: "greenhouse", activeAt: 5_000 },
     });
   });
 
@@ -92,13 +92,30 @@ describe("findFrame: exactly one frame per Fill click", () => {
   const alive = vi.fn<(tabId: number, documentId: string) => Promise<boolean>>();
   beforeEach(() => alive.mockReset().mockResolvedValue(true));
 
+  const GREENHOUSE_A = { frameId: 3, documentId: "doc-a", ats: "greenhouse" };
+
+  it("co_app_14_remembers_each_frame_s_ats_from_the_browser_s_address", async () => {
+    await say("active", frame(5, "doc-b", LEVER), 2_000);
+    await expect(findFrame(7, store, alive)).resolves.toEqual({
+      frameId: 5,
+      documentId: "doc-b",
+      ats: "lever",
+    });
+    // An ATS with no question map yet (Ashby) still fills; it just has no ATS name.
+    await say("active", frame(6, "doc-c", "https://jobs.ashbyhq.com/acme/1/application"), 3_000);
+    await expect(findFrame(7, store, alive)).resolves.toMatchObject({
+      documentId: "doc-c",
+      ats: null,
+    });
+  });
+
   it("finds no frame in a tab that has none", async () => {
     await expect(findFrame(7, store, alive)).resolves.toBe(null);
   });
 
   it("takes the only ATS frame, clicked into or not", async () => {
     await say("ready", frame(3, "doc-a"));
-    await expect(findFrame(7, store, alive)).resolves.toEqual({ frameId: 3, documentId: "doc-a" });
+    await expect(findFrame(7, store, alive)).resolves.toEqual(GREENHOUSE_A);
   });
 
   it("takes the frame the user clicked into last when there are several", async () => {
@@ -106,7 +123,7 @@ describe("findFrame: exactly one frame per Fill click", () => {
     await say("ready", frame(5, "doc-b", LEVER));
     await say("active", frame(5, "doc-b", LEVER), 2_000);
     await say("active", frame(3, "doc-a"), 3_000);
-    await expect(findFrame(7, store, alive)).resolves.toEqual({ frameId: 3, documentId: "doc-a" });
+    await expect(findFrame(7, store, alive)).resolves.toEqual(GREENHOUSE_A);
   });
 
   it("asks when there are several and the user clicked into none", async () => {
@@ -120,7 +137,7 @@ describe("findFrame: exactly one frame per Fill click", () => {
     await say("active", frame(5, "doc-b", LEVER), 9_000);
     await say("ready", frame(4, "doc-other-tab", EMBED, 8));
     alive.mockImplementation(async (_tab, documentId) => documentId !== "doc-b");
-    await expect(findFrame(7, store, alive)).resolves.toEqual({ frameId: 3, documentId: "doc-a" });
+    await expect(findFrame(7, store, alive)).resolves.toEqual(GREENHOUSE_A);
     expect(Object.keys(stored.get("fillFrames:7") ?? {})).toEqual(["doc-a"]);
     expect(alive).not.toHaveBeenCalledWith(7, "doc-other-tab");
   });

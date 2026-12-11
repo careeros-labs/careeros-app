@@ -211,15 +211,37 @@ async def sync_mail_now(
     return Response(status_code=202)
 
 
+@router.post(
+    "/backfill",
+    operation_id="readOlderMail",
+    status_code=202,
+    responses={409: {"model": ErrorOut}},
+)
+async def read_older_mail(
+    request: Request, who: Annotated[Principal, Depends(signed_in_write)]
+) -> Response:
+    """Read the whole mail window again (24 months by default, received and sent, no drafts): a
+    new listing, then a few hundred mails a run, shown as older_mail in the status. Mail already
+    kept is skipped, so pressing it twice adds nothing, and mail this old never moves a stage by
+    itself. Same limit and answers as sync (429 rate_limited, 409 mail_not_connected or
+    mail_paused)."""
+    limit = request.app.state.settings.limit_mail_sync_per_user
+    await limits.enforce(request, "mail_backfill:user", str(who.user_id), limit, limits.MINUTE)
+    await service.request_sync(_pool(request), who, older=True)
+    return Response(status_code=202)
+
+
 @router.patch("", operation_id="updateMail", responses={409: {"model": ErrorOut}})
 async def update_mail(
     body: MailPauseIn, request: Request, who: Annotated[Principal, Depends(signed_in_write)]
 ) -> MailStatusOut:
-    """Pause or resume mail reading, and turn moving stages by mail on or off (cookie + CSRF).
-    Paused: no syncs, and Sync now answers 409 mail_paused. Pausing without a mailbox is 409
+    """Pause or resume mail reading, say how long kept job mail stays, and turn moving stages by
+    mail on or off (cookie + CSRF). Paused: no syncs, and Sync now answers 409 mail_paused.
+    keep_mail 90_days or 1_year deletes kept mail that long after CareerOS stored it;
+    until_deleted (the default) never deletes it. Pausing or keep_mail without a mailbox is 409
     mail_not_connected."""
-    if body.paused is not None:
-        await service.set_paused(_pool(request), who, body.paused)
+    if body.paused is not None or body.keep_mail is not None:
+        await service.update(_pool(request), who, body)
     if body.auto_move is not None:
         await service.set_auto_move(_pool(request), who, body.auto_move)
     return await service.status(_pool(request), request.app.state.settings, who)

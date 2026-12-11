@@ -28,6 +28,8 @@ _REQUIRED = re.compile(
     r"|you (?:have|bring|will need)|minimum|skills)\b",
     re.I,
 )
+# "Client: Databricks", "End client - Example Bank": who the work is for, not a skill.
+_CLIENT = re.compile(r"\b(?:end[ -])?client\s{0,3}(?::|-|is)\s{0,3}([^.\n,;|<>]{2,60})", re.I)
 # A clause ends at . ! ? or ;, so "Python required; AWS preferred." is two parts.
 _SENTENCE = re.compile(r"(?:[^.!?;]|[.!?](?=\S))+[.!?;]*")
 # In postings these are also plain words ("swift delivery", "a typical workday"), so only their
@@ -54,12 +56,16 @@ def split_parts(text: str) -> list[tuple[str, str]]:
 
 def job_skills(text: str, mine: list[str], company: str | None = None) -> dict[str, Any]:
     """{required, nice_to_have: [{name, quote, have}], summary}, in the order the posting names
-    them. The employer's own name (`company`) is never a skill: "Oracle is hiring"."""
-    employer = (company or "").casefold()
-    known = [k for k in known_skills() if k.casefold() != employer]
-    own = [s for s in mine if s.casefold() != employer and not any(same_skill(k, s) for k in known)]
+    them. The employer's own name (`company`) and a client the posting names are never skills:
+    "Oracle is hiring", "Client: Databricks"."""
+    text = text[:MAX_TEXT]
+    firms = {(company or "").casefold(), *(c.strip().casefold() for c in _CLIENT.findall(text))}
+    known = [k for k in known_skills() if k.casefold() not in firms]
+    own = [
+        s for s in mine if s.casefold() not in firms and not any(same_skill(k, s) for k in known)
+    ]
     found: dict[str, tuple[str, str]] = {}
-    for part, sentence in split_parts(text[:MAX_TEXT]):
+    for part, sentence in split_parts(text):
         for name in _named(sentence, [*known, *own]):
             earlier = found.get(name)
             if earlier is None or (earlier[0] == "nice" and part == "required"):

@@ -5,6 +5,7 @@ python -m careeros_api.worker_main scheduler   # queue all of that when due; one
 python -m careeros_api.worker_main relay       # number new live events, wake the API; one leader
 python -m careeros_api.worker_main add-board https://jobs.lever.co/example --company "Example"
 python -m careeros_api.worker_main add-board https://careers.example.com --company X --careers-site
+python -m careeros_api.worker_main add-board https://careers.example.com --company X --page-text
 python -m careeros_api.worker_main add-board https://careers.example.com/feed --company X --feed
 python -m careeros_api.worker_main add-board https://jobs.example.com --company X --bullhorn
 python -m careeros_api.worker_main add-boards infra/seed/boards.json   # a list of {company, url}
@@ -12,12 +13,14 @@ python -m careeros_api.worker_main export-boards boards.json   # with reader, ti
 python -m careeros_api.worker_main find-boards companies.json --out pack.json   # VC portfolio
 python -m careeros_api.worker_main read-now    # every board due now (after fact rules change)
 python -m careeros_api.worker_main re-enrich   # stored jobs get the current fact rules
+python -m careeros_api.worker_main fetch-model   # the job-vector model files (once per machine)
 python -m careeros_api.worker_main encrypt-existing   # seal resumes/work status stored before
 python -m careeros_api.worker_main shred-key <user-id> --yes   # that person's sealed data: gone
 python -m careeros_api.worker_main legal-log-export --since 2027-02-01 --until 2027-02-02 [--json]
 python -m careeros_api.worker_main support-tickets   # questions waiting, no text
 python -m careeros_api.worker_main support-ticket <ticket-id>   # one question and its replies
 python -m careeros_api.worker_main support-reply <ticket-id> answer.txt [--solved]   # by email too
+python -m careeros_api.worker_main rules-review status_clocks.json --reviewer "N" --state reviewed
 python -m careeros_api.worker_main load-lca --fiscal-year 2025 LCA_..._FY2025_Q1.xlsx ... _Q4.xlsx
 """
 
@@ -28,25 +31,28 @@ import json
 import logging
 import re
 import sys
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable, Coroutine
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from time import monotonic
+from typing import Any, get_args
 from uuid import UUID
 
 import httpx2
 import psycopg
 
 from careeros_api.account import tasks as account_tasks
-from careeros_api.jobs import re_enrich
+from careeros_api.jobs import job_vectors, re_enrich
 from careeros_api.jobs.saved import alerts
 from careeros_api.live import repo as live_events
+from careeros_api.mail import pages as alert_pages
 from careeros_api.mail import sync as mail_sync
 from careeros_api.notify.messages import render
-from careeros_api.platform import crypto, legal_log
+from careeros_api.platform import ai_budget, clock, crypto, embed, legal_log, rules_release
 from careeros_api.platform.db import make_pool, scoped_tx
 from careeros_api.platform.mail import Email, Mailer, mailer_for
+from careeros_api.platform.rules_release import ReviewState
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.runner import new_worker_id, work
 from careeros_api.profile.service import encrypt_existing
@@ -56,10 +62,14 @@ from careeros_api.sources import portfolio, service
 from careeros_api.sponsors.load import load_file as load_lca
 from careeros_api.support_tickets import team as support
 from careeros_api.tailor import service as tailoring
-from careeros_api.tailor.ai import AnthropicModel
+from careeros_api.tailor.ai import AnthropicModel, Model
+from careeros_api.tailor.local_ai import LocalModel
+from careeros_api.today import digest as today_digest
 
 SCHEDULER_EVERY = timedelta(seconds=10)
 LEADER_LEASE = timedelta(seconds=30)
+# New jobs get a vector within about this long; a run that finds nothing costs one query.
+EMBED_EVERY = timedelta(minutes=5)
 # Live events reach open pages within about this long after their transaction commits.
 RELAY_EVERY = timedelta(milliseconds=250)
 FORGET_EVERY = timedelta(hours=1)
@@ -72,6 +82,7 @@ logger = logging.getLogger(__name__)
 
 async def run_worker() -> None:
     settings = get_settings()
+    clock.check_time_zone_data()
     async with (
         make_pool(settings.queue_database_url) as queue_pool,
         make_pool(settings.ingest_database_url) as ingest_pool,
@@ -90,13 +101,33 @@ async def run_worker() -> None:
             **account_tasks.handlers(app_pool, crypto.load_kek(settings), google_http),
             re_enrich.TASK_KIND: re_enrich.make_handler(ingest_pool, queue_pool),
             mail_sync.TASK_KIND: sync_mail,
+            alert_pages.TASK_KIND: alert_pages.make_read_alert_pages(app_pool),
             award_reading.TASK_KIND: award_reading.make_read_awards(ingest_pool),
+            **today_digest.handlers(app_pool, crypto.load_kek(settings)),
         }
-        if settings.anthropic_api_key is not None:
+        model: Model | None = None
+        if settings.ai_provider == "local":
+            model = LocalModel(settings.local_ai_url, settings.local_ai_model)
+        elif settings.anthropic_api_key is not None:
             model = AnthropicModel(settings.anthropic_api_key.get_secret_value())
+        if model is not None:
             kek = crypto.load_kek(settings)
-            handlers[tailoring.TASK_KIND] = tailoring.make_run_tailoring(
-                app_pool, kek, model, settings
+            secret = settings.secret_key or settings.data_key
+            if secret is None:
+                raise RuntimeError("CAREEROS_DATA_KEY must be set.")
+            budgeted = ai_budget.BudgetedModel(
+                model,
+                app_pool,
+                secret.get_secret_value().encode(),
+                ai_budget.load_rules(),
+                settings.ai_provider,
+            )
+            handlers[tailoring.TASK_KIND] = ai_budget.with_user(
+                tailoring.make_run_tailoring(app_pool, kek, budgeted, settings)
+            )
+        if embed.ready(settings.embed_model_dir):
+            handlers[job_vectors.TASK_KIND] = job_vectors.make_handler(
+                ingest_pool, queue_pool, embed.load(settings.embed_model_dir)
             )
         try:
             await work(queue_pool, handlers)
@@ -108,6 +139,7 @@ async def run_scheduler() -> None:
     """Every 10 s: whoever holds the leader lease queues due boards and digests, and sweeps dead
     leases. Once at start it queues a re-enrich, so a deploy with new fact rules heals itself."""
     settings = get_settings()
+    clock.check_time_zone_data()
     me = new_worker_id()
     async with (
         make_pool(settings.queue_database_url) as queue_pool,
@@ -115,6 +147,8 @@ async def run_scheduler() -> None:
         make_pool(settings.database_url) as app_pool,
     ):
         re_enrich_queued = False
+        embeds = embed.ready(settings.embed_model_dir)
+        next_embed = monotonic()
         while True:
             try:
                 if not re_enrich_queued:
@@ -127,9 +161,15 @@ async def run_scheduler() -> None:
                     await award_reading.enqueue_due(ingest_pool, queue_pool)
                     await alerts.enqueue_due_digests(app_pool, queue_pool)
                     await account_tasks.enqueue_due(queue_pool)
-                    # Kept job mail stays until the person deletes it (owner rule 9 Dec): no 90-day
-                    # delete. #100's per-person keep time calls mail_sync.forget_old again.
+                    await today_digest.enqueue_due(queue_pool)
                     await mail_sync.enqueue_due_syncs(queue_pool, settings.mail_sync_minutes)
+                    # Kept job mail stays until the person deletes it (owner rule 9 Dec). This
+                    # deletes only for a person who chose a keep time, and only their own mail.
+                    await mail_sync.forget_old(queue_pool)
+                    await alert_pages.enqueue_due(queue_pool)
+                    if embeds and monotonic() >= next_embed:
+                        await job_vectors.enqueue(queue_pool)
+                        next_embed = monotonic() + EMBED_EVERY.total_seconds()
                     async with queue_pool.connection() as conn:
                         await queue.sweep(conn)
                         await queue.beat(conn, "scheduler")
@@ -234,6 +274,12 @@ async def run_re_enrich() -> None:
     sys.stdout.write("Re-enrich queued.\n" if queued else "A re-enrich is already queued.\n")
 
 
+async def run_fetch_model(path: Path | None) -> None:
+    folder = path or get_settings().embed_model_dir
+    await asyncio.to_thread(embed.fetch, folder)
+    sys.stdout.write(f"Model ready in {folder}\n")
+
+
 async def run_encrypt_existing() -> None:
     settings = get_settings()
     kek = crypto.load_kek(settings)
@@ -317,6 +363,13 @@ async def run_support_reply(ticket_id: UUID, path: Path, solved: bool, mailer: M
     sys.stdout.write("Answer kept and sent.\n")
 
 
+async def run_rules_review(name: str, reviewer: str, state: ReviewState, note: str | None) -> None:
+    """A lawyer's review of a work-status rules file as released now; kept, never changed."""
+    async with _as_owner() as conn:
+        version = await rules_release.record_review(conn, name, reviewer, state, note)
+    sys.stdout.write(f"Review of {name} {version} kept: {state}.\n")
+
+
 def _moment(text: str) -> datetime:
     """An ISO date or time; without a zone it is UTC."""
     moment = datetime.fromisoformat(text)
@@ -347,6 +400,13 @@ def main() -> None:
         help="the company's own https site, by its sitemaps",
     )
     own.add_argument(
+        "--page-text",
+        dest="reader",
+        action="store_const",
+        const="careers_page_text",
+        help="the company's own https site, where job pages without job data are read as text",
+    )
+    own.add_argument(
         "--feed",
         dest="reader",
         action="store_const",
@@ -374,6 +434,20 @@ def main() -> None:
         const="himalayas",
         help="one Himalayas remote-jobs search (.../jobs/api/search?country=US&q=python)",
     )
+    own.add_argument(
+        "--remoteok",
+        dest="reader",
+        action="store_const",
+        const="remoteok",
+        help="Remote OK's remote jobs (https://remoteok.com/api[?tag=python]); never sent to AI",
+    )
+    own.add_argument(
+        "--dice",
+        dest="reader",
+        action="store_const",
+        const="dice",
+        help="one Dice search through its MCP (https://mcp.dice.com/mcp?q=python&types=CONTRACTS)",
+    )
     many = commands.add_parser(
         "add-boards",
         help="add a JSON list of {company, url, reader?, tier?, status?} (a board pack)",
@@ -382,8 +456,8 @@ def main() -> None:
     many.add_argument("--tier", default="normal", choices=sorted(service.READ_EVERY))
     find = commands.add_parser(
         "find-boards",
-        help="find the ATS boards (Greenhouse, Lever, Workable, SmartRecruiters, Ashby) of a JSON"
-        " list of company names",
+        help="find the boards (Greenhouse, Lever, Workable, SmartRecruiters, Ashby, Breezy, Gem)"
+        " of a JSON list of company names",
     )
     find.add_argument("path")
     find.add_argument("--out", help="write the board pack here instead of printing it")
@@ -403,6 +477,10 @@ def main() -> None:
     pack.add_argument("path", nargs="?", help="file to write; standard output when left out")
     commands.add_parser("read-now", help="make every active board due now")
     commands.add_parser("re-enrich", help="give stored jobs the current fact rules")
+    fetch = commands.add_parser("fetch-model", help="download the pinned job-vector model files")
+    fetch.add_argument(
+        "path", nargs="?", type=Path, help="folder; CAREEROS_EMBED_MODEL_DIR if left out"
+    )
     commands.add_parser("encrypt-existing", help="seal resumes and work status stored in plain")
     shred = commands.add_parser("shred-key", help="forget one person's data key (cannot be undone)")
     shred.add_argument("user_id", type=UUID)
@@ -418,37 +496,37 @@ def main() -> None:
     answer.add_argument("ticket_id", type=UUID)
     answer.add_argument("path", type=Path, help="a text file with the answer")
     answer.add_argument("--solved", action="store_true", help="also mark the question solved")
+    review = commands.add_parser(
+        "rules-review", help="record a lawyer's review of a work-status rules file (kept forever)"
+    )
+    review.add_argument("name", choices=rules_release.WORK_STATUS_FILES)
+    review.add_argument("--reviewer", required=True, help="the lawyer's name and firm")
+    review.add_argument("--state", required=True, choices=get_args(ReviewState))
+    review.add_argument("--note", help="what the review found, in a few words")
     args = parser.parse_args()
-    no_arguments = {
+    run: dict[str, Callable[[], Coroutine[Any, Any, None]]] = {
         "worker": run_worker,
         "scheduler": run_scheduler,
         "relay": run_relay,
         "read-now": run_read_now,
         "re-enrich": run_re_enrich,
+        "fetch-model": lambda: run_fetch_model(args.path),
         "encrypt-existing": run_encrypt_existing,
         "support-tickets": run_support_tickets,
+        "add-boards": lambda: run_add_boards(args.path, args.tier),
+        "find-boards": lambda: run_find_boards(args.path, args.out),
+        "load-lca": lambda: run_load_lca(args.paths, args.fiscal_year, args.force_empty),
+        "export-boards": lambda: run_export_boards(args.path),
+        "shred-key": lambda: run_shred_key(args.user_id),
+        "legal-log-export": lambda: run_legal_log_export(args.since, args.until, args.json),
+        "support-ticket": lambda: run_support_ticket(args.ticket_id),
+        "rules-review": lambda: run_rules_review(args.name, args.reviewer, args.state, args.note),
+        "support-reply": lambda: run_support_reply(
+            args.ticket_id, args.path, args.solved, mailer_for(get_settings())
+        ),
+        "add-board": lambda: run_add_board(args.url, args.company, args.tier, args.reader),
     }
-    if args.command in no_arguments:
-        asyncio.run(no_arguments[args.command]())
-    elif args.command == "add-boards":
-        asyncio.run(run_add_boards(args.path, args.tier))
-    elif args.command == "find-boards":
-        asyncio.run(run_find_boards(args.path, args.out))
-    elif args.command == "load-lca":
-        asyncio.run(run_load_lca(args.paths, args.fiscal_year, args.force_empty))
-    elif args.command == "export-boards":
-        asyncio.run(run_export_boards(args.path))
-    elif args.command == "shred-key":
-        asyncio.run(run_shred_key(args.user_id))
-    elif args.command == "legal-log-export":
-        asyncio.run(run_legal_log_export(args.since, args.until, args.json))
-    elif args.command == "support-ticket":
-        asyncio.run(run_support_ticket(args.ticket_id))
-    elif args.command == "support-reply":
-        mailer = mailer_for(get_settings())
-        asyncio.run(run_support_reply(args.ticket_id, args.path, args.solved, mailer))
-    else:
-        asyncio.run(run_add_board(args.url, args.company, args.tier, args.reader))
+    asyncio.run(run[args.command]())
 
 
 if __name__ == "__main__":

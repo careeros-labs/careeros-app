@@ -1,7 +1,7 @@
 import { PLACES, type Place } from "./places";
 
 // The seven places of a person, then Settings at the bottom: the sidebar, the tab bar and the More page read this list.
-const IDS = ["today", "jobs", "applications", "inbox", "network", "money", "me", "settings"];
+const IDS = ["today", "jobs", "applications", "inbox", "network", "me", "settings"];
 
 export const SEVEN_PLACES: readonly Place[] = IDS.map((id) => {
   const place = PLACES.find((p) => p.id === id);

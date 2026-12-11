@@ -84,6 +84,12 @@ class JobPriority(BaseModel):
         description="Your proof; null when stories cannot prove it (work status, years)"
     )
     stories: int = Field(description="Your confirmed stories that show it")
+    proof_note: str | None = Field(
+        default=None,
+        description='Where a "mentioned" proof comes from, e.g. "mentioned on your resume'
+        " (line 6)\": a tool on a confirmed entry's Environment line (CO-PARSE-05). Never makes"
+        " it proven",
+    )
 
 
 class JobRubricOut(BaseModel):

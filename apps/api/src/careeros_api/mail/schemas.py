@@ -6,7 +6,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from careeros_api.applications import ApplicationOut, ApplicationStage
 from careeros_api.jobs.schemas import PayOut, TaxTermsFact, TextFact
-from careeros_api.mail.signals import MailCategory
+from careeros_api.mail.signals import MailCategory, MailDirection
+
+# How long kept job mail stays: until the person deletes it (the default), or a time they chose,
+# counted from when CareerOS stored it.
+KeepMail = Literal["until_deleted", "90_days", "1_year"]
+KEEP_DAYS: dict[KeepMail, int | None] = {"until_deleted": None, "90_days": 90, "1_year": 365}
 
 
 class MailConnectOut(BaseModel):
@@ -40,14 +45,22 @@ class MailRunOut(BaseModel):
 
 
 class MailPauseIn(BaseModel):
-    """Either or both; a field left out stays as it is."""
+    """Change what is given; leave the rest out."""
 
     model_config = ConfigDict(extra="forbid")
     paused: bool | None = None
+    keep_mail: KeepMail | None = Field(None, description="How long kept job mail stays")
     auto_move: bool | None = Field(
         None,
         description="Move stages automatically when sure: needs no mailbox to change",
     )
+
+
+class MailOlderOut(BaseModel):
+    """Reading the mail of the whole window (24 months by default), a few hundred mails a run."""
+
+    read: int = Field(description="Mails of the window listing looked at so far")
+    total: int = Field(description="Mails in the window listing (at most the newest 20,000)")
 
 
 class MailCategoryAccuracy(BaseModel):
@@ -90,6 +103,18 @@ class MailStatusOut(BaseModel):
     paused: bool = Field(
         description="The person paused mail reading; nothing is read until resumed"
     )
+    keep_mail: KeepMail = Field(
+        description="How long kept job mail stays: until the person deletes it (default), or 90"
+        " days or 1 year after CareerOS stored it"
+    )
+    window_months: int = Field(description="How many months back older mail is read")
+    check_every_minutes: int = Field(
+        description="How often CareerOS checks for new mail; the next check is last_sync_at"
+        " plus this"
+    )
+    older_mail: MailOlderOut | None = Field(
+        description="Set while older mail is still being read; null when there is none left"
+    )
     auto_move: bool = Field(
         description="Move stages automatically when sure (off by default): a receipt, interview,"
         " offer or rejection in a thread already linked to an application, from a sender with no"
@@ -106,6 +131,13 @@ class MailStatusOut(BaseModel):
         " moves on its own"
     )
     last_run: MailRunOut | None
+    skip_streak: int = Field(
+        description="How many reads in a row left out a mail they could not read; 0 after a clean"
+        " read"
+    )
+    reading_broken: bool = Field(
+        description="skip_streak reached the alert threshold: some job mail is not being read"
+    )
     counts: MailCountsOut
     unknown_share: float | None = Field(
         ge=0,
@@ -131,7 +163,8 @@ class InterviewProposalOut(BaseModel):
 
 class MailSuggestionOut(BaseModel):
     """What a mail suggests; nothing happens until the person confirms it.
-    stage: move `application` to proposed_stage. round: add `interview` to the mail's
+    stage: move `application` to proposed_stage (applied: the person wrote about a job they had
+    only saved). round: add `interview` to the mail's
     application. link: this mail may be about `application` (two or more matched)."""
 
     id: UUID
@@ -164,8 +197,12 @@ class MailMessageOut(BaseModel):
     """One kept job mail. Subject and sender are the mail's own words: plain text."""
 
     id: UUID
-    received_at: datetime = Field(description="When Gmail got it")
-    from_address: str
+    received_at: datetime = Field(description="When Gmail got it (sent mail: when it was sent)")
+    direction: MailDirection = Field(description="received, or sent by the person")
+    from_address: str = Field(description="Who sent it; for sent mail, who it went to")
+    last_contact_at: datetime = Field(
+        description="The newest kept mail, received or sent, with this same address"
+    )
     subject: str
     category: MailCategory
     reason: str | None = Field(description="Why the rules sorted it so, written by CareerOS")
@@ -211,6 +248,10 @@ class MailMessageDetailOut(MailMessageOut):
         description="An interview mail whose time CareerOS could not read clearly: why, in plain"
         " words. CareerOS never guesses a time, so such a mail proposes no round. Null otherwise",
     )
+    end_client_unknown: bool = Field(
+        False,
+        description="A vendor requirement that names no end client: ask before any RTR (CO-RTR-03)",
+    )
 
 
 class MailDraftIn(BaseModel):
@@ -230,6 +271,28 @@ class DraftRtrHolder(BaseModel):
     sure: bool = Field(description="True: the same job or opening; false: it only looks the same")
 
 
+class ReplyFullSourceOut(BaseModel):
+    line: str = Field(description="A line of the draft, exactly as it reads there")
+    source: str = Field(description="Where it comes from: the mail, or a field the person saved")
+    quote: str | None = Field(description="The mail's own words for it, when it has them")
+
+
+class ReplyFullOut(BaseModel):
+    """The whole reply to a vendor requirement. Every fact in it comes from the mail or from what
+    the person confirmed; any other fact is a {placeholder} the person fills before copying."""
+
+    subject: str = Field(description="Quotes the vendor's own title and city")
+    text: str
+    placeholders: list[str] = Field(
+        description="Names of the {placeholders} still in subject and text, in order"
+    )
+    sources: list[ReplyFullSourceOut]
+    gaps: list[str] = Field(
+        description="Skills the mail names that the person has no confirmed story for; never"
+        " claimed in the draft"
+    )
+
+
 class MailDraftOut(BaseModel):
     """A reply to copy; CareerOS never sends it and does not keep it. Plain text."""
 
@@ -246,4 +309,9 @@ class MailDraftOut(BaseModel):
         default_factory=list,
         description="Active RTRs the person gave for this job or one that looks the same; the mail"
         " may come from one of these vendors, so the person decides",
+    )
+    full: ReplyFullOut | None = Field(
+        default=None,
+        description="The whole reply to copy, for a vendor requirement the person is interested in;"
+        " null for other mail",
     )

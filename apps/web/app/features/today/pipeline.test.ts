@@ -3,7 +3,14 @@ import { describe, expect, it } from "vitest";
 import { makeApplication } from "../../mocks/applications";
 import { makeInterview, makeToday, makeTodayApplication } from "../../mocks/today";
 import { makeMail } from "../../mocks/mail";
-import { buildBrief, buildColumns, daysInStage, metrics } from "./pipeline";
+import {
+  buildBrief,
+  buildColumns,
+  daysInStage,
+  mailCounts,
+  metrics,
+  pipelineIsEmpty,
+} from "./pipeline";
 
 const NOW = Date.parse("2026-12-14T12:00:00Z");
 const daysAgo = (n: number) => new Date(NOW - n * 86_400_000).toISOString();
@@ -144,5 +151,30 @@ describe("buildBrief", () => {
       makeMail({ id: "2", category: "info_request" }),
     ]);
     expect(brief.map((b) => b.id)).toEqual(["replies"]);
+  });
+});
+
+describe("mailCounts", () => {
+  it("counts recruiter mail that waits, and how many are not an application yet", () => {
+    const mail = [
+      makeMail({ id: "1", category: "recruiter_outreach", application: null }),
+      makeMail({ id: "2", category: "info_request" }),
+      makeMail({ id: "3", category: "rejection", application: null }),
+    ];
+    expect(mailCounts(mail)).toEqual({ total: 2, needYou: 1 });
+    expect(buildBrief(makeToday(), mail)[0]!.title).toBe("2 recruiter messages, 1 needs you");
+    expect(mailCounts([])).toEqual({ total: 0, needYou: 0 });
+  });
+});
+
+describe("pipelineIsEmpty", () => {
+  it("is true only when every column has no cards", () => {
+    expect(pipelineIsEmpty(buildColumns([], makeToday(), NOW))).toBe(true);
+    const one = buildColumns(
+      [app("a", { stage: "applied", applied_at: daysAgo(1) })],
+      makeToday(),
+      NOW,
+    );
+    expect(pipelineIsEmpty(one)).toBe(false);
   });
 });

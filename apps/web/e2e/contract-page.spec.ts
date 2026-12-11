@@ -3,7 +3,10 @@ import { type Page, expect, test } from "@playwright/test";
 import { expectNoSeriousAccessibilityProblems } from "./axe";
 import { skipWelcome } from "./welcome";
 
-test.beforeEach(({ page }) => skipWelcome(page));
+test.beforeEach(async ({ page }) => {
+  await skipWelcome(page);
+  await page.addInitScript(() => localStorage.setItem("careeros.mock.pipeline", "1"));
+});
 
 async function expectFitsAndPasses(page: Page) {
   const wider = await page.evaluate(
@@ -13,12 +16,13 @@ async function expectFitsAndPasses(page: Page) {
   await expectNoSeriousAccessibilityProblems(page);
 }
 
-test("the contract page fits a phone and a desktop and passes the accessibility check", async ({
+test("the contract tab fits a phone and a desktop and passes the accessibility check", async ({
   page,
 }) => {
-  await page.goto("/money?tab=contracts");
-  await page.getByRole("link", { name: "Open Example Bank" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Example Bank" })).toBeVisible();
+  // The old address still works: it lands on the application's Contract tab.
+  await page.goto("/money/contracts/0193b0a0-0000-7000-8000-0000000000d1");
+  await expect(page).toHaveURL(/\/applications\?open=.*section=Contract/);
+  await expect(page.getByRole("heading", { name: "Example Bank" })).toBeVisible();
   await page
     .getByRole("region", { name: "Contract terms" })
     .getByLabel("pay when paid")
@@ -38,8 +42,5 @@ test("the contract page fits a phone and a desktop and passes the accessibility 
   await expectFitsAndPasses(page);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expectFitsAndPasses(page);
-  await page.getByRole("link", { name: "All contracts" }).click();
-  await expect(page.getByRole("link", { name: "Open Example Bank" })).toBeVisible();
   await expectFitsAndPasses(page);
 });

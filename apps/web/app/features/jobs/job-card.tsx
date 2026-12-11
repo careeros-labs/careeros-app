@@ -35,7 +35,7 @@ function toneOf(job: Job): Tone {
 // A small pill ("40 · Low") instead of a ring: the same words, much less height.
 function MatchPill({ score, label }: { score: number; label: string }) {
   return (
-    <span className="shrink-0 rounded-full bg-surface px-2 py-0.5 text-caption font-semibold">
+    <span className="shrink-0 rounded-full bg-surface px-2 py-0.5 text-small font-semibold">
       <span className="sr-only">
         Match {score} · {label}
       </span>
@@ -86,10 +86,11 @@ export function JobCard({ job, detailsHref, isNew, floors = [], compact = false 
           <h2 id={titleId} className="text-h2 font-semibold">
             <bdi>{job.title}</bdi>
           </h2>
+          {/* "Set your preferences" is said once above the cards (ProfileBanner), not on each one. */}
           {fit ? (
             <MatchPill score={fit.score} label={FIT_LABELS[fit.label]} />
           ) : (
-            <PreferencesHint job={job} />
+            job.open_to_you?.state === "not_open" && <PreferencesHint job={job} />
           )}
         </div>
         <p className="text-small text-muted">

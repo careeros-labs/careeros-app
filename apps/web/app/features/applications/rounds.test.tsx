@@ -24,7 +24,7 @@ function api(...rounds: ReturnType<typeof makeRound>[]) {
 
 async function openRounds() {
   renderScreens({ "/applications": ApplicationsPage }, "/applications?view=table");
-  fireEvent.click(await screen.findByRole("button", { name: "Rounds for Senior Data Engineer" }));
+  fireEvent.click(await screen.findByRole("link", { name: "Rounds for Senior Data Engineer" }));
   return screen.findByRole("region", { name: "Rounds for Senior Data Engineer" });
 }
 
@@ -175,8 +175,9 @@ describe("Interviews tab", () => {
     expect(items[0]?.textContent).toContain("Acme Analytics");
     expect(items[0]?.textContent).toContain("Remote");
     expect(within(items[0]!).getByRole("link", { name: "Senior Data Engineer" })).toBeTruthy();
-    const ics = within(items[0]!).getByRole("link", { name: "Download .ics" });
-    expect(ics.hasAttribute("download")).toBe(true);
+    const ics = within(items[0]!).getByRole("link", { name: "Add to calendar (.ics)" });
+    expect(ics.getAttribute("href")).toBe("/api/v1/rounds/r-1/calendar.ics");
+    expect(within(items[0]!).queryByRole("link", { name: "Download .ics" })).toBeNull();
     expect(within(items[0]!).getByRole("link", { name: "Join the meeting" })).toBeTruthy();
 
     const earlier = await screen.findByRole("region", { name: "Earlier" });

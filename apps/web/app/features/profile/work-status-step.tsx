@@ -41,7 +41,7 @@ export function WorkStatusStep({ draft, errors, onChange, date, onDate }: Props)
               type="date"
               value={date.endsOn}
               onChange={(e) => onDate({ ...date, endsOn: e.target.value })}
-              className="min-h-9 w-fit rounded-full border border-line-strong bg-surface px-3"
+              className="min-h-11 w-fit rounded-full border border-line-strong bg-surface px-3"
             />
           </label>
           {date.endsOn && (

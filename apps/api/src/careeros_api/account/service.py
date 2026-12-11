@@ -68,8 +68,10 @@ from careeros_api.referrals import every_referral
 from careeros_api.roles.briefs import export_briefs
 from careeros_api.signals.service import export_signals
 from careeros_api.status import clocks as work_permits
+from careeros_api.status.money import export_money_clock
 from careeros_api.support_tickets.service import export_tickets
 from careeros_api.tailor.export import export_tailoring
+from careeros_api.today import digest
 from careeros_api.watches import list_watches
 
 EXPORT_LIFETIME = timedelta(hours=24)
@@ -91,6 +93,8 @@ EXPORTED = {
     "consents": "consents",
     "jobs": "captured_jobs",
     "follow_up_settings": "follow_up_settings",
+    "digest_settings": "digest.settings",
+    "today_digests": "digest.digests",
     "availability_windows": "availability",
     "rtr_records": "money.rtrs",
     "vendor_records": "money.vendors",
@@ -101,8 +105,11 @@ EXPORTED = {
     "contract_start_steps": "money.contracts",
     "start_check_off": "money.start_check_on",
     "invoices": "money.invoices",
+    "insurance_policies": "money.insurance",
+    "contract_insurance": "money.contracts",
     "status_dates": "work_permits",
     "status_unemployment": "work_permits",
+    "money_profile": "money_clock",
     "application_receipts": "receipts",
     "channel_plans": "channel_plans",
     "evidence": "evidence",
@@ -230,6 +237,10 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "resumes": resumes,
         "applications": await _applications(pool, kek, who),
         "follow_up_settings": (await get_waits(pool, who)).model_dump(mode="json"),
+        "digest": {
+            "settings": (await digest.get_settings(pool, who)).model_dump(mode="json"),
+            "digests": [d.model_dump(mode="json") for d in await digest.every_digest(pool, who)],
+        },
         "availability": await export_availability(pool, who),
         "autopilot": {
             "settings": (await autopilot_settings(pool, who)).model_dump(mode="json"),
@@ -250,6 +261,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "tailoring": await export_tailoring(pool, kek, who),
         "money": await export_money(pool, kek, who),
         "work_permits": (await work_permits.status(pool, kek, who)).model_dump(mode="json"),
+        "money_clock": await export_money_clock(pool, kek, who),
         "receipts": await export_receipts(pool, kek, who),
         "channel_plans": await export_plans(pool, who),
         "evidence": await export_evidence(pool, kek, who),

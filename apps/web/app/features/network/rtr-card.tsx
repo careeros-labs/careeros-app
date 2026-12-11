@@ -1,5 +1,6 @@
 import { type RtrOut, useUpdateRtr } from "@careeros/api-client";
 import { useId } from "react";
+import { Link } from "react-router";
 
 import { SecondaryButton } from "../../components/button";
 import { focusOnOpen, useAskFirst } from "../../lib/focus-later";
@@ -93,6 +94,13 @@ export function RtrCard({ rtr }: { rtr: RtrOut }) {
           <p className="mt-1 whitespace-pre-wrap">{rtr.rtr_text}</p>
         </details>
       )}
+      <Link
+        to={`/network/rtr/${rtr.id}/proof`}
+        aria-label={`Proof: ${rtr.title}`}
+        className="inline-flex min-h-11 items-center self-start text-small font-medium text-primary underline"
+      >
+        Proof
+      </Link>
       {rtr.status === "active" && <WithdrawButton rtr={rtr} headingId={id} />}
     </article>
   );

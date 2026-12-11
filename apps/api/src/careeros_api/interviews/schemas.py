@@ -13,7 +13,7 @@ from pydantic import (
 )
 
 from careeros_api.applications import ApplicationJobOut
-from careeros_api.platform.time import TimeZone
+from careeros_api.platform.clock import TimeZone
 
 # Contract roles usually go vendor screen → prime vendor screen → client rounds → HR → offer.
 RoundType = Literal[
@@ -87,6 +87,15 @@ class Debrief(_Form):
     marks: Annotated[list[QuestionMark], Field(max_length=100)] = Field(
         default=[],
         description="Per question line: felt weak and skill; a mark without its line is dropped",
+    )
+    reply_by: date | None = Field(
+        default=None, description="The day the recruiter said you would hear back"
+    )
+    thank_you_sent: bool = Field(
+        default=False, description="You sent the thank-you note yourself; CareerOS sends nothing"
+    )
+    follow_ups_sent: Annotated[list[date], Field(max_length=2)] = Field(
+        default=[], description="The days you sent a follow-up yourself; at most two"
     )
 
     @model_validator(mode="after")
@@ -224,6 +233,29 @@ class AskedBefore(BaseModel):
     felt_weak: bool = False
 
 
+NudgeKind = Literal["thank_you", "follow_up"]
+
+
+class RoundNudge(BaseModel):
+    """CO-INT-08: a thank-you or follow-up note the person should send after a round."""
+
+    round_id: UUID
+    kind: NudgeKind
+    due_on: date
+    job: ApplicationJobOut
+
+
+class RoundDraft(BaseModel):
+    subject: str
+    body: str = Field(description="A draft to edit and send yourself; it holds only your own facts")
+    due_on: date
+
+
+class AfterRoundOut(BaseModel):
+    thank_you: RoundDraft | None = None
+    follow_up: RoundDraft | None = None
+
+
 class QuestionReviewIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -242,6 +274,39 @@ class QuestionReview(BaseModel):
     step: int = Field(description="Reviews done so far, 0 to 3")
     due_on: date
     job: ApplicationJobOut
+
+
+class PrepStar(BaseModel):
+    """CO-INT-06: one skill the job names, with the confirmed story that shows it. The words are
+    the person's own; with no confirmed story `gap` is true and nothing is written for them."""
+
+    skill: str
+    gap: bool
+    evidence_id: UUID | None = Field(description="The confirmed story it comes from")
+    situation: str | None = None
+    action: str | None = None
+    result: str | None = None
+    missing: str | None = Field(default=None, description="What to do about a gap, in plain words")
+
+
+class CardRate(BaseModel):
+    tax_term: Literal["c2c", "w2", "1099"]
+    text: str = Field(description="Your lowest rate for this term, e.g. 85.00 USD per hour")
+
+
+class VendorScreenCard(BaseModel):
+    """CO-INT-09: your own saved facts, to have open for a vendor or prime screen."""
+
+    rates: list[CardRate]
+    work_status: str | None = Field(description="Only as you stored it, with your OK")
+    start_date: str | None
+    location: str | None
+    rtr: Literal["active", "none"] = Field(
+        description="Whether a vendor holds your right to represent for this job"
+    )
+    rtr_vendor: str | None
+    rtr_expires_on: date | None
+    missing: list[str] = Field(description="Facts you have not saved yet; never guessed")
 
 
 class PrepOut(BaseModel):
@@ -267,4 +332,11 @@ class PrepOut(BaseModel):
     asked_before: list[AskedBefore] = Field(
         default=[],
         description="Questions asked at this company before, from your own debriefs, newest first",
+    )
+    star: list[PrepStar] = Field(
+        default=[],
+        description="Per skill the job names: the confirmed story in STAR parts, or a gap",
+    )
+    vendor_card: VendorScreenCard | None = Field(
+        default=None, description="Only for a vendor screen or prime screen round"
     )

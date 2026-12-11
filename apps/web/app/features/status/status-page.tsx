@@ -1,13 +1,18 @@
 import {
   type H1bGraceOut,
   type StatusClock,
+  type StatusDeadlineOffer,
+  type StatusReportingReminder,
+  type StatusRuleNotice,
   getGetStatusClocksQueryKey,
+  useConfirmLegalCore,
   useDeleteStatusDates,
   useGetStatusClocks,
   usePutStatusDate,
 } from "@careeros/api-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type RefObject, useId, useRef, useState } from "react";
+import { Link } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { Checkbox } from "../../components/checkbox";
@@ -51,6 +56,7 @@ function ClockCard({ clock }: { clock: StatusClock }) {
       <p>
         {dateText(clock.ends_on)} · <span className="font-medium">{daysText(clock.days_left)}</span>
       </p>
+      {clock.warning && <p className="font-medium">{clock.warning}</p>}
       {clock.act && <p className="font-medium text-danger">{clock.act}</p>}
       <p className="text-small text-muted">Source: {clock.source}</p>
       {clock.needs_confirm && (
@@ -98,6 +104,142 @@ function GraceCard({ grace }: { grace: H1bGraceOut }) {
   );
 }
 
+/** Only an offer: nothing changes until the person chooses. */
+function DeadlineOffer({ offer }: { offer: StatusDeadlineOffer }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-1 rounded-2xl bg-soft p-4">
+      <h2 id={id} className="font-semibold">
+        Shorter than a typical search
+      </h2>
+      <p>
+        {offer.label} {offer.days_left === 0 ? "ends today" : `in ${offer.days_left} days`}, and a
+        typical search takes about {offer.typical_days} days ({offer.as_of}). You may want a plan
+        for the shorter time.
+      </p>
+      <p className="text-small text-muted">
+        Source:{" "}
+        <a
+          href={offer.source_url}
+          target="_blank"
+          rel="noreferrer noopener"
+          className="inline-flex min-h-11 items-center underline"
+        >
+          {offer.source}
+        </a>
+      </p>
+    </section>
+  );
+}
+
+/** STEM OPT: a new job starts a short window to tell the DSO. Calm words, an estimate. */
+function ReportingCard({ reminder }: { reminder: StatusReportingReminder }) {
+  const id = useId();
+  return (
+    <article
+      aria-labelledby={id}
+      className="flex flex-col gap-1 rounded-2xl border border-line p-4"
+    >
+      <h3 id={id} className="font-semibold">
+        {reminder.label}
+      </h3>
+      <p>Job started {dateText(reminder.start_date)}</p>
+      <p className="font-medium">
+        {reminder.days_left < 0
+          ? `The 10 days ended ${dateText(reminder.due_on)}. Tell your DSO now if you have not.`
+          : `${daysText(reminder.days_left)} (by ${dateText(reminder.due_on)})`}
+      </p>
+      <p>{reminder.act}</p>
+      <p className="text-small text-muted">
+        Source:{" "}
+        <a
+          href={reminder.source_url}
+          target="_blank"
+          rel="noreferrer noopener"
+          className="inline-flex min-h-11 items-center underline"
+        >
+          {reminder.source}
+        </a>
+      </p>
+    </article>
+  );
+}
+
+/** A rule that touches the work status changed state after it was saved: ask again. Nothing is
+ * blanked meanwhile. */
+function StatusAskAgain({ changedOn }: { changedOn: string | null | undefined }) {
+  const id = useId();
+  const queryClient = useQueryClient();
+  const confirm = useConfirmLegalCore({
+    mutation: {
+      onSuccess: () => queryClient.invalidateQueries({ queryKey: getGetStatusClocksQueryKey() }),
+    },
+  });
+  return (
+    <section
+      aria-labelledby={id}
+      className="flex flex-col gap-2 rounded-2xl border border-line p-4"
+    >
+      <h2 id={id} className="font-semibold">
+        Is your work status still true?
+      </h2>
+      <p>
+        A rule that touches your work status changed on{" "}
+        {changedOn ? dateText(changedOn) : "a recent day"}. Check that your status in your profile
+        is still right.
+      </p>
+      {confirm.isError && (
+        <p role="alert" className="text-small text-danger">
+          Could not save. Try again.
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-4">
+        <PrimaryButton disabled={confirm.isPending} onClick={() => confirm.mutate()}>
+          Still true
+        </PrimaryButton>
+        <Link to="/me" className="inline-flex min-h-11 items-center font-medium underline">
+          Change it in your profile
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+const NOTICE_TITLES: Record<StatusRuleNotice["state"], string> = {
+  proposed: "Proposed rule",
+  final_not_in_force: "Final rule, not in force yet",
+  court_blocked: "Rule blocked by a court",
+};
+
+/** A rule that is not in force yet: dated words and a link, never a number in a clock. */
+function RuleNoticeCard({ notice }: { notice: StatusRuleNotice }) {
+  const id = useId();
+  return (
+    <article
+      aria-labelledby={id}
+      className="flex flex-col gap-1 rounded-2xl border border-line p-4"
+    >
+      <h3 id={id} className="font-semibold">
+        {NOTICE_TITLES[notice.state]}, {dateText(notice.published)}
+      </h3>
+      <p>{notice.note}</p>
+      <p className="text-small text-muted">
+        Source:{" "}
+        <a
+          href={notice.source_url}
+          target="_blank"
+          rel="noreferrer noopener"
+          className="inline-flex min-h-11 items-center underline"
+        >
+          {notice.source}
+        </a>{" "}
+        ·{" "}
+        {notice.checked_on ? `read ${dateText(notice.checked_on)}` : "not checked by a person yet"}
+      </p>
+    </article>
+  );
+}
+
 function AddDate({ firstField }: { firstField: RefObject<HTMLSelectElement | null> }) {
   const reload = useReload();
   const save = usePutStatusDate({ mutation: { onSettled: reload } });
@@ -127,7 +269,7 @@ function AddDate({ firstField }: { firstField: RefObject<HTMLSelectElement | nul
           ref={firstField}
           value={kind}
           onChange={(e) => setKind(KIND_KEYS.find((k) => k === e.target.value) ?? "ead_end")}
-          className="min-h-9 w-fit rounded-full border border-line-strong bg-surface px-3"
+          className="min-h-11 w-fit rounded-full border border-line-strong bg-surface px-3"
         >
           {KIND_KEYS.map((k) => (
             <option key={k} value={k}>
@@ -142,7 +284,7 @@ function AddDate({ firstField }: { firstField: RefObject<HTMLSelectElement | nul
           type="date"
           value={endsOn}
           onChange={(e) => setEndsOn(e.target.value)}
-          className="min-h-9 w-fit rounded-full border border-line-strong bg-surface px-3"
+          className="min-h-11 w-fit rounded-full border border-line-strong bg-surface px-3"
         />
       </label>
       <Checkbox
@@ -214,7 +356,17 @@ export function StatusPage() {
           <p>{data.note}</p>
           <p>Rules checked {dateText(data.checked)}.</p>
         </div>
+        {data.work_status_needs_confirm && (
+          <StatusAskAgain changedOn={data.work_status_rule_changed_on} />
+        )}
+        {data.deadline_offer && <DeadlineOffer offer={data.deadline_offer} />}
         {data.h1b_grace && <GraceCard grace={data.h1b_grace} />}
+        {data.reporting?.map((reminder) => (
+          <ReportingCard key={reminder.start_date} reminder={reminder} />
+        ))}
+        {data.rule_notices?.map((notice) => (
+          <RuleNoticeCard key={notice.id} notice={notice} />
+        ))}
         {data.clocks.length === 0 ? (
           <p>No dates stored. Add one below if you want a countdown.</p>
         ) : (

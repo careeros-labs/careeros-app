@@ -109,7 +109,7 @@ function Entry({ resumeId, entry }: { resumeId: string; entry: ResumeEngagementO
                   aria-describedby={cited ? `${id}-${name}` : undefined}
                   value={values[name]}
                   onChange={(event) => set({ [name]: event.target.value })}
-                  className="min-h-9 rounded-full border border-line-strong bg-surface px-3 font-normal"
+                  className="min-h-11 rounded-full border border-line-strong bg-surface px-3 font-normal"
                 />
               </label>
               {cited && <From id={`${id}-${name}`} cited={cited} />}
@@ -121,7 +121,7 @@ function Entry({ resumeId, entry }: { resumeId: string; entry: ResumeEngagementO
           <select
             value={values.tax_type}
             onChange={(event) => set({ tax_type: event.target.value as Tax | "" })}
-            className="min-h-9 rounded-full border border-line-strong bg-surface px-3 font-normal"
+            className="min-h-11 rounded-full border border-line-strong bg-surface px-3 font-normal"
           >
             <option value="">Not given</option>
             {Object.entries(TAX).map(([value, label]) => (
@@ -137,7 +137,7 @@ function Entry({ resumeId, entry }: { resumeId: string; entry: ResumeEngagementO
             type="text"
             value={values.tools}
             onChange={(event) => set({ tools: event.target.value })}
-            className="min-h-9 rounded-full border border-line-strong bg-surface px-3 font-normal"
+            className="min-h-11 rounded-full border border-line-strong bg-surface px-3 font-normal"
           />
         </label>
       </div>

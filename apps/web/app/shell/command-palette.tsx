@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 
 import { recentJobs } from "../lib/recent-jobs";
 import { PLACES } from "./places";
-import { SHORTCUT_LIST } from "./shortcuts";
+import { ShortcutList } from "./shortcut-help";
 
 const PAGE_UNDER: Record<string, string> = { "saved-searches": "Jobs", autopilot: "Settings" };
 
@@ -131,21 +131,7 @@ export function CommandPalette({ ref }: { ref: Ref<HTMLDialogElement> }) {
           {items.length === 0 && <p className="px-4 py-2 text-muted">Nothing matches.</p>}
         </div>
         {/* oxlint-enable jsx-a11y/prefer-tag-over-role, jsx-a11y/click-events-have-key-events */}
-        <section aria-labelledby={`${id}-keys`} className="border-t border-line pt-3">
-          <h2 id={`${id}-keys`} className="mb-2 text-small font-semibold">
-            Keyboard shortcuts
-          </h2>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-small">
-            {SHORTCUT_LIST.map(([keys, does]) => (
-              <div key={keys} className="contents">
-                <dt>
-                  <kbd className="font-sans font-medium">{keys}</kbd>
-                </dt>
-                <dd className="text-muted">{does}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
+        <ShortcutList />
       </div>
     </dialog>
   );

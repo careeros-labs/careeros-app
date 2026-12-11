@@ -194,10 +194,13 @@ jobs:
         run: |
           docker run --rm careeros-api:ci python -c "
           from pathlib import Path
-          from careeros_api.matching import eligibility, fit, skills
-          files = [fit.WEIGHTS_FILE, eligibility.RULES_FILE, skills.RULES_FILE, Path('migrations/env.py')]
+          from careeros_api.matching import fit, skills
+          from careeros_api.status import work_rules
+          files = [fit.WEIGHTS_FILE, work_rules.RULES_FILE, skills.RULES_FILE, Path('migrations/env.py')]
           missing = [str(f) for f in files if not f.is_file()]
           assert not missing, missing"
+      - name: Check the image has the time zone data
+        run: docker run --rm careeros-api:ci python -c "import zoneinfo,sys; sys.exit(0 if 'America/Chicago' in zoneinfo.available_timezones() else 1)"
       # The real compose stack, read-only containers and all, from infra/.env.example plus test-only secrets
       # made fresh for this run (never stored). Cloudflared is left out: it needs a real tunnel token.
       - name: Start postgres, roles, migrations, API, worker, scheduler and relay with compose

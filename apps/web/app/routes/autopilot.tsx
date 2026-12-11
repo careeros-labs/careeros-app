@@ -1,6 +1,7 @@
 import { useSearchParams } from "react-router";
 
 import { Chip } from "../components/chip";
+import { ActivityFeed } from "../features/activity/activity-feed";
 import { AutopilotRuns } from "../features/autopilot/autopilot-runs";
 import { WeeklyReview } from "../features/insights/weekly-review";
 import { PageHeader } from "../shell/page-header";
@@ -10,13 +11,13 @@ const autopilot = placeById("autopilot");
 
 export default function Autopilot() {
   const [url, setUrl] = useSearchParams();
-  const runs = url.get("tab") === "runs";
+  const tab = url.get("tab");
 
   // The weekly review is the default tab, so it leaves the URL.
-  function choose(tab: "review" | "runs") {
+  function choose(chosen: "review" | "runs" | "activity") {
     setUrl((current) => {
       const next = new URLSearchParams(current);
-      if (tab === "runs") next.set("tab", "runs");
+      if (chosen !== "review") next.set("tab", chosen);
       else next.delete("tab");
       return next;
     });
@@ -27,14 +28,23 @@ export default function Autopilot() {
       <PageHeader title={autopilot.label} purpose={autopilot.purpose} />
       <fieldset className="mb-6 flex gap-1.5">
         <legend className="sr-only">Show</legend>
-        <Chip kind="choice" selected={!runs} onClick={() => choose("review")}>
+        <Chip kind="choice" selected={!tab} onClick={() => choose("review")}>
           Weekly review
         </Chip>
-        <Chip kind="choice" selected={runs} onClick={() => choose("runs")}>
+        <Chip kind="choice" selected={tab === "runs"} onClick={() => choose("runs")}>
           Autopilot runs
         </Chip>
+        <Chip kind="choice" selected={tab === "activity"} onClick={() => choose("activity")}>
+          What CareerOS did
+        </Chip>
       </fieldset>
-      {runs ? <AutopilotRuns /> : <WeeklyReview />}
+      {tab === "runs" ? (
+        <AutopilotRuns />
+      ) : tab === "activity" ? (
+        <ActivityFeed />
+      ) : (
+        <WeeklyReview />
+      )}
     </>
   );
 }

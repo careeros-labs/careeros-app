@@ -37,6 +37,7 @@ export function makeToday(overrides: Partial<Omit<TodayOut, "counts">> = {}): To
     interviews_soon: [],
     debriefs_due: [],
     reviews_due: [],
+    round_nudges: [],
     ...overrides,
   };
   return {
