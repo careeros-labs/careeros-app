@@ -15,6 +15,7 @@ import type {
   DeletionOut,
   ExportOut,
   FollowUpOut,
+  DigestSettingsOut,
   FollowUpWaits,
   FindableIn,
   Health,
@@ -331,6 +332,8 @@ const timeline = timelineApi();
 const exportsChecked = new Map<string, number>();
 let deletion: DeletionOut | null = null;
 let waits: FollowUpWaits = { follow_up_days: 7, ghost_days: 21 };
+// The demo's daily digest: off until turned on; once on, one made-up digest for today.
+let digestSettings: DigestSettingsOut = { on: false, time: "08:30", time_zone: null };
 let timezone: string | null = null;
 let callTimes: Availability = {
   time_zone: "America/Chicago",
@@ -764,6 +767,33 @@ export const worker = setupWorker(
     noted = noted.filter((s) => s.id !== params.id);
     return new HttpResponse(null, { status: 204 });
   }),
+  http.get("/api/v1/today/digest/settings", () => HttpResponse.json(digestSettings)),
+  http.put("/api/v1/today/digest/settings", async ({ request }) => {
+    digestSettings = (await request.json()) as DigestSettingsOut;
+    return HttpResponse.json(digestSettings);
+  }),
+  http.get("/api/v1/today/digest", () =>
+    HttpResponse.json(
+      digestSettings.on
+        ? {
+            local_date: new Date().toISOString().slice(0, 10),
+            title: "3 decisions · about 3 min",
+            decisions: 3,
+            counts: {
+              follow_ups_due: 1,
+              new_matches: 2,
+              saved_not_applied: 0,
+              interviews_soon: 0,
+              maybe_ghosted: 0,
+              debriefs_due: 0,
+              reviews_due: 0,
+            },
+            legal_due: false,
+            made_at: new Date().toISOString(),
+          }
+        : null,
+    ),
+  ),
   http.get("/api/v1/follow-ups/settings", () => HttpResponse.json(waits)),
   http.put("/api/v1/follow-ups/settings", async ({ request }) => {
     waits = (await request.json()) as FollowUpWaits;
