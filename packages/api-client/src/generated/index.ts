@@ -1200,6 +1200,10 @@ export * from "./model/repeatCheckOut";
 
 export * from "./model/replyByDay";
 
+export * from "./model/replyFullOut";
+
+export * from "./model/replyFullSourceOut";
+
 export * from "./model/requisitionOut";
 
 export * from "./model/resumeDateCheck";
