@@ -96,10 +96,16 @@ export function kindLabel(kind: CompanyOutKind): string | null {
   return KIND[kind];
 }
 
-/** "Reposted 3 times": the dated fact worth a glance, good ("Not reposted") too. "Open N days" is
- * the same fact as the "Posted N days ago" line every list shows, so it is said once, there. */
-export function honestyLine(job: Pick<JobCard, "quality">): string {
-  const glance = job.quality?.parts.filter((p) => p.code === "reposts");
+/** "Reposted 3 times": the dated fact worth a glance, good ("Not reposted") too. "Open N days" counts
+ * from the earliest copy, so it is kept only when that is older than the "Posted N days ago" line;
+ * otherwise the two say the same thing and the posted line is its one home. */
+export function honestyLine(
+  job: Pick<JobCard, "quality" | "posted_at" | "first_seen_at" | "requisition">,
+): string {
+  const older = earliestCopy(job) !== null;
+  const glance = job.quality?.parts.filter(
+    (p) => p.code === "reposts" || (older && p.code === "days_open"),
+  );
   return (glance ?? []).map((p) => p.reason).join(" · ");
 }
 

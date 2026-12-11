@@ -35,11 +35,11 @@ const reposted = makeJob({
 });
 
 describe("Job honesty facts", () => {
-  it("co_ing_08_shows_reposts_good_or_bad_and_leaves_days_open_to_the_posted_line", () => {
-    expect(honestyLine(reposted)).toBe("Reposted 3 times");
-    expect(honestyLine(makeJob({ quality: quality("Open 3 days", "Not reposted") }))).toBe(
-      "Not reposted",
-    );
+  it("co_ing_08_keeps_days_open_only_when_an_earlier_copy_makes_it_older_than_posted", () => {
+    // Posted Dec 3, but the earliest copy was seen Nov 12: the row must not look new.
+    expect(honestyLine(reposted)).toBe("Open 41 days · Reposted 3 times");
+    const fresh = makeJob({ requisition: null, quality: quality("Open 3 days", "Not reposted") });
+    expect(honestyLine(fresh)).toBe("Not reposted");
     expect(honestyLine(makeJob({ quality: null }))).toBe("");
   });
 
@@ -62,9 +62,8 @@ describe("Job honesty facts", () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    expect(screen.getAllByText("Reposted 3 times")).toHaveLength(2);
-    // "Open 41 days" is the posted line's fact, so the card and row do not say it twice.
-    expect(document.body.textContent).not.toContain("Open 41 days");
+    // The earliest copy is older than the posted date, so "Open 41 days" adds a fact here.
+    expect(screen.getAllByText("Open 41 days · Reposted 3 times")).toHaveLength(2);
     expect(document.body.textContent).not.toMatch(/sponsor/i);
   });
 
