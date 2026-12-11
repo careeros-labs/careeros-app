@@ -24,6 +24,10 @@ import type {
 } from '../../model/activityFeedOut';
 
 import type {
+  DecisionOut
+} from '../../model/decisionOut';
+
+import type {
   ErrorOut
 } from '../../model/errorOut';
 
@@ -176,6 +180,124 @@ export function useListActivity<TData = Awaited<ReturnType<typeof listActivity>>
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getListActivityQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetDecisionWhyUrl = (decisionId: string,) => {
+
+
+
+
+  return `/api/v1/activity/${decisionId}/why`
+}
+
+/**
+ * Why CareerOS decided something on its own (the decision_id of an activity item): the
+ * words, one line per rule it looked at, and the rules version. Only this person's own.
+ * @summary Get Decision Why
+ */
+export const getDecisionWhy = async (decisionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<DecisionOut> => {
+
+  return apiFetch<DecisionOut>(getGetDecisionWhyUrl(decisionId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDecisionWhyQueryKey = (decisionId: string,) => {
+    return [
+    `/api/v1/activity/${decisionId}/why`
+    ] as const;
+    }
+
+
+export const getGetDecisionWhyQueryOptions = <TData = Awaited<ReturnType<typeof getDecisionWhy>>, TError = ErrorOut | HTTPValidationError>(decisionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDecisionWhy>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDecisionWhyQueryKey(decisionId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDecisionWhy>>> = ({ signal }) => getDecisionWhy(decisionId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: decisionId !== null && decisionId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDecisionWhy>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDecisionWhyQueryResult = NonNullable<Awaited<ReturnType<typeof getDecisionWhy>>>
+export type GetDecisionWhyQueryError = ErrorOut | HTTPValidationError
+
+
+/**
+ * Why CareerOS decided something on its own (the decision_id of an activity item): the
+ * words, one line per rule it looked at, and the rules version. Only this person's own.
+ * @summary Get Decision Why
+ */
+export function useGetDecisionWhy<TData = Awaited<ReturnType<typeof getDecisionWhy>>, TError = ErrorOut | HTTPValidationError>(
+ decisionId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDecisionWhy>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDecisionWhy>>,
+          TError,
+          Awaited<ReturnType<typeof getDecisionWhy>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Why CareerOS decided something on its own (the decision_id of an activity item): the
+ * words, one line per rule it looked at, and the rules version. Only this person's own.
+ * @summary Get Decision Why
+ */
+export function useGetDecisionWhy<TData = Awaited<ReturnType<typeof getDecisionWhy>>, TError = ErrorOut | HTTPValidationError>(
+ decisionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDecisionWhy>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDecisionWhy>>,
+          TError,
+          Awaited<ReturnType<typeof getDecisionWhy>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Why CareerOS decided something on its own (the decision_id of an activity item): the
+ * words, one line per rule it looked at, and the rules version. Only this person's own.
+ * @summary Get Decision Why
+ */
+export function useGetDecisionWhy<TData = Awaited<ReturnType<typeof getDecisionWhy>>, TError = ErrorOut | HTTPValidationError>(
+ decisionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDecisionWhy>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Why CareerOS decided something on its own (the decision_id of an activity item): the
+ * words, one line per rule it looked at, and the rules version. Only this person's own.
+ * @summary Get Decision Why
+ */
+export function useGetDecisionWhy<TData = Awaited<ReturnType<typeof getDecisionWhy>>, TError = ErrorOut | HTTPValidationError>(
+ decisionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDecisionWhy>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDecisionWhyQueryOptions(decisionId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

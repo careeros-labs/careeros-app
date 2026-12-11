@@ -4,9 +4,11 @@ import {
   getListActivityQueryKey,
   getListApplicationsQueryKey,
   undoMailMove,
+  useGetDecisionWhy,
   useListActivity,
 } from "@careeros/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { Link } from "react-router";
 
 import { SecondaryButton } from "../../components/button";
@@ -38,6 +40,53 @@ function UndoMove({ item }: { item: ActivityItemOut }) {
   );
 }
 
+/** Why CareerOS decided on its own (CO-FND-05): the words the rules kept, read only when opened. */
+function WhyDecision({ id }: { id: string }) {
+  const why = useGetDecisionWhy(id);
+  if (why.isPending) return <p className="text-muted">Loading why…</p>;
+  if (why.isError) return <p role="alert">Could not load why. Try again later.</p>;
+  return (
+    <div className="flex flex-col gap-1">
+      <p>{why.data.text}</p>
+      {why.data.reasons.length > 0 && (
+        <ul className="list-disc pl-5">
+          {why.data.reasons.map((reason) => (
+            <li key={reason}>{reason}</li>
+          ))}
+        </ul>
+      )}
+      <p className="text-muted">Rules {why.data.rules_version}</p>
+    </div>
+  );
+}
+
+function Why({ item }: { item: ActivityItemOut }) {
+  const [open, setOpen] = useState(false);
+  if (!item.decision_id)
+    return (
+      <Link to={item.proof} className="font-medium text-primary underline">
+        Why
+      </Link>
+    );
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="font-medium text-primary underline"
+      >
+        Why?
+      </button>
+      {open && (
+        <div className="basis-full">
+          <WhyDecision id={item.decision_id} />
+        </div>
+      )}
+    </>
+  );
+}
+
 /** What CareerOS did on its own (book product/requirements.md CO-UX-01, CO-TRK-06). */
 export function ActivityFeed() {
   const feed = useListActivity();
@@ -59,11 +108,9 @@ export function ActivityFeed() {
             {when.format(new Date(item.at))}
           </time>
           <span className="flex-1">{item.text}</span>
-          <Link to={item.proof} className="font-medium text-primary underline">
-            Why
-          </Link>
           {item.undo === "undo_move" && <UndoMove item={item} />}
           {item.undo === "cannot_undo" && <span className="text-muted">Cannot be undone</span>}
+          <Why item={item} />
         </li>
       ))}
     </ul>

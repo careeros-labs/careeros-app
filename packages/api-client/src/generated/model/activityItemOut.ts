@@ -12,6 +12,8 @@ export interface ActivityItemOut {
   application_id: string | null;
   at: string;
   company_name: string | null;
+  /** Why CareerOS decided this, for getDecisionWhy; null when no reason was kept */
+  decision_id?: string | null;
   /** Only for stage_moved: the move, for undoMailMove */
   event_id: string | null;
   /** Only for stage_moved: the stage it moved from */

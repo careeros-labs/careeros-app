@@ -111,6 +111,19 @@
             ],
             "title": "Company Name"
           },
+          "decision_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why CareerOS decided this, for getDecisionWhy; null when no reason was kept",
+            "title": "Decision Id"
+          },
           "event_id": {
             "anyOf": [
               {
@@ -5214,6 +5227,71 @@
           "text"
         ],
         "title": "DebriefPromise",
+        "type": "object"
+      },
+      "DecisionOut": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "ranking",
+              "fit",
+              "ghost_flag",
+              "recommendation"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "reasons": {
+            "description": "One line per fit part the rules looked at",
+            "items": {
+              "type": "string"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "rules_version": {
+            "description": "The version of the rules that decided",
+            "title": "Rules Version",
+            "type": "string"
+          },
+          "subject_id": {
+            "description": "The job the decision was about",
+            "format": "uuid",
+            "title": "Subject Id",
+            "type": "string"
+          },
+          "subject_type": {
+            "const": "job",
+            "title": "Subject Type",
+            "type": "string"
+          },
+          "text": {
+            "description": "Why, in plain words built by code (never by a model)",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "subject_type",
+          "subject_id",
+          "rules_version",
+          "text",
+          "reasons",
+          "at"
+        ],
+        "title": "DecisionOut",
         "type": "object"
       },
       "DeletionOut": {
@@ -25151,6 +25229,88 @@
           }
         },
         "summary": "List Activity",
+        "tags": [
+          "activity"
+        ]
+      }
+    },
+    "/api/v1/activity/{decision_id}/why": {
+      "get": {
+        "description": "Why CareerOS decided something on its own (the decision_id of an activity item): the\nwords, one line per rule it looked at, and the rules version. Only this person's own.",
+        "operationId": "getDecisionWhy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "decision_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Decision Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Decision Why",
         "tags": [
           "activity"
         ]

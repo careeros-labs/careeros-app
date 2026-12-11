@@ -13,6 +13,7 @@ from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api import activity
+from careeros_api.activity import decisions
 from careeros_api.applications import mark_applied
 from careeros_api.autopilot import levels, repo, switches
 from careeros_api.autopilot.policy import blocked, eligible, first_step, pick
@@ -43,6 +44,7 @@ from careeros_api.identity import Principal
 from careeros_api.jobs.repo import jobs_to_apply
 from careeros_api.jobs.schemas import JobCard
 from careeros_api.jobs.service import job_card
+from careeros_api.matching.fit import weights as fit_weights
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import (
@@ -374,7 +376,7 @@ async def _add_runs(
     new = [(card, *first_step(card, facts[card.id])) for card in picked]
     new += [(card, "skipped", *why) for card in cards if (why := blocked(card)) is not None]
     for card, state, code, reason in new:
-        await repo.add_run(
+        added = await repo.add_run(
             conn,
             {
                 "workspace_id": who.workspace_id,
@@ -386,7 +388,24 @@ async def _add_runs(
                 "key": key,
             },
         )
+        if added:
+            await _log_why(conn, card, state, reason)
     return " ".join([*paused.values(), *([note] if note else [])]) or None
+
+
+async def _log_why(conn: AsyncConnection, card: JobCard, state: str, reason: str) -> None:
+    """CO-FND-05: keeps why this job was prepared or skipped, in words built from the rules."""
+    fit = card.fit
+    head = (
+        f"Skipped for your safety: {reason}"
+        if state == "skipped"
+        else f"Prepared because it fits your rules: {reason}"
+    )
+    score = f" Fit {fit.score} of 100 ({fit.label})." if fit else " No fit score yet."
+    inputs = {"state": state, "fit": fit.model_dump(mode="json") if fit else None}
+    await decisions.log(
+        conn, "recommendation", card.id, fit_weights()["version"], head + score, inputs
+    )
 
 
 def _best_first(card: JobCard) -> tuple[int, float]:

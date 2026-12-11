@@ -26,7 +26,8 @@ _FEED = """
                           WHERE l.workspace_id = e.workspace_id
                             AND l.application_id = e.application_id
                             AND l.type = 'stage_changed' AND (l.at, l.id) > (e.at, e.id)))
-          AS undoable
+          AS undoable,
+        NULL::uuid AS decision_id
    FROM application_events e JOIN applications a ON a.id = e.application_id
    -- The mail that made the move, still kept and still linked to this application.
    LEFT JOIN mail_messages m ON m.workspace_id = e.workspace_id
@@ -39,9 +40,14 @@ _FEED = """
 UNION ALL
 (SELECT CASE WHEN r.state = 'skipped' THEN 'run_skipped' ELSE 'run_prepared' END, r.updated_at,
         NULL, NULL, r.job_id, j.title, coalesce(c.name, f.facts->'company_as_given'->>'value'),
-        NULL, NULL, NULL, r.reason, false
+        NULL, NULL, NULL, r.reason, false, d.id
    FROM autopilot_runs r JOIN jobs j ON j.id = r.job_id
    LEFT JOIN companies c ON c.id = j.company_id LEFT JOIN job_facts f ON f.job_id = j.id
+   -- CO-FND-05: the latest kept reason for this job ("Why?").
+   LEFT JOIN LATERAL (SELECT id FROM decision_log
+                       WHERE workspace_id = r.workspace_id AND user_id = r.user_id
+                         AND subject_type = 'job' AND subject_id = r.job_id
+                       ORDER BY at DESC LIMIT 1) d ON true
   WHERE r.workspace_id = %(ws)s AND r.user_id = %(me)s
     AND (r.state IN ('ready_for_you', 'needs_you')
          OR (r.state = 'skipped' AND r.skipped_from IS NULL))
