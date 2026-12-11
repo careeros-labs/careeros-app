@@ -1,0 +1,16 @@
+! git grep -nE '^(<<<<<<<|>>>>>>>) ' -- .
+env -u VIRTUAL_ENV uv --directory apps/api run ruff check .
+E501 Line too long (118 > 100)
+   --> tests/assistant/test_assistant.py:257:101
+    |
+255 |             return ask(client).json()["certainty"]
+256 |
+257 |     assert await certainty(call("search_jobs", q="zzz-no-such-job")) == "Not stated"  # no rows: nothing to be sure of
+    |                                                                                                     ^^^^^^^^^^^^^^^^^^
+258 |     marker = await seed(ingest_pool)
+259 |     assert await certainty(call("search_jobs", q=marker)) == "Fairly sure"  # a public posting
+    |
+
+Found 1 error.
+make: *** [check-api] Error 1
+exit 2
