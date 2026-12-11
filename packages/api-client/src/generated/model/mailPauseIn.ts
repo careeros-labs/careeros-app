@@ -12,6 +12,10 @@ import type { MailPauseInKeepMail } from './mailPauseInKeepMail';
 export interface MailPauseIn {
   /** Move stages automatically when sure: needs no mailbox to change */
   auto_move?: boolean | null;
+  /** How long each automatic reply waits, with Undo, first */
+  auto_reply_hold_minutes?: number | null;
+  /** Automatic simple replies (founders only, 403 not_allowed for others): the types turned on; [] turns them all off. Turning one on needs Google's send permission (connectGmail with auto_replies=true), else 409 mail_scope_missing. not_interested is never on with another type */
+  auto_reply_types?: ('not_interested' | 'will_review' | 'ask_details')[] | null;
   /** Save reply drafts to Gmail. true needs Google's drafts permission first (connectGmail with drafts=true): without it 409 mail_scope_missing. false keeps the permission (Google cannot take back only part of a grant); CareerOS stops using it */
   drafts_enabled?: boolean | null;
   /** How long kept job mail stays */

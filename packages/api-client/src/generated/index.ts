@@ -758,6 +758,8 @@ export * from "./model/listMailMessagesCategory";
 
 export * from "./model/listMailMessagesParams";
 
+export * from "./model/listMailOutboxParams";
+
 export * from "./model/listOffersParams";
 
 export * from "./model/listPassedJobsParams";
@@ -785,6 +787,10 @@ export * from "./model/listTimesheetsParams";
 export * from "./model/listVendorsParams";
 
 export * from "./model/mailAccuracyOut";
+
+export * from "./model/mailAutoRepliesOut";
+
+export * from "./model/mailAutoRepliesOutTypesItem";
 
 export * from "./model/mailCategoryAccuracy";
 
@@ -835,6 +841,14 @@ export * from "./model/mailMoveOutFromStage";
 export * from "./model/mailMoveOutToStage";
 
 export * from "./model/mailOlderOut";
+
+export * from "./model/mailOutboxListOut";
+
+export * from "./model/mailOutboxOut";
+
+export * from "./model/mailOutboxOutReplyType";
+
+export * from "./model/mailOutboxOutStatus";
 
 export * from "./model/mailPauseIn";
 

@@ -8,4 +8,6 @@
 export type ConnectGmailParams = {
   /** Turn Save reply drafts to Gmail on: also ask for gmail.compose */
   drafts?: boolean;
+  /** Automatic simple replies (founders only): also ask for gmail.send */
+  auto_replies?: boolean;
 };
