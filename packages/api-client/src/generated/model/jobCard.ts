@@ -44,6 +44,8 @@ export interface JobCard {
   quality?: JobQualityOut | null;
   quality_flags: QualityFlagOut[];
   requisition?: RequisitionOut | null;
+  /** How close the job's text is in meaning to your newest resume: the cosine similarity of the two vectors from the model on CareerOS's own server, to 3 decimals (real jobs fall about 0.4 to 0.9). Only for ordering jobs against each other: not a percentage, not a chance of an interview and not the fit score. Set only in searchJobs with sort=match, for a job that has a vector; null everywhere else (other sorts, job detail, Today) and until the match sort is built. */
+  resume_closeness?: number | null;
   tax_terms: TaxTermsFact;
   title: string;
   /** Set when the job's board is paused, so nobody checks it any more: when it was last seen open. Show 'Not checked since <date>: its board is paused'. It is not closed. */
