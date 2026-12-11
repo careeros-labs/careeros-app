@@ -6371,6 +6371,14 @@
             "title": "Label",
             "type": "string"
           },
+          "parts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/FitPartOut"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
           "reasons": {
             "items": {
               "$ref": "#/components/schemas/FitReason"
@@ -6389,6 +6397,51 @@
           "reasons"
         ],
         "title": "FitOut",
+        "type": "object"
+      },
+      "FitPartOut": {
+        "description": "One part's share of the score: points earned of its max. Points add up to the score and\nmaxes to 100; \"cap\" is the points a blocker took away (below 0, max 0).",
+        "properties": {
+          "max": {
+            "title": "Max",
+            "type": "integer"
+          },
+          "name": {
+            "enum": [
+              "title",
+              "skills",
+              "employment_type",
+              "tax_terms",
+              "workplace",
+              "pay",
+              "eligibility",
+              "level",
+              "cap"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "points": {
+            "title": "Points",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "match",
+              "miss",
+              "check"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "points",
+          "max",
+          "status"
+        ],
+        "title": "FitPartOut",
         "type": "object"
       },
       "FitReason": {
