@@ -73,6 +73,8 @@ class Settings(BaseSettings):
     limit_google_callback_per_ip: PositiveInt = 10
     limit_oauth_token_per_ip: PositiveInt = 30
     limit_job_capture_per_user: PositiveInt = 30
+    # Barrier reports without an account, per IP address and hour (NFR-10b).
+    limit_barrier_reports_per_ip: PositiveInt = 5
     # Tailored resumes a person may start per day (UTC). Each one costs AI money.
     limit_tailorings_per_day: PositiveInt = 5
     # AI runs (tailorings) a person may start per calendar month (UTC).

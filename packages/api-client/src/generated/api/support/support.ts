@@ -24,6 +24,10 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  BarrierReportIn
+} from '../../model/barrierReportIn';
+
+import type {
   ErrorOut
 } from '../../model/errorOut';
 
@@ -97,7 +101,86 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getListSupportTicketsUrl = (params?: ListSupportTicketsParams,) => {
+export const getReportAccessibilityBarrierUrl = () => {
+
+
+
+
+  return `/api/v1/public/support/barrier`
+}
+
+/**
+ * Report an accessibility barrier without an account (NFR-10b): for someone who cannot sign
+ * in. Signed in, use createSupportTicket with kind accessibility_barrier, so the answer shows on
+ * the ticket. 429 rate_limited with Retry-After when this IP address reported too often.
+ * @summary Report Barrier
+ */
+export const reportAccessibilityBarrier = async (barrierReportIn: BarrierReportIn, options?: Parameters<typeof apiFetch>[1]): Promise<unknown> => {
+
+  return apiFetch<unknown>(getReportAccessibilityBarrierUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(barrierReportIn)
+  }
+);}
+
+
+
+
+
+export const getReportAccessibilityBarrierMutationKey = () => ['reportAccessibilityBarrier'] as const;
+
+export const getReportAccessibilityBarrierMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportAccessibilityBarrier>>, TError,ReportAccessibilityBarrierMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reportAccessibilityBarrier>>, TError,ReportAccessibilityBarrierMutationVariables, TContext> => {
+
+const mutationKey = getReportAccessibilityBarrierMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reportAccessibilityBarrier>>, ReportAccessibilityBarrierMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  reportAccessibilityBarrier(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReportAccessibilityBarrierMutationResult = NonNullable<Awaited<ReturnType<typeof reportAccessibilityBarrier>>>
+    export type ReportAccessibilityBarrierMutationBody = BarrierReportIn
+    export type ReportAccessibilityBarrierMutationError = ErrorOut
+    export type ReportAccessibilityBarrierMutationVariables = {data: BarrierReportIn}
+
+    /**
+ * Report an accessibility barrier without an account (NFR-10b): for someone who cannot sign
+ * in. Signed in, use createSupportTicket with kind accessibility_barrier, so the answer shows on
+ * the ticket. 429 rate_limited with Retry-After when this IP address reported too often.
+ * @summary Report Barrier
+ */
+export const useReportAccessibilityBarrier = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportAccessibilityBarrier>>, TError,ReportAccessibilityBarrierMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reportAccessibilityBarrier>>,
+        TError,
+        ReportAccessibilityBarrierMutationVariables,
+        TContext
+      > => {
+      return useMutation(getReportAccessibilityBarrierMutationOptions(options), queryClient);
+    }
+    export const getListSupportTicketsUrl = (params?: ListSupportTicketsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {

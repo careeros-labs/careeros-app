@@ -85,6 +85,7 @@ from careeros_api.status.clocks import check_rules as check_clocks
 from careeros_api.status.money import router as money_clock_router
 from careeros_api.status.router import router as status_router
 from careeros_api.storycheck.router import router as story_check_router
+from careeros_api.support_tickets.router import public_router as barrier_router
 from careeros_api.support_tickets.router import router as support_router
 from careeros_api.tailor.router import router as tailor_router
 from careeros_api.tasks.router import router as tasks_router
@@ -271,6 +272,7 @@ def create_app(
     app.include_router(job_trust_router, responses=errors.COUNTED)
     app.include_router(career_paths_router, responses=errors.COUNTED)
     app.include_router(support_router, responses=errors.COUNTED)
+    app.include_router(barrier_router, responses=errors.COUNTED)
     app.include_router(bridge_work_router, responses=errors.COUNTED)
     app.include_router(linkedin_router, responses=errors.COUNTED)
     app.include_router(live_router, responses=errors.COUNTED)

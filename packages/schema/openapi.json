@@ -2492,6 +2492,51 @@
         "title": "BackgroundCheckWarning",
         "type": "object"
       },
+      "BarrierReportIn": {
+        "additionalProperties": false,
+        "description": "A barrier reported from the public accessibility page, without an account.",
+        "properties": {
+          "contact_email": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the team may answer; left out = no answer",
+            "title": "Contact Email"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "pattern": "^/[^/]",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page with the barrier, such as /jobs",
+            "title": "Page"
+          },
+          "text": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "BarrierReportIn",
+        "type": "object"
+      },
       "BenchCardOut": {
         "description": "What a vendor needs to submit the person, from their own records only. Never an SSN, birth\ndate, visa number or ID copy. Nothing is sent: the person prints, copies or downloads it.",
         "properties": {
@@ -21975,6 +22020,17 @@
             "title": "Id",
             "type": "string"
           },
+          "kind": {
+            "default": "help",
+            "enum": [
+              "help",
+              "accessibility_barrier",
+              "security",
+              "abuse"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "page": {
             "anyOf": [
               {
@@ -22038,6 +22094,17 @@
       "SupportTicketIn": {
         "additionalProperties": false,
         "properties": {
+          "kind": {
+            "default": "help",
+            "enum": [
+              "help",
+              "accessibility_barrier",
+              "security",
+              "abuse"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "page": {
             "anyOf": [
               {
@@ -22115,6 +22182,17 @@
           "id": {
             "format": "uuid",
             "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "default": "help",
+            "enum": [
+              "help",
+              "accessibility_barrier",
+              "security",
+              "abuse"
+            ],
+            "title": "Kind",
             "type": "string"
           },
           "page": {
@@ -50783,6 +50861,64 @@
         "summary": "Update Promise",
         "tags": [
           "calls"
+        ]
+      }
+    },
+    "/api/v1/public/support/barrier": {
+      "post": {
+        "description": "Report an accessibility barrier without an account (NFR-10b): for someone who cannot sign\nin. Signed in, use createSupportTicket with kind accessibility_barrier, so the answer shows on\nthe ticket. 429 rate_limited with Retry-After when this IP address reported too often.",
+        "operationId": "reportAccessibilityBarrier",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BarrierReportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Report Barrier",
+        "tags": [
+          "support"
         ]
       }
     },

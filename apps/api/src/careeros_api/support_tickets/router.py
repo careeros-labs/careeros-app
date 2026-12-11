@@ -4,13 +4,15 @@ days; the answer also shows on the ticket."""
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
+from careeros_api.identity.router import refuse_cross_site
 from careeros_api.platform import limits
 from careeros_api.platform.errors import ErrorOut
 from careeros_api.support_tickets import service
 from careeros_api.support_tickets.schemas import (
+    BarrierReportIn,
     SupportReplyIn,
     SupportReplyOut,
     SupportTicketDetailOut,
@@ -68,3 +70,20 @@ async def add_reply(
     """Add to your ticket; it goes back to the team (waiting_on_team), also when solved."""
     await limits.enforce(request, "support_write", str(who.user_id), WRITES_PER_HOUR, limits.HOUR)
     return await service.add_reply(request.app.state.pool, who, ticket_id, body)
+
+
+public_router = APIRouter(
+    prefix="/api/v1/public/support", tags=["support"], responses={422: {"model": ErrorOut}}
+)
+
+
+@public_router.post("/barrier", operation_id="reportAccessibilityBarrier", status_code=202)
+async def report_barrier(body: BarrierReportIn, request: Request) -> Response:
+    """Report an accessibility barrier without an account (NFR-10b): for someone who cannot sign
+    in. Signed in, use createSupportTicket with kind accessibility_barrier, so the answer shows on
+    the ticket. 429 rate_limited with Retry-After when this IP address reported too often."""
+    refuse_cross_site(request)
+    limit = request.app.state.settings.limit_barrier_reports_per_ip
+    await limits.enforce(request, "barrier:ip", limits.client_ip(request), limit, limits.HOUR)
+    await service.add_barrier_report(request.app.state.pool, body)
+    return Response(status_code=202)

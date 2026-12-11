@@ -4,11 +4,13 @@
  * CareerOS API
  * OpenAPI spec version: 0.1.0
  */
+import type { SupportTicketOutKind } from './supportTicketOutKind';
 import type { SupportTicketOutState } from './supportTicketOutState';
 
 export interface SupportTicketOut {
   created_at: string;
   id: string;
+  kind?: SupportTicketOutKind;
   page: string | null;
   question: string;
   record_ids: string[];

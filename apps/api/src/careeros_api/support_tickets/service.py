@@ -12,6 +12,7 @@ from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import NotFoundError
 from careeros_api.platform.pagination import read_cursor, write_cursor
 from careeros_api.support_tickets.schemas import (
+    BarrierReportIn,
     SupportReplyIn,
     SupportReplyOut,
     SupportTicketDetailOut,
@@ -20,7 +21,7 @@ from careeros_api.support_tickets.schemas import (
     SupportTicketOut,
 )
 
-_TICKET = sql.SQL("id, question, page, record_ids, state, created_at, updated_at")
+_TICKET = sql.SQL("id, question, page, record_ids, state, kind, created_at, updated_at")
 _REPLY = sql.SQL("id, from_team, body, created_at")
 
 
@@ -64,10 +65,11 @@ async def create(
     ):
         await cur.execute(
             sql.SQL(
-                "INSERT INTO support_tickets (workspace_id, user_id, question, page, record_ids)"
-                " VALUES (%s, %s, %s, %s, %s) RETURNING {}"
+                "INSERT INTO support_tickets"
+                " (workspace_id, user_id, question, page, record_ids, kind)"
+                " VALUES (%s, %s, %s, %s, %s, %s) RETURNING {}"
             ).format(_TICKET),
-            (who.workspace_id, who.user_id, body.question, body.page, body.record_ids),
+            (who.workspace_id, who.user_id, body.question, body.page, body.record_ids, body.kind),
         )
         row = await cur.fetchone()
     if row is None:
@@ -138,3 +140,11 @@ async def _detail(conn: AsyncConnection, ticket_id: UUID) -> SupportTicketDetail
         )
         replies = [SupportReplyOut(**row) for row in await cur.fetchall()]
     return SupportTicketDetailOut(**ticket, replies=replies)
+
+
+async def add_barrier_report(pool: AsyncConnectionPool, body: BarrierReportIn) -> None:
+    async with scoped_tx(pool, user_id=None, workspace_id=None) as conn:
+        await conn.execute(
+            "INSERT INTO barrier_reports (text, page, contact_email) VALUES (%s, %s, %s)",
+            (body.text, body.page, body.contact_email),
+        )

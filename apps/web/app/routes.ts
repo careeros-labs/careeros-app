@@ -23,6 +23,7 @@ export default [
   route("privacy", "routes/legal.tsx", { id: "privacy" }),
   route("privacy/contact", "routes/legal.tsx", { id: "privacy-contact" }),
   route("unsubscribe", "routes/unsubscribe.tsx"),
+  route("accessibility", "routes/accessibility.tsx"),
   // Every app page sits inside this layout, which only lets signed-in users through.
   layout("routes/app-layout.tsx", [
     route("welcome", "routes/welcome.tsx"),
