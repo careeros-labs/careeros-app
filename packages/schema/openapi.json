@@ -41710,7 +41710,7 @@
     },
     "/api/v1/profiles/{profile_id}/default": {
       "post": {
-        "description": "CO-PROF-04: this profile becomes the one default (forms, matching and the extension use\nit); the earlier default stays as it is, only no longer the default. 404 for anyone else's.",
+        "description": "CO-PROF-04: this profile becomes your one default (forms, matching and the extension use\nit); your earlier default stays as it is, only no longer the default. 404 for anyone else's.",
         "operationId": "makeDefaultProfile",
         "parameters": [
           {

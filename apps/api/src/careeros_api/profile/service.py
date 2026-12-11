@@ -112,7 +112,7 @@ async def rename_profile(
 async def make_default(pool: AsyncConnectionPool, who: Principal, profile_id: UUID) -> ProfileOut:
     """CO-PROF-04: the profile forms, matching and the extension use from now on."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        row = await repo.make_default(conn, who.workspace_id, profile_id)
+        row = await repo.make_default(conn, who.workspace_id, who.user_id, profile_id)
     if row is None:
         raise NotFoundError
     return ProfileOut(**row)

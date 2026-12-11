@@ -1873,8 +1873,8 @@ export const usePutContact = <TError = ErrorOut,
 }
 
 /**
- * CO-PROF-04: this profile becomes the one default (forms, matching and the extension use
- * it); the earlier default stays as it is, only no longer the default. 404 for anyone else's.
+ * CO-PROF-04: this profile becomes your one default (forms, matching and the extension use
+ * it); your earlier default stays as it is, only no longer the default. 404 for anyone else's.
  * @summary Make Default Profile
  */
 export const makeDefaultProfile = async (profileId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ProfileOut> => {
@@ -1927,8 +1927,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type MakeDefaultProfileMutationVariables = {profileId: string}
 
     /**
- * CO-PROF-04: this profile becomes the one default (forms, matching and the extension use
- * it); the earlier default stays as it is, only no longer the default. 404 for anyone else's.
+ * CO-PROF-04: this profile becomes your one default (forms, matching and the extension use
+ * it); your earlier default stays as it is, only no longer the default. 404 for anyone else's.
  * @summary Make Default Profile
  */
 export const useMakeDefaultProfile = <TError = ErrorOut,

@@ -80,8 +80,8 @@ async def update_profile(
 
 @router.post("/profiles/{profile_id}/default", operation_id="makeDefaultProfile")
 async def make_default_profile(profile_id: UUID, request: Request, who: Writer) -> ProfileOut:
-    """CO-PROF-04: this profile becomes the one default (forms, matching and the extension use
-    it); the earlier default stays as it is, only no longer the default. 404 for anyone else's."""
+    """CO-PROF-04: this profile becomes your one default (forms, matching and the extension use
+    it); your earlier default stays as it is, only no longer the default. 404 for anyone else's."""
     return await service.make_default(request.app.state.pool, who, profile_id)
 
 

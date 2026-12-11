@@ -1,5 +1,6 @@
 """CO-PROF-04: several profiles, one default, and the person chooses which. Fictional people."""
 
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from tests.conftest import World
@@ -55,3 +56,19 @@ def test_co_prof_04_someone_elses_profile_never_becomes_your_default(world: Worl
     assert taken.status_code == 404
     assert hers == {meeras: True}
     assert still == {ravis: True}
+
+
+def test_co_prof_04_two_clicks_at_once_never_fail(world: World) -> None:
+    # Two "make default" calls at the same moment: the second waits for the first, never a 500.
+    with person("ravi.prof04d@example.com") as client:
+        first = new_profile(client, "Data roles")
+        second = new_profile(client, "Java roles")
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            for _ in range(15):
+                calls = [
+                    pool.submit(client.post, f"/api/v1/profiles/{p}/default")
+                    for p in (first, second)
+                ]
+                assert [c.result().status_code for c in calls] == [200, 200]
+        final = defaults(client)
+    assert sorted(final.values()) == [False, True]
