@@ -40,6 +40,8 @@ export * from "./api/mail/mail";
 
 export * from "./api/network/network";
 
+export * from "./api/notifications/notifications";
+
 export * from "./api/oauth/oauth";
 
 export * from "./api/offers/offers";
@@ -795,6 +797,10 @@ export * from "./model/monthTotal";
 export * from "./model/myApplication";
 
 export * from "./model/myApplicationStage";
+
+export * from "./model/notificationOut";
+
+export * from "./model/notificationsOut";
 
 export * from "./model/oAuthErrorOut";
 
