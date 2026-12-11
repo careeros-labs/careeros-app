@@ -77,7 +77,7 @@ async def for_mails(
             and key.split(".")[0] not in known
             and (answer is None or (answer == "later" and again is not None and again <= now))
         )
-        out[r["id"]] = MailScreenerOut(ask=ask, answer=answer, muted_until=muted)
+        out[r["id"]] = MailScreenerOut(vendor_key=key, ask=ask, answer=answer, muted_until=muted)
     return out
 
 

@@ -15,4 +15,6 @@ export interface MailScreenerOut {
   /** Show the card: unknown vendor, no answer yet (or Later is due) */
   ask: boolean;
   muted_until: string | null;
+  /** The vendor's mail domain to send with the answer; null for free mail */
+  vendor_key: string | null;
 }

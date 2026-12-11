@@ -59,6 +59,9 @@ class VendorScreenOut(BaseModel):
 class MailScreenerOut(BaseModel):
     """What the mail's screener card needs."""
 
+    vendor_key: str | None = Field(
+        description="The vendor's mail domain to send with the answer; null for free mail"
+    )
     ask: bool = Field(description="Show the card: unknown vendor, no answer yet (or Later is due)")
     answer: ScreenAnswer | None = Field(description="The current answer, so the card can reopen")
     muted_until: datetime | None

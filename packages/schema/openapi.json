@@ -11174,9 +11174,22 @@
               }
             ],
             "title": "Muted Until"
+          },
+          "vendor_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The vendor's mail domain to send with the answer; null for free mail",
+            "title": "Vendor Key"
           }
         },
         "required": [
+          "vendor_key",
           "ask",
           "answer",
           "muted_until"

@@ -49,7 +49,12 @@ def test_co_trust_02_first_mail_from_an_unknown_vendor_asks(admin_db: str) -> No
     add_mail(admin_db, ravi, f"sam@{domain}", [])
     with signed_in_client(email) as client:
         item = mails(client)["items"][0]
-    assert item["screener"] == {"ask": True, "answer": None, "muted_until": None}
+    assert item["screener"] == {
+        "vendor_key": domain,
+        "ask": True,
+        "answer": None,
+        "muted_until": None,
+    }
 
 
 def test_co_trust_02_no_card_for_free_mail_scam_signs_or_a_vendor_you_know(admin_db: str) -> None:
@@ -77,7 +82,12 @@ def test_co_trust_02_yes_is_kept_and_the_card_never_returns(admin_db: str) -> No
         None,
         None,
     )
-    assert item["screener"] == {"ask": False, "answer": "yes", "muted_until": None}
+    assert item["screener"] == {
+        "vendor_key": domain,
+        "ask": False,
+        "answer": "yes",
+        "muted_until": None,
+    }
 
 
 def test_co_trust_02_yes_shows_as_a_good_trust_sign(admin_db: str) -> None:
@@ -147,8 +157,8 @@ def test_co_trust_02_later_hides_the_card_for_7_days(admin_db: str) -> None:
         again = mails(client)["items"][0]["screener"]
     ask = datetime.fromisoformat(got.json()["ask_again_at"])
     assert timedelta(days=6, hours=23) < ask - datetime.now(UTC) < timedelta(days=7, hours=1)
-    assert hidden == {"ask": False, "answer": "later", "muted_until": None}
-    assert again == {"ask": True, "answer": "later", "muted_until": None}
+    assert hidden == {"vendor_key": domain, "ask": False, "answer": "later", "muted_until": None}
+    assert again == {"vendor_key": domain, "ask": True, "answer": "later", "muted_until": None}
 
 
 def test_co_trust_02_another_persons_answer_is_never_seen(admin_db: str) -> None:
@@ -161,7 +171,12 @@ def test_co_trust_02_another_persons_answer_is_never_seen(admin_db: str) -> None
     with signed_in_client(meera_email) as client:
         seen = mails(client)
     assert seen["muted_count"] == 0
-    assert seen["items"][0]["screener"] == {"ask": True, "answer": None, "muted_until": None}
+    assert seen["items"][0]["screener"] == {
+        "vendor_key": domain,
+        "ask": True,
+        "answer": None,
+        "muted_until": None,
+    }
 
 
 def test_co_trust_02_needs_sign_in_and_a_domain(admin_db: str) -> None:
