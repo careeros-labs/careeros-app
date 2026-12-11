@@ -128,7 +128,16 @@ _FEE = _Signal(
     "Asks you to pay a fee to get or start the job. Real employers do not charge you.",
     re.compile(
         r"\b(?:training|application|registration|processing|onboarding|enrol+ment|certification"
-        r"|starter kit|background[- ]check|admin)\s+(?:fees?|costs?|charges?|deposits?)\b"
+        r"|starter kit|background[- ]check|admin|marketing|placement)\s+(?:fees?|costs?|charges?"
+        r"|deposits?)\b"
+        # A share of your pay to the recruiter (CO-TRUST-03): "you pay us 10% of your salary".
+        # Only when you are the payer: "we pay 10% of your salary into your 401(k)" is a benefit.
+        # A "never", "not" or "won't" between you and pay ends it: "you will never pay us 10%".
+        r"|\b(?:you\s+(?:(?!(?:never|not|no|don.?t|won.?t)\b)\w+\s+){0,3}?"
+        r"(?:pay|give|share|transfer)"
+        r"|we\s+(?:will\s+)?(?:deduct|take|keep|charge\s+you))\b[^.]{0,30}?\b\d{1,2}\s?%\s+of\s+"
+        r"(?:your\s+)?(?:first\s+|monthly\s+|annual\s+)?(?:(?:month|year)'?s?\s+)?"
+        r"(?:salary|pay|wages|earnings|income)\b(?![^.]{0,30}\btax(?:es)?\b)"  # not a tax note
         r"|\bpay (?:a |the |an )?(?:small |one[- ]time |refundable )?(?:fee|deposit)\b"
         r"|\bfee of \$"
         r"|\b(?:visa|sponsorship|h-?1b|uscis|immigration|green card|petition|filing|attorney"
@@ -138,8 +147,8 @@ _FEE = _Signal(
     # Skip only when the employer pays the fee (a visa word alone does not hide "pay a fee of
     # $200 for visa sponsorship").
     re.compile(
-        r"\b(?:paid|covered) by (?:the |our )?(?:company|employer|us)\b"
-        r"|\b(?:we|company|employer)\b(?:(?!\byou\b)[^.]){0,20}\b(?:pays?|covers?)\b"
+        r"\b(?:paid|covered) by (?:the |our )?(?:hiring company|company|employer|client|us)\b"
+        r"|\b(?:we|company|employers?|clients?)\b(?:(?!\byou\b)[^.]){0,20}\b(?:pays?|covers?)\b"
         r"(?:(?!\byou\b)[^.]){0,40}\b(?:fees?|costs?|charges?)\b",
         re.I,
     ),
