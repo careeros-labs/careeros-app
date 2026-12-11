@@ -1728,6 +1728,12 @@ export const worker = setupWorker(
       last_run: null,
       skip_streak: 0,
       reading_broken: false,
+      keep_mail: "until_deleted",
+      older_mail: null,
+      auto_move: false,
+      rejections_to_confirm: 10,
+      rejections_warmup_total: 10,
+      accuracy: { mails: 0, categories: [] },
       counts: MAIL_ON
         ? {
             messages: DEMO_MAIL.length,
