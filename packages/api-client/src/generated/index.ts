@@ -1336,6 +1336,22 @@ export * from "./model/scanIn";
 
 export * from "./model/scanOut";
 
+export * from "./model/screeningAnswersIn";
+
+export * from "./model/screeningAnswersOut";
+
+export * from "./model/screeningAnswersOutAi";
+
+export * from "./model/screeningDraftOut";
+
+export * from "./model/screeningDraftOutCertainty";
+
+export * from "./model/screeningDraftOutKind";
+
+export * from "./model/screeningEvidenceOut";
+
+export * from "./model/screeningQuestionIn";
+
 export * from "./model/searchFilters";
 
 export * from "./model/searchFiltersEmploymentTypeItem";
