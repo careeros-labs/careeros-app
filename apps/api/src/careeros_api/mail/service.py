@@ -33,9 +33,9 @@ from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import MailNotConnectedError, MailPausedError
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.queue import NewTask
+from careeros_api.settings import Settings
 
 TASK_KIND = "mail.sync"  # the worker's handler in mail/sync.py
-from careeros_api.settings import Settings
 
 logger = logging.getLogger(__name__)
 # The longest Google gets to revoke for a deleted account, so it never holds the deletion up.

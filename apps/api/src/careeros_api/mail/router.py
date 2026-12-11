@@ -16,7 +16,6 @@ from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.identity.google import FLOW_SECONDS, GoogleError, identity_in, swap_code
 from careeros_api.mail import gmail, inbox, service
 from careeros_api.mail.schemas import (
-    MailTaskOut,
     MailConnectOut,
     MailDraftIn,
     MailDraftOut,
@@ -26,6 +25,7 @@ from careeros_api.mail.schemas import (
     MailMessageOut,
     MailPauseIn,
     MailStatusOut,
+    MailTaskOut,
 )
 from careeros_api.mail.signals import MailCategory
 from careeros_api.platform import limits
