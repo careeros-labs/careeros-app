@@ -643,7 +643,7 @@ describe("Mail", () => {
 
 describe("AI use", () => {
   const USED: UsageOut = {
-    ai_paused: false,
+    ...NO_AI_USE,
     items: [
       { ...NO_AI_USE.items[0]!, used: 2 },
       { ...NO_AI_USE.items[1]!, used: 7 },
@@ -658,6 +658,22 @@ describe("AI use", () => {
     expect(within(section).getByText(/AI runs this month: 7 of 100\. More from /)).toBeTruthy();
     expect(section.textContent).not.toMatch(/credit|\$|token/i);
     expect(section.textContent).toMatch(/Runs stopped before the AI was called do not count\./);
+  });
+
+  it("says which brain does the AI work, and whether a local one answers", async () => {
+    const local = { ...USED, ai_provider: "local" as const, ai_reachable: false };
+    server.use(
+      http.get("/api/v1/usage", () =>
+        HttpResponse.json({ ...local, ai_label: "free model on this Mac (qwen3.5:9b)" }),
+      ),
+    );
+    open();
+    const section = await screen.findByRole("region", { name: "AI use" });
+    expect(
+      await within(section).findByText(
+        "AI: free model on this Mac (qwen3.5:9b) (not reachable: is Ollama running?)",
+      ),
+    ).toBeTruthy();
   });
 
   it("pauses and resumes AI with the switch", async () => {

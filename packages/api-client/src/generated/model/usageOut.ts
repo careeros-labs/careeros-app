@@ -5,11 +5,15 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { UsageItem } from './usageItem';
+import type { UsageOutAiProvider } from './usageOutAiProvider';
 
 /**
  * Counts and dates only: never credits, money or tokens.
  */
 export interface UsageOut {
+  ai_label: string;
   ai_paused: boolean;
+  ai_provider: UsageOutAiProvider;
+  ai_reachable: boolean | null;
   items: UsageItem[];
 }
