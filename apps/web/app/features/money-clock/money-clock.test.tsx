@@ -54,7 +54,14 @@ describe("Money clock on Me", () => {
 
 describe("Money clock line on Today", () => {
   it("shows only when a deadline mode is offered", async () => {
-    server.use(...moneyClockApi({ deadline_offer: true }).handlers);
+    server.use(
+      ...moneyClockApi({ deadline_offer: true, deadline_reason: "legal", mode: "off" }).handlers,
+    );
+    const legal = renderScreens({ "/": MoneyClockLine }, "/");
+    expect(await screen.findByText(/work-status clock is shorter/)).toBeTruthy();
+    expect(screen.queryByText(/money/i)).toBeNull();
+    legal.unmount();
+    server.use(...moneyClockApi({ deadline_offer: true, deadline_reason: "money" }).handlers);
     const { unmount } = renderScreens({ "/": MoneyClockLine }, "/");
     expect(await screen.findByText(/may run out before a typical search/)).toBeTruthy();
     unmount();

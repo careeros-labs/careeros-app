@@ -10,6 +10,7 @@ export function moneyClockApi(start: Partial<MoneyClockOut> = {}) {
     monthly_spend: null,
     runway_months: null,
     deadline_offer: false,
+    deadline_reason: null,
     note: "Your estimate, only for you. It is not sent to AI and not shared with anyone.",
     ...start,
   };
@@ -32,6 +33,7 @@ export function moneyClockApi(start: Partial<MoneyClockOut> = {}) {
           monthly_spend: body.mode === "exact" ? (body.monthly_spend ?? null) : null,
           runway_months: months,
           deadline_offer: body.mode !== "off" && longest * 30.4 < 102,
+          deadline_reason: body.mode !== "off" && longest * 30.4 < 102 ? "money" : null,
         };
         return HttpResponse.json(state);
       }),

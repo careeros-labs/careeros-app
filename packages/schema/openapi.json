@@ -11679,6 +11679,22 @@
             "title": "Deadline Offer",
             "type": "boolean"
           },
+          "deadline_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "money",
+                  "legal"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it is offered; legal when both. Money is never the reason while off",
+            "title": "Deadline Reason"
+          },
           "mode": {
             "enum": [
               "exact",
@@ -11751,6 +11767,7 @@
           "monthly_spend",
           "runway_months",
           "deadline_offer",
+          "deadline_reason",
           "note"
         ],
         "title": "MoneyClockOut",

@@ -141,13 +141,28 @@ async def test_co_usr_07_the_app_role_cannot_read_or_change_another_persons_row(
         assert changed.rowcount == 0
 
 
-def test_co_usr_07_a_short_legal_clock_offers_deadline_mode_with_runway_off(world: World) -> None:
+def test_co_usr_07_a_short_legal_clock_offers_deadline_mode_even_with_money_off(
+    world: World,
+) -> None:
     soon = (datetime.now(UTC) + timedelta(days=40)).date().isoformat()
     with signed_in_client(fresh_email()) as client:
         client.put("/api/v1/me/status/ead_end", json={"ends_on": soon, "consent": True})
         client.put(URL, json={"mode": "range", "range": "6plus"})
-        offered = client.get(URL).json()["deadline_offer"]
+        long_money = client.get(URL).json()
         client.put(URL, json={"mode": "off"})
-        off = client.get(URL).json()["deadline_offer"]
-    assert offered is True
-    assert off is False
+        off = client.get(URL).json()
+        client.put(URL, json={"mode": "range", "range": "1to3"})
+        both = client.get(URL).json()
+    assert (long_money["deadline_offer"], long_money["deadline_reason"]) == (True, "legal")
+    assert (off["deadline_offer"], off["deadline_reason"]) == (True, "legal")
+    assert both["deadline_reason"] == "legal"
+
+
+def test_co_usr_07_the_reason_is_money_or_nothing_without_a_legal_clock(world: World) -> None:
+    with signed_in_client(fresh_email()) as client:
+        client.put(URL, json={"mode": "range", "range": "1to3"})
+        short = client.get(URL).json()
+        client.put(URL, json={"mode": "range", "range": "6plus"})
+        long = client.get(URL).json()
+    assert (short["deadline_offer"], short["deadline_reason"]) == (True, "money")
+    assert (long["deadline_offer"], long["deadline_reason"]) == (False, None)

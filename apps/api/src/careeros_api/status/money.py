@@ -50,6 +50,9 @@ class MoneyClockOut(BaseModel):
     deadline_offer: bool = Field(
         description="The runway or a legal clock is shorter than a typical search: offer it"
     )
+    deadline_reason: Literal["money", "legal"] | None = Field(
+        description="Why it is offered; legal when both. Money is never the reason while off"
+    )
     note: str
 
 
@@ -92,14 +95,18 @@ async def _read(
     longest = months if months is not None else LONGEST_MONTHS.get(row["range_bucket"] or "")
     typical = rules()["typical_search"]["days"]
     short = longest is not None and longest * DAYS_PER_MONTH < typical
-    offer = mode != "off" and (short or (with_legal and await _legal_offer(pool, kek, who)))
+    legal = with_legal and await _legal_offer(pool, kek, who)
+    reason: Literal["money", "legal"] | None = (
+        "legal" if legal else "money" if short and mode != "off" else None
+    )
     return MoneyClockOut(
         mode=mode,
         range=row["range_bucket"],
         savings=savings,
         monthly_spend=spend,
         runway_months=months,
-        deadline_offer=offer,
+        deadline_offer=reason is not None,
+        deadline_reason=reason,
         note=NOTE,
     )
 

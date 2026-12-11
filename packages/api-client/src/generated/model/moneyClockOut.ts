@@ -4,12 +4,15 @@
  * CareerOS API
  * OpenAPI spec version: 0.1.0
  */
+import type { MoneyClockOutDeadlineReason } from './moneyClockOutDeadlineReason';
 import type { MoneyClockOutMode } from './moneyClockOutMode';
 import type { MoneyClockOutRange } from './moneyClockOutRange';
 
 export interface MoneyClockOut {
   /** The runway or a legal clock is shorter than a typical search: offer it */
   deadline_offer: boolean;
+  /** Why it is offered; legal when both. Money is never the reason while off */
+  deadline_reason: MoneyClockOutDeadlineReason;
   mode: MoneyClockOutMode;
   monthly_spend: number | null;
   note: string;

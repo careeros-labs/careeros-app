@@ -146,12 +146,18 @@ export function MoneyClockSection() {
 export function MoneyClockLine() {
   const clock = useGetMoneyClock().data;
   if (!clock?.deadline_offer) return null;
+  const legal = clock.deadline_reason === "legal";
   return (
     <p>
-      <Link to="/me#money-clock" className="font-medium text-primary underline">
-        Your money may run out before a typical search ends
+      <Link
+        to={legal ? "/me/status" : "/me#money-clock"}
+        className="font-medium text-primary underline"
+      >
+        {legal
+          ? "Your work-status clock is shorter than a typical job search"
+          : "Your money may run out before a typical search ends"}
       </Link>
-      <span className="text-muted"> · your estimate</span>
+      {!legal && <span className="text-muted"> · your estimate</span>}
     </p>
   );
 }

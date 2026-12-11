@@ -866,6 +866,8 @@ export * from "./model/moneyClockInRange";
 
 export * from "./model/moneyClockOut";
 
+export * from "./model/moneyClockOutDeadlineReason";
+
 export * from "./model/moneyClockOutMode";
 
 export * from "./model/moneyClockOutRange";
