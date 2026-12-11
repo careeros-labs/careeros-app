@@ -558,6 +558,31 @@ export const worker = setupWorker(
   }),
   // Shown only for a job with other copies of its opening.
   http.get("/api/v1/jobs/:jobId/likely-first-copy", () => HttpResponse.json(LIKELY_FIRST_COPY)),
+  http.get("/api/v1/jobs/:jobId/trust", () =>
+    HttpResponse.json({
+      rough_estimate: 50,
+      weights_set: false,
+      note: "Starts at 50. Each input we know adds or removes points; an input marked not known adds nothing. A hint to check, never a verdict.",
+      inputs: [
+        {
+          code: "posting_signs",
+          label: "Warning signs in the posting",
+          known: true,
+          value: "no warning sign found (this is not proof)",
+          source: "Our rules on the words of the posting.",
+          points: 0,
+        },
+        {
+          code: "domain_age",
+          label: "Age of the sender's domain",
+          known: false,
+          value: "not known",
+          source: "Needs a public RDAP lookup, which this page does not make.",
+          points: 0,
+        },
+      ],
+    }),
+  ),
   http.get("/api/v1/jobs/:jobId", ({ params }) => {
     const job = JOBS.find((j) => j.id === params.jobId);
     return job

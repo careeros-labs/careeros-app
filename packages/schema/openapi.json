@@ -21921,6 +21921,100 @@
         "title": "TrustReason",
         "type": "object"
       },
+      "TrustScoreInputOut": {
+        "properties": {
+          "code": {
+            "enum": [
+              "posting_signs",
+              "sender_checks",
+              "sender_login_checks",
+              "your_history",
+              "h1b_filings",
+              "domain_age",
+              "e_verify"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "known": {
+            "description": "False: we do not have this; it never changes the score",
+            "title": "Known",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "points": {
+            "description": "Effect on the score: plus raises it, minus lowers it",
+            "title": "Points",
+            "type": "integer"
+          },
+          "source": {
+            "description": "Where the value comes from, or why it is not known",
+            "title": "Source",
+            "type": "string"
+          },
+          "value": {
+            "description": "Plain words, or \"not known\"",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "label",
+          "known",
+          "value",
+          "source",
+          "points"
+        ],
+        "title": "TrustScoreInputOut",
+        "type": "object"
+      },
+      "TrustScoreOut": {
+        "description": "The inputs behind a rough 0-100 estimate for a job and its sender, each with its value,\nsource and effect. Rules only. It starts at 50; a warning sign removes points, only your own\nhistory with the vendor adds points, and an input we do not have adds nothing. Finding no\nwarning sign is not proof. A hint to check, never a verdict.",
+        "properties": {
+          "inputs": {
+            "items": {
+              "$ref": "#/components/schemas/TrustScoreInputOut"
+            },
+            "title": "Inputs",
+            "type": "array"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "rough_estimate": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Never a headline: our weights are not set yet; null if unknown",
+            "title": "Rough Estimate"
+          },
+          "weights_set": {
+            "description": "False until the owner has chosen the weights",
+            "title": "Weights Set",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "rough_estimate",
+          "weights_set",
+          "note",
+          "inputs"
+        ],
+        "title": "TrustScoreOut",
+        "type": "object"
+      },
       "UnemploymentIn": {
         "additionalProperties": false,
         "properties": {
@@ -39068,6 +39162,98 @@
         "summary": "Tailor Resume",
         "tags": [
           "tailor"
+        ]
+      }
+    },
+    "/api/v1/jobs/{job_id}/trust": {
+      "get": {
+        "description": "A 0-100 trust score for this job and, for a job from your mail, its sender. Every input\nshows its value, source and effect; an input we do not have says \"not known\" and adds\nnothing. Rules only, no network call; a hint to check, never a verdict.",
+        "operationId": "getJobTrust",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrustScoreOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Job Trust",
+        "tags": [
+          "jobs"
         ]
       }
     },

@@ -174,6 +174,10 @@ export const server = setupServer(
   http.get("/api/v1/jobs/:jobId/likely-first-copy", () =>
     HttpResponse.json({ copies: 0, likely_first: null, reasons: [], highest_rates: [], note: "" }),
   ),
+  // Nothing known about the job's trust, unless a test says otherwise.
+  http.get("/api/v1/jobs/:jobId/trust", () =>
+    HttpResponse.json({ rough_estimate: null, weights_set: false, note: "", inputs: [] }),
+  ),
   // No project briefs yet, unless a test says otherwise.
   http.get("/api/v1/projects/briefs", () => HttpResponse.json({ items: [] })),
   // No stories and no tracked jobs yet, unless a test says otherwise.

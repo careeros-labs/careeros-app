@@ -371,7 +371,7 @@ def job_card(
         closed=row["status"] != "active",
         my_application=mine,
         apply_url=row["apply_url"],
-        quality_flags=_quality_flags(facts.get("quality_flags")),
+        quality_flags=stored_quality_flags(facts.get("quality_flags")),
         watching=row.get("watching") or [],
         requisition=RequisitionOut(
             id=row["requisition_id"],
@@ -467,7 +467,7 @@ def _allowed(value: Any, choices: Any) -> Any:
     return value if value in get_args(choices) else None
 
 
-def _quality_flags(stored: Any) -> list[QualityFlagOut]:
+def stored_quality_flags(stored: Any) -> list[QualityFlagOut]:
     """Flags whose code and level this API version knows; others are left out, never an error."""
     if not isinstance(stored, list):
         return []
