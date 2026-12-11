@@ -22,6 +22,7 @@ from careeros_api.jobs.facts import (
     to_facts,
 )
 from careeros_api.jobs.schemas import COUNT_CAP, Pay, QualityCode, RawJob, Workplace
+from careeros_api.platform import embed
 
 # Changes only when the content changed, so an unchanged job keeps its facts and first_seen_at.
 _UPSERT = """
@@ -810,6 +811,7 @@ def _quality_sql() -> sql.Composable:
 
 
 JobSort = Literal["newest", "quality", "match"]
+NO_VECTOR = -2_000_000  # below any similarity (-1 to 1, in millionths): not compared yet, last
 
 
 def _newest(where: sql.Composable, limit: sql.Composable) -> sql.Composable:
@@ -826,14 +828,39 @@ async def search_jobs(
     after: tuple[Any, ...] | None,
     limit: int,
     sort: JobSort = "newest",
+    near: str | None = None,
 ) -> tuple[list[dict[str, Any]], int]:
     """One page of jobs and the total that match, counted up to COUNT_CAP. newest: newest first,
     after = (date, id). quality: best quality score first, then newest, among the newest
-    COUNT_CAP matches; after = (score, date, id), and each row carries its quality_score."""
+    COUNT_CAP matches; after = (score, date, id), and each row carries its quality_score.
+    match: closest to the vector `near` first (as embed.as_sql writes it), the same way, with
+    match_score; jobs with no vector of the current model come last."""
     where, params = _where(filters)
     page_params = list(params)
     watching, watching_params = _watching(filters.watches)
-    if sort == "quality":
+    if sort == "match":
+        if near is None:
+            raise ValueError("the match sort needs a vector")
+        # Cosine similarity in millionths: an integer keyset, like the quality sort's.
+        keyset = sql.SQL("WHERE (q.match_score, q.sort_at, q.id) < (%s, %s, %s)")
+        query = sql.SQL(
+            "SELECT * FROM (SELECT s.*, coalesce(round((1 - (v.embedding <=> %s::vector))"
+            " * 1000000)::int, {missing}) AS match_score FROM"
+            " (SELECT {cols}, {watching}, coalesce(j.posted_at, j.first_seen_at) AS sort_at {frm}"
+            " WHERE j.id = ANY(ARRAY(SELECT id FROM ({newest}) n))) s"
+            " LEFT JOIN job_vectors v ON v.job_id = s.id AND v.model = %s)"
+            " q {keyset} ORDER BY q.match_score DESC, q.sort_at DESC, q.id DESC LIMIT %s"
+        ).format(
+            missing=sql.Literal(NO_VECTOR),
+            cols=sql.SQL(_CARD_COLUMNS),
+            watching=watching,
+            frm=sql.SQL(_FROM),
+            newest=_newest(where, sql.Literal(COUNT_CAP)),
+            keyset=keyset if after is not None else sql.SQL(""),
+        )
+        watching_params = [near, *watching_params]
+        page_params += [embed.MODEL, *(after or ())]
+    elif sort == "quality":
         # The score is read at query time, so a page boundary can move when a job ages a day.
         # Only the newest COUNT_CAP matches are scored: scoring every match of a broad search
         # takes seconds at a million jobs.

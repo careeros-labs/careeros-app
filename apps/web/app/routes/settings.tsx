@@ -7,6 +7,7 @@ import { DigestSection } from "../features/settings/digest-section";
 import { AccountSection } from "../features/auth/account-section";
 import { YourDataSection } from "../features/auth/your-data";
 import {
+  AppearanceSection,
   ComingSoonSections,
   ExportSection,
   KeyboardSection,
@@ -54,13 +55,13 @@ export default function Settings() {
     <>
       <PageHeader title={settings.label} purpose={settings.purpose} />
       <div className="flex max-w-2xl flex-col gap-10">
-        {/* light only by owner's choice (10 Dec): AppearanceSection is not shown */}
         <Group
           id="account"
           title="You and this device"
           leaves="Nothing here leaves your account unless you export it or put it in a reply you send."
         >
           <AccountSection />
+          <AppearanceSection />
           <KeyboardSection />
           <TimeZoneSection />
           <AvailabilitySection />

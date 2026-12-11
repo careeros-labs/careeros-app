@@ -241,6 +241,32 @@ describe("Today", () => {
     expect(within(block).getAllByRole("button", { name: /^Save Job/ })).toHaveLength(3);
   });
 
+  it("co_eval_04_puts one marked something-different job in its place, and the switch turns it off", async () => {
+    api({ today: makeToday({ new_matches: [job(1), job(2)] }) });
+    let asked = 0;
+    server.use(
+      http.get("/api/v1/today/something-different", () => {
+        asked += 1;
+        return HttpResponse.json({ job: job(9), position: 2 });
+      }),
+    );
+    open();
+
+    const list = await screen.findByRole("list", { name: "New jobs" });
+    await waitFor(() => expect(list.children).toHaveLength(3));
+    const titles = [...list.children].map((li) => li.querySelector("bdi")?.textContent);
+    expect(titles).toEqual(["Job 1", "Job 9", "Job 2"]);
+    expect(list.children[1]?.textContent).toContain("Something different");
+    expect(list.children[0]?.textContent).not.toContain("Something different");
+
+    fireEvent.click(screen.getByRole("button", { name: "Stop showing a different job" }));
+    await waitFor(() => expect(list.children).toHaveLength(2));
+    expect(asked).toBe(1);
+    expect(localStorage.getItem("careeros.something-different-off")).toBe("1");
+    fireEvent.click(screen.getByRole("button", { name: "Show one different job again" }));
+    expect(localStorage.getItem("careeros.something-different-off")).toBeNull();
+  });
+
   it("puts applications in stage columns: your move with the API's next step, their move otherwise", async () => {
     api({
       today: makeToday({

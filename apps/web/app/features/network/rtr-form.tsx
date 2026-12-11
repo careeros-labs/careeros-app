@@ -1,6 +1,7 @@
 import {
   ApiError,
   type RtrCheckOut,
+  type RtrFingerprintHit,
   type RtrIn,
   RtrInTaxTerm,
   useCheckRtr,
@@ -33,6 +34,7 @@ type Notice = {
   avoidReason: string | null;
   clientUnknown: boolean;
   risky: string | null; // the vendor's trust line, only when it shows a warning
+  sameJob: RtrFingerprintHit[]; // CO-RTR-07: matched facts within 7 days; a warning only
 };
 
 const DEFAULT_DAYS = 90;
@@ -84,7 +86,9 @@ function bodyOf(f: Fields, blanket: boolean): RtrIn {
 
 function fromCheck(out: RtrCheckOut): Notice | null {
   const risky = out.vendor_trust.level === "risky" ? out.vendor_trust.summary : null;
-  if (out.conflicts.length === 0 && !out.vendor_avoided && !risky) return null;
+  const sameJob = out.same_job_hints ?? [];
+  if (out.conflicts.length === 0 && !out.vendor_avoided && !risky && sameJob.length === 0)
+    return null;
   return {
     holders: out.conflicts,
     canOverride: !out.blocked,
@@ -92,6 +96,7 @@ function fromCheck(out: RtrCheckOut): Notice | null {
     avoidReason: out.avoid_reason ?? null,
     clientUnknown: out.client_unknown,
     risky,
+    sameJob,
   };
 }
 
@@ -106,6 +111,7 @@ function fromConflict(error: unknown): Notice | null {
     avoidReason: null,
     clientUnknown: false,
     risky: null,
+    sameJob: [],
   };
 }
 
@@ -139,7 +145,12 @@ function ConflictNotice({
   const [holder] = notice.holders;
   let title = "Check this vendor first";
   // A same job or opening is proven; a similar title or a likely copy is only a guess.
-  if (holder) title = notice.canOverride ? "Maybe the same job" : "Another vendor holds this job";
+  // One block: the same-job facts say it all, so the older holder line is left out for that vendor.
+  const sameJob = notice.sameJob.length > 0;
+  const holders = notice.holders.filter((h) => !notice.sameJob.some((j) => j.vendor === h.vendor));
+  if (holder && !notice.canOverride) title = "Another vendor holds this job";
+  else if (sameJob) title = "Another vendor may have sent you for this job";
+  else if (holder) title = "Maybe the same job";
   else if (notice.avoided) title = "You marked this vendor avoid";
   return (
     <dialog
@@ -157,7 +168,7 @@ function ConflictNotice({
           {title}
         </h2>
         <div id={`${id}-body`} className="flex flex-col gap-2">
-          {notice.holders.map((h) => (
+          {holders.map((h) => (
             <p key={`${h.vendor}-${h.signed_at}`}>
               <bdi className="font-semibold">{h.vendor}</bdi> already holds your RTR
               {h.end_client && (
@@ -175,10 +186,39 @@ function ConflictNotice({
               can get you rejected.
             </p>
           )}
-          {holder && notice.canOverride && (
+          {holder && notice.canOverride && !sameJob && (
             <p>
               It looks like the same opening. Two vendors submitting you for one job can get you
               rejected. Log it only if you are sure it is a different job.
+            </p>
+          )}
+          {notice.sameJob.map((hit) => (
+            <div key={hit.rtr_id} className="flex flex-col gap-1">
+              <p>
+                <bdi className="font-semibold">{hit.vendor}</bdi> gave you an RTR{" "}
+                {hit.days_apart === 0 ? "today" : `${hit.days_apart} days ago`} that matches on:
+              </p>
+              <ul className="list-disc pl-5">
+                {hit.facts.map((f) => (
+                  <li key={f.fact}>
+                    {f.fact}: <bdi>{f.ours}</bdi>
+                    {f.ours === f.theirs ? (
+                      ""
+                    ) : (
+                      <>
+                        {" "}
+                        (theirs: <bdi>{f.theirs}</bdi>)
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          {notice.sameJob.length > 0 && (
+            <p>
+              Two vendors sending you to one job can get you rejected. Ask the vendor to confirm the
+              client has not seen you yet. You can still log it.
             </p>
           )}
           {notice.avoided && (
@@ -255,7 +295,13 @@ export function RtrForm({ onDone }: { onDone: () => void }) {
     const body = bodyOf(fields, blanket);
     try {
       const out = await checkRtr.mutateAsync({
-        data: { vendor: body.vendor, title: body.title, end_client: body.end_client },
+        data: {
+          vendor: body.vendor,
+          title: body.title,
+          end_client: body.end_client,
+          rate_per_hour: body.rate_per_hour,
+          rtr_text: body.rtr_text,
+        },
       });
       const warning = fromCheck(out);
       if (warning) setNotice(warning);
@@ -383,7 +429,13 @@ export function RtrForm({ onDone }: { onDone: () => void }) {
       {field(
         "rtr_text",
         "RTR text (paste the email or document)",
-        <textarea {...control("rtr_text")} maxLength={20000} rows={3} className={`${box} py-2`} />,
+        <>
+          <textarea {...control("rtr_text")} maxLength={20000} rows={3} className={`${box} py-2`} />
+          <p className="text-small text-muted">
+            We call it the same job when the client, title, a rate within 10% and at least 2 of the
+            top 3 skills match within 7 days.
+          </p>
+        </>,
         true,
       )}
       {field(

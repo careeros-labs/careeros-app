@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { makeMail } from "../../mocks/mail";
-import { afterRemoving, chipsOf, initials, needsYou, shortWhen } from "./inbox-words";
+import { afterRemoving, chipsOf, initials, mailParts, needsYou, shortWhen } from "./inbox-words";
 
 describe("inbox words", () => {
   it("makes two-letter initials from the address name", () => {
@@ -51,5 +51,16 @@ describe("inbox words", () => {
     expect(afterRemoving(["a", "b", "c"], "b")).toBe("c");
     expect(afterRemoving(["a", "b", "c"], "c")).toBe("b");
     expect(afterRemoving(["a"], "a")).toBeNull();
+  });
+
+  it("splits a mail into its own paragraphs and the tail, and never cuts a 'Thanks for' sentence", () => {
+    const { main, rest } = mailParts(
+      "Hi,\n\nThanks for the rate, it works.\nMore.\n\nRegards,\nSam\n> old",
+    );
+    expect(main).toEqual(["Hi,", "Thanks for the rate, it works.\nMore."]);
+    expect(rest).toBe("Regards,\nSam\n> old");
+    // A mail that starts with a quote or a sign-off is shown whole.
+    expect(mailParts("Thanks,\nSam")).toEqual({ main: ["Thanks,\nSam"], rest: null });
+    expect(mailParts("")).toEqual({ main: [], rest: null });
   });
 });
