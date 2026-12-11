@@ -121,6 +121,7 @@
     },
     {
       "id": "tn_e3_grace_60",
+      "affects_status": ["other"],
       "state": "in_force",
       "sets": {
         "tn_e3_grace_days": 60
@@ -131,6 +132,7 @@
     },
     {
       "id": "cpt_full_time_12",
+      "affects_status": ["other"],
       "state": "in_force",
       "sets": {
         "cpt_full_time_limit_months": 12
