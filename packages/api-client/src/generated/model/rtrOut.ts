@@ -15,6 +15,7 @@ export interface RtrOut {
   expires_on: string;
   id: string;
   job_id: string | null;
+  mail_message_id: string | null;
   notes: string | null;
   override_reason: string | null;
   prime_vendor: string | null;
