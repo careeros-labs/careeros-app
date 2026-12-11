@@ -79,6 +79,10 @@ import type {
   MailStatusOut
 } from '../../model/mailStatusOut';
 
+import type {
+  MailTaskOut
+} from '../../model/mailTaskOut';
+
 import { apiFetch } from '../../../fetcher';
 
 
@@ -304,9 +308,9 @@ export const useUpdateMail = <TError = ErrorOut | HTTPValidationError,
  * mail_paused).
  * @summary Read Older Mail
  */
-export const readOlderMail = async ( options?: Parameters<typeof apiFetch>[1]): Promise<unknown> => {
+export const readOlderMail = async ( options?: Parameters<typeof apiFetch>[1]): Promise<MailTaskOut> => {
 
-  return apiFetch<unknown>(getReadOlderMailUrl(),
+  return apiFetch<MailTaskOut>(getReadOlderMailUrl(),
   {
     ...options,
     method: 'POST'
@@ -1392,9 +1396,9 @@ export const useDismissMailSuggestion = <TError = ErrorOut | HTTPValidationError
  * mailbox, or when it must be connected again; 409 mail_paused while reading is paused.
  * @summary Sync Mail Now
  */
-export const syncMailNow = async ( options?: Parameters<typeof apiFetch>[1]): Promise<unknown> => {
+export const syncMailNow = async ( options?: Parameters<typeof apiFetch>[1]): Promise<MailTaskOut> => {
 
-  return apiFetch<unknown>(getSyncMailNowUrl(),
+  return apiFetch<MailTaskOut>(getSyncMailNowUrl(),
   {
     ...options,
     method: 'POST'

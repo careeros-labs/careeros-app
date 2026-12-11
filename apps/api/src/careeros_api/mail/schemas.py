@@ -57,6 +57,10 @@ class MailPauseIn(BaseModel):
     )
 
 
+class MailTaskOut(BaseModel):
+    task_id: str = Field(description="Follow it with getQueuedTask; 404 once it has finished")
+
+
 class MailOlderOut(BaseModel):
     """Reading the mail of the whole window (24 months by default), a few hundred mails a run."""
 

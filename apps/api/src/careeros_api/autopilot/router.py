@@ -1,11 +1,17 @@
+from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 
-from careeros_api.autopilot import service
+from careeros_api.autopilot import effort, service
 from careeros_api.autopilot.schemas import (
     ApplyMetricsOut,
+    AutonomyLevelIn,
+    AutonomyLevelOut,
+    AutonomyLevelsOut,
+    AutopilotEffortOut,
+    AutopilotEvidenceOut,
     AutopilotSettingsIn,
     AutopilotSettingsOut,
     PauseIn,
@@ -38,6 +44,18 @@ Writer = Annotated[Principal, Depends(signed_in_write)]
 IfMatch = Annotated[
     str, Header(max_length=20, description='The ETag you loaded, e.g. "3"; an older one gives 409')
 ]
+
+
+@router.get("/effort", operation_id="getAutopilotEffort")
+async def get_effort(request: Request, who: Reader) -> AutopilotEffortOut:
+    """The person's own active minutes today and this week (NFR-12: goal 10 a day)."""
+    return await effort.effort(request.app.state.pool, who, datetime.now(UTC))
+
+
+@router.post("/effort/minute", operation_id="recordActiveMinute", status_code=204)
+async def record_active_minute(request: Request, who: Writer) -> None:
+    """Counts this minute as active once; more pings in the same minute add nothing."""
+    await effort.record(request.app.state.pool, who, datetime.now(UTC))
 
 
 @router.get("/settings", operation_id="getAutopilotSettings")
@@ -144,3 +162,27 @@ async def undo_skip(
     )
     response.headers["ETag"] = f'"{changed.version}"'
     return changed
+
+
+@router.get("/evidence", operation_id="getAutopilotEvidence")
+async def evidence(request: Request, who: Reader) -> AutopilotEvidenceOut:
+    """Read-only evidence for the apply task (CO-AUTO-03/04): runs you submitted, how many were
+    clean (no skip of it undone, none of its review answers saved between prepare and submit),
+    edited or undone, clean runs in a row toward 30, and why the task would drop a level. Nothing
+    here changes what autopilot may do: nothing moves above L1 until the owner decides."""
+    return await service.evidence(request.app.state.pool, who)
+
+
+@router.get("/levels", operation_id="getAutonomyLevels")
+async def get_levels(request: Request, who: Reader) -> AutonomyLevelsOut:
+    """Each task's level (the default until the person sets one), default and fixed ceiling."""
+    return await service.get_levels(request.app.state.pool, who)
+
+
+@router.put("/levels/{task}", operation_id="setAutonomyLevel")
+async def set_level(
+    task: str, body: AutonomyLevelIn, request: Request, who: Writer
+) -> AutonomyLevelOut:
+    """Above the ceiling: 422 level_above_ceiling. Above `allowed` (no promotion yet, CO-AUTO-03):
+    422 level_needs_evidence. Unknown task: 404."""
+    return await service.set_level(request.app.state.pool, who, task, body.level)

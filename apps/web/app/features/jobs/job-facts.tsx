@@ -25,6 +25,12 @@ export function TaxTags({ terms }: { terms: JobCard["tax_terms"] }) {
   );
 }
 
+/** "C2H" when the API says the job is contract-to-hire; nothing otherwise. */
+export function ContractToHireChip({ type }: { type: JobCard["employment_type"] }) {
+  if (!type.value?.includes("contract_to_hire")) return null;
+  return <span className={`${pill} bg-primary-soft text-primary`}>C2H</span>;
+}
+
 /** "Watching: Example Bank": the watched names this job matches. */
 export function WatchingChip({ names }: { names: JobCard["watching"] }) {
   if (!names?.length) return null;

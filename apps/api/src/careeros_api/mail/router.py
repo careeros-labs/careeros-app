@@ -25,6 +25,7 @@ from careeros_api.mail.schemas import (
     MailMessageOut,
     MailPauseIn,
     MailStatusOut,
+    MailTaskOut,
 )
 from careeros_api.mail.signals import MailCategory
 from careeros_api.platform import limits
@@ -201,14 +202,14 @@ async def disconnect_mail(
 )
 async def sync_mail_now(
     request: Request, who: Annotated[Principal, Depends(signed_in_write)]
-) -> Response:
+) -> MailTaskOut:
     """Read new mail now instead of at the next regular sync; it starts within seconds. Once a
     minute per person (429 rate_limited with Retry-After); 409 mail_not_connected without a
     mailbox, or when it must be connected again; 409 mail_paused while reading is paused."""
     limit = request.app.state.settings.limit_mail_sync_per_user
     await limits.enforce(request, "mail_sync:user", str(who.user_id), limit, limits.MINUTE)
-    await service.request_sync(_pool(request), who)
-    return Response(status_code=202)
+    task_id = await service.request_sync(_pool(request), request.app.state.queue_pool, who)
+    return MailTaskOut(task_id=task_id)
 
 
 @router.post(
@@ -219,7 +220,7 @@ async def sync_mail_now(
 )
 async def read_older_mail(
     request: Request, who: Annotated[Principal, Depends(signed_in_write)]
-) -> Response:
+) -> MailTaskOut:
     """Read the whole mail window again (24 months by default, received and sent, no drafts): a
     new listing, then a few hundred mails a run, shown as older_mail in the status. Mail already
     kept is skipped, so pressing it twice adds nothing, and mail this old never moves a stage by
@@ -227,8 +228,9 @@ async def read_older_mail(
     mail_paused)."""
     limit = request.app.state.settings.limit_mail_sync_per_user
     await limits.enforce(request, "mail_backfill:user", str(who.user_id), limit, limits.MINUTE)
-    await service.request_sync(_pool(request), who, older=True)
-    return Response(status_code=202)
+    queue_pool = request.app.state.queue_pool
+    task_id = await service.request_sync(_pool(request), queue_pool, who, older=True)
+    return MailTaskOut(task_id=task_id)
 
 
 @router.patch("", operation_id="updateMail", responses={409: {"model": ErrorOut}})

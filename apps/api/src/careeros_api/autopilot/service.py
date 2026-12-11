@@ -12,14 +12,19 @@ from uuid import UUID
 from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api import activity
 from careeros_api.applications import mark_applied
-from careeros_api.autopilot import repo
+from careeros_api.autopilot import levels, repo, switches
 from careeros_api.autopilot.policy import blocked, eligible, first_step, pick
 from careeros_api.autopilot.schemas import (
     ApplyMetricsOut,
     ApplyMetricsRow,
+    AutonomyLevelOut,
+    AutonomyLevelsOut,
+    AutopilotEvidenceOut,
     AutopilotSettingsIn,
     AutopilotSettingsOut,
+    AutopilotTaskEvidenceOut,
     PrepareOut,
     ReasonCode,
     ReviewAnswerOut,
@@ -40,12 +45,20 @@ from careeros_api.jobs.schemas import JobCard
 from careeros_api.jobs.service import job_card
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
-from careeros_api.platform.errors import AppError, ConflictError, NotFoundError
+from careeros_api.platform.errors import (
+    AppError,
+    ConflictError,
+    LevelAboveCeilingError,
+    LevelNeedsEvidenceError,
+    NotFoundError,
+    UsageLimitReachedError,
+)
 from careeros_api.platform.pagination import read_cursor, write_cursor
 from careeros_api.profile import default_preferences, legal_reconfirm
 from careeros_api.profile.schemas import FormQuestion
 from careeros_api.profile.service import match_answers
 from careeros_api.tailor.versions import job_pins
+from careeros_api.usage.window import day_window, limit_for
 
 CAP_WINDOW = timedelta(hours=24)  # "a day" for the caps: any 24 hours, whatever the time zone
 INTERVIEW_PAUSE = timedelta(hours=48)
@@ -96,6 +109,49 @@ async def put_settings(
     return _settings_out(body, due)
 
 
+def _level_out(
+    task: str, level: int, dropped_at: datetime | None = None, dropped_reason: str | None = None
+) -> AutonomyLevelOut:
+    return AutonomyLevelOut(
+        dropped_at=dropped_at,
+        dropped_reason=dropped_reason,
+        task=task,
+        label=levels.LABEL[task],
+        level=level,
+        default=levels.DEFAULT[task],
+        ceiling=levels.CEILING[task],
+        allowed=levels.ALLOWED[task],
+    )
+
+
+async def get_levels(pool: AsyncConnectionPool, who: Principal) -> AutonomyLevelsOut:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        await _demote(conn, who, datetime.now(UTC))
+        mine = await repo.levels(conn, who.user_id)
+    # A stored level above today's ceiling (a ceiling only ever goes down) is shown at the ceiling.
+    rows = {t: mine.get(t, (levels.DEFAULT[t], None, None, None)) for t in levels.TASKS}
+    return AutonomyLevelsOut(
+        tasks=[
+            _level_out(t, min(lv, levels.CEILING[t]), at, why)
+            for t, (lv, at, why, _) in rows.items()
+        ]
+    )
+
+
+async def set_level(
+    pool: AsyncConnectionPool, who: Principal, task: str, level: int
+) -> AutonomyLevelOut:
+    if task not in levels.CEILING:
+        raise NotFoundError()
+    if level > levels.CEILING[task]:
+        raise LevelAboveCeilingError(ceiling=levels.CEILING[task])
+    if level > levels.ALLOWED[task]:
+        raise LevelNeedsEvidenceError(allowed=levels.ALLOWED[task])
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        await repo.save_level(conn, who.workspace_id, who.user_id, task, level)
+    return _level_out(task, level)
+
+
 async def pause(
     pool: AsyncConnectionPool, who: Principal, until: date | None
 ) -> AutopilotSettingsOut:
@@ -118,6 +174,9 @@ async def prepare(pool: AsyncConnectionPool, kek: Kek, who: Principal, key: UUID
         stop = await _stop(conn, who, settings, now)
         if stop is not None:
             return PrepareOut(items=[], stopped=stop[0], message=stop[1])
+        # A global switch or the person's own stops everything before any run is made.
+        if (held := await switches.blocked(conn, who.user_id, "")) is not None:
+            return PrepareOut(items=[], stopped="paused", message=held)
         if await still_looking_due(conn, who):
             return PrepareOut(
                 items=[], stopped="paused", message=STILL_LOOKING, still_looking_due=True
@@ -237,6 +296,10 @@ async def undo_skip(
             raise RunClosedError
         reason = row["reason_before_skip"] or "Back in your list: you undid the skip."
         await repo.set_state(conn, who.workspace_id, run_id, row["skipped_from"], reason)
+        # The evidence counters never count a run whose skip was undone as clean.
+        await activity.record(
+            conn, "autopilot.undo_skip", job_id=row["job_id"], data={"run_id": str(run_id)}
+        )
         changed = await repo.run(conn, who.workspace_id, who.user_id, run_id)
     if changed is None:
         raise RuntimeError("run vanished during its undo")
@@ -272,6 +335,15 @@ async def _add_runs(
 ) -> str | None:
     """Adds a run for each picked job and a skipped run for each blocked one; returns the cap
     note, if a cap held jobs back."""
+    # CO-ADM-02: the free service's own daily limit, on top of the person's daily_cap setting.
+    start, end = await day_window(conn, who.user_id, now)
+    cap = limit_for("auto_applies")
+    if await repo.counted_since(conn, who.workspace_id, who.user_id, start) >= cap:
+        wait = {"Retry-After": str(int((end - now).total_seconds()) + 1)}
+        raise UsageLimitReachedError(
+            headers=wait, key="auto_applies", limit=cap, resets_at=end.isoformat()
+        )
+    settings = settings.model_copy(update={"daily_cap": min(settings.daily_cap, cap)})
     history = await repo.run_history(conn, who.workspace_id, who.user_id, now - CAP_WINDOW)
     words = [word for title in prefs.get("titles") or [] for word in title.split()]
     rows = await jobs_to_apply(
@@ -285,6 +357,13 @@ async def _add_runs(
     facts = {row["id"]: row["facts"] for row in rows}
     cards = [card for row in rows if eligible(card := job_card(row, None, prefs), settings, now)]
     cards.sort(key=_best_first)
+    # A paused ATS gets no new run; the note says why.
+    sources = await repo.job_sources(conn, [card.id for card in cards])
+    paused = {}
+    for ats in sorted(set(sources.values())):
+        if (held := await switches.blocked(conn, who.user_id, ats)) is not None:
+            paused[ats] = held
+    cards = [card for card in cards if sources[card.id] not in paused]
     counted = [h for h in history if h["counts"]]
     picked, note = pick(
         [card for card in cards if blocked(card) is None],
@@ -307,7 +386,7 @@ async def _add_runs(
                 "key": key,
             },
         )
-    return note
+    return " ".join([*paused.values(), *([note] if note else [])]) or None
 
 
 def _best_first(card: JobCard) -> tuple[int, float]:
@@ -356,6 +435,121 @@ def _run(row: dict[str, Any]) -> RunOut:
         version=row["version"],
         created_at=row["created_at"],
         updated_at=row["updated_at"],
+    )
+
+
+# A promotion of an irreversible task (submitting an application) needs 30 clean runs (CO-AUTO-03).
+CLEAN_NEEDED = 30
+DROP_AFTER = 2  # undos or edits in DROP_WINDOW would drop a level (CO-AUTO-04)
+DROP_WINDOW = timedelta(days=7)
+UNUSED = timedelta(days=30)
+APPROVAL_OF = 20  # CO-AUTO-08: the last 20 finished runs ...
+APPROVAL_MIN = 14  # ... and at least 14 of them (70%) sent without changes
+EVIDENCE_NOTE = "Nothing moves above L1 until the owner decides."
+
+
+async def evidence(pool: AsyncConnectionPool, who: Principal) -> AutopilotEvidenceOut:
+    """Read-only counters for the apply task; nothing here changes a level (D34)."""
+    keys = [f"answer.{key}" for key in REVIEW_QUESTIONS]
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        now = datetime.now(UTC)
+        await _demote(conn, who, now)
+        runs = await repo.evidence_runs(conn, who.workspace_id, who.user_id, keys)
+        mine = await repo.levels(conn, who.user_id)
+    _, since, _, touched = mine.get(APPLY_LEVEL_TASK, (0, None, None, None))
+    return AutopilotEvidenceOut(
+        tasks=[_apply_evidence(runs, now, since, touched)], note=EVIDENCE_NOTE
+    )
+
+
+# The evidence "apply" task is the levels task below. Only apply has counters today: the other
+# tasks get the same drop when they get counters (shortcut: one task, add a map then).
+APPLY_LEVEL_TASK = "apply_greenhouse_lever_ashby"
+
+
+async def _demote(conn: AsyncConnection, who: Principal, now: datetime) -> None:
+    """CO-AUTO-04, applied whenever levels or evidence are read (the simplest correct place: no
+    worker lag, and the reader sees the result). Events before the last drop are spent, so the
+    same events never drop a task twice; the write only lands if the row is as it was read."""
+    mine = await repo.levels(conn, who.user_id)
+    level, since, _, touched = mine.get(
+        APPLY_LEVEL_TASK, (levels.DEFAULT[APPLY_LEVEL_TASK], None, None, None)
+    )
+    if level < 1:
+        return
+    keys = [f"answer.{key}" for key in REVIEW_QUESTIONS]
+    runs = await repo.evidence_runs(conn, who.workspace_id, who.user_id, keys)
+    cause = _apply_evidence(runs, now, since, touched).would_drop
+    if cause:
+        reason = cause.replace("Would drop one level", f"Dropped to L{level - 1}", 1)
+        await repo.drop_level(
+            conn, who.workspace_id, who.user_id, APPLY_LEVEL_TASK, level, since, now, reason
+        )
+
+
+def _finished_since(runs: list[dict[str, Any]], since: datetime | None) -> list[dict[str, Any]]:
+    """Submitted or undone runs after the last drop, newest APPROVAL_OF of them."""
+    done = [
+        (run["undone_at"] or run["updated_at"], run)
+        for run in runs
+        if run["state"] == "submitted" or run["undone_at"] is not None
+    ]
+    done = [d for d in done if since is None or d[0] > since]
+    return [run for _, run in sorted(done, key=lambda d: d[0])[-APPROVAL_OF:]]
+
+
+def _apply_evidence(
+    runs: list[dict[str, Any]],
+    now: datetime,
+    since: datetime | None = None,
+    touched: datetime | None = None,
+) -> AutopilotTaskEvidenceOut:
+    """`since`: the last automatic drop (events up to it are spent). `touched`: the level row's last
+    change, a drop or a level set by hand, which counts as use."""
+    submitted = [run for run in runs if run["state"] == "submitted"]
+    undone = [run for run in runs if run["undone_at"] is not None]
+    edited = [run for run in submitted if run["edited"]]
+    clean = [run for run in submitted if not run["edited"] and run["undone_at"] is None]
+    # In time order: a clean submit adds one; an edited or undone one, or an undo, starts again.
+    events = [(run["updated_at"], run in clean) for run in submitted]
+    events += [(run["undone_at"], False) for run in undone]
+    streak = 0
+    for _, was_clean in sorted(events, key=lambda event: event[0]):
+        streak = streak + 1 if was_clean else 0
+    # Events at or before the last automatic drop are spent (`since`).
+    floor = max(now - DROP_WINDOW, since) if since else now - DROP_WINDOW
+    # One run counts once, even when it was undone and then sent with an edit.
+    recent = sum(
+        (run["edited"] and run["edited_at"] > floor)
+        or (run["undone_at"] is not None and run["undone_at"] > floor)
+        for run in runs
+    )
+    last = _finished_since(runs, since)
+    ok = sum(r["state"] == "submitted" and not r["edited"] and r["undone_at"] is None for r in last)
+    would_drop = None
+    if recent >= DROP_AFTER:
+        would_drop = f"Would drop one level: {recent} runs needed you to undo or edit this week."
+    elif len(last) == APPROVAL_OF and ok < APPROVAL_MIN:
+        would_drop = (
+            f"Would drop one level: only {ok} of your last {APPROVAL_OF} were sent without changes."
+        )
+    elif (
+        runs
+        and max([run["created_at"] for run in runs] + [touched or since or now - 2 * UNUSED])
+        < now - UNUSED
+    ):
+        would_drop = "Would drop one level: not used for 30 days."
+    return AutopilotTaskEvidenceOut(
+        task="apply",
+        submitted=len(submitted),
+        clean=len(clean),
+        edited=len(edited),
+        undone=len(undone),
+        clean_in_a_row=streak,
+        needed=CLEAN_NEEDED,
+        text=f"{streak} of {CLEAN_NEEDED} clean in a row · {len(edited)} edited · "
+        f"{len(undone)} undone",
+        would_drop=would_drop,
     )
 
 

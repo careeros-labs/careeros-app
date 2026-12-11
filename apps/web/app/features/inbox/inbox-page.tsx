@@ -17,9 +17,12 @@ import {
   CATEGORIES,
   CATEGORY_LABELS,
   GROUPS,
+  TERM_FILTERS,
   afterRemoving,
   groupOf,
+  hasTerms,
   isCategory,
+  isGroup,
   needsYou,
 } from "./inbox-words";
 import { ApproveAll } from "./approve-all";
@@ -116,7 +119,10 @@ function Mailbox({
   open: string | null;
   withParams: (changes: Record<string, string | null>) => string;
 }) {
-  const needs = useSearchParams()[0].get("needs") === "1";
+  const [url] = useSearchParams();
+  const needs = url.get("needs") === "1";
+  const group = isGroup(url.get("group")) ? url.get("group") : null;
+  const terms = TERM_FILTERS.find(([value]) => value === url.get("terms"));
   const navigate = useNavigate();
   const go = (to: string) => void navigate(to);
   const { done, last, markDone, undo, clearLast } = useDoneMail();
@@ -129,7 +135,13 @@ function Mailbox({
   });
   const mutedCount = mails.data?.muted_count ?? 0;
   const left = mails.data?.items.filter((mail) => !done.has(mail.id)) ?? [];
-  const shown = needs ? left.filter(needsYou) : left;
+  // Group and terms are read from the loaded mail (the API filters by category only).
+  const shown = left.filter(
+    (mail) =>
+      (!needs || needsYou(mail)) &&
+      (!group || groupOf(mail) === group) &&
+      (!terms || hasTerms(mail, terms[2])),
+  );
 
   const finish = (id: string) => {
     if (open === id) {
@@ -155,7 +167,7 @@ function Mailbox({
       <p className="text-muted">
         {needs
           ? "Nothing needs you right now."
-          : category
+          : category || group || terms
             ? "No job mail of this kind yet."
             : "No job mail yet. New mail is read every few minutes."}
       </p>
@@ -168,7 +180,7 @@ function Mailbox({
           mails={shown}
           selected={open}
           hrefFor={(id) => withParams({ mail: id })}
-          grouped={!category && !needs}
+          grouped={!category && !needs && !group}
         />
       </>
     );
@@ -184,22 +196,11 @@ function Mailbox({
         <Chip
           kind="choice"
           large
-          selected={category === null && !needs}
-          onClick={() => go(withParams({ category: null, needs: null }))}
+          selected={group === null && !needs}
+          onClick={() => go(withParams({ group: null, terms: null, needs: null }))}
         >
           All
         </Chip>
-        {CATEGORIES.filter((value) => counts.has(value)).map((value) => (
-          <Chip
-            kind="choice"
-            large
-            key={value}
-            selected={category === value}
-            onClick={() => go(withParams({ category: value, needs: null }))}
-          >
-            {CATEGORY_LABELS[value]} ({counts.get(value)})
-          </Chip>
-        ))}
         {left.some(needsYou) && (
           <Chip
             kind="choice"
@@ -210,6 +211,35 @@ function Mailbox({
             Needs you ({left.filter(needsYou).length})
           </Chip>
         )}
+        {GROUPS.map(([value, label]) => {
+          const n = left.filter((mail) => groupOf(mail) === value).length;
+          return (
+            n > 0 && (
+              <Chip
+                kind="choice"
+                large
+                key={value}
+                selected={group === value}
+                onClick={() => go(withParams({ group: value, terms: null, needs: null }))}
+              >
+                {label} ({n})
+              </Chip>
+            )
+          );
+        })}
+        {/* C2C or W2 matters most on a requirement, so the chips live inside that group only. */}
+        {group === "vendor" &&
+          TERM_FILTERS.map(([value, label]) => (
+            <Chip
+              kind="filter"
+              large
+              key={value}
+              selected={terms?.[0] === value}
+              onClick={() => go(withParams({ terms: terms?.[0] === value ? null : value }))}
+            >
+              {label}
+            </Chip>
+          ))}
         {(mutedCount > 0 || showMuted) && (
           <Chip
             kind="choice"
@@ -220,9 +250,26 @@ function Mailbox({
             {showMuted ? "Hide muted" : `${mutedCount} muted`}
           </Chip>
         )}
+        {/* The kind is the one filter the API does, so it is a select and stays in the address. */}
+        <select
+          aria-label="Kind"
+          value={category ?? ""}
+          onChange={(e) => go(withParams({ category: e.target.value || null }))}
+          className="ml-auto min-h-11 rounded-full border border-line-strong bg-surface px-3 text-small font-medium"
+        >
+          <option value="">All kinds</option>
+          {CATEGORIES.filter((value) => counts.has(value)).map((value) => (
+            <option key={value} value={value}>
+              {CATEGORY_LABELS[value]} ({counts.get(value)})
+            </option>
+          ))}
+        </select>
       </fieldset>
       <div className="grid items-start gap-6 md:grid-cols-[minmax(20rem,25rem)_minmax(0,1fr)]">
-        <div className={`rounded-card bg-surface p-2 shadow-sm ${open ? "max-md:hidden" : ""}`}>
+        {/* The list stays put while the open mail scrolls with the page; a long list scrolls inside. */}
+        <div
+          className={`rounded-card bg-surface p-2 shadow-sm md:sticky md:top-2 md:max-h-[calc(100dvh-1rem)] md:overflow-y-auto ${open ? "max-md:hidden" : ""}`}
+        >
           {list}
         </div>
         {open ? (

@@ -175,6 +175,24 @@ class ConflictError(AppError):
     message = "This changed in another tab or device. Reload to see the latest."
 
 
+class RunAlreadyOpenError(AppError):
+    status = 409
+    code = "run_already_open"
+    message = "This application already has a run waiting. Finish or cancel it first."
+
+
+class AlreadyAppliedError(AppError):
+    status = 409
+    code = "already_applied"
+    message = "You already applied to this job. Open that application instead."
+
+
+class RunFinishedError(AppError):
+    status = 409
+    code = "run_finished"
+    message = "This run has already ended."
+
+
 class AlertCapReachedError(AppError):
     status = 409
     code = "alert_cap_reached"
@@ -404,6 +422,22 @@ class DraftNotAllowedError(AppError):
     status = 409
     code = "draft_not_allowed"
     message = "CareerOS offers no reply draft for this mail; answer it yourself."
+
+
+class LevelAboveCeilingError(AppError):
+    """The task's ceiling is fixed in code; details.ceiling says how high it may go."""
+
+    status = 422
+    code = "level_above_ceiling"
+    message = "This task cannot go that high. Pick a lower level."
+
+
+class LevelNeedsEvidenceError(AppError):
+    """CO-AUTO-03: higher levels need clean runs plus one tap; details.allowed is the top."""
+
+    status = 422
+    code = "level_needs_evidence"
+    message = "This task needs a record of clean runs before it can go higher."
 
 
 class UpstreamUnavailableError(AppError):

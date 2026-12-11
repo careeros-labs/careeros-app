@@ -634,7 +634,8 @@ export const getUpdateOnboardingUrl = () => {
 
 /**
  * Adds steps to the done list; a step stays done. 422 validation_failed for an empty list or a
- * step name the welcome does not have.
+ * step name the welcome does not have. Finishing the last step (matches) the first time saves the
+ * contract starter pack of searches from the person's titles and places.
  * @summary Update Onboarding
  */
 export const updateOnboarding = async (onboardingIn: OnboardingIn, options?: Parameters<typeof apiFetch>[1]): Promise<OnboardingOut> => {
@@ -688,7 +689,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * Adds steps to the done list; a step stays done. 422 validation_failed for an empty list or a
- * step name the welcome does not have.
+ * step name the welcome does not have. Finishing the last step (matches) the first time saves the
+ * contract starter pack of searches from the person's titles and places.
  * @summary Update Onboarding
  */
 export const useUpdateOnboarding = <TError = ErrorOut | HTTPValidationError,

@@ -11,7 +11,7 @@ import { MailLink } from "./mail-link";
 import { ReplyDraft } from "./reply-draft";
 import { ReplyFull } from "./reply-full";
 import { ScreenerCard } from "./screener-card";
-import { shownTime } from "./inbox-words";
+import { mailParts, shownTime } from "./inbox-words";
 
 // Most mail is read again from Gmail when opened, so Gmail's answer decides what can be shown.
 const CANNOT_OPEN: Record<string, string> = {
@@ -21,6 +21,30 @@ const CANNOT_OPEN: Record<string, string> = {
   mail_gone: "This mail is no longer in your Gmail.",
   upstream_unavailable: "Gmail did not answer. Try again in a minute.",
 };
+
+/** The mail's own words as paragraphs; the quoted older mail and the signature wait behind one click,
+ * unless the own words are under three lines ("Please see below"): then the quoted part is the mail. */
+function MailText({ body }: { body: string }) {
+  const { main, rest } = mailParts(body);
+  const short = main.join("\n").split("\n").length < 3;
+  return (
+    <div aria-label="Mail text" className="flex flex-col gap-3 whitespace-pre-wrap break-words">
+      {main.map((paragraph, i) => (
+        <p key={i}>{paragraph}</p>
+      ))}
+      {rest && (
+        <details className="text-small" open={short}>
+          <summary className="inline-flex min-h-11 cursor-pointer items-center text-muted underline md:min-h-8">
+            Show the full mail
+          </summary>
+          <pre className="mt-2 overflow-auto whitespace-pre-wrap break-words font-sans text-muted">
+            {rest}
+          </pre>
+        </details>
+      )}
+    </div>
+  );
+}
 
 /** One mail as plain text: never its HTML, and its addresses are never links. */
 export function MailView({
@@ -61,14 +85,9 @@ export function MailView({
             End client not named; ask before any RTR.
           </p>
         )}
-        <InterviewCard mail={mail.data} />
-        <pre
-          aria-label="Mail text"
-          className="overflow-auto whitespace-pre-wrap break-words font-sans"
-        >
-          {mail.data.body}
-        </pre>
         <DealFacts mail={mail.data} />
+        <InterviewCard mail={mail.data} />
+        <MailText body={mail.data.body} />
         <div className="flex flex-wrap gap-2">
           {mail.data.application ? (
             <Link

@@ -29,8 +29,12 @@ from careeros_api.account.schemas import (
 )
 from careeros_api.activity import export_activity
 from careeros_api.applications import ListFilters, list_applications, list_views, timeline
+from careeros_api.apply_runs import service as apply_runs
+from careeros_api.autopilot import get_levels as autopilot_levels
 from careeros_api.autopilot import get_settings as autopilot_settings
 from careeros_api.autopilot import list_runs as autopilot_runs
+from careeros_api.autopilot import my_switch
+from careeros_api.autopilot.effort import export_minutes
 from careeros_api.availability import export_availability
 from careeros_api.calls import every_call
 from careeros_api.channels.service import export_plans
@@ -74,6 +78,7 @@ from careeros_api.tailor.export import export_tailoring
 from careeros_api.today import digest
 from careeros_api.trust import screener
 from careeros_api.watches import list_watches
+from careeros_api.weeks.service import every_week
 
 EXPORT_LIFETIME = timedelta(hours=24)
 # An export not ready by then counts as failed; the person may ask again.
@@ -90,12 +95,14 @@ EXPORTED = {
     "applications": "applications",
     "application_events": "applications",
     "interview_rounds": "applications",
+    "apply_runs": "applications",
     "saved_searches": "saved_searches",
     "consents": "consents",
     "jobs": "captured_jobs",
     "follow_up_settings": "follow_up_settings",
     "digest_settings": "digest.settings",
     "today_digests": "digest.digests",
+    "reviewed_weeks": "reviewed_weeks",
     "availability_windows": "availability",
     "rtr_records": "money.rtrs",
     "vendor_records": "money.vendors",
@@ -127,12 +134,15 @@ EXPORTED = {
     "mail_suggestions": "mail.suggestions",
     "autopilot_settings": "autopilot.settings",
     "autopilot_runs": "autopilot.runs",
+    "autonomy_levels": "autopilot.levels",
+    "kill_switches": "autopilot.switch",
     "passed_jobs": "passed_jobs",
     "tailor_runs": "tailoring.runs",
     "documents": "tailoring.documents",
     "document_changes": "tailoring.documents",
     "resume_pins": "tailoring.pins",
     "action_events": "activity",
+    "active_minutes": "active_minutes",
     "plans": "plan",
     "application_views": "application_views",
     "watches": "watches",
@@ -243,10 +253,13 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
             "settings": (await digest.get_settings(pool, who)).model_dump(mode="json"),
             "digests": [d.model_dump(mode="json") for d in await digest.every_digest(pool, who)],
         },
+        "reviewed_weeks": await every_week(pool, who),
         "availability": await export_availability(pool, who),
         "autopilot": {
             "settings": (await autopilot_settings(pool, who)).model_dump(mode="json"),
             "runs": await _autopilot_runs(pool, who),
+            "levels": (await autopilot_levels(pool, who)).model_dump(mode="json")["tasks"],
+            "switch": await my_switch(pool, who),
         },
         "saved_searches": [s.model_dump(mode="json") for s in await list_searches(pool, who)],
         "application_views": [v.model_dump(mode="json") for v in await list_views(pool, who)],
@@ -277,6 +290,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "events": await export_events(pool, who),
         "mail": await export_mail(pool, kek, who),
         "activity": await export_activity(pool, who),
+        "active_minutes": await export_minutes(pool, who),
     }
     return json.dumps(data, ensure_ascii=False, indent=2, default=_plain).encode()
 
@@ -293,10 +307,12 @@ async def _applications(
             for application in page.items:
                 rounds = await rounds_of_application(pool, kek, who, application.id)
                 events = await timeline(pool, kek, who, application.id)
+                runs = await apply_runs.of_application(pool, who, application.id)
                 found.append(
                     application.model_dump(mode="json")
                     | {"interview_rounds": rounds.model_dump(mode="json")["items"]}
                     | {"timeline": events.model_dump(mode="json")["items"]}
+                    | {"apply_runs": runs.model_dump(mode="json")["items"]}
                 )
             if page.next_cursor is None:
                 break
