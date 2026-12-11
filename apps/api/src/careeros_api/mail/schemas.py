@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from careeros_api.applications import ApplicationOut, ApplicationStage
 from careeros_api.jobs.schemas import PayOut, TaxTermsFact, TextFact
 from careeros_api.mail.signals import MailCategory, MailDirection
+from careeros_api.trust.schemas import MailScreenerOut
 
 # How long kept job mail stays: until the person deletes it (the default), or a time they chose,
 # counted from when CareerOS stored it.
@@ -224,6 +225,9 @@ class MailMessageOut(BaseModel):
         description="A vendor requirement only: its tax terms, pay and client as the reader"
         " saw them",
     )
+    screener: MailScreenerOut = Field(
+        description='The "Work with them? Yes / No / Later" card for a vendor you do not know yet'
+    )
 
 
 class MailLinkIn(BaseModel):
@@ -236,6 +240,7 @@ class MailLinkIn(BaseModel):
 class MailMessageListOut(BaseModel):
     items: list[MailMessageOut]
     next_cursor: str | None
+    muted_count: int = Field(description="Mails hidden because you said No to their vendor")
 
 
 class MailMessageDetailOut(MailMessageOut):
