@@ -70,27 +70,48 @@ def _interviews_per_week(sent: list[Row], since: datetime, now: datetime) -> lis
     return [WeekInterviews(week_start=w, interviews=n) for w, n in sorted(weeks.items())]
 
 
+def resume_key(row: Row) -> str:
+    return str(row["resume_id"]) if row["resume_id"] else NOT_RECORDED
+
+
+def resume_labels(rows: list[Row]) -> dict[str, str]:
+    """Resume key -> file name; a name two files share gets the day it was added, then a number."""
+    found = {resume_key(r): r for r in rows if r["resume_id"]}
+    names = Counter(r["resume"] for r in found.values())
+    labels = {NOT_RECORDED: NOT_RECORDED}
+    seen: Counter[str] = Counter()
+    for key, r in sorted(found.items(), key=lambda kv: (kv[1]["resume_on"], kv[0])):
+        label = r["resume"]
+        if names[label] > 1:
+            seen[label] += 1
+            label = f"{label} (added {r['resume_on']:%d %b}, #{seen[label]})"
+        labels[key] = label
+    return labels
+
+
 def _by_resume(sent: list[Row], now: datetime) -> list[ResumeGroup]:
     groups: defaultdict[str, list[Row]] = defaultdict(list)
     for row in sent:
-        groups[row["resume"] or NOT_RECORDED].append(row)
+        groups[resume_key(row)].append(row)
+    labels = resume_labels(sent)
     return [
         ResumeGroup(
             key=key,
+            label=labels[key],
             applied=len(group),
             applied_to_reply=share(group, "replied", now),
             applied_to_positive=share(group, "positive", now),
             applied_to_interview=share(group, "interviewed", now),
         )
-        for key, group in sorted(groups.items(), key=lambda kv: (-len(kv[1]), kv[0]))
+        for key, group in sorted(groups.items(), key=lambda kv: (-len(kv[1]), labels[kv[0]]))
     ]
 
 
 def _vendor_speed(sent: list[Row], now: datetime) -> list[VendorSpeed]:
     groups: defaultdict[str, list[Row]] = defaultdict(list)
     for row in sent:
-        if row["vendor"]:
-            groups[row["vendor"].casefold()].append(row)
+        if row["vendor_key"]:  # the vendor scorecard's own identity
+            groups[row["vendor_key"]].append(row)
     out = []
     for group in sorted(groups.values(), key=lambda g: (-len(g), g[0]["vendor"])):
         waits: list[int | None] = []  # None: no reply and old enough to call it silence

@@ -20,7 +20,7 @@ const TIERS: [Tier, string][] = [
   ["normal", "Every 8 hours"],
   ["cold", "Once a week"],
 ];
-const field = "min-h-9 rounded-full border border-line-strong bg-surface px-3";
+const field = "min-h-11 rounded-full border border-line-strong bg-surface px-3";
 const CANNOT_READ =
   "CareerOS cannot read that link yet. Use a public Greenhouse, Lever, Ashby, Workday, Workable, Recruitee or SmartRecruiters board link.";
 

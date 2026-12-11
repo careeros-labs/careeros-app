@@ -60,7 +60,7 @@ export function LinkedApplications({ person, saving, failure, onChange }: Linked
               id={`${id}-application`}
               value={chosen}
               onChange={(event) => setChosen(event.target.value)}
-              className="min-h-9 max-w-full rounded-xl border border-line-strong bg-surface px-3"
+              className="min-h-11 max-w-full rounded-xl border border-line-strong bg-surface px-3"
             >
               <option value="">{applications.isPending ? "Loading…" : "Choose…"}</option>
               {choices.map((a) => (

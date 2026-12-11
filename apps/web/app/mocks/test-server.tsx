@@ -19,6 +19,8 @@ const ravi: MeOut = {
   flags: { jobs: true, tracker: true, profile: true },
   needs_acceptance: false,
   timezone: "America/New_York",
+  locale: "en-US",
+  currency: "USD",
 };
 // No mailbox connected, and this person may not connect one, unless a test says otherwise.
 export const NO_MAILBOX: MailStatusOut = {

@@ -147,9 +147,11 @@ class WeekInterviews(BaseModel):
 
 
 class ResumeGroup(BaseModel):
-    """Applications sent with one resume (its file name), or "not recorded"."""
+    """Applications sent with one resume file, or "not recorded". key is the resume's id (two files
+    may share a name); label is the file name, with the day it was added when names clash."""
 
     key: str
+    label: str
     applied: int
     applied_to_reply: Rate
     applied_to_positive: Rate

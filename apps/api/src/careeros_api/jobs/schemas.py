@@ -318,6 +318,11 @@ class JobCard(BaseModel):
     level: LevelFact
     pay: PayOut | None
     end_client: TextFact
+    end_client_unknown: bool = Field(
+        False,
+        description="A staffing or vendor posting that names no end client: ask before any RTR"
+        " (CO-RTR-03). False for an employer's own posting",
+    )
     posted_at: datetime | None
     first_seen_at: datetime
     # The last time a read saw the posting still open; None for rows built without it.

@@ -85,6 +85,44 @@ describe("Autopilot runs", () => {
     expect(sent[0]?.headers.get("If-Match")).toBe('"1"');
   });
 
+  it("co_ux_16_shows a run's six fields: what, why, source, how sure, if ignored, undo", async () => {
+    const api = autopilotApi({ settings: { ...SETTINGS, mode: "careful" }, runs: PREPARED });
+    server.use(...api.handlers);
+    open("/autopilot?tab=runs&state=ready_for_you");
+
+    const row = await screen.findByRole("listitem", { name: /Java Developer/ });
+    const field = (name: string) => within(row).getByText(name).nextElementSibling?.textContent;
+    expect(
+      within(row).getByRole("heading", { name: "Ready for you to apply: Java Developer" }),
+    ).toBeTruthy();
+    expect(field("Why:")).toBeTruthy();
+    expect(field("Source:")).toContain("Open the job");
+    // RunOut has no confidence yet, so it says so rather than guess.
+    expect(field("How sure:")).toBe("not stated");
+    expect(field("If you do nothing:")).toBe(
+      "Nothing is sent: CareerOS never applies for you. It stays here until you apply or skip it.",
+    );
+    // "I applied" stays; a skip can be put back (#289), so the card says both before you choose.
+    expect(field("Undo:")).toBe(
+      "Cannot undo: marking it applied stays; a skip you can undo later.",
+    );
+  });
+
+  it("co_ux_16_a_skip_that_cannot_be_undone_never_says_you_did_it", async () => {
+    const api = autopilotApi({ settings: { ...SETTINGS, mode: "careful" }, runs: PREPARED });
+    server.use(...api.handlers);
+    open("/autopilot?tab=runs&state=skipped");
+
+    const row = await screen.findByRole("listitem", { name: /Easy Remote Assistant/ });
+    expect(
+      within(row).getByRole("heading", { name: "Skipped: Easy Remote Assistant" }),
+    ).toBeTruthy();
+    expect(within(row).getByText("Undo:").nextElementSibling?.textContent).toBe(
+      "Cannot undo: this skip cannot be put back; the reason is above.",
+    );
+    expect(within(row).queryByRole("button", { name: /Undo skip/ })).toBeNull();
+  });
+
   it("skips a run with the user's reason", async () => {
     const api = autopilotApi({ settings: { ...SETTINGS, mode: "careful" }, runs: PREPARED });
     server.use(...api.handlers);
@@ -181,6 +219,11 @@ describe("Autopilot runs", () => {
     fireEvent.click(within(row).getByRole("button", { name: "Skip this job" }));
     fireEvent.click(await screen.findByRole("button", { name: /^Skipped 2$/ }));
     const skipped = await screen.findByRole("listitem", { name: /Java Developer/ });
+    // CO-UX-16: a skip of yours can be undone, and the card's Undo field says so, with its button.
+    expect(within(skipped).getByText("Undo:").nextElementSibling?.textContent).toBe(
+      "you can undo this",
+    );
+    expect(within(skipped).getAllByRole("button", { name: /Undo skip/ })).toHaveLength(1);
     fireEvent.click(within(skipped).getByRole("button", { name: /Undo skip/ }));
     expect(await screen.findByRole("button", { name: /^Skipped 1$/ })).toBeTruthy();
   });

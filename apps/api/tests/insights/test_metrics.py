@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from careeros_api.insights.dictionary import DICTIONARY
+from careeros_api.jobs.requisitions import norm_company
 from tests.insights.test_insights import (
     APPLY,
     EMPLOYER,
@@ -114,7 +115,12 @@ def test_co_met_01_small_number_rule_at_29_and_30_and_4(admin_db: str) -> None:
 
 
 def add_resume_document(
-    conn: psycopg.Connection[Any], who: tuple[UUID, UUID], filename: str, status: str
+    conn: psycopg.Connection[Any],
+    who: tuple[UUID, UUID],
+    filename: str,
+    status: str,
+    *,
+    new: bool = False,
 ) -> None:
     """Gives the newest application of this person a resume document in `status`."""
     job = conn.execute(
@@ -124,6 +130,7 @@ def add_resume_document(
     resume = conn.execute(
         "SELECT id FROM resumes WHERE user_id = %s AND filename = %s", (who[0], filename)
     ).fetchone()
+    resume = None if new else resume
     resume_id = (
         resume[0]
         if resume
@@ -158,8 +165,8 @@ def test_co_met_01_results_by_resume(admin_db: str) -> None:
                 if filename:
                     add_resume_document(conn, who, filename, status)
         body = get(client)
-    groups = {g["key"]: g for g in body["by_resume"]}
-    assert [g["key"] for g in body["by_resume"]] == [
+    groups = {g["label"]: g for g in body["by_resume"]}
+    assert [g["label"] for g in body["by_resume"]] == [
         "resume-a.docx",
         "not recorded",
         "resume-b.docx",
@@ -171,6 +178,24 @@ def test_co_met_01_results_by_resume(admin_db: str) -> None:
     assert counts(groups["resume-b.docx"]["applied_to_positive"]) == (1, 1)
     assert counts(groups["not recorded"]["applied_to_reply"]) == (0, 1)
     assert groups["not recorded"]["applied_to_reply"]["rate"] is None
+
+
+def test_co_met_01_two_resumes_with_one_file_name_stay_two_groups(admin_db: str) -> None:
+    email = new_email()
+    with signed_in_client(email) as client:
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            who = owner(conn, email)
+            for path in ([("screening", day(2))], []):
+                add(conn, who, day(-1), [("applied", APPLY), *path])
+                add_resume_document(conn, who, "Resume.pdf", "sent", new=True)
+        body = get(client)
+    groups = body["by_resume"]
+    assert len(groups) == 2
+    assert len({g["key"] for g in groups}) == 2
+    # The same name twice is told apart by the day each file was added, then a number.
+    assert len({g["label"] for g in groups}) == 2
+    assert all(g["label"].startswith("Resume.pdf (added ") for g in groups)
+    assert sorted(counts(g["applied_to_positive"]) for g in groups) == [(0, 1), (1, 1)]
 
 
 def test_co_met_01_a_teammates_applications_are_never_counted(admin_db: str) -> None:
@@ -205,7 +230,7 @@ def add_rtr(conn: psycopg.Connection[Any], who: tuple[UUID, UUID], vendor: str) 
         " vendor, vendor_key, end_client_key, title, signed_at, expires_on)"
         " VALUES (%s, %s, %s, '\\x00', %s, %s, %s, 'none', 'Fictional Engineer', now(),"
         " current_date + 30)",
-        (who[1], who[0], uuid7(), job[0], vendor, vendor.casefold()),
+        (who[1], who[0], uuid7(), job[0], vendor, norm_company(vendor)),
     )
 
 
@@ -238,6 +263,19 @@ def test_co_met_07_vendor_reply_speed_buckets_are_counts_under_30(admin_db: str)
     assert buckets == {"same_day": 1, "days_1_3": 1, "days_4_7": 1, "longer": 1, "no_reply": 3}
     assert vendor["still_waiting"] == 1
     assert all(b["share"] is None for b in vendor["buckets"])
+
+
+def test_co_met_07_one_vendor_under_two_spellings_is_one_vendor(admin_db: str) -> None:
+    email = new_email()
+    with signed_in_client(email) as client:
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            who = owner(conn, email)
+            for name in ("Acme Staffing Inc.", "Acme Staffing"):
+                add(conn, who, day(-1), [("applied", APPLY)])
+                add_rtr(conn, who, name)
+        [vendor] = get(client)["vendor_reply_speed"]
+    # The scorecard's identity is rtr_records.vendor_key, so both spellings are one vendor.
+    assert vendor["applications"] == 2
 
 
 def test_co_met_07_percent_only_from_30_cases(admin_db: str) -> None:
