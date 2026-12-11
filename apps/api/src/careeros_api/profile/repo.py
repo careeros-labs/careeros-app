@@ -244,6 +244,17 @@ async def newest_resume(
         return await cur.fetchone()
 
 
+async def newest_resume_id(conn: AsyncConnection, workspace_id: UUID, user_id: UUID) -> UUID | None:
+    """The person's own newest upload, without its file; never a workspace mate's."""
+    cur = await conn.execute(
+        "SELECT id FROM resumes WHERE workspace_id = %s AND user_id = %s"
+        " ORDER BY created_at DESC, id DESC LIMIT 1",
+        (workspace_id, user_id),
+    )
+    row = await cur.fetchone()
+    return row[0] if row else None
+
+
 _ENGAGEMENT = (
     "SELECT id, resume_id, line, fields_enc, version, confirmed_at FROM resume_engagements"
 )
