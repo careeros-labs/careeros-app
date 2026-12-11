@@ -443,6 +443,9 @@ export const worker = setupWorker(
     return new HttpResponse(null, { status: 204 });
   }),
   http.get("/api/v1/health", () => HttpResponse.json<Health>({ status: "ok", version: "mock" })),
+  // shortcut: the bell starts empty here; the real API builds it from your records (CO-NTF-03).
+  http.get("/api/v1/notifications", () => HttpResponse.json({ unread: 0, items: [] })),
+  http.post("/api/v1/notifications/read", () => new HttpResponse(null, { status: 204 })),
   http.get("/api/v1/auth/options", () => HttpResponse.json({ google: GOOGLE_ON })),
   http.get("/api/v1/me", () =>
     signedIn
