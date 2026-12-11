@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Colour tokens: set "F" (warm sand + light indigo), research 13b, 10 Dec 2026. No green, no dark fills, no bright colours.
+/* Colour tokens: palette A "Linen + Iris" (design v3), 10 Dec 2026. No green, no dark fills, no bright colours.
    shortcut: light only by owner's choice (10 Dec); dark theme later if he asks. (The Appearance setting still stores a
    choice, but nothing reads it.)
    app/lib/contrast.test.ts checks the main pairs from these exact values. */
@@ -36,68 +36,79 @@
 }
 :root {
   color-scheme: light;
-  --page: #faf8f4;
-  --surface: #ffffff;
-  --soft: #f1eee8;
-  --sidebar: #f2efe9;
-  --primary-soft: #ecebf7; /* active nav, chips, hover */
-  --ink: #3b3842;
-  --muted: #625e6b;
-  --line: #e7e3dc;
-  --line-strong: #8c887f; /* input border: 3.3:1 on page, 3.5:1 on white (WCAG 1.4.11) */
-  --primary: #3f3b7a; /* links and emphasis text */
-  --focus: #5f5b9e;
-  --bar: #7d79bc; /* progress bar, switch "on" */
-  /* Main button: the only place to change it. Mid-tone alternative: bg #5f5b9e, fg #ffffff, border #5f5b9e. */
-  --button-primary-bg: #dcdaf3;
-  --button-primary-fg: #34306e;
-  --button-primary-border: #8c88c8;
-  --button-secondary-bg: #ffffff;
-  --button-secondary-fg: #3f3b7a;
-  --button-secondary-border: #d9d5cc;
-  /* Status: always an icon and a word as well. ok and info share the blue on purpose (13b section 4). */
-  --ok: #2f5e8c;
-  --ok-bg: #e5eef7;
-  --warn: #7a5410;
-  --warn-bg: #fbf0dc;
-  --danger: #8a3b4a;
-  --danger-bg: #f8e6ea;
-  --info: #2f5e8c;
-  --info-bg: #e5eef7;
-  --neutral: #4f5563;
-  --neutral-bg: #eef0f3;
-  --tag-c2c: #6e3f7e;
-  --tag-c2c-bg: #f3e9f6;
-  --tag-w2: #345c7a;
+  --page: #efebe4;
+  --surface: #fffdf9;
+  --soft: #f6f2eb;
+  --sidebar: #f6f2eb;
+  --primary-soft: #e6e8f5; /* active nav, chips, hover */
+  --ink: #262a3a;
+  --muted: #585c6b;
+  --line: #ddd5c7;
+  --line-strong: #857f72; /* input border: 3:1 on page and white (WCAG 1.4.11) */
+  --primary: #4f5aa3; /* links, buttons and emphasis text */
+  --focus: #3e4888;
+  --bar: #6f7ab8; /* progress bar, switch "on" */
+  /* Main button: the only place to change it. */
+  --button-primary-bg: #4f5aa3;
+  --button-primary-fg: #ffffff;
+  --button-primary-border: #4f5aa3;
+  --button-secondary-bg: #fffdf9;
+  --button-secondary-fg: #3e4888;
+  --button-secondary-border: #ddd5c7;
+  /* Status: always an icon and a word as well. ok and info share the blue on purpose. */
+  --ok: #3a6a93;
+  --ok-bg: #e4eef5;
+  --warn: #7f530e;
+  --warn-bg: #f6e6c3;
+  --danger: #8a4640; /* only for below-floor money and real errors */
+  --danger-bg: #f2deda;
+  --info: #3a6a93;
+  --info-bg: #e4eef5;
+  --neutral: #5e5d59; /* closed */
+  --neutral-bg: #e7e3da;
+  --tag-c2c: #85598a;
+  --tag-c2c-bg: #f1e8f1;
+  --tag-w2: #3a6a93;
   --tag-w2-bg: #e4eef5;
-  --tag-1099: #74580f;
-  --tag-1099-bg: #f6eed6;
+  --tag-1099: #895310;
+  --tag-1099-bg: #f6ead6;
+  /* Stage hues (steel, iris, mauve, denim, bronze): always shown with the stage word, never colour alone. */
+  --stage-saved: #53668a;
+  --stage-saved-bg: #e8ecf1;
+  --stage-applied: #4f5aa3;
+  --stage-applied-bg: #e7e8f5;
+  --stage-screen: #85598a;
+  --stage-screen-bg: #f1e8f1;
+  --stage-interview: #3a6a93;
+  --stage-interview-bg: #e4eef5;
+  --stage-offer: #895310;
+  --stage-offer-bg: #f6ead6;
 }
 
 /* Pastel card tones: the body colour and a slightly darker footer. The names are old; none is green any more. */
 [data-tone="mint"] {
-  --tone: #e5eef7;
-  --tone-footer: #d6e4f2;
+  --tone: #e4eef5;
+  --tone-footer: #d4e3ee;
 }
 [data-tone="rose"] {
-  --tone: #f5e2e4;
-  --tone-footer: #eed0d4;
+  --tone: #f2deda;
+  --tone-footer: #ead0cb;
 }
 [data-tone="butter"] {
-  --tone: #f6eed6;
-  --tone-footer: #eee0b9;
+  --tone: #f6ead6;
+  --tone-footer: #eddcbc;
 }
 [data-tone="peach"] {
-  --tone: #f7e2d4;
-  --tone-footer: #efd0ba;
+  --tone: #f6e6c3;
+  --tone-footer: #ecd8a8;
 }
 [data-tone="lavender"] {
-  --tone: #ece7f2;
-  --tone-footer: #ded6ea;
+  --tone: #e7e8f5;
+  --tone-footer: #d9dbee;
 }
 [data-tone="sky"] {
-  --tone: #eee6da;
-  --tone-footer: #e3d8c8;
+  --tone: #e8ecf1;
+  --tone-footer: #d8dee7;
 }
 
 /* The main button look in one class; the three --button-primary-* tokens above decide the colours. */
@@ -141,6 +152,16 @@
   --color-tag-w2-bg: var(--tag-w2-bg);
   --color-tag-1099: var(--tag-1099);
   --color-tag-1099-bg: var(--tag-1099-bg);
+  --color-stage-saved: var(--stage-saved);
+  --color-stage-saved-bg: var(--stage-saved-bg);
+  --color-stage-applied: var(--stage-applied);
+  --color-stage-applied-bg: var(--stage-applied-bg);
+  --color-stage-screen: var(--stage-screen);
+  --color-stage-screen-bg: var(--stage-screen-bg);
+  --color-stage-interview: var(--stage-interview);
+  --color-stage-interview-bg: var(--stage-interview-bg);
+  --color-stage-offer: var(--stage-offer);
+  --color-stage-offer-bg: var(--stage-offer-bg);
 }
 
 @theme {
@@ -188,5 +209,42 @@
     margin: 4px 0;
     position-area: bottom span-right;
     position-try-fallbacks: flip-block, flip-inline;
+  }
+}
+
+/* Compact scale (owner, 10 Dec: "everything looks big"). Desktop only: below md the phone keeps 44 px tap
+   targets (e2e/tap-size.spec.ts) and the roomy type. Targets: body 14, secondary 13, labels 12, title 22,
+   section 17, controls 32, chips 24, sidebar 208. The utility overrides below shrink the shared 44 px
+   control height and the big section gaps in one place instead of on every page. */
+@media (min-width: 48rem) {
+  :root {
+    --text-caption: 12px;
+    --text-caption--line-height: 16px;
+    --text-body-l: 14px;
+    --text-body-l--line-height: 20px;
+    --text-h2: 17px;
+    --text-h2--line-height: 24px;
+    --text-h1: 22px;
+    --text-h1--line-height: 28px;
+    --radius-card: 14px;
+  }
+  .gap-6 {
+    gap: 1rem;
+  }
+  .gap-8,
+  .gap-10 {
+    gap: 1.5rem;
+  }
+}
+
+/* The 44 px control height shrinks only for a mouse: a touch tablet at md width keeps the thumb size. */
+@media (min-width: 48rem) and (pointer: fine) {
+  .min-h-11,
+  .file\:min-h-11::file-selector-button,
+  .md\:min-h-9 {
+    min-height: 2rem;
+  }
+  .min-h-8 {
+    min-height: 1.75rem;
   }
 }

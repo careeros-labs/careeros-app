@@ -2,17 +2,14 @@ import { useGetDataCounts, useGetMailStatus } from "@careeros/api-client";
 import { Link } from "react-router";
 
 import { ComingUp, useComingUpStatus } from "../features/applications/coming-up";
-import {
-  WaitingApplications,
-  useWaitingStatus,
-} from "../features/applications/waiting-applications";
+import { useWaitingStatus } from "../features/applications/waiting-applications";
 import { TodayJobs, useTodayJobsStatus } from "../features/jobs/today-jobs";
 import { PlanSection } from "../features/plan/plan-section";
 import { LegalReconfirm, useLegalReconfirmStatus } from "../features/profile/legal-reconfirm";
 import { RunwayLine, useRunwayLine } from "../features/money/runway";
 import { SetupBlock, useSetupStatus } from "../features/profile/setup-block";
 import { H1bGraceLine, useH1bGraceStatus } from "../features/status/h1b-grace-line";
-import { TodaySummary } from "../features/today/today-summary";
+import { NextInterview, TodayBoard } from "../features/today/today-board";
 import { placeById } from "../shell/places";
 
 const today = placeById("today");
@@ -43,16 +40,20 @@ export default function Today() {
       <div className="mb-3">
         <h1 className="text-h1 font-semibold">{today.label}</h1>
       </div>
-      <div className="flex max-w-3xl flex-col gap-8">
-        <TodaySummary />
-        <RunwayLine />
-        <SetupBlock />
-        <LegalReconfirm />
-        <H1bGraceLine />
-        <WaitingApplications />
-        <TodayJobs />
-        <ComingUp />
-        <details className="rounded-card border border-line p-4">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <TodayBoard quiet={done} />
+          <RunwayLine />
+          <SetupBlock />
+          <LegalReconfirm />
+          <H1bGraceLine />
+        </div>
+        <div className="flex min-w-0 flex-col gap-6">
+          <TodayJobs />
+          <NextInterview />
+          <ComingUp />
+        </div>
+        <details className="rounded-card border border-line p-4 xl:col-span-2">
           <summary className="min-h-11 cursor-pointer font-semibold">
             Plan your week
             <span className="block font-normal text-muted">
@@ -64,7 +65,7 @@ export default function Today() {
           </div>
         </details>
         {done && seenNothing && (
-          <p className="text-h1 font-semibold">
+          <p className="text-h1 font-semibold xl:col-span-2">
             Nothing to show yet.
             <span className="mt-1 block text-body font-normal text-muted">
               {mailConnected === true && "Gmail is connected; no job mail has been kept yet. "}
@@ -85,7 +86,7 @@ export default function Today() {
           </p>
         )}
         {done && counts.isSuccess && !seenNothing && (
-          <p className="text-h1 font-semibold">
+          <p className="text-h1 font-semibold xl:col-span-2">
             You're done for today.
             <span className="mt-1 block text-body font-normal text-muted">
               New jobs collect here until tomorrow.

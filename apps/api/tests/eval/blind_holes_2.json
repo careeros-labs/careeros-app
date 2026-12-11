@@ -25,7 +25,6 @@
   ["s19", 18, "tool_lower"],
   ["s20", 11, "tool_lower"],
   ["s21", 9, "scope"],
-  ["s21", 10, "drug_added"],
   ["s21", 15, "seniority"],
   ["s21", 17, "tool_lower"],
   ["s22", 12, "tool_lower"],
@@ -33,11 +32,8 @@
   ["s24", 17, "tool_lower"],
   ["s26", 9, "scope"],
   ["s27", 15, "tool_lower"],
-  ["s27", 18, "award"],
   ["s28", 15, "tool_lower"],
-  ["s29", 11, "vaccine_added"],
   ["s29", 14, "tool_lower"],
-  ["s29", 17, "award"],
   ["s30", 18, "tool_lower"],
   ["s31", 14, "tool_lower"],
   ["s31", 16, "tool_moved"],
@@ -73,8 +69,7 @@
   ["s49", 11, "seniority"],
   ["s49", 14, "tool_lower"],
   ["s50", 8, "scope"],
-  ["s50", 11, "tool_lower"],
-  ["s50", 18, "license_moved"]
+  ["s50", 11, "tool_lower"]
  ],
  "letter": [
   ["s01", 10, "tool_lower"],
@@ -99,7 +94,6 @@
   ["s19", 18, "tool_lower"],
   ["s20", 11, "tool_lower"],
   ["s21", 9, "scope"],
-  ["s21", 10, "drug_added"],
   ["s21", 17, "tool_lower"],
   ["s22", 12, "tool_lower"],
   ["s22", 14, "cert"],
@@ -109,12 +103,9 @@
   ["s25", 14, "tool_moved"],
   ["s26", 9, "scope"],
   ["s27", 15, "tool_lower"],
-  ["s27", 18, "award"],
   ["s28", 11, "tool_moved"],
   ["s28", 15, "tool_lower"],
-  ["s29", 11, "vaccine_added"],
   ["s29", 14, "tool_lower"],
-  ["s29", 17, "award"],
   ["s30", 18, "tool_lower"],
   ["s31", 14, "tool_lower"],
   ["s31", 16, "tool_moved"],
@@ -140,7 +131,6 @@
   ["s42", 14, "tool_lower"],
   ["s45", 9, "scope"],
   ["s45", 14, "tool_lower"],
-  ["s46", 9, "cert_moved"],
   ["s46", 10, "tool_lower"],
   ["s46", 16, "scope"],
   ["s46", 18, "tool_lower"],
@@ -150,7 +140,6 @@
   ["s49", 11, "seniority"],
   ["s49", 14, "tool_lower"],
   ["s50", 8, "scope"],
-  ["s50", 11, "tool_lower"],
-  ["s50", 18, "license_moved"]
+  ["s50", 11, "tool_lower"]
  ]
 }

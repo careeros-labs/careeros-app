@@ -201,6 +201,41 @@ class ResumeEngagementsOut(BaseModel):
     items: list[ResumeEngagementOut]
 
 
+class BackgroundCheckValue(BaseModel):
+    value: str  # exactly as the resume writes it, or as the person confirmed it
+    line: int  # the resume line it is copied from; for a confirmed value, the entry's first line
+    source: Literal["resume", "confirmed"]
+
+
+class BackgroundCheckPeriod(BaseModel):
+    """One job on the newest resume, as a background-check form asks for it. null = not recorded;
+    who paid the person is never guessed from the client or the vendor."""
+
+    line: int  # the line that starts the entry
+    role: BackgroundCheckValue  # the job's lines without the dates, as written
+    dates: BackgroundCheckValue | None
+    employer_of_record: BackgroundCheckValue | None  # who paid the person; their HR verifies
+    pay_type: BackgroundCheckValue | None  # w2, c2c or 1099
+    client: BackgroundCheckValue | None
+    vendor: BackgroundCheckValue | None
+    # Kinds of the date notes (listResumeDateChecks) on this entry; the notes themselves live there.
+    date_checks: list[DateCheckKind]
+
+
+class BackgroundCheckWarning(BaseModel):
+    kind: Literal["names_only_client"]  # the line names the client, but another company paid
+    line: int
+    message: str
+
+
+class BackgroundCheckSheetOut(BaseModel):
+    resume_id: UUID | None  # null: no resume yet, so the sheet is empty
+    periods: list[BackgroundCheckPeriod]
+    warnings: list[BackgroundCheckWarning]
+    # True when the resume is longer than the lines read; older jobs below them are not listed.
+    more_lines: bool = False
+
+
 Phone = Annotated[
     str,
     StringConstraints(
@@ -274,6 +309,9 @@ class AnswerIn(BaseModel):
     answer: AnswerValue
     question_text_example: Annotated[str, StringConstraints(max_length=500)] | None = None
     consent: bool = False
+    # CO-PROF-10, for a learned answer (a q_ key): the company the person wrote it for, so a
+    # reuse for another company carries a warning.
+    company: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = None
 
 
 class AnswerOut(BaseModel):
@@ -328,12 +366,35 @@ class MatchItem(BaseModel):
     # CO-ANS-09: a saved legal answer the person has not confirmed for 90 days (or since a new
     # work status); it is not used until they tap "still true" (confirmLegalCore).
     needs_reconfirm: bool = False
+    # CO-PROF-10: a filled learned answer that names the company it was written for, or a date
+    # that has passed; the person reads it before submitting.
+    warning: str | None = None
 
 
 class LegalReconfirmOut(BaseModel):
     """The legal facts waiting for "still true", as plain questions; empty when all are fresh."""
 
     items: list[str]
+
+
+class AnswerSuggestIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    question: FormQuestion
+    job_id: UUID | None = Field(
+        default=None, description="The job this form is for: its company becomes {company}"
+    )
+
+
+class AnswerSuggestOut(BaseModel):
+    """Where a typed answer would be saved if the person says yes to "Save this answer?". Nothing
+    is saved here."""
+
+    key: str | None = Field(
+        description="The answer-bank key to save under; null for a legal question or one the"
+        " person always answers (never learned from typing)"
+    )
+    normalised: str = Field(description="Lower case, no punctuation, the company as {company}")
+    legal: bool
 
 
 class MatchOut(BaseModel):

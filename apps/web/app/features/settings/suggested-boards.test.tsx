@@ -15,6 +15,9 @@ const lina: MeOut = {
   workspace_id: "0193b0a0-0000-7000-8000-00000000000b",
   flags: { jobs: true, tracker: true, profile: true },
   needs_acceptance: false,
+  timezone: null,
+  locale: "en-US",
+  currency: "USD",
 };
 
 function openAsAdmin() {

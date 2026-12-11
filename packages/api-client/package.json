@@ -6,7 +6,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "gen": "orval --config orval.config.ts",
+    "gen": "rm -rf src/generated && orval --config orval.config.ts && node scripts/barrel.mjs",
     "test": "vitest run"
   },
   "devDependencies": {

@@ -1,5 +1,5 @@
 import type { ApplicationOut } from "@careeros/api-client";
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
 
 import { Term } from "../../components/term";
@@ -7,12 +7,12 @@ import { daysAgo } from "../../lib/days-ago";
 import type { GlossaryWord } from "../../lib/glossary";
 import { STAGE_LABELS } from "../../lib/stages";
 import { COLUMNS, type Column } from "./list-settings";
-import { RoundsPanel } from "./rounds-panel";
 import { StageSelect } from "./stage-select";
-import { TimelinePanel } from "./timeline-panel";
 
 type ViewProps = {
   items: ApplicationOut[];
+  /** Where an item opens beside a narrow list (?open=<id>). */
+  openHref: (id: string) => string;
   onMoved: (updated: ApplicationOut, from: ApplicationOut["stage"]) => void;
 };
 
@@ -24,13 +24,13 @@ type TableProps = ViewProps & {
 
 export function ApplicationsTable({
   items,
+  openHref,
   onMoved,
   columns = COLUMNS,
   selection = new Set(),
   onSelect,
 }: TableProps) {
   const [now] = useState(() => new Date());
-  const [open, setOpen] = useState<string | null>(null);
   const shows = (column: Column) => columns.includes(column);
   const allChosen = items.length > 0 && items.every((a) => selection.has(a.id));
   const toggle = (id: string, on: boolean) => {
@@ -39,7 +39,6 @@ export function ApplicationsTable({
     else next.delete(id);
     onSelect?.(next);
   };
-  const [timeline, setTimeline] = useState<string | null>(null);
   return (
     // On a narrow screen the table scrolls inside its own box, never the whole page (WCAG 1.4.10 allows it for tables).
     <div className="overflow-x-auto">
@@ -65,98 +64,68 @@ export function ApplicationsTable({
             {shows("changed") && <th className="px-3 py-2 font-medium">Changed</th>}
             {shows("tags") && <th className="px-3 py-2 font-medium">Tags</th>}
             {shows("interviews") && <th className="px-3 py-2 font-medium">Interviews</th>}
-            <th className="px-3 py-2 font-medium">History</th>
           </tr>
         </thead>
         <tbody>
           {items.map((application) => (
-            <Fragment key={application.id}>
-              <tr className="bg-surface" data-list-item={application.id}>
-                {onSelect && (
-                  <td className="rounded-l-2xl px-3 py-2">
-                    <input
-                      type="checkbox"
-                      aria-label={`Select ${application.job.title}`}
-                      checked={selection.has(application.id)}
-                      onChange={(event) => toggle(application.id, event.target.checked)}
-                      className="size-5"
-                    />
-                  </td>
-                )}
-                <td className="px-3 py-2 first:rounded-l-2xl">
-                  {/* dir="auto" isolates the outside text like <bdi> does. */}
-                  <Link
-                    to={`/jobs/${application.job.id}`}
-                    dir="auto"
-                    className="font-medium underline"
-                  >
-                    {application.job.title}
-                  </Link>
+            <tr key={application.id} className="bg-surface" data-list-item={application.id}>
+              {onSelect && (
+                <td className="rounded-l-2xl px-3 py-2">
+                  <input
+                    type="checkbox"
+                    aria-label={`Select ${application.job.title}`}
+                    checked={selection.has(application.id)}
+                    onChange={(event) => toggle(application.id, event.target.checked)}
+                    className="size-5"
+                  />
                 </td>
-                {shows("company") && (
-                  <td className="px-3 py-2">
-                    <bdi>{application.job.company_name ?? "Not stated"}</bdi>
-                  </td>
-                )}
-                {shows("stage") && (
-                  <td className="px-3 py-2">
-                    <StageSelect application={application} onMoved={onMoved} />
-                  </td>
-                )}
-                {shows("changed") && (
-                  <td className="px-3 py-2 text-small text-muted">
-                    {daysAgo(application.stage_changed_at, now)}
-                  </td>
-                )}
-                {shows("tags") && (
-                  <td className="px-3 py-2 text-small">
-                    {application.tags.map((tag) => (
-                      <bdi key={tag} className="mr-1 inline-block rounded-full bg-soft px-2">
-                        {tag}
-                      </bdi>
-                    ))}
-                  </td>
-                )}
-                <td className="px-3 py-2" hidden={!shows("interviews")}>
-                  <button
-                    type="button"
-                    aria-expanded={open === application.id}
-                    aria-controls={`rounds-${application.id}`}
-                    aria-label={`Rounds for ${application.job.title}`}
-                    onClick={() => setOpen(open === application.id ? null : application.id)}
-                    className="min-h-6 font-medium underline"
-                  >
-                    Rounds
-                  </button>
-                </td>
-                <td className="rounded-r-2xl px-3 py-2">
-                  <button
-                    type="button"
-                    aria-expanded={timeline === application.id}
-                    aria-controls={`timeline-${application.id}`}
-                    aria-label={`Timeline for ${application.job.title}`}
-                    onClick={() => setTimeline(timeline === application.id ? null : application.id)}
-                    className="min-h-6 font-medium underline"
-                  >
-                    Timeline
-                  </button>
-                </td>
-              </tr>
-              {open === application.id && (
-                <tr id={`rounds-${application.id}`}>
-                  <td colSpan={8} className="px-3">
-                    <RoundsPanel application={application} />
-                  </td>
-                </tr>
               )}
-              {timeline === application.id && (
-                <tr id={`timeline-${application.id}`}>
-                  <td colSpan={8} className="px-3">
-                    <TimelinePanel application={application} />
-                  </td>
-                </tr>
+              <td className="px-3 py-2 first:rounded-l-2xl">
+                {/* dir="auto" isolates the outside text like <bdi> does. */}
+                <Link
+                  to={openHref(application.id)}
+                  aria-label={`Open ${application.job.title}`}
+                  dir="auto"
+                  className="font-medium underline"
+                >
+                  {application.job.title}
+                </Link>
+              </td>
+              {shows("company") && (
+                <td className="px-3 py-2">
+                  <bdi>{application.job.company_name ?? "Not stated"}</bdi>
+                </td>
               )}
-            </Fragment>
+              {shows("stage") && (
+                <td className="px-3 py-2">
+                  <StageSelect application={application} onMoved={onMoved} />
+                </td>
+              )}
+              {shows("changed") && (
+                <td className="px-3 py-2 text-small text-muted">
+                  {daysAgo(application.stage_changed_at, now)}
+                </td>
+              )}
+              {shows("tags") && (
+                <td className="px-3 py-2 text-small">
+                  {application.tags.map((tag) => (
+                    <bdi key={tag} className="mr-1 inline-block rounded-full bg-soft px-2">
+                      {tag}
+                    </bdi>
+                  ))}
+                </td>
+              )}
+              <td className="rounded-r-2xl px-3 py-2" hidden={!shows("interviews")}>
+                {/* Rounds and the history live in the detail (one pattern, no rows opening below). */}
+                <Link
+                  to={openHref(application.id)}
+                  aria-label={`Rounds for ${application.job.title}`}
+                  className="inline-flex min-h-6 items-center font-medium underline"
+                >
+                  Rounds
+                </Link>
+              </td>
+            </tr>
           ))}
         </tbody>
       </table>
@@ -172,6 +141,7 @@ const STAGE_WORDS: Partial<Record<ApplicationOut["stage"], GlossaryWord>> = {
 // No drag: every card has the same Stage dropdown, so nothing needs a mouse (WCAG 2.5.7).
 export function ApplicationsBoard({
   items,
+  openHref,
   onMoved,
   stages,
 }: ViewProps & { stages: ApplicationOut["stage"][] }) {
@@ -198,7 +168,11 @@ export function ApplicationsBoard({
                 data-list-item={application.id}
                 className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-3"
               >
-                <Link to={`/jobs/${application.job.id}`} className="font-medium underline">
+                <Link
+                  to={openHref(application.id)}
+                  aria-label={`Open ${application.job.title}`}
+                  className="font-medium underline"
+                >
                   <bdi>{application.job.title}</bdi>
                 </Link>
                 <bdi className="text-small text-muted">

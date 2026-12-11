@@ -18,7 +18,11 @@ test("Ravi searches, filters C2C and opens a job beside the list", async ({ page
 
   await page.getByRole("searchbox", { name: "Search jobs" }).fill("");
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await page.getByRole("group", { name: "Contract" }).getByRole("button", { name: "C2C" }).click();
+  await expect(page).toHaveURL("/jobs"); // the cleared search lands before the next click
+  await page
+    .getByRole("group", { name: "Quick filters" })
+    .getByRole("button", { name: "C2C" })
+    .click();
   await expect(page).toHaveURL("/jobs?tax_terms=c2c");
   await expect(page.getByText("About 2 jobs")).toBeVisible();
 
@@ -34,11 +38,12 @@ test("Ravi searches, filters C2C and opens a job beside the list", async ({ page
   );
   await expectNoSeriousAccessibilityProblems(page);
 
+  await page.keyboard.press("Escape"); // the open job slides away, the full list is back
   await page.getByRole("button", { name: "Cards" }).click();
   await expect(page.getByRole("article").first()).toBeVisible();
   await expectNoSeriousAccessibilityProblems(page);
 
-  // A card's Details opens the job as its own page.
+  // A card's Details opens the same pane beside the narrow list.
   await page.getByRole("link", { name: "Details for Senior Data Engineer" }).click();
   await expect(page.getByRole("heading", { level: 2, name: "Senior Data Engineer" })).toBeVisible();
   await expectNoSeriousAccessibilityProblems(page);
@@ -61,6 +66,7 @@ test("Ravi sees the warnings on a staffing-agency job and can still open and app
   await expect(warnings).toContainText(
     "From the posting: “A $200 onboarding fee is due before you start.”",
   );
+  await page.getByRole("tab", { name: "Requirements" }).click();
   const workAuth = page.getByRole("region", { name: "Work authorization" });
   await expect(workAuth).toContainText("US citizens or green card holders");
   await expect(workAuth).toContainText("Not legal advice.");
@@ -68,6 +74,7 @@ test("Ravi sees the warnings on a staffing-agency job and can still open and app
   await expect(page.locator("body")).not.toContainText(/fraud|scam/i);
   await expectNoSeriousAccessibilityProblems(page);
 
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Cards" }).click();
   const card = page.getByRole("article", { name: "Java Backend Developer" });
   await expect(card.getByRole("list", { name: "Warnings" })).toContainText(
@@ -78,4 +85,16 @@ test("Ravi sees the warnings on a staffing-agency job and can still open and app
     "noopener noreferrer nofollow",
   );
   await expectNoSeriousAccessibilityProblems(page);
+});
+
+test("F3.1: on a 390x844 phone the first job starts within 250 px of the top", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/jobs");
+  const card = page.locator("[data-job-card]").first();
+  await expect(card).toBeVisible();
+  const cardTop = (await card.boundingBox())!.y;
+  const mainTop = (await page.locator("main").boundingBox())!.y;
+  // The shell's top bar is 56 px on a phone; everything below it is this page's to keep short.
+  expect(cardTop - mainTop).toBeLessThanOrEqual(250 - 56);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });

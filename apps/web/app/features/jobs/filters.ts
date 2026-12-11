@@ -13,6 +13,7 @@ const KEYS = [
   "workplace",
   "employment_type",
   "tax_terms",
+  "level",
   "posted_within",
   "min_rate",
   "min_rate_unit",
@@ -26,6 +27,25 @@ const KEYS = [
   ] as const),
   "sort",
 ] as const satisfies readonly (keyof JobFilters)[];
+
+type Level = NonNullable<JobFilters["level"]>[number];
+// Every level the API knows, so an unknown one in an old link is dropped.
+const LEVELS: Record<Level, string> = {
+  internship: "",
+  entry_level: "",
+  junior: "",
+  mid_level: "",
+  senior: "",
+  staff: "",
+  principal: "",
+  lead: "",
+  architect: "",
+  manager: "",
+  director: "",
+  executive: "",
+};
+/** "Entry level": the levels a student or new graduate applies for. */
+export const ENTRY_LEVELS: Level[] = ["internship", "entry_level", "junior"];
 
 /** CO-SRCH-02 chips: each one is on or off; on is "true" in the URL. */
 export const CHIPS = {
@@ -48,6 +68,21 @@ function known<T extends string>(url: URLSearchParams, key: string, allowed: Rec
   return values.length > 0 ? values : undefined;
 }
 
+export type Floor = { amount: string; period: "hour" | "year" };
+
+/** The person's own floor for the first tax type chosen (else their first floor), per hour or
+ * year; undefined when none is saved. */
+export function myFloor(
+  floors: { amount: string; period: string; tax_term: string }[],
+  taxTerms?: string[] | null,
+): Floor | undefined {
+  const usable = floors.filter(
+    (f): f is typeof f & Floor => f.period === "hour" || f.period === "year",
+  );
+  const found = usable.find((f) => f.tax_term === taxTerms?.[0]) ?? usable[0];
+  return found && { amount: found.amount, period: found.period };
+}
+
 /** "$70/hr" or "$145,600/yr". */
 export function rateText(rate: number | string, unit?: string): string {
   return `$${Number(rate).toLocaleString("en-US")}/${unit === "year" ? "yr" : "hr"}`;
@@ -65,6 +100,7 @@ export function readFilters(url: URLSearchParams): JobFilters {
     workplace: known(url, "workplace", WORKPLACE_LABELS),
     employment_type: known(url, "employment_type", EMPLOYMENT_LABELS),
     tax_terms: known(url, "tax_terms", TAX_TERM_LABELS),
+    level: known(url, "level", LEVELS),
     posted_within: Object.values(PostedWithin).find((d) => String(d) === days),
     watched: url.get("watched") === "true" || undefined,
     ...Object.fromEntries(CHIP_KEYS.map((key) => [key, url.get(key) === "true" || undefined])),

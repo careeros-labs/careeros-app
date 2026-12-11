@@ -108,7 +108,7 @@ function ApplicationPicker({ busy, onPick }: { busy: boolean; onPick: (id: strin
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder="Company, job title or stage"
-        className="min-h-9 rounded-xl border border-line-strong bg-surface px-3"
+        className="min-h-11 rounded-xl border border-line-strong bg-surface px-3"
       />
       {list}
     </>

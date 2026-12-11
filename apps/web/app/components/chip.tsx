@@ -20,7 +20,7 @@ export function Chip({
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`inline-flex ${large ? "min-h-11 whitespace-nowrap" : "min-h-8"} items-center gap-1.5 rounded-full border px-3 font-medium ${
+      className={`inline-flex ${large ? "min-h-11 whitespace-nowrap" : "min-h-11 md:min-h-6"} items-center gap-1.5 rounded-full border px-3 font-medium md:px-2.5 ${
         selected ? "btn-main" : "border-line-strong text-ink hover:bg-soft"
       }`}
     >

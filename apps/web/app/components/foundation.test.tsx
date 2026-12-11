@@ -50,6 +50,28 @@ function card(over = {}) {
 }
 
 describe("AutomaticItemCard", () => {
+  it("co_ux_16_says before the action whether it can be undone, and until when", () => {
+    const onUndo = vi.fn<() => void>();
+    render(card({ status: undefined, undo: { until: "5:30 PM", onUndo } }));
+    expect(screen.getByText("Undo:").nextElementSibling?.textContent).toBe("until 5:30 PM");
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(onUndo).toHaveBeenCalledOnce();
+    // No status: an item that is not a message has no Send.
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+    cleanup();
+
+    render(card({ status: undefined, undo: { onUndo, text: "Undo skip" } }));
+    expect(screen.getByText("Undo:").nextElementSibling?.textContent).toBe("you can undo this");
+    expect(screen.getByRole("button", { name: "Undo skip" })).toBeTruthy();
+    cleanup();
+
+    render(card({ status: undefined, undo: { cannot: "a closed run stays closed" } }));
+    expect(screen.getByText("Undo:").nextElementSibling?.textContent).toBe(
+      "Cannot undo: a closed run stays closed.",
+    );
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  });
+
   it("shows what, why, source, how sure and what happens if you do nothing", () => {
     render(card());
     for (const t of [
@@ -155,7 +177,11 @@ describe("FoundationJobCard", () => {
   });
   it("is disabled with the reason when not open to the person", () => {
     render(<FoundationJobCard job={{ ...job, closedReason: "US citizens only" }} />);
-    expect(screen.getByText("Not open to you: “US citizens only”")).toBeTruthy();
+    // Said once, with the posting's words, where the score would be.
+    const said = screen.getAllByText(/Not open to you/);
+    expect(said).toHaveLength(1);
+    expect(said[0]!.textContent).toBe("Not open to you: “US citizens only”");
+    expect(said[0]!.closest("p")?.textContent).toBe("— Not open to you: “US citizens only”");
     expect(screen.getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);
   });
 });

@@ -59,7 +59,7 @@ export function PastePage() {
           <select
             value={from}
             onChange={(e) => setFrom(FROM.find(([v]) => v === e.target.value)?.[0] ?? "other")}
-            className="min-h-9 w-fit rounded-full border border-line-strong bg-surface px-3"
+            className="min-h-11 w-fit rounded-full border border-line-strong bg-surface px-3"
           >
             {FROM.map(([value, label]) => (
               <option key={value} value={value}>

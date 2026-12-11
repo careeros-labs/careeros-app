@@ -1,7 +1,7 @@
 """SQL for mail sync. Everything runs as careeros_app inside one person's workspace scope."""
 
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -19,6 +19,8 @@ from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 
 MAIL_SOURCE = jobs_repo.MAIL_SOURCE
+# Alert jobs made from mail received longer ago than this start closed (read late, by a backfill).
+OLD_MAIL_JOB = timedelta(days=30)
 
 
 @dataclass(frozen=True)
@@ -26,8 +28,9 @@ class Account:
     id: UUID
     refresh_token: str = field(repr=False)
     history_id: str | None
-    pending_ids: list[str]  # still to read, oldest first
+    pending_ids: list[str]  # new mail from history still to read, oldest first
     pending_history_id: str | None  # where history_id moves once none are left
+    backfill_ids: list[str] = field(default_factory=list)  # older mail still to read
 
 
 @dataclass(frozen=True)
@@ -40,7 +43,8 @@ async def account(conn: AsyncConnection, kek: Kek, who: Scope) -> Account | None
     """The mailbox to sync, or None when there is none, it is paused, it needs a reconnect, or its
     token can no longer be opened (then it is marked as needing a reconnect)."""
     cur = await conn.execute(
-        "SELECT id, token_enc, history_id, pending_ids, pending_history_id FROM mail_accounts"
+        "SELECT id, token_enc, history_id, pending_ids, pending_history_id, backfill_ids"
+        " FROM mail_accounts"
         " WHERE workspace_id = %s AND user_id = %s AND NOT needs_reconnect AND NOT paused",
         (who.workspace_id, who.user_id),
     )
@@ -56,7 +60,7 @@ async def account(conn: AsyncConnection, kek: Kek, who: Scope) -> Account | None
             conn, who, {"result": "reconnect", "at": datetime.now(UTC).isoformat()}
         )
         return None
-    return Account(row[0], token, row[2], list(row[3]), row[4])
+    return Account(row[0], token, row[2], list(row[3]), row[4], list(row[5]))
 
 
 async def paused(conn: AsyncConnection, who: Scope) -> bool:
@@ -95,26 +99,52 @@ async def progress(
     run: dict[str, Any],
     *,
     finished: bool,
-) -> None:
-    """Saves what is left to read; history_id moves only when nothing is left. A run that Gmail
-    stopped (finished=False) keeps last_sync_at as it was."""
-    await conn.execute(
-        "UPDATE mail_accounts SET pending_ids = %(left)s,"
-        " pending_history_id = CASE WHEN %(done)s THEN NULL ELSE %(next)s END,"
-        " history_id = CASE WHEN %(done)s THEN %(next)s ELSE history_id END,"
+    backfill: list[str],
+    listed: int | None = None,
+    started: str | None = None,
+) -> int:
+    """Saves what is left to read: left = new mail from history (history_id moves once none of
+    it is left), backfill = older mail. A run that Gmail stopped (finished=False) keeps
+    last_sync_at as it was. listed: how many a new 12-month listing found; kept until no older
+    mail is left, to show how far reading it has got. Returns the skip streak: +1 when the run
+    left a mail out, 0 after a clean finished run, unchanged when it stopped without leaving any
+    out. started: the history id the run began with; when "Read older mail again" cleared it
+    meanwhile, the position fields are left as that press set them, so the next run lists the
+    window (the mail this run kept is still stored)."""
+    cur = await conn.execute(
+        "UPDATE mail_accounts SET"
+        " pending_ids = CASE WHEN same THEN %(left)s ELSE pending_ids END,"
+        " backfill_ids = CASE WHEN same THEN %(backfill)s ELSE backfill_ids END,"
+        " backfill_total = CASE WHEN NOT same THEN backfill_total"
+        "  WHEN cardinality(%(backfill)s::text[]) = 0 THEN NULL"
+        "  ELSE coalesce(%(listed)s::int, backfill_total) END,"
+        " pending_history_id = CASE WHEN NOT same THEN pending_history_id"
+        "  WHEN %(done)s THEN NULL ELSE %(next)s END,"
+        " history_id = CASE WHEN same AND (%(done)s OR %(listed)s::int IS NOT NULL)"
+        "  THEN %(next)s ELSE history_id END,"
         " last_sync_at = CASE WHEN %(finished)s THEN now() ELSE last_sync_at END,"
-        " last_run = %(run)s"
-        " WHERE workspace_id = %(ws)s AND user_id = %(user)s",
+        " last_run = %(run)s,"
+        " skip_streak = CASE WHEN %(skipped)s > 0 THEN skip_streak + 1"
+        "  WHEN %(finished)s THEN 0 ELSE skip_streak END"
+        " FROM (SELECT history_id IS NOT DISTINCT FROM %(started)s AS same"
+        "  FROM mail_accounts WHERE workspace_id = %(ws)s AND user_id = %(user)s FOR UPDATE) AS was"
+        " WHERE workspace_id = %(ws)s AND user_id = %(user)s RETURNING skip_streak",
         {
+            "started": started,
             "left": left,
             "done": not left,
             "next": next_history_id or None,
             "finished": finished,
+            "listed": listed,
+            "backfill": backfill,
             "run": Jsonb(run),
+            "skipped": run.get("skipped", 0),
             "ws": who.workspace_id,
             "user": who.user_id,
         },
     )
+    row = await cur.fetchone()
+    return int(row[0]) if row else 0
 
 
 async def known(conn: AsyncConnection, who: Scope, provider_ids: list[str]) -> set[str]:
@@ -126,12 +156,19 @@ async def known(conn: AsyncConnection, who: Scope, provider_ids: list[str]) -> s
 
 
 async def known_contacts(conn: AsyncConnection, who: Scope) -> tuple[set[str], set[str]]:
-    """The threads of the person's kept job mail, and every address that sent them job mail."""
+    """The threads of the person's kept job mail, and their job contacts: every address that
+    sent them job mail or got job mail from them, and the domain of each company they applied to
+    (signals.known_sender reads a bare domain as that company)."""
+    scope = {"ws": who.workspace_id, "user": who.user_id}
     cur = await conn.execute(
-        "SELECT thread_id, from_address FROM mail_messages WHERE workspace_id = %s"
-        " AND user_id = %s UNION SELECT NULL, sender_email FROM mail_job_sources"
-        " WHERE workspace_id = %s AND user_id = %s",
-        (who.workspace_id, who.user_id, who.workspace_id, who.user_id),
+        "SELECT thread_id, from_address FROM mail_messages"
+        " WHERE workspace_id = %(ws)s AND user_id = %(user)s"
+        " UNION SELECT NULL, sender_email FROM mail_job_sources"
+        " WHERE workspace_id = %(ws)s AND user_id = %(user)s"
+        " UNION SELECT NULL, c.domain FROM applications a JOIN jobs j ON j.id = a.job_id"
+        " JOIN companies c ON c.id = j.company_id"
+        " WHERE a.workspace_id = %(ws)s AND a.user_id = %(user)s",
+        scope,
     )
     rows = await cur.fetchall()
     return {r[0] for r in rows if r[0]}, {r[1] for r in rows if r[1]}
@@ -178,7 +215,8 @@ async def keep(
     application_id: UUID | None,
 ) -> UUID | None:
     """Stores one job mail and links it to its merged jobs; returns its id, or None when it was
-    kept before. Only a vendor requirement keeps mail text (body and snippet, sealed)."""
+    kept before. Only a vendor requirement keeps mail text (body and snippet, sealed); mail the
+    person sent never does. For sent mail, from_address is who it went to."""
     dek = await crypto.data_key(conn, kek, who.user_id)
     row_id = uuid7()
     kind = jobs[0].kind if jobs else None
@@ -190,8 +228,8 @@ async def keep(
     cur = await conn.execute(
         "INSERT INTO mail_messages (id, workspace_id, user_id, provider_id, thread_id,"
         " from_address, subject, received_at, kind, snippet_enc, body_enc, category, reason,"
-        " sender_flags, document_item, application_id)"
-        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
+        " sender_flags, document_item, application_id, direction)"
+        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
         " ON CONFLICT (workspace_id, user_id, provider_id) DO NOTHING RETURNING id",
         (
             row_id,
@@ -210,6 +248,7 @@ async def keep(
             list(signals.sender_flags),
             signals.document_item,
             application_id,
+            "sent" if mail.sent else "received",
         ),
     )
     if await cur.fetchone() is None:
@@ -359,6 +398,15 @@ async def _job(conn: AsyncConnection, who: Scope, job: MailJob) -> UUID:
     key = job.job.source_job_id
     found = await jobs_repo.captured_job(conn, who.workspace_id, key, MAIL_SOURCE)
     if found is not None:
+        if job.kind == "job_alert" and job.arrived_at >= datetime.now(UTC) - OLD_MAIL_JOB:
+            # Read oldest first, so an old alert may have closed this job by age (no page read:
+            # page_tries 0); a recent alert for the same link shows it is live, so reopen it.
+            await conn.execute(
+                "UPDATE jobs SET status = 'active', page_state = NULL, page_next_at = NULL"
+                " WHERE id = %s AND owner_workspace_id = %s AND source = %s"
+                " AND status = 'expired' AND page_state = 'gone' AND page_tries = 0",
+                (found, who.workspace_id, MAIL_SOURCE),
+            )
         return found
     facts = dict(job.facts)
     if job.company:
@@ -375,9 +423,13 @@ async def _job(conn: AsyncConnection, who: Scope, job: MailJob) -> UUID:
         raw["opening_keys"] = list(job.opening_keys)
     # The mail's own text stays sealed in mail_messages; the job keeps only the fields read from it.
     posting = replace(job.job, text=_summary(job), posted_at=job.arrived_at)
-    return await jobs_repo.add_private_job(
+    job_id = await jobs_repo.add_private_job(
         conn, who.workspace_id, who.user_id, posting, facts, raw, source=MAIL_SOURCE
     )
+    if job.kind == "job_alert" and job.arrived_at < datetime.now(UTC) - OLD_MAIL_JOB:
+        # A board listing from an old alert is stale: close it and never read its page.
+        await set_alert_page(conn, who.workspace_id, job_id, "gone", 0, None)
+    return job_id
 
 
 def _summary(job: MailJob) -> str:
@@ -400,9 +452,13 @@ def _seal(dek: bytes, text: str, who: Scope, row_id: UUID, column: str) -> bytes
     return seal(dek, text, who, "mail_messages", column, row_id)
 
 
+# last_contact_at: the newest kept mail either way with the same address.
 _MAIL = (
     "SELECT id, received_at, from_address, subject, coalesce(category, 'unknown') AS category,"
-    " reason, kind, sender_flags, document_item, application_id,"
+    " reason, kind, sender_flags, document_item, application_id, direction,"
+    " (SELECT max(c.received_at) FROM mail_messages c"
+    "  WHERE c.workspace_id = mail_messages.workspace_id AND c.user_id = mail_messages.user_id"
+    "  AND c.from_address = mail_messages.from_address) AS last_contact_at,"
     # The facts the vendor reader saved on the job this requirement mail made (same key = same
     # requirement, pay included); none when the mail made more than one, rather than half.
     " (SELECT f.facts FROM mail_job_sources s JOIN job_facts f ON f.job_id = s.job_id"
@@ -576,3 +632,60 @@ def unseal(dek: bytes, sealed: bytes, who: Scope, table: str, column: str, row_i
 
 def _bound(who: Scope, table: str, column: str, row_id: UUID) -> bytes:
     return crypto.bound_to(table, column, who.workspace_id, who.user_id, row_id)
+
+
+@dataclass(frozen=True)
+class AlertPage:
+    """An alert job whose board page is due to be read."""
+
+    id: UUID
+    key: str
+    url: str
+    title: str
+    tries: int
+    facts: dict[str, Any]
+
+
+async def due_alert_pages(conn: AsyncConnection, workspace_id: UUID, limit: int) -> list[AlertPage]:
+    """Never read, or due again after a failure; oldest first."""
+    cur = await conn.execute(
+        "SELECT j.id, j.source_job_id, j.url, j.title, j.page_tries, coalesce(f.facts, '{}')"
+        " FROM jobs j LEFT JOIN job_facts f ON f.job_id = j.id"
+        " WHERE j.owner_workspace_id = %s AND j.source = %s"
+        " AND EXISTS (SELECT 1 FROM mail_job_sources s WHERE s.job_id = j.id"
+        "  AND s.kind = 'job_alert')"
+        " AND ((j.page_state IS NULL AND j.page_next_at IS NULL) OR j.page_next_at <= now())"
+        " ORDER BY j.first_seen_at, j.id LIMIT %s",
+        (workspace_id, MAIL_SOURCE, limit),
+    )
+    return [AlertPage(*row) for row in await cur.fetchall()]
+
+
+async def set_alert_page(
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    job_id: UUID,
+    state: str,
+    tries: int,
+    next_at: datetime | None,
+) -> None:
+    """next_at None: never asked again. A page that is gone closes its job."""
+    await conn.execute(
+        "UPDATE jobs SET page_state = %s, page_tries = %s, page_next_at = %s,"
+        " status = CASE WHEN %s = 'gone' THEN 'expired' ELSE status END"
+        " WHERE id = %s AND owner_workspace_id = %s AND source = %s",
+        (state, tries, next_at, state, job_id, workspace_id, MAIL_SOURCE),
+    )
+
+
+async def rest_alert_host(
+    conn: AsyncConnection, workspace_id: UUID, host: str, until: datetime
+) -> None:
+    """No page of this host is asked for before `until`; read and given-up jobs stay as they are."""
+    await conn.execute(
+        "UPDATE jobs SET page_next_at = %s"
+        " WHERE owner_workspace_id = %s AND source = %s AND split_part(url, '/', 3) = %s"
+        " AND (page_state IS NULL OR page_next_at IS NOT NULL)"
+        " AND (page_next_at IS NULL OR page_next_at < %s)",
+        (until, workspace_id, MAIL_SOURCE, host, until),
+    )

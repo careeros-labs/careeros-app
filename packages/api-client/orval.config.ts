@@ -5,9 +5,11 @@ export default defineConfig({
   careeros: {
     input: "../schema/openapi.json",
     output: {
-      target: "src/generated/api.ts",
+      target: "src/generated/api",
+      schemas: "src/generated/model",
       client: "react-query",
-      mode: "single",
+      mode: "tags-split",
+      indexFiles: false, // scripts/barrel.mjs writes the one index instead
       prettier: true,
       override: {
         mutator: { path: "src/fetcher.ts", name: "apiFetch" },

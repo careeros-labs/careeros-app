@@ -4,16 +4,18 @@ import { MemoryRouter } from "react-router";
 import type { CompanyOutKind } from "@careeros/api-client";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { JOBS, makeJob, toCard } from "../../mocks/jobs";
+import { JOBS, makeJob, toCard, OPEN_TO_YOU_RULE } from "../../mocks/jobs";
 import { JobCard } from "./job-card";
 
 afterEach(cleanup);
 
-function renderCard(job = toCard(makeJob())) {
+type Floors = { amount: string; currency: string; period: string; tax_term: string }[];
+
+function renderCard(job = toCard(makeJob()), extra: { floors?: Floors; compact?: boolean } = {}) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <JobCard job={job} detailsHref={`/jobs/${job.id}`} />
+        <JobCard job={job} detailsHref={`/jobs/${job.id}`} {...extra} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -38,18 +40,17 @@ it("says Pay not stated when the rate is not known", () => {
   expect(renderCard(toCard(makeJob({ pay: null }))).textContent).toContain("Pay not stated");
 });
 
-it("shows the backend's match number and word, or a preferences hint when there is none", () => {
+it("shows the backend's match number and word; without one the card adds no preferences link", () => {
   const fit = { score: 86, label: "excellent" as const, reasons: [] };
   expect(renderCard(toCard(makeJob({ fit }))).textContent).toContain("Match 86 · Excellent");
   cleanup();
-  const card = renderCard();
-  expect(
-    within(card).getByRole("link", { name: "Set your preferences to see how well jobs fit" }),
-  ).toBeTruthy();
+  // The Jobs page says it once above the cards (owner's screenshot: it repeated on every card).
+  expect(renderCard().textContent).not.toContain("Set your preferences");
 });
 
 it("says a job is not open to you, with the posting's words, not a preferences hint", () => {
   const open_to_you = {
+    ...OPEN_TO_YOU_RULE,
     state: "not_open" as const,
     reason: "The posting limits hiring.",
     quote: "US citizens only",
@@ -160,4 +161,69 @@ it("shows two warnings with the same code, each once, without a React key clash"
   ).toEqual(["Be careful: Asks for a fee", "Be careful: Asks for a training fee"]);
   expect(errors.mock.calls.flat().join(" ")).not.toMatch(/same key/);
   errors.mockRestore();
+});
+
+it("v3_names_the_end_client_and_compares_the_rate_with_your_floor_for_its_own_tax_term", () => {
+  const client = {
+    value: "Example Bank",
+    quote: "Our client",
+    source: "rules" as const,
+    confidence: 0.8,
+  };
+  const floors: Floors = [
+    { amount: "65", currency: "USD", period: "hour", tax_term: "c2c" },
+    { amount: "90", currency: "USD", period: "hour", tax_term: "1099" },
+  ];
+  const card = renderCard(toCard(makeJob({ end_client: client })), { floors });
+  expect(card.textContent).toContain("Client: Example Bank");
+  expect(card.textContent).toContain("$5–$10 above your C2C floor of $65/hr");
+  expect(card.textContent).not.toContain("1099 floor"); // the job offers no 1099
+  cleanup();
+  expect(renderCard().textContent).not.toContain("Client:");
+});
+
+it("v3_marks_each_judged_fact_and_says_why_but_compact_drops_the_why_line", () => {
+  const fit = {
+    score: 72,
+    label: "good" as const,
+    reasons: [
+      { fact: "title" as const, status: "match" as const, text: "The title matches." },
+      {
+        fact: "workplace" as const,
+        status: "miss" as const,
+        text: "On-site; you asked for remote.",
+      },
+    ],
+  };
+  const job = toCard(makeJob({ fit }));
+  let card = renderCard(job);
+  expect(card.textContent).toContain("Match facts: title match, workplace miss");
+  expect(card.textContent).toContain("On-site; you asked for remote. · The title matches.");
+  cleanup();
+  card = renderCard(job, { compact: true });
+  expect(card.textContent).toContain("Match facts: title match, workplace miss");
+  expect(card.textContent).not.toContain("On-site; you asked for remote.");
+});
+
+it("v3_a_long_why_line_shows_two_reasons_and_counts_the_rest", () => {
+  const facts = ["title", "skills", "pay", "level"] as const;
+  const reasons = facts.map((fact, i) => ({
+    fact,
+    status: "check" as const,
+    text: `Reason ${i + 1}.`,
+  }));
+  const fit = { score: 60, label: "good" as const, reasons };
+  const card = renderCard(toCard(makeJob({ fit })));
+  expect(card.textContent).toContain("Reason 1. · Reason 2. · and 2 more");
+  expect(card.textContent).not.toContain("Reason 3.");
+});
+
+it("v3_the_why_line_names_a_miss_first_even_when_the_api_lists_it_last", () => {
+  const reasons = [
+    { fact: "title" as const, status: "match" as const, text: "The title matches." },
+    { fact: "skills" as const, status: "match" as const, text: "Your skills match." },
+    { fact: "pay" as const, status: "miss" as const, text: "Pay is below your floor." },
+  ];
+  const card = renderCard(toCard(makeJob({ fit: { score: 70, label: "good" as const, reasons } })));
+  expect(card.textContent).toContain("Pay is below your floor. · The title matches. · and 1 more");
 });

@@ -75,8 +75,10 @@ async def read(
     known: frozenset[str],
     now: datetime,
     since: datetime | None = None,
+    skip: frozenset[str] = frozenset(),
 ) -> BoardRead:
-    """since: the board's last good read; a stored page changed after it is read again."""
+    """since: the board's last good read; a stored page changed after it is read again.
+    skip: pages that lately held no job; they are not read, so they cannot hide the jobs."""
     robots = await _robots(fetch, root)
     if robots.delay() > MAX_CRAWL_DELAY:
         raise BoardReadError("crawl_delay")
@@ -84,10 +86,11 @@ async def read(
     if not pages:
         raise BadExtractionError("no job pages in the sitemaps")
     seen = tuple(page for page in pages if page in known)
-    new = [page for page in pages if page not in known]
+    new = [page for page in pages if page not in known and page not in skip]
     room = max(0, min(MAX_REREADS, MAX_NEW_PAGES - len(new)))
     again = _changed(seen, changed_at, since)[:room]
     postings: list[RawJob] = []
+    no_job: list[str] = []
     read_all = len(new) <= MAX_NEW_PAGES
     try:
         for page in new[:MAX_NEW_PAGES] + again:
@@ -95,14 +98,22 @@ async def read(
                 body = await fetch("GET", page, None)
             except BoardReadError as exc:
                 if exc.code in _SKIPPED:  # closed since the sitemap was written, or moved away
+                    if page not in known:
+                        no_job.append(page)
                     continue
                 raise
             found = parse_job_postings(body, page, now)
-            if found:  # a page without a posting is a list or a closed job
+            if found:
                 postings.append(replace(found[0], source_job_id=page, url=page))
+            elif page not in known:  # a list, a team page or a closed job
+                no_job.append(page)
     except ReadBudgetSpentError:
         read_all = False
-    return BoardRead(postings, seen, complete=walked_all and read_all)
+    # Hurry back only while reads still learn something (a job, or a page to skip from now on).
+    waiting = not read_all and bool(postings or no_job)
+    return BoardRead(
+        postings, seen, complete=walked_all and read_all, waiting=waiting, no_job=tuple(no_job)
+    )
 
 
 def _changed(

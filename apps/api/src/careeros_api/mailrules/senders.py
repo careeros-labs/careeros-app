@@ -1,7 +1,14 @@
 """Sender checks: signs that a mail may not come from who it says, each with a plain reason.
 
 These are things to check, never a verdict. A free mail address alone is normal for staffing
-vendors and is not flagged. Nothing here looks anything up on the network."""
+vendors and is not flagged. Nothing here looks anything up on the network.
+
+Gmail's own check of the sender (the Authentication-Results header) is trusted because Gmail
+always puts its header on top when a mail arrives, and a receiving server removes incoming
+headers that claim its own name (RFC 8601 section 5). If Gmail ever delivered a mail without
+its own header, a forged lower "mx.google.com; dmarc=pass" would be trusted. That error points
+the safe way: a forged pass only removes a flag, and the name, domain and look-alike checks
+still run."""
 
 import json
 import re
@@ -36,6 +43,7 @@ class SenderFlag:
     code: str
     reason: str
     quote: str  # the header or words that show it
+    weak: bool = False  # only a note: it alone does not stop a reply draft
 
 
 def sender_checks(message: Message) -> list[SenderFlag]:
@@ -52,6 +60,7 @@ def sender_checks(message: Message) -> list[SenderFlag]:
         _claim(name, domain, visible_text(message)[:20_000]),
         _brand_in_domain(domain),
         _reply_to(message.reply_to, domain),
+        _authentication(message.auth_results, domain),
     )
     return [c for c in checks if c is not None]
 
@@ -224,3 +233,89 @@ def _reply_to(reply_to: str, domain: str) -> SenderFlag | None:
         return None  # a hiring system sends, the company's recruiter gets the answer
     reason = f"Answers would go to {other}, not to {domain} that sent the mail."
     return SenderFlag("reply_to_differs", reason, f"Reply-To: {reply}"[:160])
+
+
+GMAIL = "mx.google.com"
+
+
+def _authentication(headers: tuple[str, ...] | None, domain: str) -> SenderFlag | None:
+    """What Gmail's own check of the sender (SPF, DKIM, DMARC) says about the From domain.
+    A failed check is strong for a big company, a job site or a hiring system, which all sign
+    their mail; for anyone else (a small vendor's mail setup is often incomplete, and forwarded
+    mail fails too) it is a note."""
+    if headers is None:
+        return None
+    results = _gmail_results(headers)
+    if results is None:
+        reason = "Gmail's check of who sent this mail is not in it, so the sender is not confirmed."
+        return SenderFlag("auth_missing", reason, "(no Authentication-Results from Gmail)", True)
+    company = registrable(domain)
+
+    def ours(value: str) -> bool:
+        found = value.strip('"').rpartition("@")[2].strip(".")
+        return "." in found and registrable(found) == company
+
+    def aligned_pass(method: str, result: str, props: dict[str, str]) -> bool:
+        if method == "dkim":
+            signer = props.get("header.d") or props.get("header.i", "")
+        else:
+            signer = props.get("smtp.mailfrom", "") if method == "spf" else ""
+        return result == "pass" and ours(signer)
+
+    dmarc = {o for m, o, p in results if m == "dmarc" and ours(p.get("header.from", domain))}
+    aligned = "pass" in dmarc or any(aligned_pass(*r) for r in results)
+    weak, quote = not _known(domain), f"Authentication-Results: {headers[0]}"[:160]
+    if "fail" in dmarc:
+        reason = f"Gmail says this mail failed the sender check {domain} set up for its own mail."
+        return SenderFlag("dmarc_fail", reason, quote, weak)
+    if not aligned:
+        reason = f"Gmail could not confirm that {domain} really sent this mail."
+        return SenderFlag("spf_dkim_fail", reason, quote, weak)
+    return None
+
+
+def _gmail_results(headers: tuple[str, ...]) -> list[tuple[str, str, dict[str, str]]] | None:
+    """Each (method, result, properties) of the topmost Authentication-Results header that
+    Gmail (authserv-id mx.google.com) wrote; None when there is no such header.
+
+    Gmail adds its header on top when the mail arrives. Headers further down were written
+    before that, by the sender's own servers or by anyone, and may be forged, even one that
+    names mx.google.com; so only the topmost mx.google.com header counts."""
+    for header in headers:
+        authserv, *parts = _uncommented(header).lower().split(";")
+        if authserv.split()[:1] != [GMAIL]:
+            continue
+        results = []
+        for part in parts:
+            words = part.split()
+            method, equals, result = (words or [""])[0].partition("=")
+            if equals and method and result:
+                props = dict(w.partition("=")[::2] for w in words[1:])
+                results.append((method.partition("/")[0], result, props))
+        return results
+    return None
+
+
+def _uncommented(text: str) -> str:
+    """The header without its (comments), which can nest and hold ";"; a quoted string keeps
+    its brackets. An unclosed comment runs to the end. One pass: linear on hostile text."""
+    out: list[str] = []
+    depth, quoted, escaped = 0, False, False
+    for ch in text:
+        if escaped:
+            escaped = False
+        elif ch == "\\":
+            escaped = True
+        elif quoted:
+            quoted = ch != '"'
+        elif ch == "(":
+            depth += 1
+            continue
+        elif ch == ")" and depth:
+            depth -= 1
+            continue
+        elif depth == 0:
+            quoted = ch == '"'
+        if depth == 0:
+            out.append(ch)
+    return "".join(out)

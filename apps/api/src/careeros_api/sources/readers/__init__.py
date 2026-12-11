@@ -10,15 +10,18 @@ from urllib.parse import urlsplit
 
 from careeros_api.sources.readers import (
     ashby,
+    breezy,
     bullhorn,
     careers_site,
     feeds,
+    gem,
     greenhouse,
     himalayas,
     jobicy,
     lever,
     oracle,
     recruitee,
+    remoteok,
     smartrecruiters,
     workable,
     workday,
@@ -31,16 +34,19 @@ READERS: dict[str, Reader] = {
         greenhouse.READER,
         lever.READER,
         ashby.READER,
+        gem.READER,
         workday.READER,
         oracle.READER,
         workable.READER,
         recruitee.READER,
+        breezy.READER,
         smartrecruiters.READER,
         careers_site.READER,
         feeds.READER,
         bullhorn.READER,
         jobicy.READER,
         himalayas.READER,
+        remoteok.READER,
     )
 }
 
@@ -49,6 +55,7 @@ _BOARD_HOSTS = {
     "job-boards.greenhouse.io": "greenhouse",
     "jobs.lever.co": "lever",
     "jobs.ashbyhq.com": "ashby",
+    gem.HOST: "gem",
     "apply.workable.com": "workable",
     "jobs.smartrecruiters.com": "smartrecruiters",
     "careers.smartrecruiters.com": "smartrecruiters",
@@ -58,7 +65,8 @@ _WORKDAY_HOSTS = ".myworkdayjobs.com"  # <tenant>.wd<N>.myworkdayjobs.com, check
 BOARD_LINK_PATTERN = (
     r"^https://(?:"
     + "|".join(re.escape(host) for host in _BOARD_HOSTS)
-    + r"|[a-z0-9-]+\.recruitee\.com|[a-z0-9-]+\.wd[0-9]+\.myworkdayjobs\.com)(?:[/?#]|$)"
+    + r"|[a-z0-9-]+\.recruitee\.com|[a-z0-9-]+\.breezy\.hr"
+    + r"|[a-z0-9-]+\.wd[0-9]+\.myworkdayjobs\.com)(?:[/?#]|$)"
 )
 _SLUG = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$")  # never ".." or "."
 
@@ -78,14 +86,20 @@ def board_url(reader: str, slug: str) -> str:
         return workday.board_url(slug)
     if reader == "recruitee":
         return recruitee.board_url(slug)
+    if reader == "breezy":
+        return breezy.board_url(slug)
     if reader == "oracle":
         return oracle.board_url(slug)
     if reader in (careers_site.NAME, feeds.NAME, bullhorn.NAME):
         return slug  # the site root or the feed address itself
+    if reader == "gem":
+        return gem.board_url(slug)
     if reader == jobicy.NAME:
         return jobicy.board_url(slug)
     if reader == himalayas.NAME:
         return himalayas.board_url(slug)
+    if reader == remoteok.NAME:
+        return remoteok.board_url(slug)
     return f"{_BOARD_PAGES[reader]}/{slug}"
 
 
@@ -101,20 +115,29 @@ def parse_board_url(url: str) -> tuple[Reader, str]:
         reader, slug = "oracle", oracle.slug_for(host, path)
     elif host.endswith(recruitee.DOMAIN):
         reader, slug = "recruitee", recruitee.slug_for(host)
+    elif host.endswith(breezy.DOMAIN):
+        reader, slug = "breezy", breezy.slug_for(host)
     else:
         reader, slug = _BOARD_HOSTS.get(host), path[0] if _SLUG.match(path[0]) else None
         if reader == "workable" and slug in workable.NOT_ACCOUNTS:
             slug = None
     if parts.scheme != "https" or parts.port or parts.username or not reader or not slug:
         raise ValueError(
-            "Not a Greenhouse, Lever, Ashby, Workable, Recruitee, SmartRecruiters, Workday or"
-            " Oracle Recruiting Cloud board link"
+            "Not a Greenhouse, Lever, Ashby, Gem, Workable, Recruitee, Breezy, SmartRecruiters,"
+            " Workday or Oracle Recruiting Cloud board link"
         )
     return READERS[reader], slug
 
 
 # Boards that are never guessed from a link: their reader comes from the stored or chosen name.
-CHOSEN_READERS = (careers_site.NAME, feeds.NAME, bullhorn.NAME, jobicy.NAME, himalayas.NAME)
+CHOSEN_READERS = (
+    careers_site.NAME,
+    feeds.NAME,
+    bullhorn.NAME,
+    jobicy.NAME,
+    himalayas.NAME,
+    remoteok.NAME,
+)
 
 
 def reader_for_board(reader: str, url: str) -> tuple[Reader, str]:
@@ -129,6 +152,8 @@ def reader_for_board(reader: str, url: str) -> tuple[Reader, str]:
         return jobicy.READER, jobicy.area(url)
     if reader == himalayas.NAME:
         return himalayas.READER, himalayas.search_of(url)
+    if reader == remoteok.NAME:
+        return remoteok.READER, remoteok.tag_of(url)
     return parse_board_url(url)
 
 

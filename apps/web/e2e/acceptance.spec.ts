@@ -49,7 +49,7 @@ test("the terms and privacy links open draft pages", async ({ page }) => {
     page.getByRole("link", { name: "Terms" }).click(),
   ]);
   await expect(terms.getByRole("heading", { level: 1, name: "Terms" })).toBeVisible();
-  await expect(terms.getByText("Draft. The final text is coming.")).toBeVisible();
+  await expect(terms.getByRole("note")).toContainText("Draft, not yet approved");
   await expectNoSeriousAccessibilityProblems(terms);
 
   await page.goto("/privacy");

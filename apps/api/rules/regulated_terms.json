@@ -1,0 +1,26 @@
+{
+ "_about": "Regulated facts a tailored line may state only when its cited resume line states them (NFR-11, tailor/drafting.py supported_by). Compared in any case, as whole words. Lowercase. vaccines: the vaccine names on the CDC child and adult immunization schedules (cdc.gov/vaccines/hcp/imz-schedules), with their short names. drugs: the ISMP list of high-alert medications in acute care settings (ismp.org/recommendations/high-alert-medications-acute-list) by generic name, plus common hospital antibiotics and reversal agents. regulations: US rules people name on resumes. Not a full drug list: a drug missing here is left to the AI check.",
+ "vaccines": [
+  "influenza", "flu", "covid-19", "covid", "shingles", "zoster", "shingrix", "tdap", "dtap",
+  "mmr", "measles", "mumps", "rubella", "varicella", "chickenpox", "hpv", "hepatitis a",
+  "hepatitis b", "hep a", "hep b", "pneumococcal", "pcv13", "pcv15", "pcv20", "ppsv23", "rsv",
+  "polio", "ipv", "hib", "meningococcal", "menacwy", "menb", "rotavirus", "mpox", "dengue"
+ ],
+ "drugs": [
+  "insulin", "heparin", "enoxaparin", "warfarin", "argatroban", "bivalirudin", "alteplase",
+  "tenecteplase", "morphine", "hydromorphone", "fentanyl", "oxycodone", "methadone",
+  "meperidine", "propofol", "midazolam", "lorazepam", "diazepam", "ketamine", "dexmedetomidine",
+  "etomidate", "vasopressin", "norepinephrine", "epinephrine", "dopamine", "dobutamine",
+  "phenylephrine", "milrinone", "amiodarone", "lidocaine", "digoxin", "adenosine", "esmolol",
+  "labetalol", "nitroprusside", "nitroglycerin", "magnesium sulfate", "potassium chloride",
+  "potassium phosphate", "sodium bicarbonate", "oxytocin", "methotrexate", "vincristine",
+  "succinylcholine", "rocuronium", "vecuronium", "cisatracurium", "naloxone", "flumazenil",
+  "vancomycin", "ceftriaxone", "cefazolin", "piperacillin", "meropenem", "gentamicin",
+  "dextrose", "tpn", "chemotherapy"
+ ],
+ "regulations": [
+  "hipaa", "osha", "sox", "gaap", "gaas", "ifrs", "ferpa", "pci", "pci-dss", "gdpr", "ccpa",
+  "fda", "joint commission", "dea", "fmcsa", "epa", "aml", "kyc", "finra", "erisa", "cobra",
+  "fmla", "eeoc", "flsa"
+ ]
+}
