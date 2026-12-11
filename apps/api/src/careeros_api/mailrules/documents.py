@@ -22,6 +22,7 @@ ITEM_NAMES = {
     "green_card": "green card copy",
     "ead": "EAD card",
     "id_card": "driver's licence or ID",
+    "documents": "documents",
 }
 # These are nothing but personal identifiers: any mention counts unless it is negated.
 _ALWAYS = {
@@ -50,6 +51,10 @@ _WITH_ASK = {
     r"|\b(?:state|photo|government)[- ]?(?:issued )?(?:photo )?id\b|\bid (?:card|proof)\b"
     r"|\b(?:copy|photo|scan|picture|image) of (?:your |a |the )?(?:photo id|id"
     r"|(?:driver[\u2019']?s?|driving) licen[cs]e|licen[cs]e)\b",
+    # Only "your": a vendor sending its own papers ("a copy of the documents") is no ask.
+    "documents": r"\b(?:cop(?:y|ies)|scans?|photos?) of (?:all )?(?:of )?your (?:(?:id|"
+    r"identity|immigration|personal|legal) )?(?:documents?|papers)\b"
+    r"|\byour (?:identity|immigration) (?:documents?|papers)\b",
 }
 _ITEMS = re.compile(
     "|".join(f"(?P<{name}>{pattern})" for name, pattern in (_ALWAYS | _WITH_ASK).items()), re.I
