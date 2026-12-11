@@ -231,3 +231,22 @@ def test_co_ofr_04_compare_opens_only_the_rate_floors(
         offer = add(client, rate_amount="85")
         compare(client, offer)
     assert opened == ["pref.rate_floors"]  # never the sealed work status
+
+
+def test_co_ofr_09_cash_needed_before_the_first_payment(world: World) -> None:
+    """$90/h net-45: 1,744 paid hours (4 bench weeks) x 90 x (15 + 5 + 45) / 365 = about $27,953."""
+    with signed_in_client("ravi@example.com") as client:
+        c2c = add(client, rate_amount="90", net_days=45)
+        w2 = add(client, tax_term="w2", rate_amount="60", net_days=45)
+        salary = add(client, tax_term="salary", rate_amount="130000")
+        items = compare(client, c2c, w2, salary).json()["items"]
+    assert items[0]["cash_gap"] == "27952"
+    assert (items[1]["cash_gap"], items[2]["cash_gap"]) == (None, None)  # paid by payroll
+
+
+def test_co_ofr_09_cash_gap_waits_for_net_days(world: World) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        # No net days on the card: the saved default (45) is not a number the person gave.
+        offer = add(client, rate_amount="90")
+        item = compare(client, offer).json()["items"][0]
+    assert item["cash_gap"] is None

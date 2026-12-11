@@ -1,9 +1,10 @@
-import type { ApplicationOut } from "@careeros/api-client";
+import type { ApplicationOut, ContractOut } from "@careeros/api-client";
 import { useState } from "react";
 import { Link } from "react-router";
 
 import { Term } from "../../components/term";
 import { daysAgo } from "../../lib/days-ago";
+import { ContractCells, ContractHeaders } from "../money/contract-columns";
 import type { GlossaryWord } from "../../lib/glossary";
 import { STAGE_LABELS } from "../../lib/stages";
 import { COLUMNS, type Column } from "./list-settings";
@@ -20,6 +21,8 @@ type TableProps = ViewProps & {
   columns?: Column[];
   selection?: ReadonlySet<string>;
   onSelect?: (next: ReadonlySet<string>) => void;
+  /** By application id: adds the contract columns; leave it out to hide them. */
+  contracts?: Map<string, ContractOut>;
 };
 
 export function ApplicationsTable({
@@ -29,6 +32,7 @@ export function ApplicationsTable({
   columns = COLUMNS,
   selection = new Set(),
   onSelect,
+  contracts,
 }: TableProps) {
   const [now] = useState(() => new Date());
   const shows = (column: Column) => columns.includes(column);
@@ -63,6 +67,7 @@ export function ApplicationsTable({
             {shows("stage") && <th className="px-3 py-2 font-medium">Stage</th>}
             {shows("changed") && <th className="px-3 py-2 font-medium">Changed</th>}
             {shows("tags") && <th className="px-3 py-2 font-medium">Tags</th>}
+            {contracts && <ContractHeaders />}
             {shows("interviews") && <th className="px-3 py-2 font-medium">Interviews</th>}
           </tr>
         </thead>
@@ -115,6 +120,7 @@ export function ApplicationsTable({
                   ))}
                 </td>
               )}
+              {contracts && <ContractCells contract={contracts.get(application.id)} />}
               <td className="rounded-r-2xl px-3 py-2" hidden={!shows("interviews")}>
                 {/* Rounds and the history live in the detail (one pattern, no rows opening below). */}
                 <Link

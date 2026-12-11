@@ -22,8 +22,10 @@ from careeros_api.sources.readers.common import (
     Reader,
 )
 from careeros_api.sources.readers.jsonld import parse_job_postings
+from careeros_api.sources.readers.page_text import posting_from_text
 from careeros_api.sources.readers.sitemaps import (
     MAX_LOCATIONS,
+    MAX_UNPACKED,
     Robots,
     parse_lastmods,
     parse_robots,
@@ -32,6 +34,10 @@ from careeros_api.sources.readers.sitemaps import (
 )
 
 NAME = "careers_site"
+# The same site, where a page with no JobPosting data block may be read as plain text
+# (page_text.py). Chosen per board by an operator, after a dry run; never switched on by itself.
+TEXT_NAME = "careers_page_text"
+SITE_READERS = (NAME, TEXT_NAME)
 MAX_SITEMAPS = 5  # files per read, child sitemaps included
 MAX_NEW_PAGES = 20  # the rest wait for the next read
 MAX_REREADS = 5  # changed pages read again per read, after the new ones and within the same 20
@@ -76,9 +82,11 @@ async def read(
     now: datetime,
     since: datetime | None = None,
     skip: frozenset[str] = frozenset(),
+    page_text: bool = False,
 ) -> BoardRead:
     """since: the board's last good read; a stored page changed after it is read again.
-    skip: pages that lately held no job; they are not read, so they cannot hide the jobs."""
+    skip: pages that lately held no job; they are not read, so they cannot hide the jobs.
+    page_text: a page with no JobPosting data block may still be a job read as plain text."""
     robots = await _robots(fetch, root)
     if robots.delay() > MAX_CRAWL_DELAY:
         raise BoardReadError("crawl_delay")
@@ -102,9 +110,8 @@ async def read(
                         no_job.append(page)
                     continue
                 raise
-            found = parse_job_postings(body, page, now)
-            if found:
-                postings.append(replace(found[0], source_job_id=page, url=page))
+            if job := _job_on(body, page, now, page_text):
+                postings.append(job)
             elif page not in known:  # a list, a team page or a closed job
                 no_job.append(page)
     except ReadBudgetSpentError:
@@ -114,6 +121,13 @@ async def read(
     return BoardRead(
         postings, seen, complete=walked_all and read_all, waiting=waiting, no_job=tuple(no_job)
     )
+
+
+def _job_on(body: bytes, page: str, now: datetime, page_text: bool) -> RawJob | None:
+    """The page's JobPosting data block, else (on a page-text board) the page read as text."""
+    if found := parse_job_postings(body, page, now):
+        return replace(found[0], source_job_id=page, url=page)
+    return posting_from_text(body, page) if page_text else None
 
 
 def _changed(
@@ -175,4 +189,13 @@ def _one_answer_is_not_enough(body: bytes, root: str) -> list[RawJob]:
     raise BadExtractionError("a careers site is read page by page")
 
 
-READER = Reader(NAME, "", lambda root: root, _one_answer_is_not_enough, paged=read, same_host=True)
+READER = Reader(
+    NAME,
+    "",
+    lambda root: root,
+    _one_answer_is_not_enough,
+    max_bytes=MAX_UNPACKED,  # a big sitemap (one real one is 5.7 MB) is read whole, not refused
+    paged=read,
+    same_host=True,
+)
+TEXT_READER = replace(READER, name=TEXT_NAME)

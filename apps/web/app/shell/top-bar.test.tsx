@@ -108,7 +108,7 @@ describe("TopBar", () => {
     fireEvent.click(pill);
     expect(screen.getByText(/Answer .still looking/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Your submit card" }).getAttribute("href")).toBe(
-      "/money?tab=card",
+      "/me#submit-card",
     );
   });
 

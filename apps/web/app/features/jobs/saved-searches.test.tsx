@@ -35,6 +35,13 @@ function row(name: string) {
 }
 
 describe("Save this search", () => {
+  it("srch01_says_when_a_filter_is_not_saved_yet", async () => {
+    searchReturns(searchPage([]));
+    renderScreens({ "/jobs": JobsPage }, "/jobs?q=python&max_years=3&city=Austin");
+    await screen.findByRole("button", { name: "Save this search" });
+    expect(screen.getByText("These filters are not saved yet: years, city.")).toBeTruthy();
+  });
+
   it("saves the URL filters with a readable name and the chosen alert", async () => {
     searchReturns(searchPage([]));
     listReturns([]);

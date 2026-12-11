@@ -109,6 +109,15 @@ async def rename_profile(
     return ProfileOut(**row)
 
 
+async def make_default(pool: AsyncConnectionPool, who: Principal, profile_id: UUID) -> ProfileOut:
+    """CO-PROF-04: the profile forms, matching and the extension use from now on."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        row = await repo.make_default(conn, who.workspace_id, who.user_id, profile_id)
+    if row is None:
+        raise NotFoundError
+    return ProfileOut(**row)
+
+
 async def get_preferences(
     pool: AsyncConnectionPool, kek: Kek, who: Principal, profile_id: UUID
 ) -> Preferences:
@@ -360,6 +369,23 @@ def _engagement_ad(who: Principal, row_id: UUID) -> bytes:
     return crypto.bound_to(
         "resume_engagements", "fields_enc", who.workspace_id, who.user_id, row_id
     )
+
+
+async def fill_resume(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal
+) -> tuple[str, str, bytes]:
+    """CO-APP-02: the person's own newest resume file (name, type, bytes) for the extension to
+    attach to a job form. NotFoundError when they have not uploaded one."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        newest = await repo.newest_resume(conn, who.workspace_id, who.user_id)
+        if newest is None:
+            raise NotFoundError
+        body = newest["body"]
+        if newest["body_enc"] is not None:
+            dek = await crypto.data_key(conn, kek, who.user_id)
+            ad = _resume_ad("body", who.workspace_id, who.user_id, newest["id"])
+            body = crypto.unseal(dek, newest["body_enc"], ad)
+    return newest["filename"], newest["content_type"], bytes(body)
 
 
 async def open_resume_lines(

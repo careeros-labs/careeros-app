@@ -1,0 +1,1 @@
+- 2026-12-10 Added `GET /api/v1/offers/{offer_id}/after-accept` (getAfterAccept: a read only; the autopilot pause to offer and a withdrawal note draft for each other open application; 404 when not yours or not accepted) and `cash_gap` on each item of `GET /api/v1/offers/compare` (dollars before the first payment; null for salary, W2 or no net days).

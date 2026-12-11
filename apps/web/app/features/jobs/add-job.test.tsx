@@ -73,15 +73,15 @@ describe("Add a job", () => {
     expect(dialog.querySelector("script")).toBeNull();
   });
 
-  it("leaves out empty text, and says to paste the text when the page cannot be read yet", async () => {
+  it("leaves out empty text, and says to paste the text when the page cannot be read", async () => {
     const sent = captureAnswers(() =>
-      HttpResponse.json({ error: { code: "not_built", message: "" } }, { status: 501 }),
+      HttpResponse.json({ error: { code: "page_not_readable", message: "" } }, { status: 422 }),
     );
     const dialog = await openDialog();
 
     fill(dialog, LINK);
     expect(
-      await within(dialog).findByText("We cannot read that page yet. Paste the job text too."),
+      await within(dialog).findByText("We could not read that page. Paste the job text instead."),
     ).toBeTruthy();
     expect(sent).toEqual([{ url: LINK }]);
   });

@@ -63,6 +63,9 @@ async def update_timesheet(
 
 
 @router.delete("/{timesheet_id}", operation_id="deleteTimesheet", status_code=204)
-async def delete_timesheet(timesheet_id: UUID, request: Request, who: Writer) -> Response:
-    await timesheets.delete(request.app.state.pool, who, timesheet_id)
+async def delete_timesheet(
+    timesheet_id: UUID, request: Request, who: Writer, if_match: IfMatch = None
+) -> Response:
+    """If-Match (optional for now): an older version gives 409 conflict and deletes nothing."""
+    await timesheets.delete(request.app.state.pool, who, timesheet_id, wanted_version(if_match))
     return Response(status_code=204)

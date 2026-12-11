@@ -108,6 +108,22 @@ describe("Jobs list", () => {
     expect(address()).toContain(lakeside.id);
   });
 
+  it("P opens Pass for the chosen job, and does nothing while typing or with Ctrl", async () => {
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    await screen.findByText("About 3 jobs");
+
+    pressKey("j");
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "p", ctrlKey: true });
+    expect(screen.queryByRole("group", { name: /not for you/ })).toBeNull();
+    const search = screen.getAllByRole("searchbox")[0] ?? screen.getAllByRole("textbox")[0];
+    fireEvent.keyDown(search as Element, { key: "p" });
+    expect(screen.queryByRole("group", { name: /not for you/ })).toBeNull();
+
+    pressKey("p");
+    expect(screen.getByRole("group", { name: `Why is ${acme.title} not for you?` })).toBeTruthy();
+  });
+
   it("puts each pressed filter into the URL and the search", async () => {
     const asked = searchReturns(searchPage(JOBS));
     openJobs("/jobs?q=python");
@@ -151,11 +167,9 @@ describe("Jobs list", () => {
         "q=python&no_citizenship_required=true&hide_staffing=true&limit=25",
       ),
     );
-    expect(
-      screen
-        .getByRole("link", { name: /Your rights \(US Department of Justice\)/ })
-        .getAttribute("href"),
-    ).toBe("https://www.justice.gov/crt/immigrant-and-employee-rights-section");
+    expect(screen.getByRole("link", { name: "DOJ IER" }).getAttribute("href")).toBe(
+      "https://www.justice.gov/crt/employer-information",
+    );
   });
 
   it("reads the filters back from the URL after a reload", async () => {
@@ -475,6 +489,16 @@ describe("New since your last visit", () => {
     expect(
       views.parentElement!.contains(screen.getByRole("button", { name: "Save this search" })),
     ).toBe(true);
+  });
+
+  it("another view closes the open job, so a quick Esc then Cards never brings it back", async () => {
+    searchReturns(searchPage(JOBS));
+    showJob(acme);
+    openJobs(`/jobs?open=${acme.id}`);
+    await screen.findByRole("region", { name: "Job details" });
+    fireEvent.click(screen.getByRole("button", { name: "Cards" }));
+    expect(address()).toBe("/jobs?view=cards");
+    expect(await screen.findAllByRole("article")).toHaveLength(3);
   });
 
   it("v3_a_phone_shows_cards_even_when_the_table_was_chosen", async () => {

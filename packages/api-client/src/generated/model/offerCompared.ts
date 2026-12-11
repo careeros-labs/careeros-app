@@ -9,6 +9,8 @@ import type { OfferOut } from './offerOut';
 import type { OfferValue } from './offerValue';
 
 export interface OfferCompared {
+  /** Dollars to carry before the first payment (an estimate, not advice): paid hours at 4 bench weeks x rate x (15 + 5 + net days) / 365. null for salary and W2 (payroll) and when the card has no net days */
+  cash_gap: string | null;
   /** Yearly value at 4 bench weeks x months / 12; null without a duration */
   contract_value: string | null;
   flags: OfferComparedFlagsItem[];

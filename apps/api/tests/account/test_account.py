@@ -52,6 +52,7 @@ PERSONAL = {
     "application_views": "user_id",
     "watches": "user_id",
     "passed_jobs": "user_id",
+    "money_profile": "user_id",
     "account_exports": "user_id",
     "contacts": "user_id",
     "contact_applications": "user_id",
@@ -95,6 +96,7 @@ def fill_account(client: TestClient, marker: str) -> dict[str, Any]:
     note, follow-up waits, a saved search, a captured job, a pass on it and a contact linked to the
     application."""
     profile = client.post("/api/v1/profiles", json={"name": "Data roles"}).json()
+    client.put("/api/v1/me/money-clock", json={"mode": "range", "range": "1to3"})
     prefs = {"titles": ["Data Engineer"], "work_status": "green_card", "work_status_consent": True}
     put = client.put(f"/api/v1/profiles/{profile['id']}/preferences", json=prefs)
     assert put.status_code == 200, put.text
@@ -462,6 +464,7 @@ async def test_co_adm_01_after_the_grace_every_row_goes_and_the_key_is_shredded(
         "journal_entries",
         "plans",
         "passed_jobs",
+        "money_profile",
         "action_events",
     )
     assert all(before[table] > 0 for table in kinds)

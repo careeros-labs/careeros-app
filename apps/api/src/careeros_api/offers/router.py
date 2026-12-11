@@ -9,7 +9,9 @@ from fastapi import APIRouter, Depends, Header, Query, Request, Response
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.offers import (
+    after_accept,
     contracts,
+    msa_scan,
     rates,
     runway,
     service,
@@ -17,6 +19,7 @@ from careeros_api.offers import (
     terms,
     warm_contacts,
 )
+from careeros_api.offers.after_accept import AfterAcceptOut
 from careeros_api.offers.runway import RunwayOut
 from careeros_api.offers.schemas import (
     AcceptIn,
@@ -33,6 +36,8 @@ from careeros_api.offers.schemas import (
     RateConvertIn,
     RateConvertOut,
     ReminderListOut,
+    ScanIn,
+    ScanOut,
     TermsOut,
     TermsPatch,
 )
@@ -169,6 +174,14 @@ async def undo_accept_offer(offer_id: UUID, request: Request, who: Writer) -> Re
     return Response(status_code=204)
 
 
+@offers_router.get("/{offer_id}/after-accept", operation_id="getAfterAccept")
+async def get_after_accept(offer_id: UUID, request: Request, who: Reader) -> AfterAcceptOut:
+    """What to offer once this offer is accepted: pausing autopilot (the person's own click on
+    pauseAutopilot) and a withdrawal note draft for each other open application. Changes and
+    sends nothing. 404 when the offer is not yours or not accepted."""
+    return await after_accept.after_accept(request.app.state.pool, who, offer_id)
+
+
 contracts_router = APIRouter(
     prefix="/api/v1/contracts",
     tags=["offers"],
@@ -187,9 +200,15 @@ async def list_contracts(
     who: Reader,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT,
     cursor: Annotated[str | None, Query(max_length=300)] = None,
+    application_id: Annotated[
+        list[UUID] | None,
+        Query(max_length=MAX_LIMIT, description="Only the contracts of these applications"),
+    ] = None,
 ) -> ContractListOut:
     """Newest first."""
-    return await contracts.list_contracts(request.app.state.pool, who, cursor, limit)
+    return await contracts.list_contracts(
+        request.app.state.pool, who, cursor, limit, application_id
+    )
 
 
 @contracts_router.get("/{contract_id}", operation_id="getContract")
@@ -310,6 +329,16 @@ async def list_reminders(
     contract's end date and on the last day, soonest first. "Today" is the UTC date until people
     have a time zone, so for Chicago a day turns over at 6 pm local time."""
     return await contracts.reminders(request.app.state.pool, who, before)
+
+
+@contracts_router.post(
+    "/scan", operation_id="scanContractText", dependencies=[Depends(signed_in_write)]
+)
+async def scan_contract_text(body: ScanIn) -> ScanOut:
+    """Finds risky words (pay-when-paid, net 60, non-solicit, non-compete, liquidated damages,
+    right-to-hire fee, auto-renew, notice) in pasted text. Highlights only, not legal advice; fixed
+    word lists, no AI; the text is not stored."""
+    return msa_scan.scan(body.text)
 
 
 @contracts_router.get("/{contract_id}/terms", operation_id="getContractTerms")
