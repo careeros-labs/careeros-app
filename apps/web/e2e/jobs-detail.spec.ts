@@ -67,6 +67,20 @@ test("Jobs at 390: the job is full screen with Back, controls are 44 px", async 
   await expect(page.getByRole("list", { name: "Jobs" })).toBeVisible();
 });
 
+test("Esc and then Cards at once: the job closes and the cards show", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/jobs");
+  await page.getByRole("list", { name: "Jobs" }).getByRole("link").first().click();
+  await expect(page.getByRole("region", { name: "Job details" })).toBeVisible();
+  // Both in one browser task, as a quick person or a slow machine does.
+  await page.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    [...document.querySelectorAll("button")].find((b) => b.textContent === "Cards")?.click();
+  });
+  await expect(page.getByRole("article").first()).toBeVisible();
+  await expect(page).toHaveURL(/view=cards/);
+  await expect(page).not.toHaveURL(/open=/);
+
 test("Apply, then Yes: the job is in Applications as Applied", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/jobs");

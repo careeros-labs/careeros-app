@@ -9,6 +9,7 @@ import { ContractsTab } from "./contracts-tab";
 import { InvoicesTab } from "./invoices-tab";
 import { OffersTab } from "./offers-tab";
 import { RateLens } from "./rate-lens";
+import { RulesBanner } from "./rules-banner";
 import { SubmitCard } from "./submit-card";
 
 const money = placeById("money");
@@ -22,6 +23,7 @@ export function MoneyPage() {
       <PageHeader title={money.label} purpose={money.purpose} />
       {/* First on a phone (within 250 px): the person's own pay, three ways. */}
       <RateLens />
+      <RulesBanner />
       {/* Slot for #98 when it lands: insurance (COI) and money due go here, above the tabs. */}
       <div className="mb-4 flex flex-wrap items-center gap-4">
         <fieldset className="flex flex-wrap gap-1.5">
