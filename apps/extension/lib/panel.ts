@@ -1,6 +1,7 @@
 import { PROFILE_LABELS, type FillStep, type ProfileSnapshot } from "@careeros/fill-core";
 import { copyList } from "./copy-list";
-import { fillSure, type PlannedField } from "./fill-page";
+import { attachResume, fillSure, resumeInputs, type PlannedField } from "./fill-page";
+import type { ResumeFile } from "./fill-snapshot";
 import { seenByUser } from "./visibility";
 
 const TAG = "careeros-fill-panel";
@@ -31,6 +32,7 @@ export function showPanel(
   profile: ProfileSnapshot,
   label?: string,
   onConfirm?: (step: FillStep) => Promise<boolean>,
+  resume?: ResumeFile,
 ): ShadowRoot {
   doc.querySelector(TAG)?.remove();
   const host = doc.createElement(TAG);
@@ -69,14 +71,15 @@ export function showPanel(
   fill.addEventListener("click", () => {
     // In an embedded form, the button must be fully visible and not covered at the moment of the
     // click, so a hidden or covered frame cannot trick the user into filling it.
-    void seenByUser(doc.defaultView, fill).then((seen) => {
+    void seenByUser(doc.defaultView, fill).then(async (seen) => {
       if (!seen) {
         status.textContent = "This form is hidden or covered, so CareerOS won't fill it.";
         return;
       }
       const filled = fillSure(plan);
       const fields = filled === 1 ? "field" : "fields";
-      status.textContent = `Filled ${filled} ${fields}. Check the page, then submit it yourself.`;
+      const attached = await attachResume(plan, resume);
+      status.textContent = `Filled ${filled} ${fields}. ${attached ? `${attached} ` : ""}Check the page, then submit it yourself.`;
     });
   });
   const close = el(doc, "button", "Close");
@@ -84,7 +87,8 @@ export function showPanel(
   box.append(el(doc, "h2", "Fill this page"));
   if (label) box.append(el(doc, "p", label));
   box.append(list, status);
-  if (plan.some(({ step }) => step.confidence === "Sure")) box.append(fill);
+  if (plan.some(({ step }) => step.confidence === "Sure") || (resume && resumeInputs(plan).length))
+    box.append(fill);
   else
     box.append(
       el(doc, "p", "Nothing here is Sure, so nothing is filled. Copy your answers and paste them:"),

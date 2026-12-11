@@ -1,0 +1,1 @@
+- 2026-12-10 Status: `GET /api/v1/me/status` adds an optional `warning` on each clock (our own reminder from the rule's `warn_at` days, worded as not a legal deadline) and an optional `deadline_offer` (set when the shortest running clock is shorter than the dated typical search). No existing field changes. New schema name: `StatusDeadlineOffer`.

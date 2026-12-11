@@ -136,6 +136,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "start_check_off": frozenset({"SELECT", "INSERT", "DELETE"}),
         "status_dates": frozenset({"SELECT", "INSERT", "DELETE"}),
         "status_unemployment": frozenset({"SELECT", "INSERT", "DELETE"}),
+        # UPDATE is a column grant (not listed here); off clears the numbers, no row is deleted.
+        "money_profile": frozenset({"SELECT", "INSERT"}),
         "application_receipts": frozenset({"SELECT", "INSERT", "DELETE"}),
         "channel_plans": frozenset({"SELECT", "INSERT"}),
         # UPDATE is a column grant (not listed here): pinning again moves the pin.
@@ -249,6 +251,7 @@ APP_FUNCTIONS: dict[str, str] = {
     "plaintext_owners": KEYS_ROLE,
     # Counters are shared by everyone and used before sign-in; the app never reads them.
     "rate_hit": LIMITS_ROLE,
+    "budget_take": LIMITS_ROLE,
     # CO-APP-14: question mappings 10 or more people confirmed; counts only, never an id.
     "question_map_shared": POOLED_ROLE,
     # Each checks admin_only() first: only a person with users.role = 'admin' gets through.

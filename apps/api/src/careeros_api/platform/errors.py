@@ -410,3 +410,11 @@ class UnknownTimeZoneError(AppError):
     status = 422
     code = "validation_failed"
     message = "CareerOS cannot use this time zone. Pick another one."
+
+
+class PageNotReadableError(AppError):
+    """A link alone gave no job: not a job page, blocked, behind a sign-in, or gone."""
+
+    status = 422
+    code = "page_not_readable"
+    message = "We could not read that page. Paste the job text instead."

@@ -8,6 +8,7 @@ import { PlanSection } from "../features/plan/plan-section";
 import { LegalReconfirm, useLegalReconfirmStatus } from "../features/profile/legal-reconfirm";
 import { RunwayLine, useRunwayLine } from "../features/money/runway";
 import { SetupBlock, useSetupStatus } from "../features/profile/setup-block";
+import { MoneyClockLine } from "../features/money-clock/money-clock";
 import { H1bGraceLine, useH1bGraceStatus } from "../features/status/h1b-grace-line";
 import { DigestCard } from "../features/today/digest-card";
 import { NextInterview, TodayBoard } from "../features/today/today-board";
@@ -49,6 +50,7 @@ export default function Today() {
           <SetupBlock />
           <LegalReconfirm />
           <H1bGraceLine />
+          <MoneyClockLine />
         </div>
         <div className="flex min-w-0 flex-col gap-6">
           <TodayJobs />

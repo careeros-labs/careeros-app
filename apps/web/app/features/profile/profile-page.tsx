@@ -7,6 +7,8 @@ import { PageHeader } from "../../shell/page-header";
 import { placeById } from "../../shell/places";
 import { useDefaultProfile } from "../../lib/default-profile";
 import { AnswersSection } from "./answers-section";
+import { MoneyClockSection } from "../money-clock/money-clock";
+import { PaySection } from "./pay-section";
 import { KnownSummary } from "./known-summary";
 import { ContactForm } from "./contact-form";
 import { PreferencesForm } from "./preferences-form";
@@ -77,6 +79,8 @@ export function ProfilePage() {
           {body}
         </section>
       </div>
+      <PaySection />
+      <MoneyClockSection />
       <section aria-labelledby="contact-heading" className="mt-10 flex flex-col gap-4">
         <h2 id="contact-heading" className="text-h2 font-semibold">
           Contact

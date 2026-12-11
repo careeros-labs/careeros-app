@@ -14,7 +14,7 @@ import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { dateText, moneyText, serverReason, useReloadMoney } from "./words";
 
 type Kind = InsurancePolicyOut["kind"];
-const input = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
+const input = "min-h-11 rounded-xl border border-line-strong bg-surface px-3";
 // Record<...> makes the compiler fail when the API adds a kind we have no words for.
 const KIND_LABELS: Record<Kind, string> = {
   general_liability: "General liability",

@@ -7,6 +7,7 @@ import type { ComponentType } from "react";
 import { createRoutesStub, useLocation } from "react-router";
 import { afterAll, afterEach, beforeAll } from "vitest";
 
+import { moneyClockApi } from "./money-clock";
 import { makePlan } from "./plan";
 
 // Fake API for screen tests: Ravi is signed in; each test adds the handlers it needs. Fictional data only.
@@ -50,13 +51,21 @@ export const NO_MAILBOX: MailStatusOut = {
 // No AI used yet, and AI is on.
 export const NO_AI_USE: UsageOut = {
   ai_paused: false,
+  ai_provider: "anthropic",
+  ai_label: "Claude",
+  ai_reachable: null,
   items: [
     { feature: "tailor", period: "day", used: 0, limit: 5, resets_at: "2026-12-10T00:00:00Z" },
     { feature: "tailor", period: "month", used: 0, limit: 100, resets_at: "2027-01-01T00:00:00Z" },
   ],
 };
 export const server = setupServer(
+  ...moneyClockApi().handlers,
   http.get("/api/v1/me", () => HttpResponse.json(ravi)),
+  http.get("/api/v1/onboarding", () => HttpResponse.json({ steps_done: [] })),
+  http.patch("/api/v1/onboarding", async ({ request }) =>
+    HttpResponse.json({ steps_done: ((await request.json()) as { done: string[] }).done }),
+  ),
   // No profile yet, unless a test says otherwise.
   http.get("/api/v1/profiles", () => HttpResponse.json([])),
   http.get("/api/v1/profiles/:id/answers", () => HttpResponse.json({ items: [] })),

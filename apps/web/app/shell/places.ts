@@ -8,7 +8,6 @@ import {
   Settings,
   Sun,
   Users,
-  Wallet,
   Zap,
 } from "lucide-react";
 
@@ -68,13 +67,6 @@ export const PLACES: readonly Place[] = [
     path: "/network",
     label: "Network",
     purpose: "People, companies and vendors you know.",
-  },
-  {
-    id: "money",
-    icon: Wallet,
-    path: "/money",
-    label: "Money",
-    purpose: "Offers, contracts, timesheets and invoices.",
   },
   {
     id: "me",

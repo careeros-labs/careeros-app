@@ -28,6 +28,15 @@ class ApplicationCreateIn(BaseModel):
     job_id: UUID
 
 
+class ApplicationSubmittedIn(BaseModel):
+    """The person's "Yes, I submitted it". resume_document_id: the version they sent; leave it out
+    for the one already sent or the newest approved one for this job."""
+
+    model_config = ConfigDict(extra="forbid")
+    job_id: UUID
+    resume_document_id: UUID | None = None
+
+
 class ApplicationUpdateIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     stage: ApplicationStage
@@ -271,3 +280,10 @@ class ApplicationImportPreviewOut(BaseModel):
 class ApplicationImportOut(BaseModel):
     created: int
     skipped: int
+
+
+class ApplicationSubmittedOut(BaseModel):
+    """The application as it is now, and the resume version marked sent (null: no approved one)."""
+
+    application: ApplicationOut
+    resume_document_id: UUID | None

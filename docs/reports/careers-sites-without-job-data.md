@@ -69,6 +69,11 @@ model can invent a fact (H1). Plain text extraction cannot invent anything.
 | 2 | If yes: switched on per board by an operator after a dry run (recommended), or for every careers site? | Per board |
 | 3 | Is the order in §4 right (find pages first, then the text fix, then B)? | Yes; steps 1 and 2 need no decision and start now |
 
+**Answered 10 Dec 2026 by Achyuth** (full access, owner decision of 10 Dec in AGENTS.md): "yes to all 3,
+build the plain-text reader". So: such jobs are stored and marked as read from the page text; the reader is chosen
+per board (`careers_page_text`, `add-board ... --page-text`) after a dry run; the order stands (steps 1 and 2 are done:
+#364, #373).
+
 ## 6. Limits of this check
 
 3 pages per site, one day, from a home internet connection. A site that answers our home connection may answer a

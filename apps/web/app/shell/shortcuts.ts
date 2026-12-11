@@ -1,6 +1,11 @@
 import { letterKeysOn } from "../lib/letter-keys";
 
-type Actions = { openPalette: () => void; foldSidebar: () => void; go: (path: string) => void };
+type Actions = {
+  openPalette: () => void;
+  foldSidebar: () => void;
+  openHelp: () => void;
+  go: (path: string) => void;
+};
 
 const GO_TO: Record<string, string> = { t: "/", j: "/jobs", a: "/applications", m: "/me" };
 const SEQUENCE_MS = 1000;
@@ -11,7 +16,7 @@ export function isTyping(target: EventTarget | null): boolean {
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
 
-/** A keydown handler for the app's shortcuts: Cmd/Ctrl+K, Cmd/Ctrl+B, and G then T/J/A/M. */
+/** A keydown handler for the app's shortcuts: Cmd/Ctrl+K, Cmd/Ctrl+B, ?, and G then T/J/A/M. */
 export function createShortcuts(actions: Actions, now: () => number = Date.now) {
   let gPressedAt = Number.NEGATIVE_INFINITY;
   return (event: KeyboardEvent) => {
@@ -27,6 +32,12 @@ export function createShortcuts(actions: Actions, now: () => number = Date.now) 
       return;
     }
     if (typing || event.altKey || !letterKeysOn()) return;
+    // Not over another dialog (the palette, Add a job), which owns the keys.
+    if (key === "?" && !document.querySelector("dialog[open]")) {
+      actions.openHelp();
+      event.preventDefault();
+      return;
+    }
     if (key === "g") {
       gPressedAt = now();
       return;
@@ -52,6 +63,7 @@ export const SHORTCUT_LIST: [keys: string, does: string][] = [
   ["J / K", "Next / previous job or application"],
   ["Enter or O", "Open the chosen one"],
   ["S", "Save the chosen job (Jobs)"],
+  ["P", "Pass on the chosen job: opens the reasons, then Just pass (Jobs)"],
   ["A", "Mark the chosen saved job Applied (Applications)"],
   [
     "E",
@@ -59,5 +71,6 @@ export const SHORTCUT_LIST: [keys: string, does: string][] = [
   ],
   ["X", "Pick the chosen job (Jobs table)"],
   ["V", "Table, or back to cards from the table (Jobs, wide screen)"],
+  ["?", "Show this list"],
   ["Esc", "Close this list"],
 ];

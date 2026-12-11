@@ -60,4 +60,42 @@ describe("Paste a job post", () => {
     expect(await screen.findByText("Paste the post first.")).toBeTruthy();
     await waitFor(() => expect(sent).toEqual([]));
   });
+
+  describe("a link alone", () => {
+    const LINK = "https://boards.greenhouse.io/acme/jobs/4242";
+    const card = { id: JOB, title: "Platform Engineer" };
+
+    function capture(status: number, body: object) {
+      const sent: unknown[] = [];
+      let release = () => {};
+      const held = new Promise<void>((done) => (release = done));
+      server.use(
+        http.post("/api/v1/jobs/capture", async ({ request }) => {
+          sent.push(await request.json());
+          await held;
+          return HttpResponse.json(body, { status });
+        }),
+      );
+      return { sent, release };
+    }
+
+    it("reads the page: says Reading the page, then links to the job", async () => {
+      const { sent, release } = capture(201, card);
+      paste(`  ${LINK}  `);
+      expect(await screen.findByText("Reading the page…")).toBeTruthy();
+      release();
+      const link = await screen.findByRole("link", { name: "Open Platform Engineer" });
+      expect(link.getAttribute("href")).toBe(`/jobs/${JOB}`);
+      expect(sent).toEqual([{ url: LINK }]);
+    });
+
+    it("says to paste the text when the page cannot be read", async () => {
+      const { release } = capture(422, { error: { code: "page_not_readable", message: "x" } });
+      paste(LINK);
+      release();
+      expect(
+        await screen.findByText("We could not read that page. Paste the job text instead."),
+      ).toBeTruthy();
+    });
+  });
 });
