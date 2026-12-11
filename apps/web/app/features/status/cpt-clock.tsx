@@ -96,7 +96,10 @@ export function CptForm({ cpt }: { cpt: StatusCptOut | null | undefined }) {
         Full-time CPT end date (leave empty if it is still going)
         <input type="date" value={end} onChange={(e) => setEnd(e.target.value)} className={box} />
       </label>
-      <p className="text-small text-muted">Only full-time CPT counts. Part-time CPT does not.</p>
+      <p className="text-small text-muted">
+        Only full-time CPT counts. Part-time CPT does not. CareerOS keeps one full-time CPT period:
+        saving again replaces it.
+      </p>
       <Checkbox
         label="I agree CareerOS stores these dates, locked with my own key, to count my CPT months. They are never sent to an AI, and I can delete them any time."
         checked={consent}
