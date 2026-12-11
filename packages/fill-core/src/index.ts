@@ -1,3 +1,4 @@
+export { ACTION_WORDS, actionWord, candidateOptions } from "./action-words";
 export {
   detectField,
   questionKey,

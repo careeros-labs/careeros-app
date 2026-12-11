@@ -64,6 +64,7 @@ from careeros_api.support_tickets import team as support
 from careeros_api.tailor import service as tailoring
 from careeros_api.tailor.ai import AnthropicModel, Model
 from careeros_api.tailor.local_ai import LocalModel
+from careeros_api.today import digest as today_digest
 
 SCHEDULER_EVERY = timedelta(seconds=10)
 LEADER_LEASE = timedelta(seconds=30)
@@ -100,6 +101,7 @@ async def run_worker() -> None:
             mail_sync.TASK_KIND: sync_mail,
             alert_pages.TASK_KIND: alert_pages.make_read_alert_pages(app_pool),
             award_reading.TASK_KIND: award_reading.make_read_awards(ingest_pool),
+            **today_digest.handlers(app_pool, crypto.load_kek(settings)),
         }
         model: Model | None = None
         if settings.ai_provider == "local":
@@ -151,6 +153,7 @@ async def run_scheduler() -> None:
                     await award_reading.enqueue_due(ingest_pool, queue_pool)
                     await alerts.enqueue_due_digests(app_pool, queue_pool)
                     await account_tasks.enqueue_due(queue_pool)
+                    await today_digest.enqueue_due(queue_pool)
                     await mail_sync.enqueue_due_syncs(queue_pool, settings.mail_sync_minutes)
                     # Kept job mail stays until the person deletes it (owner rule 9 Dec). This
                     # deletes only for a person who chose a keep time, and only their own mail.

@@ -4932,6 +4932,66 @@
         "title": "DeletionOut",
         "type": "object"
       },
+      "DigestSettingsIn": {
+        "additionalProperties": false,
+        "description": "The daily digest: on or off, the time and the person's own time zone. Off by default: it is\nmade only once the person turns it on. Shown in the app only, never mailed or pushed.",
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "time": {
+            "description": "24-hour HH:MM",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Time",
+            "type": "string"
+          },
+          "time_zone": {
+            "maxLength": 64,
+            "title": "Time Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "on",
+          "time",
+          "time_zone"
+        ],
+        "title": "DigestSettingsIn",
+        "type": "object"
+      },
+      "DigestSettingsOut": {
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "time": {
+            "description": "24-hour HH:MM",
+            "title": "Time",
+            "type": "string"
+          },
+          "time_zone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null until the person saves the settings",
+            "title": "Time Zone"
+          }
+        },
+        "required": [
+          "on",
+          "time",
+          "time_zone"
+        ],
+        "title": "DigestSettingsOut",
+        "type": "object"
+      },
       "DismissIn": {
         "additionalProperties": false,
         "properties": {
@@ -21705,6 +21765,48 @@
           "maybe_ghosted"
         ],
         "title": "TodayCounts",
+        "type": "object"
+      },
+      "TodayDigestOut": {
+        "description": "One day's digest: how many things wait for a decision, with the cost in the title (about\n45 seconds each, an estimate). Made once a day after the person's digest time.",
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/TodayCounts"
+          },
+          "decisions": {
+            "title": "Decisions",
+            "type": "integer"
+          },
+          "legal_due": {
+            "description": "The legal answers wait to be re-confirmed",
+            "title": "Legal Due",
+            "type": "boolean"
+          },
+          "local_date": {
+            "description": "The person's own day it was made for",
+            "format": "date",
+            "title": "Local Date",
+            "type": "string"
+          },
+          "made_at": {
+            "format": "date-time",
+            "title": "Made At",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "local_date",
+          "title",
+          "decisions",
+          "counts",
+          "legal_due",
+          "made_at"
+        ],
+        "title": "TodayDigestOut",
         "type": "object"
       },
       "TodayOut": {
@@ -52742,6 +52844,181 @@
           }
         },
         "summary": "Get Today",
+        "tags": [
+          "today"
+        ]
+      }
+    },
+    "/api/v1/today/digest": {
+      "get": {
+        "description": "The newest daily digest, or null before the first one. In the app only.",
+        "operationId": "getTodayDigest",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TodayDigestOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Gettodaydigest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Digest",
+        "tags": [
+          "today"
+        ]
+      }
+    },
+    "/api/v1/today/digest/settings": {
+      "get": {
+        "description": "Off, at 08:30, until the person saves their own settings.",
+        "operationId": "getDigestSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DigestSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Digest Settings",
+        "tags": [
+          "today"
+        ]
+      },
+      "put": {
+        "operationId": "putDigestSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DigestSettingsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DigestSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put Digest Settings",
         "tags": [
           "today"
         ]

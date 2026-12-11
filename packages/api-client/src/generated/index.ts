@@ -390,6 +390,10 @@ export * from "./model/debriefPromise";
 
 export * from "./model/deletionOut";
 
+export * from "./model/digestSettingsIn";
+
+export * from "./model/digestSettingsOut";
+
 export * from "./model/disconnectMailParams";
 
 export * from "./model/dismissIn";
@@ -1551,6 +1555,8 @@ export * from "./model/todayApplication";
 export * from "./model/todayApplicationStage";
 
 export * from "./model/todayCounts";
+
+export * from "./model/todayDigestOut";
 
 export * from "./model/todayOut";
 
