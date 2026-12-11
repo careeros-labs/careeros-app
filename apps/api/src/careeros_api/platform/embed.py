@@ -9,6 +9,8 @@ import hashlib
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+import anyio
+
 MODEL = "BAAI/bge-small-en-v1.5"  # MIT licence; this is the name stored with every vector
 DIMS = 384
 # The model reads about 512 tokens; text past this would be cut by the tokenizer anyway.
@@ -87,3 +89,19 @@ def job_text(title: str, company: str | None, text: str) -> str:
 def as_sql(vector: Sequence[float]) -> str:
     """pgvector's text form, passed as a %s parameter and cast with ::vector."""
     return "[" + ",".join(f"{x:.6f}" for x in vector) + "]"
+
+
+class OnDemand:
+    """The API loads the model on the first match sort, once per process; None without the files."""
+
+    def __init__(self, model_dir: Path) -> None:
+        self._dir = model_dir
+        self._embed: Embed | None = None
+        self._lock = anyio.Lock()
+
+    async def get(self) -> Embed | None:
+        if self._embed is None:
+            async with self._lock:
+                if self._embed is None and ready(self._dir):
+                    self._embed = await anyio.to_thread.run_sync(load, self._dir)
+        return self._embed
