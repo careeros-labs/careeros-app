@@ -379,6 +379,12 @@ class MatchItem(BaseModel):
     # CO-ANS-09: a saved legal answer the person has not confirmed for 90 days (or since a new
     # work status); it is not used until they tap "still true" (confirmLegalCore).
     needs_reconfirm: bool = False
+    # CO-ANS-06: why a "worked here before" answer was filled, or what to check; else null.
+    proof: str | None = Field(
+        default=None,
+        description='"Worked here before" only: the confirmed resume entry behind a filled Yes, or'
+        ' "Check: …" for work at the client through a vendor (the person chooses)',
+    )
     # CO-ANS-05: for an EEO question, what the person's EEO policy did: declined (the form's own
     # decline option, when it has one), mine (their saved answer) or ask (they answer it).
     eeo: Literal["declined", "mine", "ask"] | None = None

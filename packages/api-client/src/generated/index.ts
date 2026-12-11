@@ -8,6 +8,8 @@ export * from "./api/admin/admin";
 
 export * from "./api/applications/applications";
 
+export * from "./api/assistant/assistant";
+
 export * from "./api/autopilot/autopilot";
 
 export * from "./api/availability/availability";
@@ -79,6 +81,8 @@ export * from "./api/system/system";
 export * from "./api/tailor/tailor";
 
 export * from "./api/today/today";
+
+export * from "./api/usage/usage";
 
 export * from "./api/watches/watches";
 
@@ -176,6 +180,18 @@ export * from "./model/askedBefore";
 
 export * from "./model/askedBeforeRoundType";
 
+export * from "./model/assistantAskIn";
+
+export * from "./model/assistantAskOut";
+
+export * from "./model/assistantAskOutCertainty";
+
+export * from "./model/assistantDraft";
+
+export * from "./model/assistantToolUsed";
+
+export * from "./model/assistantToolUsedArgs";
+
 export * from "./model/assumptionOut";
 
 export * from "./model/assumptionOutLabel";
@@ -183,6 +199,8 @@ export * from "./model/assumptionOutLabel";
 export * from "./model/authOptionsOut";
 
 export * from "./model/authServerMetadata";
+
+export * from "./model/autopilotEvidenceOut";
 
 export * from "./model/autopilotOfferOut";
 
@@ -201,6 +219,8 @@ export * from "./model/autopilotSettingsOutMinFit";
 export * from "./model/autopilotSettingsOutMode";
 
 export * from "./model/autopilotSettingsOutTaxTermsItem";
+
+export * from "./model/autopilotTaskEvidenceOut";
 
 export * from "./model/availability";
 
@@ -1643,6 +1663,10 @@ export * from "./model/unsubscribeFromAlertsParams";
 export * from "./model/usageItem";
 
 export * from "./model/usageItemPeriod";
+
+export * from "./model/usageLeftItem";
+
+export * from "./model/usageLeftOut";
 
 export * from "./model/usageOut";
 

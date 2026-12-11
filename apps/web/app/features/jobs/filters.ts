@@ -111,6 +111,17 @@ export function myFloor(
   return found && { amount: found.amount, period: found.period };
 }
 
+/** The person's saved job types and tax terms as a starting filter; undefined when none is saved,
+ * so nothing is ever invented. */
+export function myJobFilters(prefs?: {
+  employment_types?: JobFilters["employment_type"];
+  tax_terms?: JobFilters["tax_terms"];
+}): JobFilters | undefined {
+  const employment_type = prefs?.employment_types?.length ? prefs.employment_types : undefined;
+  const tax_terms = prefs?.tax_terms?.length ? prefs.tax_terms : undefined;
+  return employment_type || tax_terms ? { employment_type, tax_terms } : undefined;
+}
+
 /** "$70/hr" or "$145,600/yr". */
 export function rateText(rate: number | string, unit?: string): string {
   return `$${Number(rate).toLocaleString("en-US")}/${unit === "year" ? "yr" : "hr"}`;

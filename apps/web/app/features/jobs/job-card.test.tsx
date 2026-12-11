@@ -228,6 +228,17 @@ it("v3_the_why_line_names_a_miss_first_even_when_the_api_lists_it_last", () => {
   expect(card.textContent).toContain("Pay is below your floor. · The title matches. · and 1 more");
 });
 
+it("puts the rate first and marks contract-to-hire only when the API says so", () => {
+  const plain = renderCard();
+  expect(plain.textContent?.startsWith("$70–$75/hr")).toBe(true);
+  expect(within(plain).queryByText("C2H")).toBeNull();
+  cleanup();
+  const job = toCard(makeJob({ employment_type: { value: ["contract_to_hire"], quote: "C2H" } }));
+  const card = renderCard(job);
+  expect(card.textContent?.startsWith("$70–$75/hr")).toBe(true);
+  expect(within(card).getByText("C2H")).toBeTruthy();
+});
+
 it("set_b_shows_the_company_letter_tile_and_colours_the_fit_by_its_band_with_the_word", () => {
   const card = renderCard(toCard(makeJob({ fit: { score: 86, label: "excellent", reasons: [] } })));
   const tile = card.querySelector("span[aria-hidden]") as HTMLElement;

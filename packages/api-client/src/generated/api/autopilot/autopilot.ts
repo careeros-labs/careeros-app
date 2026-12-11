@@ -28,6 +28,10 @@ import type {
 } from '../../model/applyMetricsOut';
 
 import type {
+  AutopilotEvidenceOut
+} from '../../model/autopilotEvidenceOut';
+
+import type {
   AutopilotSettingsIn
 } from '../../model/autopilotSettingsIn';
 
@@ -112,6 +116,134 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetAutopilotEvidenceUrl = () => {
+
+
+
+
+  return `/api/v1/autopilot/evidence`
+}
+
+/**
+ * Read-only evidence for the apply task (CO-AUTO-03/04): runs you submitted, how many were
+ * clean (no skip of it undone, none of its review answers saved between prepare and submit),
+ * edited or undone, clean runs in a row toward 30, and why the task would drop a level. Nothing
+ * here changes what autopilot may do: nothing moves above L1 until the owner decides.
+ * @summary Evidence
+ */
+export const getAutopilotEvidence = async ( options?: Parameters<typeof apiFetch>[1]): Promise<AutopilotEvidenceOut> => {
+
+  return apiFetch<AutopilotEvidenceOut>(getGetAutopilotEvidenceUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAutopilotEvidenceQueryKey = () => {
+    return [
+    `/api/v1/autopilot/evidence`
+    ] as const;
+    }
+
+
+export const getGetAutopilotEvidenceQueryOptions = <TData = Awaited<ReturnType<typeof getAutopilotEvidence>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotEvidence>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAutopilotEvidenceQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAutopilotEvidence>>> = ({ signal }) => getAutopilotEvidence({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAutopilotEvidence>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAutopilotEvidenceQueryResult = NonNullable<Awaited<ReturnType<typeof getAutopilotEvidence>>>
+export type GetAutopilotEvidenceQueryError = ErrorOut
+
+
+/**
+ * Read-only evidence for the apply task (CO-AUTO-03/04): runs you submitted, how many were
+ * clean (no skip of it undone, none of its review answers saved between prepare and submit),
+ * edited or undone, clean runs in a row toward 30, and why the task would drop a level. Nothing
+ * here changes what autopilot may do: nothing moves above L1 until the owner decides.
+ * @summary Evidence
+ */
+export function useGetAutopilotEvidence<TData = Awaited<ReturnType<typeof getAutopilotEvidence>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotEvidence>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAutopilotEvidence>>,
+          TError,
+          Awaited<ReturnType<typeof getAutopilotEvidence>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Read-only evidence for the apply task (CO-AUTO-03/04): runs you submitted, how many were
+ * clean (no skip of it undone, none of its review answers saved between prepare and submit),
+ * edited or undone, clean runs in a row toward 30, and why the task would drop a level. Nothing
+ * here changes what autopilot may do: nothing moves above L1 until the owner decides.
+ * @summary Evidence
+ */
+export function useGetAutopilotEvidence<TData = Awaited<ReturnType<typeof getAutopilotEvidence>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotEvidence>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAutopilotEvidence>>,
+          TError,
+          Awaited<ReturnType<typeof getAutopilotEvidence>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Read-only evidence for the apply task (CO-AUTO-03/04): runs you submitted, how many were
+ * clean (no skip of it undone, none of its review answers saved between prepare and submit),
+ * edited or undone, clean runs in a row toward 30, and why the task would drop a level. Nothing
+ * here changes what autopilot may do: nothing moves above L1 until the owner decides.
+ * @summary Evidence
+ */
+export function useGetAutopilotEvidence<TData = Awaited<ReturnType<typeof getAutopilotEvidence>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotEvidence>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Read-only evidence for the apply task (CO-AUTO-03/04): runs you submitted, how many were
+ * clean (no skip of it undone, none of its review answers saved between prepare and submit),
+ * edited or undone, clean runs in a row toward 30, and why the task would drop a level. Nothing
+ * here changes what autopilot may do: nothing moves above L1 until the owner decides.
+ * @summary Evidence
+ */
+export function useGetAutopilotEvidence<TData = Awaited<ReturnType<typeof getAutopilotEvidence>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAutopilotEvidence>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAutopilotEvidenceQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export const getGetAutopilotApplyMetricsUrl = (params?: GetAutopilotApplyMetricsParams,) => {
   const normalizedParams = new URLSearchParams();
