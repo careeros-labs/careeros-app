@@ -828,6 +828,7 @@ export const worker = setupWorker(
     return HttpResponse.json(next);
   }),
   // shortcut: new matches are the jobs the mock fit calls excellent; follow-ups and saved jobs stay empty.
+  http.get("/api/v1/today/something-different", () => HttpResponse.json(null)),
   http.get("/api/v1/today", () => {
     if (PIPELINE) return HttpResponse.json(pipelineToday());
     const now = Date.now();
