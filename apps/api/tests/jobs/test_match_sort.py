@@ -88,12 +88,21 @@ async def test_b18_closest_to_the_resume_first_and_jobs_without_a_vector_last(
     await embed_all(ingest_pool)
     await save(ingest_pool, board, [job(marker, "late", "Spark Airflow Kafka AWS pipelines.")], at)
     model = FakeModel()
-    with signed_in_client(f"match-{uuid7().hex[-10:]}@example.com") as client:
+    client_email = f"match-{uuid7().hex[-10:]}@example.com"
+    with signed_in_client(client_email) as client:
         client.app.state.embedder = model  # type: ignore[attr-defined]
         upload(client, *RESUME)
         cards = pages(client, marker)
     # "late" shares the most words but has no vector yet: it comes last until the worker runs.
     assert [c["title"].split()[1] for c in cards] == ["data", "mixed", "nurse", "late"]
+    close = [c["resume_closeness"] for c in cards]
+    assert close[3] is None  # not compared yet: no number made up
+    assert 1 >= close[0] > close[1] > close[2] >= -1
+    assert all(round(c, 3) == c for c in close[:3])
+    with signed_in_client(client_email) as client:
+        newest = client.get(SEARCH, params={"q": marker}).json()["items"]
+    assert len(newest) == 4
+    assert all(c["resume_closeness"] is None for c in newest)  # only the match sort compares
     assert all(RESUME[1] in text for text in model.texts)  # the person's own resume, each page
 
 
