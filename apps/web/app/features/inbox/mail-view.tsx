@@ -9,6 +9,7 @@ import { InterviewCard, asksForLink } from "./interview-card";
 import { MailWarnings } from "./mail-card";
 import { MailLink } from "./mail-link";
 import { ReplyDraft } from "./reply-draft";
+import { ReplyFull } from "./reply-full";
 import { shownTime } from "./inbox-words";
 
 // Most mail is read again from Gmail when opened, so Gmail's answer decides what can be shown.
@@ -90,6 +91,7 @@ export function MailView({
         </p>
         {!asksForLink(mail.data) && <MailLink mail={mail.data} />}
         <ReplyDraft key={mail.data.id} mail={mail.data} />
+        <ReplyFull key={`full-${mail.data.id}`} mail={mail.data} />
       </>
     );
   }

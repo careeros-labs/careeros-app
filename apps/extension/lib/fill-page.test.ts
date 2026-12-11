@@ -99,6 +99,8 @@ describe("switches", () => {
   });
 });
 
+const PAY = "$75 per hour on C2C";
+
 describe("showPanel", () => {
   it("shows each field with its confidence as a word and fills on click", async () => {
     const plan = planPage(document, SAMPLE_PROFILE);
@@ -115,6 +117,20 @@ describe("showPanel", () => {
     expect(byId<HTMLInputElement>("fn").value).toBe("Ravi");
     // The warning stays after filling.
     expect(root.textContent).toContain("not your profile. Don't submit.");
+  });
+
+  it("tells what to do per word and lets the person pick when several answers fit", async () => {
+    document.body.innerHTML = `<label for="pay">Desired pay</label><select id="pay">
+      <option>Select</option><option>${PAY} (weekly)</option><option>${PAY} (monthly)</option></select>`;
+    const profile = { ...SAMPLE_PROFILE, payExpectation: PAY };
+    const root = showPanel(document, planPage(document, profile), profile);
+    expect(root.textContent).toContain("Look at it before you send");
+    const pick = [...root.querySelectorAll("button")].find(
+      (b) => b.textContent === `${PAY} (monthly)`,
+    );
+    expect(byId<HTMLSelectElement>("pay").value).toBe("Select");
+    pick?.click();
+    await vi.waitFor(() => expect(byId<HTMLSelectElement>("pay").value).toBe(`${PAY} (monthly)`));
   });
 
   it("shows no sample warning when the profile is the user's own", () => {
