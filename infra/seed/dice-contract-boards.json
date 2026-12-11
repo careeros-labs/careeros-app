@@ -1,0 +1,62 @@
+[
+ {
+  "company": "Dice",
+  "url": "https://mcp.dice.com/mcp?q=data+engineer&types=CONTRACTS,THIRD_PARTY",
+  "reader": "dice",
+  "tier": "normal"
+ },
+ {
+  "company": "Dice",
+  "url": "https://mcp.dice.com/mcp?q=big+data+engineer&types=CONTRACTS,THIRD_PARTY",
+  "reader": "dice",
+  "tier": "normal"
+ },
+ {
+  "company": "Dice",
+  "url": "https://mcp.dice.com/mcp?q=ETL+developer&types=CONTRACTS,THIRD_PARTY",
+  "reader": "dice",
+  "tier": "normal"
+ },
+ {
+  "company": "Dice",
+  "url": "https://mcp.dice.com/mcp?q=Snowflake+developer&types=CONTRACTS,THIRD_PARTY",
+  "reader": "dice",
+  "tier": "normal"
+ },
+ {
+  "company": "Dice",
+  "url": "https://mcp.dice.com/mcp?q=Databricks+engineer&types=CONTRACTS,THIRD_PARTY",
+  "reader": "dice",
+  "tier": "normal"
+ },
+ {
+  "company": "Dice",
+  "url": "https://mcp.dice.com/mcp?q=Spark+developer&types=CONTRACTS,THIRD_PARTY",
+  "reader": "dice",
+  "tier": "normal"
+ },
+ {
+  "company": "Dice",
+  "url": "https://mcp.dice.com/mcp?q=Azure+data+engineer&types=CONTRACTS,THIRD_PARTY",
+  "reader": "dice",
+  "tier": "normal"
+ },
+ {
+  "company": "Dice",
+  "url": "https://mcp.dice.com/mcp?q=AWS+data+engineer&types=CONTRACTS,THIRD_PARTY",
+  "reader": "dice",
+  "tier": "normal"
+ },
+ {
+  "company": "Dice",
+  "url": "https://mcp.dice.com/mcp?q=data+architect&types=CONTRACTS,THIRD_PARTY",
+  "reader": "dice",
+  "tier": "normal"
+ },
+ {
+  "company": "Dice",
+  "url": "https://mcp.dice.com/mcp?q=data+warehouse+developer&types=CONTRACTS,THIRD_PARTY",
+  "reader": "dice",
+  "tier": "normal"
+ }
+]

@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeAll } from "vitest";
 
 import { moneyClockApi } from "./money-clock";
 import { makePlan } from "./plan";
+import { NO_RHYTHM } from "./weeks";
 
 // Fake API for screen tests: Ravi is signed in; each test adds the handlers it needs. Fictional data only.
 const ravi: MeOut = {
@@ -63,6 +64,8 @@ export const server = setupServer(
   ...moneyClockApi().handlers,
   http.get("/api/v1/me", () => HttpResponse.json(ravi)),
   // No "something different" job, unless a test says otherwise.
+  // No weekly review yet, unless a test says otherwise.
+  http.get("/api/v1/weeks/rhythm", () => HttpResponse.json(NO_RHYTHM)),
   http.get("/api/v1/today/something-different", () => HttpResponse.json(null)),
   http.get("/api/v1/notifications", () =>
     HttpResponse.json({ unread: 0, quiet: false, items: [] }),
@@ -101,6 +104,14 @@ export const server = setupServer(
   ),
   http.get("/api/v1/follow-ups", () => HttpResponse.json({ items: [] })),
   http.get("/api/v1/rounds/:id/drafts", () => HttpResponse.json({})),
+  // A clean take-home task, unless a test says otherwise.
+  http.post("/api/v1/rounds/:id/task-check", () =>
+    HttpResponse.json({
+      verdict: "fine",
+      line: "No warning signs found in this task. Still read it with care.",
+      signals: [],
+    }),
+  ),
   http.get("/api/v1/follow-ups/settings", () =>
     HttpResponse.json({ follow_up_days: 7, ghost_days: 21 }),
   ),

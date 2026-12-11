@@ -32,6 +32,9 @@ from careeros_api.identity import Principal, signed_in, signed_in_write, signed_
 from careeros_api.platform.errors import ErrorOut
 from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
 from careeros_api.platform.versions import required_version
+from careeros_api.tailor import screening
+from careeros_api.tailor.local_ai import LocalModel
+from careeros_api.tailor.screening import ScreeningAnswersIn, ScreeningAnswersOut
 
 router = APIRouter(
     prefix="/api/v1/applications",
@@ -238,6 +241,25 @@ async def get_timeline(application_id: UUID, request: Request, who: Reader) -> T
     sent, replies, snoozes and interview rounds added. Rows are never changed or removed."""
     state = request.app.state
     return await service.timeline(state.pool, state.kek, who, application_id)
+
+
+@router.post("/{application_id}/screening-answers", operation_id="draftScreeningAnswers")
+async def draft_screening_answers(
+    application_id: UUID, body: ScreeningAnswersIn, request: Request, who: Writer
+) -> ScreeningAnswersOut:
+    """CO-TLR-08: draft answers to the form's screening questions from your own stories, each with
+    the lines it quotes and Sure / Fairly sure / Estimate. Legal and work-status questions get
+    "legal: answered by code only". With the local model on it may reword, never add a fact.
+    Nothing is stored or sent: you confirm or edit each draft."""
+    state = request.app.state
+    local = None
+    if state.settings.ai_provider == "local":
+        if getattr(state, "screening_model", None) is None:
+            state.screening_model = LocalModel(
+                state.settings.local_ai_url, state.settings.local_ai_model
+            )
+        local = (state.screening_model, state.settings.local_ai_model)
+    return await screening.answers(state.pool, state.kek, who, application_id, body, local)
 
 
 @router.post("/{application_id}/events", operation_id="addApplicationEvent", status_code=201)

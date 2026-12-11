@@ -38,6 +38,18 @@ const PREP: PrepOut = {
   stories: [{ case_study_id: STUDY.id, title: "Faster events", skills: ["Kafka"] }],
   say_for: "long",
   notes: ["Recruiter said the team uses Kafka a lot."],
+  likely_questions: [
+    {
+      text: "Tell me about your work with Kafka.",
+      reason: "Because the posting asks for Kafka.",
+      source: "posting",
+    },
+    {
+      text: "How do you size Kafka partitions?",
+      reason: "Asked at an earlier round there, on Nov 20, 2026.",
+      source: "your_log",
+    },
+  ],
   asked_before: [
     {
       question: "How do you size Kafka partitions?",
@@ -189,5 +201,55 @@ describe("Prep by available time", () => {
     fireEvent.click(screen.getByRole("button", { name: "30 minutes" }));
     await screen.findByRole("list", { name: "Your plan" });
     expect(screen.queryByRole("region", { name: "Vendor screen card" })).toBeNull();
+  });
+
+  it("lists likely questions with where each one comes from", async () => {
+    fake(PREP);
+    open();
+    fireEvent.click(screen.getByText("Prepare for this round"));
+    fireEvent.click(screen.getByRole("button", { name: "1 hour" }));
+    const list = await screen.findByRole("list", { name: "Likely questions" });
+    expect(
+      within(list)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual([
+      "Tell me about your work with Kafka. Because the posting asks for Kafka.",
+      "How do you size Kafka partitions? Asked at an earlier round there, on Nov 20, 2026.",
+    ]);
+  });
+
+  it("checks a pasted take-home task and shows the verdict with each sign's quote", async () => {
+    fake(PREP);
+    const sent: string[] = [];
+    server.use(
+      http.post("/api/v1/rounds/:id/task-check", async ({ request }) => {
+        sent.push(((await request.json()) as { text: string }).text);
+        return HttpResponse.json({
+          verdict: "careful",
+          line: "Be careful: this task shows signs of a scam.",
+          signals: [
+            {
+              code: "chat_app",
+              text: "Asks you to move the talk to a chat app.",
+              quote: "Use Telegram",
+            },
+          ],
+        });
+      }),
+    );
+    open();
+    fireEvent.click(screen.getByText("Prepare for this round"));
+    fireEvent.click(screen.getByRole("button", { name: "1 hour" }));
+    const box = await screen.findByLabelText("Got a take-home task? Paste it here");
+    fireEvent.click(screen.getByRole("button", { name: "Check the task" }));
+    expect(sent).toEqual([]); // an empty box sends nothing
+    fireEvent.change(box, { target: { value: "Use Telegram to send it." } });
+    fireEvent.click(screen.getByRole("button", { name: "Check the task" }));
+    const answer = await screen.findByRole("status", { name: "Task check result" });
+    expect(answer.textContent).toBe(
+      "Be careful: this task shows signs of a scam.Asks you to move the talk to a chat app. Use Telegram",
+    );
+    expect(sent).toEqual(["Use Telegram to send it."]);
   });
 });

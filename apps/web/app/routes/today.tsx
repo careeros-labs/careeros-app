@@ -12,6 +12,7 @@ import { MoneyClockLine } from "../features/money-clock/money-clock";
 import { H1bGraceLine, useH1bGraceStatus } from "../features/status/h1b-grace-line";
 import { DigestCard } from "../features/today/digest-card";
 import { TodayHero } from "../features/today/hero";
+import { WeekRhythm } from "../features/today/week-rhythm";
 import { NextInterview, TodayBoard } from "../features/today/today-board";
 import { placeById } from "../shell/places";
 
@@ -48,6 +49,7 @@ export default function Today() {
         <div className="flex min-w-0 flex-col gap-6">
           <TodayBoard quiet={done} />
           <DigestCard />
+          <WeekRhythm />
           <RunwayLine />
           <SetupBlock />
           <LegalReconfirm />
