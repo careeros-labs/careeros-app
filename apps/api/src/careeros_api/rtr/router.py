@@ -117,6 +117,32 @@ async def get_rtr(rtr_id: UUID, request: Request, who: Reader) -> RtrOut:
     return await service.get_rtr(request.app.state.pool, request.app.state.kek, who, rtr_id)
 
 
+@router.get(
+    "/{rtr_id}/proof",
+    operation_id="getRtrProof",
+    response_class=Response,
+    responses={
+        200: {
+            "description": "A plain-text copy of this RTR from the user's own records",
+            "content": {"text/plain": {"schema": {"type": "string"}}},
+        },
+    },
+)
+async def get_rtr_proof(rtr_id: UUID, request: Request, who: Reader) -> Response:
+    """The RTR as stored (vendor, client, rate, signed time, text, notes, status) as a text file to
+    keep or show in a dispute. Times are UTC. CareerOS cannot sign or notarise it. It does not hold
+    the vendor's email yet: an RTR has no link to a mail."""
+    text = await service.proof_text(request.app.state.pool, request.app.state.kek, who, rtr_id)
+    return Response(
+        text.encode(),
+        media_type="text/plain; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="rtr-proof-{rtr_id}.txt"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
 @router.patch("/{rtr_id}", operation_id="updateRtr")
 async def update_rtr(rtr_id: UUID, body: RtrPatch, request: Request, who: Writer) -> RtrOut:
     """Withdraw it or change the notes. There is no delete: the ledger is the user's proof."""
