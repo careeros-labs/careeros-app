@@ -29,9 +29,13 @@ def fresh_email() -> str:
 
 
 async def post_jobs(
-    ingest_pool: AsyncConnectionPool, marker: str, company: str, texts: dict[str, str]
+    ingest_pool: AsyncConnectionPool,
+    marker: str,
+    company: str,
+    texts: dict[str, str],
+    seen: datetime | None = None,
 ) -> None:
-    """Remote contract jobs titled "<marker> Keeper <name>" at one company, seen just now."""
+    """Remote contract jobs titled "<marker> Keeper <name>" at one company, seen `seen` (now)."""
     async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
         company_id = await repo.ensure_company(conn, f"{company} {marker}")
         cur = await conn.execute(
@@ -54,7 +58,10 @@ async def post_jobs(
             for name, text in texts.items()
         ]
         await repo.upsert_postings(
-            conn, (board[0], company_id, f"lever-{marker}-{company}"), jobs, datetime.now(UTC)
+            conn,
+            (board[0], company_id, f"lever-{marker}-{company}"),
+            jobs,
+            seen or datetime.now(UTC),
         )
 
 
@@ -118,6 +125,9 @@ def test_co_app_04_settings_start_off_with_the_defaults_and_save_per_person(admi
         "min_fit": "good",
         "tax_terms": [],
         "pause_until": None,
+        "review_direct": True,
+        "review_vendor_submitted": True,
+        "review_auto_prepared": True,
         "paused": False,
         "still_looking_due": False,
     }

@@ -31,7 +31,11 @@ from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import MailNotConnectedError, MailPausedError
+from careeros_api.platform.worker import queue
+from careeros_api.platform.worker.queue import NewTask
 from careeros_api.settings import Settings
+
+TASK_KIND = "mail.sync"  # the worker's handler in mail/sync.py
 
 logger = logging.getLogger(__name__)
 # The longest Google gets to revoke for a deleted account, so it never holds the deletion up.
@@ -174,9 +178,15 @@ def accuracy() -> MailAccuracyOut:
     )
 
 
-async def request_sync(pool: AsyncConnectionPool, who: Principal, *, older: bool = False) -> None:
-    """The scheduler starts the sync within seconds. older: forget the history position, so the
-    run lists the whole window again (mail already kept is skipped by its Gmail id). Raises
+async def request_sync(
+    pool: AsyncConnectionPool,
+    queue_pool: AsyncConnectionPool,
+    who: Principal,
+    *,
+    older: bool = False,
+) -> str:
+    """Starts the sync within seconds and returns its task_id. older: forget the history position,
+    so the run lists the whole window again (mail already kept is skipped by its Gmail id). Raises
     MailNotConnectedError, or MailPausedError while reading is paused."""
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         cur = await conn.execute(
@@ -191,6 +201,19 @@ async def request_sync(pool: AsyncConnectionPool, who: Principal, *, older: bool
             raise MailNotConnectedError
         if row[0]:
             raise MailPausedError  # rolls the request back
+    # The same kind and key the scheduler uses, so a waiting task is joined, never doubled.
+    key = f"mail:{who.workspace_id}:{who.user_id}"
+    async with queue_pool.connection() as conn:
+        task = NewTask(TASK_KIND, key, {}, who.workspace_id, who.user_id)
+        task_id = await queue.enqueue(conn, task)
+        if task_id is None:  # one is already waiting; if it finished this instant, queue again
+            cur = await conn.execute(
+                "SELECT id FROM tasks WHERE kind = %s AND key = %s AND state <> 'dead'",
+                (TASK_KIND, key),
+            )
+            found = await cur.fetchone()
+            task_id = found[0] if found else await queue.enqueue(conn, task)
+    return str(task_id)
 
 
 async def update(pool: AsyncConnectionPool, who: Principal, change: MailPauseIn) -> None:

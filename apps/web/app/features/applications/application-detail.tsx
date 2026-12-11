@@ -17,9 +17,11 @@ import { STAGE_LABELS } from "../../lib/stages";
 import { isProfileGap, kindLabel, payLine, shownFit } from "../jobs/format";
 import { placeLine } from "../jobs/job-facts";
 import { AddEventForm } from "./add-event-form";
+import { ApplyRunPanel } from "./apply-run-panel";
 import { nextStep } from "./application-list";
 import { ContractPanel, OfferPanel, hasOfferTab, useApplicationContracts } from "./money-tabs";
 import { RoundsPanel } from "./rounds-panel";
+import { ScreeningAnswers } from "./screening-answers";
 import { StageSelect } from "./stage-select";
 import { TimelinePanel } from "./timeline-panel";
 
@@ -259,6 +261,7 @@ function Sections({ application }: { application: ApplicationOut }) {
           name: "Timeline",
           panel: (
             <div className="flex flex-col gap-4">
+              <ApplyRunPanel application={application} />
               <RoundsPanel application={application} />
               <TimelinePanel application={application} />
             </div>
@@ -358,6 +361,7 @@ function NotesTab({ applicationId }: { applicationId: string }) {
         </ul>
       )}
       <AddEventForm applicationId={applicationId} />
+      <ScreeningAnswers applicationId={applicationId} />
     </div>
   );
 }

@@ -53,6 +53,9 @@ from careeros_api.jobs.schemas import (
     PassIn,
     PayOut,
     PayPeriod,
+    PostingAiUseFact,
+    PostingNoticesOut,
+    PostingVacancyFact,
     QualityCode,
     QualityFlagOut,
     RequisitionOut,
@@ -239,6 +242,7 @@ async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID)
         source=SourceOut(name=row["source"], url=row["url"]),
         activity=ActivityOut(days_open=max(0, (datetime.now(UTC) - opened_at(card)).days)),
         work_authorization=_work_authorization(row["facts"]),
+        posting_notices=_posting_notices(row["facts"]),
         apply_at_source=at_source,
         skills=JobSkillsOut(
             **job_skills(
@@ -351,6 +355,19 @@ def _work_authorization(facts: dict[str, Any]) -> WorkAuthorizationOut:
         export_control=ExportControlFact(
             **_one_of(facts.get("export_control"), Literal["mentioned"])
         ),
+    )
+
+
+def _posting_notices(facts: dict[str, Any]) -> PostingNoticesOut:
+    return PostingNoticesOut(
+        vacancy_status=PostingVacancyFact(
+            **_one_of(facts.get("vacancy_status"), Literal["current", "pipeline_only"])
+        ),
+        expected_hire_by=TextFact(**_fact(facts.get("expected_hire_by"))),
+        ai_used_disclosed=PostingAiUseFact(
+            **_one_of(facts.get("ai_used_disclosed"), Literal["disclosed"])
+        ),
+        jurisdiction=TextFact(**_fact(facts.get("jurisdiction"))),
     )
 
 

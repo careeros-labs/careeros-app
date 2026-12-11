@@ -34,6 +34,12 @@ export interface AutopilotSettingsIn {
   mode?: AutopilotSettingsInMode;
   /** Nothing new is prepared up to this day */
   pause_until?: string | null;
+  /** Apply runs for jobs autopilot prepared: start only on 'start now' */
+  review_auto_prepared?: boolean;
+  /** Apply runs for jobs you found: start only on 'start now' */
+  review_direct?: boolean;
+  /** Apply runs for jobs a vendor sent: start only on 'start now' */
+  review_vendor_submitted?: boolean;
   /**
      * Empty: any. Else the job must state one of these
      * @maxItems 3

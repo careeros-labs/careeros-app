@@ -19,6 +19,7 @@ from careeros_api.evidence.case_studies import list_case_studies
 from careeros_api.evidence.service import list_evidence
 from careeros_api.identity import Principal
 from careeros_api.interviews import after, ics, prep, repo, vendor_card
+from careeros_api.interviews import task_check as task_check_rules
 from careeros_api.interviews.schemas import (
     PRIVATE,
     REQUIRED,
@@ -32,6 +33,7 @@ from careeros_api.interviews.schemas import (
     RoundListOut,
     RoundOut,
     RoundUpdateIn,
+    TaskCheckOut,
 )
 from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
@@ -313,8 +315,17 @@ async def prep_plan(
         notes=notes[: prep.NOTES[minutes]],
         asked_before=asked,
         star=prep.star_stories(skills, {i.id: i for i in bank.items}),
+        likely_questions=prep.likely_questions(skills, asked),
         vendor_card=vendor,
     )
+
+
+async def task_check(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, round_id: UUID, text: str
+) -> TaskCheckOut:
+    """404 for a round that is not yours; the text is read and dropped, never stored."""
+    await get(pool, kek, who, round_id)
+    return task_check_rules.check(text)
 
 
 async def after_round(

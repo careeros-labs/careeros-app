@@ -199,7 +199,7 @@ async def test_nfr_08_handler_can_check_its_lease_before_an_outside_action(
         assert not await queue.lease_is_current(conn, stale)
         assert await queue.lease_is_current(conn, fresh)
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
-            await conn.execute("SELECT 1 FROM tasks")
+            await conn.execute("SELECT payload FROM tasks")  # only the status columns are open
 
 
 async def test_nfr_09_queue_role_reads_only_the_queue(

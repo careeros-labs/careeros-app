@@ -70,17 +70,22 @@ export function Glance({ job }: { job: JobDetail }) {
   );
 }
 
-// Shown with the posting's own words in "Before you apply", so not repeated here.
-const WARNING_PARTS = new Set(["always_open", "scam_signs", "check_signs"]);
+// Warnings are shown with the posting's own words in "Before you apply"; the dated facts (days
+// open, reposts) live on the header's posted line. Neither is repeated here.
+const SAID_ELSEWHERE = new Set([
+  "always_open",
+  "scam_signs",
+  "check_signs",
+  "days_open",
+  "reposts",
+]);
 
-/** "Open 41 days · Reposted 3 times · No pay given · open, checked 3h ago": the job's plain
- * dated facts, good and bad (CO-ING-08); the quality number is for ranking, never shown. */
+/** "No pay given · Posted by the employer · open, checked 3h ago": the job's plain facts, good
+ * and bad (CO-ING-08); the quality number is for ranking, never shown. */
 export function Honesty({ job, now }: { job: JobDetail; now: Date }) {
-  // A closed job is not "open N days": one freshness truth.
-  const hidden = job.closed ? new Set([...WARNING_PARTS, "days_open"]) : WARNING_PARTS;
   const parts = [
     job.closed && "Closed",
-    ...(job.quality?.parts ?? []).filter((p) => !hidden.has(p.code)).map((p) => p.reason),
+    ...(job.quality?.parts ?? []).filter((p) => !SAID_ELSEWHERE.has(p.code)).map((p) => p.reason),
     job.last_checked_at && `open, ${checkedAgo(job.last_checked_at, now)}`,
   ].filter(Boolean);
   if (parts.length === 0) return null;
