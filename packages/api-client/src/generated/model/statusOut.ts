@@ -6,6 +6,7 @@
  */
 import type { H1bGraceOut } from './h1bGraceOut';
 import type { StatusClock } from './statusClock';
+import type { StatusDeadlineOffer } from './statusDeadlineOffer';
 import type { StatusRuleNotice } from './statusRuleNotice';
 import type { UnemploymentOut } from './unemploymentOut';
 
@@ -17,6 +18,8 @@ export interface StatusOut {
   checked: string;
   /** Soonest end first */
   clocks: StatusClock[];
+  /** Set when a clock ends before a typical search would */
+  deadline_offer?: StatusDeadlineOffer | null;
   /** Only for an H-1B work status with a last work day saved */
   h1b_grace?: H1bGraceOut | null;
   note: string;

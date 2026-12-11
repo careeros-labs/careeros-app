@@ -17608,6 +17608,18 @@
           "version": {
             "title": "Version",
             "type": "integer"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the rule's warn_at days: the closest mark the date is inside",
+            "title": "Warning"
           }
         },
         "required": [
@@ -17646,6 +17658,46 @@
         "title": "StatusDateIn",
         "type": "object"
       },
+      "StatusDeadlineOffer": {
+        "description": "The person's shortest clock is shorter than a typical search: deadline mode is worth\noffering. Only an offer; the person decides.",
+        "properties": {
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "days_left": {
+            "title": "Days Left",
+            "type": "integer"
+          },
+          "label": {
+            "description": "The clock that is shortest",
+            "title": "Label",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "typical_days": {
+            "title": "Typical Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "days_left",
+          "typical_days",
+          "as_of",
+          "source",
+          "source_url"
+        ],
+        "title": "StatusDeadlineOffer",
+        "type": "object"
+      },
       "StatusOut": {
         "description": "Worked out on read from the person's own dates; nothing here is stored.",
         "properties": {
@@ -17662,6 +17714,17 @@
             },
             "title": "Clocks",
             "type": "array"
+          },
+          "deadline_offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatusDeadlineOffer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when a clock ends before a typical search would"
           },
           "h1b_grace": {
             "anyOf": [

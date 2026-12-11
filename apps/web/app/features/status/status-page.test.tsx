@@ -123,6 +123,34 @@ describe("Work permit dates", () => {
     expect(link.getAttribute("href")).toBe("https://www.federalregister.gov/d/2026-18631");
   });
 
+  it("shows the warning on a clock and offers deadline mode when a clock is shorter than a search", async () => {
+    fake([{ ...ead, days_left: 25, warning: "25 days left. You are inside the 30-day mark." }], {
+      deadline_offer: {
+        label: "EAD ends",
+        days_left: 25,
+        typical_days: 102,
+        as_of: "Q3 2026",
+        source: "Huntr job search trends, Q3 2026",
+        source_url: "https://huntr.co/research/job-search-trends-q3-2026",
+      },
+    });
+    open();
+
+    const card = await screen.findByRole("article", { name: "EAD ends" });
+    expect(card.textContent).toContain("25 days left. You are inside the 30-day mark.");
+    const offer = screen.getByRole("region", { name: "Shorter than a typical search" });
+    expect(offer.textContent).toContain("EAD ends in 25 days");
+    expect(offer.textContent).toContain("a typical search takes about 102 days");
+    expect(offer.textContent).toContain("Q3 2026");
+  });
+
+  it("shows no deadline offer when no clock is short", async () => {
+    fake([ead]);
+    open();
+    await screen.findByRole("article", { name: "EAD ends" });
+    expect(screen.queryByRole("region", { name: "Shorter than a typical search" })).toBeNull();
+  });
+
   it("shows the H-1B grace period in calm words with the estimate note", async () => {
     fake([], {
       h1b_grace: {

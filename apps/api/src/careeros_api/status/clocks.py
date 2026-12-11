@@ -24,6 +24,7 @@ from careeros_api.status.grace import grace
 from careeros_api.status.schemas import (
     StatusClock,
     StatusDateIn,
+    StatusDeadlineOffer,
     StatusKind,
     StatusOut,
     StatusRuleNotice,
@@ -76,6 +77,34 @@ def rule_notices(entries: list[dict[str, Any]]) -> list[StatusRuleNotice]:
     ]
 
 
+def warning_for(days_left: int, warn_at: list[int]) -> str | None:
+    """Inside the closest mark of the rule's warn_at days, none once the date has passed."""
+    marks = [m for m in warn_at if days_left <= m]
+    if days_left < 0 or not marks:
+        return None
+    left = "Ends today" if days_left == 0 else f"{days_left} days left"
+    return f"{left}. You are inside the {min(marks)}-day mark."
+
+
+def deadline_offer(
+    counting: list[tuple[str, int]], typical: dict[str, Any]
+) -> StatusDeadlineOffer | None:
+    """The shortest running clock, when it is shorter than the dated typical search."""
+    if not counting:
+        return None
+    label, days_left = min(counting, key=lambda c: c[1])
+    if days_left >= typical["days"]:
+        return None
+    return StatusDeadlineOffer(
+        label=label,
+        days_left=days_left,
+        typical_days=typical["days"],
+        as_of=typical["as_of"],
+        source=typical["source"],
+        source_url=typical["source_url"],
+    )
+
+
 def rules_may_have_changed(checked: date, today: date) -> bool:
     review_days: int = rules()["review_days"]
     return (today - checked).days > review_days
@@ -97,6 +126,7 @@ def _clock(row: dict[str, Any], ends_on: date, today: date, now: datetime) -> St
         ends_on=ends_on,
         days_left=days_left,
         act=rule["act"] if acting else None,
+        warning=warning_for(days_left, rule["warn_at"]),
         source=rule["source"],
         needs_confirm=row["confirmed_at"] <= now - timedelta(days=rules()["confirm_days"]),
         confirmed_at=row["confirmed_at"],
@@ -154,6 +184,11 @@ async def status(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> StatusO
             )
             h1b = h1b.model_copy(update={"note": rule["note"], "source": source})
     checked = date.fromisoformat(rules()["checked"])
+    running = [(c.label, c.days_left) for c in clocks if c.days_left >= 0]
+    if unemployment:
+        running.append(("Days without a job on OPT", unemployment.days_left))
+    if h1b and not h1b.ended:
+        running.append(("H-1B grace period", h1b.days_left))
     return StatusOut(
         clocks=clocks,
         checked=checked,
@@ -161,6 +196,7 @@ async def status(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> StatusO
         note=rules()["note"] if lawyer_checked else f"{rules()['note']} {NOT_REVIEWED}",
         unemployment=unemployment,
         rule_notices=rule_notices(rules()["rules"]),
+        deadline_offer=deadline_offer(running, rules()["typical_search"]),
         h1b_grace=h1b,
     )
 

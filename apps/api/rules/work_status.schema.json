@@ -35,13 +35,23 @@
             "minLength": 1,
             "title": "Source",
             "type": "string"
+          },
+          "warn_at": {
+            "description": "Days left that start a warning",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 1,
+            "title": "Warn At",
+            "type": "array"
           }
         },
         "required": [
           "label",
           "act_from_days",
           "act",
-          "source"
+          "source",
+          "warn_at"
         ],
         "title": "ClockRule",
         "type": "object"
@@ -125,6 +135,45 @@
         ],
         "title": "Rule",
         "type": "object"
+      },
+      "TypicalSearch": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "minLength": 1,
+            "title": "As Of",
+            "type": "string"
+          },
+          "checked_on": {
+            "format": "date",
+            "title": "Checked On",
+            "type": "string"
+          },
+          "days": {
+            "exclusiveMinimum": 0,
+            "title": "Days",
+            "type": "integer"
+          },
+          "source": {
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          },
+          "source_url": {
+            "pattern": "^https://",
+            "title": "Source Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "days",
+          "as_of",
+          "source",
+          "source_url",
+          "checked_on"
+        ],
+        "title": "TypicalSearch",
+        "type": "object"
       }
     },
     "additionalProperties": false,
@@ -183,6 +232,9 @@
         "title": "Rules",
         "type": "array"
       },
+      "typical_search": {
+        "$ref": "#/$defs/TypicalSearch"
+      },
       "unemployment": {
         "additionalProperties": true,
         "title": "Unemployment",
@@ -197,6 +249,7 @@
       "confirm_days",
       "note",
       "clocks",
+      "typical_search",
       "h1b_grace",
       "unemployment",
       "_rules_about",

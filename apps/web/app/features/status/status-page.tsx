@@ -1,6 +1,7 @@
 import {
   type H1bGraceOut,
   type StatusClock,
+  type StatusDeadlineOffer,
   type StatusRuleNotice,
   getGetStatusClocksQueryKey,
   useDeleteStatusDates,
@@ -52,6 +53,7 @@ function ClockCard({ clock }: { clock: StatusClock }) {
       <p>
         {dateText(clock.ends_on)} · <span className="font-medium">{daysText(clock.days_left)}</span>
       </p>
+      {clock.warning && <p className="font-medium">{clock.warning}</p>}
       {clock.act && <p className="font-medium text-danger">{clock.act}</p>}
       <p className="text-small text-muted">Source: {clock.source}</p>
       {clock.needs_confirm && (
@@ -96,6 +98,34 @@ function GraceCard({ grace }: { grace: H1bGraceOut }) {
         Change your last day of work in Me, under Work status.
       </p>
     </article>
+  );
+}
+
+/** Only an offer: nothing changes until the person chooses. */
+function DeadlineOffer({ offer }: { offer: StatusDeadlineOffer }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-1 rounded-2xl bg-soft p-4">
+      <h2 id={id} className="font-semibold">
+        Shorter than a typical search
+      </h2>
+      <p>
+        {offer.label} {offer.days_left === 0 ? "ends today" : `in ${offer.days_left} days`}, and a
+        typical search takes about {offer.typical_days} days ({offer.as_of}). You may want a plan
+        for the shorter time.
+      </p>
+      <p className="text-small text-muted">
+        Source:{" "}
+        <a
+          href={offer.source_url}
+          target="_blank"
+          rel="noreferrer noopener"
+          className="inline-flex min-h-11 items-center underline"
+        >
+          {offer.source}
+        </a>
+      </p>
+    </section>
   );
 }
 
@@ -248,6 +278,7 @@ export function StatusPage() {
           <p>{data.note}</p>
           <p>Rules checked {dateText(data.checked)}.</p>
         </div>
+        {data.deadline_offer && <DeadlineOffer offer={data.deadline_offer} />}
         {data.h1b_grace && <GraceCard grace={data.h1b_grace} />}
         {data.rule_notices?.map((notice) => (
           <RuleNoticeCard key={notice.id} notice={notice} />

@@ -1256,6 +1256,8 @@ export * from "./model/statusClockKind";
 
 export * from "./model/statusDateIn";
 
+export * from "./model/statusDeadlineOffer";
+
 export * from "./model/statusOut";
 
 export * from "./model/statusRuleNotice";

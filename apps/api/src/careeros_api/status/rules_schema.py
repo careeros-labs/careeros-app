@@ -41,6 +41,15 @@ class ClockRule(Strict):
     act_from_days: int | None
     act: str | None
     source: str = Text
+    warn_at: list[int] = Field(min_length=1, description="Days left that start a warning")
+
+
+class TypicalSearch(Strict):
+    days: int = Field(gt=0)
+    as_of: str = Text
+    source: str = Text
+    source_url: str = Field(pattern=r"^https://")
+    checked_on: dt.date
 
 
 class StatusClocksFile(Strict):
@@ -51,6 +60,7 @@ class StatusClocksFile(Strict):
     confirm_days: int = Field(gt=0)
     note: str = Text
     clocks: dict[str, ClockRule]
+    typical_search: TypicalSearch
     h1b_grace: dict[str, str]
     unemployment: dict[str, object]
     rules_about: str = Field(alias="_rules_about")

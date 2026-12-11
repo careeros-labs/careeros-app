@@ -10,20 +10,42 @@
       "label": "EAD ends",
       "act_from_days": 180,
       "act": "You can file to renew now. For most renewals filed on or after 30 Oct 2025 there is no automatic extension (TPS and a STEM OPT extension differ), so file early.",
-      "source": "Federal Register 2025-19702 (30 Oct 2025) and 2026-20955 (14 Oct 2026)"
+      "source": "Federal Register 2025-19702 (30 Oct 2025) and 2026-20955 (14 Oct 2026)",
+      "warn_at": [
+        180,
+        90,
+        30
+      ]
     },
     "opt_end": {
       "label": "OPT ends",
       "act_from_days": null,
       "act": null,
-      "source": "Your school's DSO"
+      "source": "Your school's DSO",
+      "warn_at": [
+        90,
+        60,
+        30
+      ]
     },
     "stem_opt_end": {
       "label": "STEM OPT ends",
       "act_from_days": null,
       "act": null,
-      "source": "Your school's DSO"
+      "source": "Your school's DSO",
+      "warn_at": [
+        90,
+        60,
+        30
+      ]
     }
+  },
+  "typical_search": {
+    "days": 102,
+    "as_of": "Q3 2026",
+    "source": "Huntr job search trends, Q3 2026: median search to a first offer is 102 days (a company claim, copied from the CareerOS book, not re-read)",
+    "source_url": "https://huntr.co/research/job-search-trends-q3-2026",
+    "checked_on": "2026-12-09"
   },
   "h1b_grace": {
     "source": "8 CFR 214.1(l)(2): up to 60 consecutive days or until the I-94 end date, whichever is shorter.",
