@@ -65,6 +65,9 @@ READ_ON = {
     COUNTER: "2026-12-10",
     "https://huntr.co/research/job-search-trends-q3-2026": "2026-12-10",
     f"{SIS}/students-stem-opt-reporting-requirements": "2026-12-10",
+    "https://www.ice.gov/sevis/practical-training": "2026-12-10",
+    "https://www.uscis.gov/working-in-the-united-states/information-for-employers-and-employees/"
+    "options-for-nonimmigrant-workers-following-termination-of-employment": "2026-12-10",
 }
 
 

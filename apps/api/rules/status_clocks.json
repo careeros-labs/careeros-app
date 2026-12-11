@@ -63,6 +63,19 @@
     "source": "8 CFR 214.1(l)(2): up to 60 consecutive days or until the I-94 end date, whichever is shorter.",
     "note": "This is an estimate, not legal advice. Ask an immigration lawyer about your own case."
   },
+  "tn_e3_grace": {
+    "note": "This is an estimate, not legal advice. Ask an immigration lawyer about your own case.",
+    "source": "USCIS, Options for Nonimmigrant Workers Following Termination of Employment: E-3 and TN workers may stay up to 60 consecutive days or until the end of their authorized stay, whichever is shorter (8 CFR 214.1(l)(2)).",
+    "source_url": "https://www.uscis.gov/working-in-the-united-states/information-for-employers-and-employees/options-for-nonimmigrant-workers-following-termination-of-employment",
+    "warn_at": [30, 15, 5]
+  },
+  "cpt": {
+    "label": "Full-time CPT months",
+    "note": "12 months or more of full-time CPT makes you ineligible for OPT. Part-time CPT does not count. Ask your DSO before you start or extend CPT.",
+    "source": "ICE Student and Exchange Visitor Program, Practical Training: \"If you have 12 months or more of full-time CPT, you are ineligible for OPT, but part-time CPT is fine and will not stop you from doing OPT.\"",
+    "source_url": "https://www.ice.gov/sevis/practical-training",
+    "warn_at": [90, 60, 30]
+  },
   "unemployment": {
     "warn_before": [
       30,
@@ -96,9 +109,29 @@
         "h1b_grace_days": 0
       },
       "source": "Federal Register 2026-18631",
-      "note": "DHS proposed ending this grace period (Federal Register 2026-18631, 11 Sep 2026); it is a proposal and not in force, so the 60 days still apply today.",
+      "note": "DHS proposed ending this grace period, for H-1B, TN, E-3 and other workers (Federal Register 2026-18631, 11 Sep 2026); it is a proposal and not in force, so the 60 days still apply today.",
       "source_url": "https://www.federalregister.gov/d/2026-18631",
       "checked_on": null
+    },
+    {
+      "id": "tn_e3_grace_60",
+      "state": "in_force",
+      "sets": {
+        "tn_e3_grace_days": 60
+      },
+      "source": "USCIS, Options for Nonimmigrant Workers Following Termination of Employment (8 CFR 214.1(l)(2))",
+      "source_url": "https://www.uscis.gov/working-in-the-united-states/information-for-employers-and-employees/options-for-nonimmigrant-workers-following-termination-of-employment",
+      "checked_on": "2026-12-10"
+    },
+    {
+      "id": "cpt_full_time_12",
+      "state": "in_force",
+      "sets": {
+        "cpt_full_time_limit_months": 12
+      },
+      "source": "ICE SEVP, Practical Training",
+      "source_url": "https://www.ice.gov/sevis/practical-training",
+      "checked_on": "2026-12-10"
     },
     {
       "id": "opt_unemployment_90",

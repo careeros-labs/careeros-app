@@ -56,6 +56,49 @@
         "title": "ClockRule",
         "type": "object"
       },
+      "CptRule": {
+        "additionalProperties": false,
+        "properties": {
+          "label": {
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "note": {
+            "minLength": 1,
+            "title": "Note",
+            "type": "string"
+          },
+          "source": {
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          },
+          "source_url": {
+            "pattern": "^https://",
+            "title": "Source Url",
+            "type": "string"
+          },
+          "warn_at": {
+            "description": "Days left that start a warning",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 1,
+            "title": "Warn At",
+            "type": "array"
+          }
+        },
+        "required": [
+          "label",
+          "note",
+          "source",
+          "source_url",
+          "warn_at"
+        ],
+        "title": "CptRule",
+        "type": "object"
+      },
       "Reporting": {
         "additionalProperties": false,
         "properties": {
@@ -250,6 +293,43 @@
         ],
         "title": "TypicalSearch",
         "type": "object"
+      },
+      "VisaGraceRule": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "minLength": 1,
+            "title": "Note",
+            "type": "string"
+          },
+          "source": {
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          },
+          "source_url": {
+            "pattern": "^https://",
+            "title": "Source Url",
+            "type": "string"
+          },
+          "warn_at": {
+            "description": "Days left that start a warning",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 1,
+            "title": "Warn At",
+            "type": "array"
+          }
+        },
+        "required": [
+          "note",
+          "source",
+          "source_url",
+          "warn_at"
+        ],
+        "title": "VisaGraceRule",
+        "type": "object"
       }
     },
     "additionalProperties": false,
@@ -278,6 +358,9 @@
         "exclusiveMinimum": 0,
         "title": "Confirm Days",
         "type": "integer"
+      },
+      "cpt": {
+        "$ref": "#/$defs/CptRule"
       },
       "h1b_grace": {
         "additionalProperties": {
@@ -311,6 +394,9 @@
         "title": "Rules",
         "type": "array"
       },
+      "tn_e3_grace": {
+        "$ref": "#/$defs/VisaGraceRule"
+      },
       "typical_search": {
         "$ref": "#/$defs/TypicalSearch"
       },
@@ -337,6 +423,8 @@
       "typical_search",
       "reporting",
       "h1b_grace",
+      "tn_e3_grace",
+      "cpt",
       "unemployment",
       "_rules_about",
       "rules"

@@ -245,6 +245,8 @@ export const server = setupServer(
       clocks: [],
       note: "",
       rules_may_have_changed: false,
+      cpt: null,
+      visa_grace: null,
     }),
   ),
   // No contracts, so Today shows no runway line, unless a test says otherwise.

@@ -1026,6 +1026,8 @@ export * from "./model/preferencesInputTaxTermsItem";
 
 export * from "./model/preferencesInputWorkStatus";
 
+export * from "./model/preferencesInputWorkStatusDetail";
+
 export * from "./model/preferencesInputWorkplace";
 
 export * from "./model/preferencesOutput";
@@ -1039,6 +1041,8 @@ export * from "./model/preferencesOutputLevelFloor";
 export * from "./model/preferencesOutputTaxTermsItem";
 
 export * from "./model/preferencesOutputWorkStatus";
+
+export * from "./model/preferencesOutputWorkStatusDetail";
 
 export * from "./model/preferencesOutputWorkplace";
 
@@ -1422,6 +1426,10 @@ export * from "./model/statusClock";
 
 export * from "./model/statusClockKind";
 
+export * from "./model/statusCptIn";
+
+export * from "./model/statusCptOut";
+
 export * from "./model/statusDateIn";
 
 export * from "./model/statusDeadlineOffer";
@@ -1433,6 +1441,10 @@ export * from "./model/statusReportingReminder";
 export * from "./model/statusRuleNotice";
 
 export * from "./model/statusRuleNoticeState";
+
+export * from "./model/statusVisaGraceOut";
+
+export * from "./model/statusVisaGraceOutKind";
 
 export * from "./model/storyCheckDifference";
 

@@ -9,6 +9,8 @@ from careeros_api.platform.errors import ErrorOut
 from careeros_api.status import clocks
 from careeros_api.status.schemas import (
     StatusClock,
+    StatusCptIn,
+    StatusCptOut,
     StatusDateIn,
     StatusKind,
     StatusOut,
@@ -48,6 +50,19 @@ async def put_unemployment(body: UnemploymentIn, request: Request, who: Writer) 
 @router.delete("/unemployment", operation_id="deleteOptUnemployment", status_code=204)
 async def delete_unemployment(request: Request, who: Writer) -> Response:
     await clocks.delete_unemployment(request.app.state.pool, who)
+    return Response(status_code=204)
+
+
+@router.put("/cpt", operation_id="putCptDates")
+async def put_cpt(body: StatusCptIn, request: Request, who: Writer) -> StatusCptOut:
+    """The start of full-time CPT and, once it stopped, its end. 422 consent_required unless
+    consent is true. Months used are worked out on read."""
+    return await clocks.put_cpt(request.app.state.pool, request.app.state.kek, who, body)
+
+
+@router.delete("/cpt", operation_id="deleteCptDates", status_code=204)
+async def delete_cpt(request: Request, who: Writer) -> Response:
+    await clocks.delete_cpt(request.app.state.pool, who)
     return Response(status_code=204)
 
 

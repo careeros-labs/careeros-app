@@ -17,6 +17,9 @@ from careeros_api.platform.rules_release import released_text
 
 RULES_FILE = Path(__file__).resolve().parents[3] / "rules" / "work_status_us.json"
 WorkStatus = Literal["citizen", "green_card", "h1b", "opt", "stem_opt", "h4_ead", "other"]
+# Under "other": a TN or E-3 visa, which has its own grace clock. Kept apart so WorkStatus (an
+# output enum) gains no value.
+WorkStatusDetail = Literal["tn", "e3"]
 
 # The job's tax terms and employment types, as the rules table's job types. Other words
 # (contract, part_time, no_c2c, ...) do not say how the person is paid, so they decide nothing.

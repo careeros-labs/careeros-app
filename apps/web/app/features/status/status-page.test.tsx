@@ -1,4 +1,10 @@
-import type { StatusClock, StatusOut, UnemploymentOut } from "@careeros/api-client";
+import type {
+  StatusClock,
+  StatusCptOut,
+  StatusOut,
+  StatusVisaGraceOut,
+  UnemploymentOut,
+} from "@careeros/api-client";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
@@ -39,6 +45,35 @@ const counter: UnemploymentOut = {
   version: 1,
 };
 
+const cpt: StatusCptOut = {
+  cpt_start: "2026-01-05",
+  cpt_end: null,
+  months_used: 11,
+  limit_months: 12,
+  reaches_limit_on: "2027-01-05",
+  over_limit: false,
+  days_left: 26,
+  warning: "30 days or fewer left (a CareerOS reminder, not a legal deadline).",
+  eligibility_note: null,
+  source: "ICE SEVP, Practical Training",
+  source_url: "https://www.ice.gov/sevis/practical-training",
+};
+
+const tn: StatusVisaGraceOut = {
+  kind: "tn",
+  last_work_day: "2026-11-20",
+  i94_end: null,
+  ends_on: "2027-01-19",
+  total_days: 60,
+  days_used: 20,
+  days_left: 40,
+  ended: false,
+  warning: null,
+  note: "This is an estimate, not legal advice.",
+  source: "USCIS, Options for Nonimmigrant Workers Following Termination of Employment",
+  source_url: "https://www.uscis.gov/example",
+};
+
 function fake(start: StatusClock[], extra: Partial<StatusOut> = {}) {
   let clocks = [...start];
   const sent: Sent[] = [];
@@ -63,6 +98,11 @@ function fake(start: StatusClock[], extra: Partial<StatusOut> = {}) {
       };
       clocks = [...clocks.filter((c) => c.kind !== clock.kind), clock];
       return HttpResponse.json(clock);
+    }),
+    http.put("/api/v1/me/status/cpt", async ({ request }) => {
+      const body = (await request.json()) as Record<string, unknown>;
+      sent.push({ method: "PUT", path: "cpt", body });
+      return HttpResponse.json(cpt);
     }),
     http.put("/api/v1/me/status/unemployment", async ({ request }) => {
       const body = (await request.json()) as Record<string, unknown>;
@@ -354,5 +394,77 @@ describe("Work permit dates", () => {
         },
       ]),
     );
+  });
+
+  it("shows the CPT months with its reminder, the 12-month note and the source", async () => {
+    fake([], {
+      cpt: {
+        ...cpt,
+        months_used: 12,
+        over_limit: true,
+        days_left: null,
+        warning: null,
+        eligibility_note: "12 months or more of full-time CPT makes you ineligible for OPT.",
+      },
+    });
+    open();
+    const card = await screen.findByRole("article", { name: "Full-time CPT months" });
+    expect(card.textContent).toContain("12 of 12 months");
+    expect(card.textContent).toContain("ineligible for OPT");
+    expect(within(card).getByRole("link").getAttribute("href")).toBe(
+      "https://www.ice.gov/sevis/practical-training",
+    );
+  });
+
+  it("shows the CareerOS reminder while CPT is still running", async () => {
+    fake([], { cpt });
+    open();
+    const card = await screen.findByRole("article", { name: "Full-time CPT months" });
+    expect(card.textContent).toContain("11 of 12 months");
+    expect(card.textContent).toContain("26 days until 12 months");
+    expect(card.textContent).toContain("a CareerOS reminder, not a legal deadline");
+  });
+
+  it("stores the CPT dates only with the box ticked, and an empty end means still going", async () => {
+    const sent = fake([]);
+    open();
+    const form = await screen.findByRole("form", { name: "CPT dates" });
+    const start = within(form).getByLabelText("Full-time CPT start date");
+    expect(start.className).toContain("min-h-11");
+    fireEvent.change(start, { target: { value: "2026-01-05" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save CPT dates" }));
+    expect(await within(form).findByText("Tick the box to store these dates.")).toBeTruthy();
+    expect(sent).toEqual([]);
+
+    fireEvent.click(within(form).getByRole("checkbox"));
+    fireEvent.click(within(form).getByRole("button", { name: "Save CPT dates" }));
+    await waitFor(() =>
+      expect(sent).toEqual([
+        { method: "PUT", path: "cpt", body: { cpt_start: "2026-01-05", consent: true } },
+      ]),
+    );
+  });
+
+  it("refuses a CPT end before the start", async () => {
+    const sent = fake([]);
+    open();
+    const form = await screen.findByRole("form", { name: "CPT dates" });
+    fireEvent.change(within(form).getByLabelText("Full-time CPT start date"), {
+      target: { value: "2026-03-01" },
+    });
+    fireEvent.change(within(form).getByLabelText(/Full-time CPT end date/), {
+      target: { value: "2026-02-01" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Save CPT dates" }));
+    expect(await within(form).findByText("The end date is before the start date.")).toBeTruthy();
+    expect(sent).toEqual([]);
+  });
+
+  it("shows the TN grace period with calm words and its source", async () => {
+    fake([], { visa_grace: tn });
+    open();
+    const card = await screen.findByRole("article", { name: "TN grace period" });
+    expect(card.textContent).toContain("40 of 60 days left");
+    expect(card.textContent).toContain("not legal advice");
   });
 });

@@ -63,7 +63,10 @@ PREFIX = "pref."
 # the person's OK.
 # The H-1B dates are sealed too and are deleted (every version) when the status is not H-1B.
 H1B_KEYS = ("pref.h1b_last_work_day", "pref.h1b_i94_end")
-SEALED_KEYS = frozenset({"pref.work_status", "pref.h1b_last_work_day", "pref.h1b_i94_end"})
+DETAIL_KEY = "pref.work_status_detail"
+SEALED_KEYS = frozenset(
+    {"pref.work_status", DETAIL_KEY, "pref.h1b_last_work_day", "pref.h1b_i94_end"}
+)
 WORK_STATUS_KEYS = ("pref.work_status", "pref.work_status_consent")
 # Contact details are all personal data, so every value is sealed, the phone consent too.
 CONTACT = "contact."
@@ -147,7 +150,13 @@ async def put_preferences(
         had = await _consent(conn, kek, who.workspace_id, (profile_id, owner), WORK_STATUS_KEYS[1])
         if wanted.work_status is None:
             await repo.forget(conn, who.workspace_id, profile_id, WORK_STATUS_KEYS)
-        if wanted.work_status != "h1b":
+        if wanted.work_status != "other":
+            await repo.forget_key(conn, who.workspace_id, profile_id, DETAIL_KEY)
+            new_values.pop("work_status_detail")
+        # The grace dates belong to H-1B, TN and E-3 only.
+        if wanted.work_status != "h1b" and not (
+            wanted.work_status == "other" and wanted.work_status_detail
+        ):
             for key in H1B_KEYS:
                 await repo.forget_key(conn, who.workspace_id, profile_id, key)
                 new_values.pop(key.removeprefix(PREFIX))

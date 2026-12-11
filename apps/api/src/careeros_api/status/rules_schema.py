@@ -67,6 +67,21 @@ class Reporting(Strict):
     checked_on: dt.date
 
 
+class VisaGraceRule(Strict):
+    note: str = Text
+    source: str = Text
+    source_url: str = Field(pattern=r"^https://")
+    warn_at: list[int] = Field(min_length=1, description="Days left that start a warning")
+
+
+class CptRule(Strict):
+    label: str = Text
+    note: str = Text
+    source: str = Text
+    source_url: str = Field(pattern=r"^https://")
+    warn_at: list[int] = Field(min_length=1, description="Days left that start a warning")
+
+
 class StatusClocksFile(Strict):
     about: str = Field(alias="_about")
     jurisdiction: Literal["US"]
@@ -79,6 +94,8 @@ class StatusClocksFile(Strict):
     typical_search: TypicalSearch
     reporting: Reporting
     h1b_grace: dict[str, str]
+    tn_e3_grace: VisaGraceRule
+    cpt: CptRule
     unemployment: dict[str, object]
     rules_about: str = Field(alias="_rules_about")
     rules: list[Rule]

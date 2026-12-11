@@ -5,6 +5,8 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 StatusKind = Literal["ead_end", "opt_end", "stem_opt_end"]
+# Stored kinds; the CPT pair is read and written only through /me/status/cpt, never as a clock.
+CPT_KINDS = ("cpt_start", "cpt_end")
 
 
 class StatusDateIn(BaseModel):
@@ -81,6 +83,45 @@ class H1bGraceOut(BaseModel):
     source: str
 
 
+class StatusVisaGraceOut(H1bGraceOut):
+    """TN or E-3 grace period after work ends (60 days, rule in force), worked out on read."""
+
+    kind: Literal["tn", "e3"]
+    warning: str | None = Field(description="From the rule's warn_at days; our own reminder")
+    source_url: str
+
+
+class StatusCptIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    cpt_start: date = Field(ge=date(2000, 1, 1), le=date(2100, 12, 31))
+    cpt_end: date | None = Field(
+        default=None, ge=date(2000, 1, 1), le=date(2100, 12, 31), description="None = still going"
+    )
+    consent: bool = Field(description="Must be true: an immigration date is stored only with OK")
+
+    @model_validator(mode="after")
+    def end_not_before_start(self) -> Self:
+        if self.cpt_end is not None and self.cpt_end < self.cpt_start:
+            raise ValueError("cpt_end is before cpt_start")
+        return self
+
+
+class StatusCptOut(BaseModel):
+    """Months of full-time CPT, worked out on read. 12 months or more ends OPT eligibility."""
+
+    cpt_start: date
+    cpt_end: date | None
+    months_used: int
+    limit_months: int
+    reaches_limit_on: date = Field(description="The start date plus the limit in months")
+    over_limit: bool
+    days_left: int | None = Field(description="To the limit while CPT runs; none once it stopped")
+    warning: str | None = Field(description="From the rule's warn_at days; our own reminder")
+    eligibility_note: str | None = Field(description="Set once the limit is reached")
+    source: str
+    source_url: str
+
+
 class StatusRuleNotice(BaseModel):
     """A rule that would change a number but is not in force: an info card, never a number."""
 
@@ -139,3 +180,7 @@ class StatusOut(BaseModel):
     h1b_grace: H1bGraceOut | None = Field(
         default=None, description="Only for an H-1B work status with a last work day saved"
     )
+    visa_grace: StatusVisaGraceOut | None = Field(
+        default=None, description="Only for a TN or E-3 work status with a last work day saved"
+    )
+    cpt: StatusCptOut | None = Field(default=None, description="Only once CPT dates are saved")
