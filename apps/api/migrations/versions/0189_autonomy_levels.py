@@ -16,7 +16,7 @@ CREATE TABLE autonomy_levels (
   workspace_id uuid NOT NULL REFERENCES workspaces ON DELETE CASCADE,
   user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
   task text NOT NULL CHECK (task ~ '^[a-z_]{1,60}$'),
-  level smallint NOT NULL CHECK (level BETWEEN 0 AND 4),
+  level integer NOT NULL CHECK (level BETWEEN 0 AND 4),
   updated_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, task)
 );
