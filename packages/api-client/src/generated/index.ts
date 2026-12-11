@@ -418,6 +418,10 @@ export * from "./model/downloadDocumentDocxParams";
 
 export * from "./model/draftRtrHolder";
 
+export * from "./model/eeoPolicy";
+
+export * from "./model/eeoPolicySharePolicy";
+
 export * from "./model/emailStartIn";
 
 export * from "./model/emailVerifyIn";
@@ -852,6 +856,8 @@ export * from "./model/matchIn";
 
 export * from "./model/matchItem";
 
+export * from "./model/matchItemEeo";
+
 export * from "./model/matchItemReason";
 
 export * from "./model/matchItemStatus";
@@ -1191,6 +1197,10 @@ export * from "./model/reminderOutDaysBefore";
 export * from "./model/repeatCheckOut";
 
 export * from "./model/replyByDay";
+
+export * from "./model/replyFullOut";
+
+export * from "./model/replyFullSourceOut";
 
 export * from "./model/requisitionOut";
 

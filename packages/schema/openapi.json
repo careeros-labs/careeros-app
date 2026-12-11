@@ -5187,6 +5187,24 @@
         "title": "DraftRtrHolder",
         "type": "object"
       },
+      "EeoPolicy": {
+        "additionalProperties": false,
+        "description": "CO-ANS-05: what forms get for voluntary EEO questions (gender, race, Hispanic, veteran,\nprotected veteran, disability). always_decline (the default) picks the form's own \"Decline to\nself-identify\" option; use_my_answers uses the saved EEO answers; ask_me_each_time fills\nnone.",
+        "properties": {
+          "share_policy": {
+            "default": "always_decline",
+            "enum": [
+              "always_decline",
+              "use_my_answers",
+              "ask_me_each_time"
+            ],
+            "title": "Share Policy",
+            "type": "string"
+          }
+        },
+        "title": "EeoPolicy",
+        "type": "object"
+      },
       "EmailStartIn": {
         "additionalProperties": false,
         "properties": {
@@ -9200,6 +9218,20 @@
               }
             ]
           },
+          "resume_closeness": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": -1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How close the job's text is in meaning to your newest resume: the cosine similarity of the two vectors from the model on CareerOS's own server, to 3 decimals (real jobs fall about 0.4 to 0.9). Only for ordering jobs against each other: not a percentage, not a chance of an interview and not the fit score. Set only in searchJobs with sort=match, for a job that has a vector; null everywhere else (other sorts, job detail, Today) and until the match sort is built.",
+            "title": "Resume Closeness"
+          },
           "tax_terms": {
             "$ref": "#/components/schemas/TaxTermsFact"
           },
@@ -9505,6 +9537,20 @@
                 "type": "null"
               }
             ]
+          },
+          "resume_closeness": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": -1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How close the job's text is in meaning to your newest resume: the cosine similarity of the two vectors from the model on CareerOS's own server, to 3 decimals (real jobs fall about 0.4 to 0.9). Only for ordering jobs against each other: not a percentage, not a chance of an interview and not the fit score. Set only in searchJobs with sort=match, for a job that has a vector; null everywhere else (other sorts, job detail, Today) and until the match sort is built.",
+            "title": "Resume Closeness"
           },
           "same_opening": {
             "default": [],
@@ -10447,6 +10493,17 @@
       "MailDraftOut": {
         "description": "A reply to copy; CareerOS never sends it and does not keep it. Plain text.",
         "properties": {
+          "full": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplyFullOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The whole reply to copy, for a vendor requirement the person is interested in; null for other mail"
+          },
           "hints": {
             "description": "Shown next to the draft to help fill a gap, e.g. the rate floor for the job's tax term; the draft never states the floor",
             "items": {
@@ -11401,6 +11458,22 @@
       "MatchItem": {
         "description": "One per question, in the same order. `value` is what to type, or the option to choose; it\nis null unless status is filled. reason (null when filled): unknown_question = no rule is\nsure what it asks; never_filled = the person always answers it (IDs, criminal history, pay\nhistory, certify and consent boxes, how you heard, worked here before); no_saved_answer;\nno_matching_option = no option is exactly the saved answer.",
         "properties": {
+          "eeo": {
+            "anyOf": [
+              {
+                "enum": [
+                  "declined",
+                  "mine",
+                  "ask"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eeo"
+          },
           "key": {
             "anyOf": [
               {
@@ -16605,6 +16678,85 @@
         "title": "ReplyByDay",
         "type": "object"
       },
+      "ReplyFullOut": {
+        "description": "The whole reply to a vendor requirement. Every fact in it comes from the mail or from what\nthe person confirmed; any other fact is a {placeholder} the person fills before copying.",
+        "properties": {
+          "gaps": {
+            "description": "Skills the mail names that the person has no confirmed story for; never claimed in the draft",
+            "items": {
+              "type": "string"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "placeholders": {
+            "description": "Names of the {placeholders} still in subject and text, in order",
+            "items": {
+              "type": "string"
+            },
+            "title": "Placeholders",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ReplyFullSourceOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "subject": {
+            "description": "Quotes the vendor's own title and city",
+            "title": "Subject",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "text",
+          "placeholders",
+          "sources",
+          "gaps"
+        ],
+        "title": "ReplyFullOut",
+        "type": "object"
+      },
+      "ReplyFullSourceOut": {
+        "properties": {
+          "line": {
+            "description": "A line of the draft, exactly as it reads there",
+            "title": "Line",
+            "type": "string"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The mail's own words for it, when it has them",
+            "title": "Quote"
+          },
+          "source": {
+            "description": "Where it comes from: the mail, or a field the person saved",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line",
+          "source",
+          "quote"
+        ],
+        "title": "ReplyFullSourceOut",
+        "type": "object"
+      },
       "RequisitionOut": {
         "description": "The real opening this posting is a copy of. Copies join only on proof: the same\nrequisition id for the same employer, the same link, or the same ATS posting.",
         "properties": {
@@ -20308,6 +20460,25 @@
                 "type": "null"
               }
             ]
+          },
+          "work_status_needs_confirm": {
+            "default": false,
+            "description": "A rule that touches your work status changed state after you last saved or confirmed it: ask again. Fillers and matching keep using the status meanwhile",
+            "title": "Work Status Needs Confirm",
+            "type": "boolean"
+          },
+          "work_status_rule_changed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The date of that change; set only with work_status_needs_confirm",
+            "title": "Work Status Rule Changed On"
           }
         },
         "required": [
@@ -46965,6 +47136,237 @@
           }
         },
         "summary": "Make Default Profile",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/api/v1/profiles/{profile_id}/eeo-policy": {
+      "get": {
+        "operationId": "getEeoPolicy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Profile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EeoPolicy"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Eeo Policy",
+        "tags": [
+          "profile"
+        ]
+      },
+      "put": {
+        "description": "CO-ANS-05: always_decline (default), use_my_answers or ask_me_each_time. EEO answers are\nvoluntary and never used for matching, ranking or AI.",
+        "operationId": "putEeoPolicy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Profile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EeoPolicy"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EeoPolicy"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put Eeo Policy",
         "tags": [
           "profile"
         ]

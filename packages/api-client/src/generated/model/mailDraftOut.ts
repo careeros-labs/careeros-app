@@ -6,11 +6,14 @@
  */
 import type { DraftRtrHolder } from './draftRtrHolder';
 import type { MailDraftHint } from './mailDraftHint';
+import type { ReplyFullOut } from './replyFullOut';
 
 /**
  * A reply to copy; CareerOS never sends it and does not keep it. Plain text.
  */
 export interface MailDraftOut {
+  /** The whole reply to copy, for a vendor requirement the person is interested in; null for other mail */
+  full?: ReplyFullOut | null;
   /** Shown next to the draft to help fill a gap, e.g. the rate floor for the job's tax term; the draft never states the floor */
   hints: MailDraftHint[];
   /** Active RTRs the person gave for this job or one that looks the same; the mail may come from one of these vendors, so the person decides */
