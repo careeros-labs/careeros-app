@@ -117,15 +117,44 @@ describe("The old Money addresses", () => {
     expect(await within(pane).findByRole("form", { name: "Extend the contract" })).toBeTruthy();
   });
 
-  it("a contract with no application goes to the plain Applications page", async () => {
-    server.use(...moneyApi([], [makeContract({ application_id: null })]).handlers);
+  it("a contract with no application opens in the unlinked section", async () => {
+    const contract = makeContract({ application_id: null });
+    serve({ stage: "applied" });
+    server.use(...moneyApi([], [contract]).handlers);
     renderScreens(
-      {
-        "/money/contracts/:contractId": ContractRedirect,
-        "/applications": () => <p>Plain list</p>,
-      },
-      `/money/contracts/${makeContract().id}`,
+      { "/money/contracts/:contractId": ContractRedirect, "/applications": ApplicationsPage },
+      `/money/contracts/${contract.id}`,
     );
-    expect(await screen.findByText("Plain list")).toBeTruthy();
+    expect(await screen.findByRole("form", { name: "Extend the contract" })).toBeTruthy();
+  });
+});
+
+describe("Offers and contracts not linked to an application", () => {
+  const heading = "Offers and contracts not linked to an application";
+
+  it("shows nothing when every offer and contract has an application", async () => {
+    const { application } = serve({ stage: "applied" });
+    open(application.id);
+    await detail();
+    expect(screen.queryByText(heading)).toBeNull();
+  });
+
+  it("lists a contract with no application and opens it", async () => {
+    serve({ stage: "applied" });
+    server.use(...moneyApi([], [makeContract({ application_id: null })]).handlers);
+    renderScreens({ "/applications": ApplicationsPage }, "/applications");
+    expect(await screen.findByText(heading)).toBeTruthy();
+    fireEvent.click(await screen.findByRole("link", { name: /Contract/ }));
+    expect(await screen.findByRole("form", { name: "Extend the contract" })).toBeTruthy();
+  });
+
+  it("lists an offer with no application and opens it", async () => {
+    serve({ stage: "applied" });
+    const offer = makeOffer({ application_id: null, end_client: "Loose Ltd" });
+    server.use(...moneyApi([offer], []).handlers);
+    renderScreens({ "/applications": ApplicationsPage }, "/applications");
+    expect(await screen.findByText(heading)).toBeTruthy();
+    fireEvent.click(await screen.findByRole("link", { name: /Loose Ltd/ }));
+    expect(await screen.findByRole("article", { name: "Loose Ltd" })).toBeTruthy();
   });
 });

@@ -10,7 +10,11 @@ export function ContractRedirect() {
   return (
     <Navigate
       replace
-      to={application ? `/applications?open=${application}&section=Contract` : "/applications"}
+      to={
+        application
+          ? `/applications?open=${application}&section=Contract`
+          : `/applications?unlinked=${contractId}`
+      }
     />
   );
 }

@@ -10,10 +10,13 @@ import { OffersTab } from "../money/offers-tab";
 const OFFER_STAGES = ["offer", "negotiating", "accepted"];
 export const hasOfferTab = (stage: string) => OFFER_STAGES.includes(stage);
 
+// The API's largest page.
+export const MONEY_PAGE_LIMIT = 100;
+
 /** This application's contracts: the Contract tab shows only when there is one. */
 export function useApplicationContracts(applicationId: string) {
-  // shortcut: the first page (25 newest contracts) is searched; page it when people keep more.
-  const contracts = useListContracts();
+  // shortcut: the first page (100 newest contracts) is searched; page it when people keep more.
+  const contracts = useListContracts({ limit: MONEY_PAGE_LIMIT });
   return (contracts.data?.items ?? []).filter((c) => c.application_id === applicationId);
 }
 

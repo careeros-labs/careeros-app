@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { NoAccess, isForbidden } from "../../lib/no-access";
+import { MONEY_PAGE_LIMIT } from "../applications/money-tabs";
 import { OfferCard } from "./offer-card";
 import { OfferCompare } from "./offer-compare";
 import { OfferForm } from "./offer-form";
@@ -14,8 +15,8 @@ export function OffersTab({ applicationId }: { applicationId?: string }) {
   const [adding, setAdding] = useState(false);
   const [chosen, setChosen] = useState<string[]>([]);
   const [shown, setShown] = useState<string[] | null>(null);
-  // shortcut: the first page (25 newest offers); add "Show more" when people keep more offers.
-  const offers = useListOffers();
+  // shortcut: the first page (100 newest offers); add "Show more" when people keep more offers.
+  const offers = useListOffers({ limit: MONEY_PAGE_LIMIT });
   // With an application, only its offers (the list API has no filter, so the page is cut here).
   const items = (offers.data?.items ?? []).filter(
     (o) => !applicationId || o.application_id === applicationId,
