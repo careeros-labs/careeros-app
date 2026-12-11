@@ -1,0 +1,1 @@
+- `POST /api/v1/mail/messages/{mail_id}/draft` (`draftMailReply`): the answer gains an optional `full` (`ReplyFullOut`): `subject`, `text`, `placeholders`, `sources[{line, source, quote}]` and `gaps`. It is the whole reply to a vendor requirement the person is interested in, and `null` for other mail or a polite no. Additive; no new enum value.

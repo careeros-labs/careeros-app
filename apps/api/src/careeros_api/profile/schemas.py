@@ -349,6 +349,19 @@ class MatchIn(BaseModel):
     )
 
 
+EeoSharePolicy = Literal["always_decline", "use_my_answers", "ask_me_each_time"]
+
+
+class EeoPolicy(BaseModel):
+    """CO-ANS-05: what forms get for voluntary EEO questions (gender, race, Hispanic, veteran,
+    protected veteran, disability). always_decline (the default) picks the form's own "Decline to
+    self-identify" option; use_my_answers uses the saved EEO answers; ask_me_each_time fills
+    none."""
+
+    model_config = ConfigDict(extra="forbid")
+    share_policy: EeoSharePolicy = "always_decline"
+
+
 class MatchItem(BaseModel):
     """One per question, in the same order. `value` is what to type, or the option to choose; it
     is null unless status is filled. reason (null when filled): unknown_question = no rule is
@@ -366,6 +379,9 @@ class MatchItem(BaseModel):
     # CO-ANS-09: a saved legal answer the person has not confirmed for 90 days (or since a new
     # work status); it is not used until they tap "still true" (confirmLegalCore).
     needs_reconfirm: bool = False
+    # CO-ANS-05: for an EEO question, what the person's EEO policy did: declined (the form's own
+    # decline option, when it has one), mine (their saved answer) or ask (they answer it).
+    eeo: Literal["declined", "mine", "ask"] | None = None
     # CO-PROF-10: a filled learned answer that names the company it was written for, or a date
     # that has passed; the person reads it before submitting.
     warning: str | None = None

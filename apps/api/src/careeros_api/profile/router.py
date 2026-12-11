@@ -22,6 +22,7 @@ from careeros_api.profile.schemas import (
     AnswerSuggestOut,
     BackgroundCheckSheetOut,
     ContactDetails,
+    EeoPolicy,
     EngagementIn,
     FillSnapshot,
     LegalReconfirmOut,
@@ -115,6 +116,24 @@ async def put_contact(
     earlier phone version. Links: public http(s); linkedin_url on linkedin.com, github_url on
     github.com."""
     return await service.put_contact(
+        request.app.state.pool, request.app.state.kek, who, profile_id, body
+    )
+
+
+@router.get("/profiles/{profile_id}/eeo-policy", operation_id="getEeoPolicy")
+async def get_eeo_policy(request: Request, who: Reader, profile_id: UUID) -> EeoPolicy:
+    return await service.get_eeo_policy(
+        request.app.state.pool, request.app.state.kek, who, profile_id
+    )
+
+
+@router.put("/profiles/{profile_id}/eeo-policy", operation_id="putEeoPolicy")
+async def put_eeo_policy(
+    profile_id: UUID, body: EeoPolicy, request: Request, who: Writer
+) -> EeoPolicy:
+    """CO-ANS-05: always_decline (default), use_my_answers or ask_me_each_time. EEO answers are
+    voluntary and never used for matching, ranking or AI."""
+    return await service.put_eeo_policy(
         request.app.state.pool, request.app.state.kek, who, profile_id, body
     )
 

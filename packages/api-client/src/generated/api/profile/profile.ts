@@ -60,6 +60,10 @@ import type {
 } from '../../model/contactDetails';
 
 import type {
+  EeoPolicy
+} from '../../model/eeoPolicy';
+
+import type {
   EngagementIn
 } from '../../model/engagementIn';
 
@@ -2062,6 +2066,184 @@ export const useMakeDefaultProfile = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getMakeDefaultProfileMutationOptions(options), queryClient);
+    }
+    export const getGetEeoPolicyUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/profiles/${profileId}/eeo-policy`
+}
+
+/**
+ * @summary Get Eeo Policy
+ */
+export const getEeoPolicy = async (profileId: string, options?: Parameters<typeof apiFetch>[1]): Promise<EeoPolicy> => {
+
+  return apiFetch<EeoPolicy>(getGetEeoPolicyUrl(profileId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetEeoPolicyQueryKey = (profileId: string,) => {
+    return [
+    `/api/v1/profiles/${profileId}/eeo-policy`
+    ] as const;
+    }
+
+
+export const getGetEeoPolicyQueryOptions = <TData = Awaited<ReturnType<typeof getEeoPolicy>>, TError = ErrorOut>(profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEeoPolicy>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetEeoPolicyQueryKey(profileId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getEeoPolicy>>> = ({ signal }) => getEeoPolicy(profileId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: profileId !== null && profileId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getEeoPolicy>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetEeoPolicyQueryResult = NonNullable<Awaited<ReturnType<typeof getEeoPolicy>>>
+export type GetEeoPolicyQueryError = ErrorOut
+
+
+/** @summary Get Eeo Policy */
+export function useGetEeoPolicy<TData = Awaited<ReturnType<typeof getEeoPolicy>>, TError = ErrorOut>(
+ profileId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEeoPolicy>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEeoPolicy>>,
+          TError,
+          Awaited<ReturnType<typeof getEeoPolicy>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Eeo Policy */
+export function useGetEeoPolicy<TData = Awaited<ReturnType<typeof getEeoPolicy>>, TError = ErrorOut>(
+ profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEeoPolicy>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getEeoPolicy>>,
+          TError,
+          Awaited<ReturnType<typeof getEeoPolicy>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Eeo Policy */
+export function useGetEeoPolicy<TData = Awaited<ReturnType<typeof getEeoPolicy>>, TError = ErrorOut>(
+ profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEeoPolicy>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Get Eeo Policy */
+export function useGetEeoPolicy<TData = Awaited<ReturnType<typeof getEeoPolicy>>, TError = ErrorOut>(
+ profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getEeoPolicy>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetEeoPolicyQueryOptions(profileId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getPutEeoPolicyUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/profiles/${profileId}/eeo-policy`
+}
+
+/**
+ * CO-ANS-05: always_decline (default), use_my_answers or ask_me_each_time. EEO answers are
+ * voluntary and never used for matching, ranking or AI.
+ * @summary Put Eeo Policy
+ */
+export const putEeoPolicy = async (profileId: string,
+    eeoPolicy: EeoPolicy, options?: Parameters<typeof apiFetch>[1]): Promise<EeoPolicy> => {
+
+  return apiFetch<EeoPolicy>(getPutEeoPolicyUrl(profileId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(eeoPolicy)
+  }
+);}
+
+
+
+
+
+export const getPutEeoPolicyMutationKey = () => ['putEeoPolicy'] as const;
+
+export const getPutEeoPolicyMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putEeoPolicy>>, TError,PutEeoPolicyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putEeoPolicy>>, TError,PutEeoPolicyMutationVariables, TContext> => {
+
+const mutationKey = getPutEeoPolicyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putEeoPolicy>>, PutEeoPolicyMutationVariables> = (props) => {
+          const {profileId,data} = props ?? {};
+
+          return  putEeoPolicy(profileId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutEeoPolicyMutationResult = NonNullable<Awaited<ReturnType<typeof putEeoPolicy>>>
+    export type PutEeoPolicyMutationBody = EeoPolicy
+    export type PutEeoPolicyMutationError = ErrorOut
+    export type PutEeoPolicyMutationVariables = {profileId: string;data: EeoPolicy}
+
+    /**
+ * CO-ANS-05: always_decline (default), use_my_answers or ask_me_each_time. EEO answers are
+ * voluntary and never used for matching, ranking or AI.
+ * @summary Put Eeo Policy
+ */
+export const usePutEeoPolicy = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putEeoPolicy>>, TError,PutEeoPolicyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putEeoPolicy>>,
+        TError,
+        PutEeoPolicyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPutEeoPolicyMutationOptions(options), queryClient);
     }
     export const getGetPreferencesUrl = (profileId: string,) => {
 

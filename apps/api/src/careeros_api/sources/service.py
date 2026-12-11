@@ -376,7 +376,11 @@ async def _read_once(
         # Only a careers site says when a page changed (sitemap lastmod), so only it is told when
         # the board was last read well.
         page_text = reader.name == careers_site.TEXT_NAME
-        got = await careers_site.read(fetch, slug, known, now, board.last_ok_at, skip, page_text)
+        # A job-ad vendor may keep the sitemap: one the site's robots.txt names may lead there.
+        listed = fetcher(http, resolver, reader.max_bytes, spacing, False, reader.accept)
+        got = await careers_site.read(
+            fetch, slug, known, now, board.last_ok_at, skip, page_text, listed
+        )
         return got, None
     if reader.paged is not None:
         return await reader.paged(fetch, slug, known, now), None
