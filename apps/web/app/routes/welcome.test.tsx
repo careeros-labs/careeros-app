@@ -380,10 +380,15 @@ describe("Welcome work status", () => {
 });
 
 describe("Welcome progress (CO-UX-02): stop and come back", () => {
+  let asked = 0;
   function progress(done: string[] = []) {
     const sent: string[][] = [];
+    asked = 0;
     server.use(
-      http.get("/api/v1/onboarding", () => HttpResponse.json({ steps_done: done })),
+      http.get("/api/v1/onboarding", () => {
+        asked += 1;
+        return HttpResponse.json({ steps_done: done });
+      }),
       http.patch("/api/v1/onboarding", async ({ request }) => {
         const body = (await request.json()) as { done: string[] };
         sent.push(body.done);
@@ -403,11 +408,33 @@ describe("Welcome progress (CO-UX-02): stop and come back", () => {
     await waitFor(() => expect(sent).toEqual([["path"], ["work_status"]]));
   });
 
-  it("opened again without a step, it goes on at the first step not done", async () => {
+  it("opened again in the same tab, it goes on at the first step not done", async () => {
     progress(["path", "work_status"]);
+    // This tab still holds the answers typed so far.
+    sessionStorage.setItem(
+      ANSWERS,
+      JSON.stringify({ draft: toDraft(EMPTY_PREFERENCES), path: "contractor" }),
+    );
     open();
     await waitFor(() => expect(address()).toBe("/welcome?step=3"));
     expect(await screen.findByText("Step 3 of 7")).toBeTruthy();
+  });
+
+  it("in a new tab without those answers, it starts again until the Save step was done", async () => {
+    // Steps 1-4 were left in another tab; their answers were never saved.
+    progress(["path", "work_status", "titles", "places"]);
+    open();
+    await waitFor(() => expect(asked).toBe(1));
+    // Give the answer time to arrive and be used, then check it did not jump ahead.
+    await new Promise((done) => setTimeout(done, 50));
+    expect(address()).toBe("/welcome");
+    expect(screen.getByText("Step 1 of 7")).toBeTruthy();
+  });
+
+  it("in a new tab after the Save step, it goes on at the matches", async () => {
+    progress(["path", "work_status", "titles", "places", "jobs_and_pay", "skills"]);
+    open();
+    await waitFor(() => expect(address()).toBe("/welcome?step=7"));
   });
 
   it("a step in the address wins over the saved progress", async () => {

@@ -171,10 +171,14 @@ function Steps({ profileId, initial, matches }: StepsProps) {
     if (resumed.current || !saved.data) return;
     resumed.current = true;
     if (url.has("step")) return;
-    const first = STEP_KEYS.findIndex((key) => !saved.data.steps_done.includes(key));
-    const resume = first === -1 ? STEPS : first + 1;
+    const done = saved.data.steps_done;
+    const first = STEP_KEYS.findIndex((key) => !done.includes(key));
+    // Answers before the Save step live only in the tab that typed them: without them (a new tab),
+    // only a finished Save counts, so nothing unsaved is skipped.
+    const known = kept !== null || done.includes("skills");
+    const resume = !known ? 1 : first === -1 ? STEPS : first + 1;
     if (resume > 1) setUrl({ step: String(resume) }, { replace: true });
-  }, [saved.data, url, setUrl]);
+  }, [saved.data, url, setUrl, kept]);
   const fields = {
     draft,
     errors,
