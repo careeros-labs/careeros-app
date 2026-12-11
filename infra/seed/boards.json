@@ -5,7 +5,9 @@
  },
  {
   "company": "Cisco (incl. Splunk)",
-  "url": "https://cisco.wd5.myworkdayjobs.com/Cisco_Careers"
+  "url": "https://careers.cisco.com",
+  "reader": "careers_site",
+  "replaces": "workday"
  },
  {
   "company": "Salesforce",
@@ -21,7 +23,14 @@
  },
  {
   "company": "Amgen",
-  "url": "https://amgen.wd1.myworkdayjobs.com/Careers"
+  "url": "https://careers.amgen.com",
+  "reader": "careers_site",
+  "replaces": "workday"
+ },
+ {
+  "company": "AT&T",
+  "url": "https://www.att.jobs",
+  "reader": "careers_site"
  },
  {
   "company": "Applied Materials",
@@ -33,11 +42,15 @@
  },
  {
   "company": "Adobe",
-  "url": "https://adobe.wd5.myworkdayjobs.com/external_experienced"
+  "url": "https://careers.adobe.com",
+  "reader": "careers_site",
+  "replaces": "workday"
  },
  {
   "company": "Micron Technology",
-  "url": "https://micron.wd1.myworkdayjobs.com/External"
+  "url": "https://careers.micron.com",
+  "reader": "careers_site",
+  "replaces": "workday"
  },
  {
   "company": "KLA",
@@ -45,15 +58,21 @@
  },
  {
   "company": "Fidelity Investments",
-  "url": "https://fmr.wd1.myworkdayjobs.com/FidelityCareers"
+  "url": "https://jobs.fidelity.com",
+  "reader": "careers_site",
+  "replaces": "workday"
  },
  {
   "company": "BlackRock",
-  "url": "https://blackrock.wd1.myworkdayjobs.com/BlackRock_Professional"
+  "url": "https://careers.blackrock.com",
+  "reader": "careers_site",
+  "replaces": "workday"
  },
  {
   "company": "CVS Health",
-  "url": "https://cvshealth.wd1.myworkdayjobs.com/CVS_Health_Careers"
+  "url": "https://jobs.cvshealth.com",
+  "reader": "careers_site",
+  "replaces": "workday"
  },
  {
   "company": "Hewlett Packard Enterprise",
@@ -65,7 +84,9 @@
  },
  {
   "company": "Mastercard",
-  "url": "https://mastercard.wd1.myworkdayjobs.com/CorporateCareers"
+  "url": "https://careers.mastercard.com",
+  "reader": "careers_site",
+  "replaces": "workday"
  },
  {
   "company": "Cadence Design Systems",
@@ -77,7 +98,9 @@
  },
  {
   "company": "Fiserv",
-  "url": "https://fiserv.wd5.myworkdayjobs.com/EXT"
+  "url": "https://careers.fiserv.com",
+  "reader": "careers_site",
+  "replaces": "workday"
  },
  {
   "company": "Medtronic",

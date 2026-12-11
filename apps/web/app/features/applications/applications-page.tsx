@@ -18,6 +18,7 @@ import { PageHeader } from "../../shell/page-header";
 import { useApplicationContracts } from "../money/contract-columns";
 import { placeById } from "../../shell/places";
 import { useWideScreen } from "../jobs/use-wide-screen";
+import { ApplicationDetail, NarrowList } from "./application-detail";
 import { useApplicationKeys } from "./application-keys";
 import { ApplicationsList } from "./application-list";
 import { ApplicationsBoard, ApplicationsTable } from "./application-views";
@@ -113,6 +114,15 @@ export function ApplicationsPage() {
   }
 
   const items = pages.data?.pages.flatMap((page) => page.items) ?? [];
+  const openId = interviews ? null : url.get("open");
+  // ?open=<id> keeps the open item in the address, so Back closes it.
+  function hrefFor(id: string | null): string {
+    const next = new URLSearchParams(url);
+    if (id === null) next.delete("open");
+    else next.set("open", id);
+    const query = next.toString();
+    return query ? `?${query}` : "?";
+  }
   const markFailed = useApplicationKeys(items, showMoved);
   const showContracts = withContracts && view === "table" && !interviews;
   const contracts = useApplicationContracts(
@@ -129,7 +139,7 @@ export function ApplicationsPage() {
     );
   }
 
-  const views = { onMoved: showMoved, items };
+  const views = { onMoved: showMoved, items, openHref: hrefFor };
   const selected = items.filter((item) => selection.has(item.id));
   const importLink = (
     <Link
@@ -158,7 +168,10 @@ export function ApplicationsPage() {
       </div>
       {wide && <SavedViews />}
       {/* On a phone the choices are one row that scrolls sideways; py-1 keeps focus rings. */}
-      <div className="mb-2 flex items-center gap-4 overflow-x-auto py-1 *:shrink-0 lg:mb-4 lg:flex-wrap lg:overflow-visible">
+      <div
+        hidden={Boolean(openId) && !wide}
+        className="mb-2 flex items-center gap-4 overflow-x-auto py-1 *:shrink-0 lg:mb-4 lg:flex-wrap lg:overflow-visible"
+      >
         <fieldset className="flex gap-1.5">
           <legend className="sr-only">Show</legend>
           <Chip
@@ -217,7 +230,7 @@ export function ApplicationsPage() {
         </fieldset>
         {wide && importLink}
       </div>
-      {wide ? (
+      {openId ? null : wide ? (
         filters
       ) : (
         // Research/10: the first row starts high up on a phone, so the rest folds into one "More".
@@ -234,7 +247,7 @@ export function ApplicationsPage() {
           </div>
         </details>
       )}
-      {!interviews && view === "table" && (
+      {!interviews && !openId && view === "table" && (
         <BulkBar
           selected={selected}
           archived={settings.archived}
@@ -261,9 +274,31 @@ export function ApplicationsPage() {
           Could not change the stage. Try again.
         </p>
       )}
-      {wide && followUpsPanel}
-      {wide && silence}
-      {interviews ? (
+      {wide && !openId && followUpsPanel}
+      {wide && !openId && silence}
+      {openId && !pages.isPending ? (
+        // The owner's one detail pattern: the list slides narrow, the item fills the right.
+        wide ? (
+          <div className="grid grid-cols-[22rem_minmax(0,1fr)] items-start gap-6">
+            <NarrowList items={items} openId={openId} hrefFor={hrefFor} />
+            <ApplicationDetail
+              id={openId}
+              items={items}
+              hrefFor={hrefFor}
+              wide
+              onMoved={showMoved}
+            />
+          </div>
+        ) : (
+          <ApplicationDetail
+            id={openId}
+            items={items}
+            hrefFor={hrefFor}
+            wide={false}
+            onMoved={showMoved}
+          />
+        )
+      ) : interviews ? (
         <InterviewsTab />
       ) : pages.isPending ? (
         <div
@@ -303,7 +338,7 @@ export function ApplicationsPage() {
           contracts={showContracts ? contracts : undefined}
         />
       )}
-      {!interviews && pages.hasNextPage && (
+      {!interviews && !openId && pages.hasNextPage && (
         <div className="mt-4">
           <SecondaryButton
             busy={pages.isFetchingNextPage}

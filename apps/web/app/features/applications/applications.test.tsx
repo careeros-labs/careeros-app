@@ -102,8 +102,9 @@ describe("Applications", () => {
       "Senior Data Engineer",
       "Java Backend Developer",
     ]);
+    // The title opens the detail beside a narrow list (design v6); the job is one tab away.
     expect(within(rows[0]!).getByRole("link").getAttribute("href")).toBe(
-      `/jobs/${ravisJob.job.id}`,
+      `/applications?view=table&open=${ravisJob.id}`,
     );
     expect(rows[0]!.textContent).toContain("Acme Analytics");
     expect(stageSelect("Senior Data Engineer").value).toBe("saved");

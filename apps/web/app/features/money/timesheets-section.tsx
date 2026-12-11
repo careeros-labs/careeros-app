@@ -12,7 +12,7 @@ import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { serverReason } from "../../lib/server-reason";
 import { dateText, ifMatch, todayUtc, useReloadMoney } from "./words";
 
-const input = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
+const input = "min-h-11 rounded-xl border border-line-strong bg-surface px-3";
 const STATUS: Record<TimesheetOut["status"], string> = {
   draft: "Draft",
   submitted: "Submitted",

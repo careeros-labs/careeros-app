@@ -133,6 +133,11 @@ function fakeApi() {
         // Fictional values that look real; the same person as the form expectations.
         return forced ?? { status: 200, json: SAMPLE_SNAPSHOT };
       }
+      // The question map (CO-APP-14) takes the extension's token, as on the real API.
+      if (url.pathname === "/api/v1/fill/question-map" && method === "GET")
+        return { status: 200, json: { items: [] } };
+      if (url.pathname === "/api/v1/fill/question-map" && method === "PUT")
+        return { status: 204, body: "" };
       if (url.pathname === "/api/v1/jobs/capture" && method === "POST") {
         seen.captured.push(JSON.parse(body));
         seen.captureHeaders.push({ authorization: auth, dpop: proof });

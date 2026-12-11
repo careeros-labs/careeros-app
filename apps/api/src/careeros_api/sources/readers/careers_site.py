@@ -102,7 +102,10 @@ async def read(
                 postings.append(replace(found[0], source_job_id=page, url=page))
     except ReadBudgetSpentError:
         read_all = False
-    return BoardRead(postings, seen, complete=walked_all and read_all)
+    # Only hurry back while new pages still give jobs: a page without one is never stored,
+    # so it stays "new" and would be fetched again on every quick read.
+    waiting = not read_all and bool(postings)
+    return BoardRead(postings, seen, complete=walked_all and read_all, waiting=waiting)
 
 
 def _changed(

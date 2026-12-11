@@ -10,7 +10,7 @@ import {
   problem,
   silentFrame,
 } from "./fake-api";
-import { FILL_MESSAGES, fillReply, profileFromSnapshot } from "./fill-snapshot";
+import { confirmReply, FILL_MESSAGES, fillReply, profileFromSnapshot } from "./fill-snapshot";
 import type { FrameTarget } from "./fill-frames";
 import { seenByUser } from "./visibility";
 
@@ -256,5 +256,71 @@ describe("filling on the user's click", () => {
       }),
     ).resolves.toBe(undefined);
     expect(snapshotCalls()).toEqual([]);
+  });
+});
+
+describe("remembering a question on the user's click (CO-APP-14)", () => {
+  let server: ReturnType<typeof fakeApi>;
+  const LEVER_PAGE = { ...contentScript, url: "https://jobs.lever.co/examplebank/1234/apply" };
+  const CONFIRM = {
+    type: "fill-confirm",
+    field_path: "q_17",
+    question_hash: "0a1b2c3d",
+    answer_key: "firstName",
+  };
+  const confirm = (message: object = CONFIRM, sender: object = LEVER_PAGE) =>
+    confirmReply(message, sender, contentScript.id, server.auth);
+  const puts = () => server.api.calls.filter((c) => c.method === "PUT");
+
+  beforeEach(() => {
+    server = fakeApi();
+    vi.stubGlobal("fetch", server.fetch);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("co_app_14_saves_the_key_with_the_ats_from_the_browser_s_address", async () => {
+    await server.ask("sign-in");
+    // The page's frame cannot choose the ATS: the browser-given address decides.
+    await expect(confirm({ ...CONFIRM, ats: "workday" })).resolves.toEqual({ ok: true });
+    expect(puts().map((c) => [c.url, c.json])).toEqual([
+      [
+        `${API}/api/v1/fill/question-map`,
+        { ats: "lever", field_path: "q_17", question_hash: "0a1b2c3d", answer_key: "firstName" },
+      ],
+    ]);
+  });
+
+  it("co_app_14_a_dpop_sign_in_proves_the_put_itself", async () => {
+    server.api.tokenType = "DPoP";
+    await server.ask("sign-in");
+    // The fake server checks the proof's method: a proof made for POST would be refused (401).
+    await expect(confirm()).resolves.toEqual({ ok: true });
+    expect(puts()[0]?.headers.get("authorization")).toMatch(/^DPoP /);
+  });
+
+  it("co_app_14_never_sends_an_answer_or_a_message_from_anywhere_else", async () => {
+    await server.ask("sign-in");
+    const refused: [object, object][] = [
+      [{ ...CONFIRM, answer_key: "Meera Iyer" }, LEVER_PAGE],
+      [{ ...CONFIRM, answer_key: "notice_period" }, LEVER_PAGE],
+      [{ ...CONFIRM, question_hash: "meera" }, LEVER_PAGE],
+      [{ ...CONFIRM, field_path: "x".repeat(201) }, LEVER_PAGE],
+      [CONFIRM, popup],
+      [CONFIRM, { ...LEVER_PAGE, id: "other" }],
+      [CONFIRM, { ...LEVER_PAGE, url: "https://careers.example.com/apply" }],
+      // An ATS with no question map yet.
+      [CONFIRM, { ...LEVER_PAGE, url: "https://jobs.ashbyhq.com/acme/1/application" }],
+    ];
+    for (const [message, sender] of refused)
+      await expect(confirm(message, sender)).resolves.toBe(undefined);
+    expect(puts()).toEqual([]);
+  });
+
+  it("co_app_14_says_not_saved_when_signed_out_or_the_api_fails", async () => {
+    await expect(confirm()).resolves.toEqual({ ok: false });
+    expect(puts()).toEqual([]);
+    await server.ask("sign-in");
+    server.api.confirmAnswers.push(problem(422, "validation_failed"));
+    await expect(confirm()).resolves.toEqual({ ok: false });
   });
 });
