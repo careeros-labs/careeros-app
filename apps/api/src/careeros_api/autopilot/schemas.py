@@ -33,6 +33,16 @@ class AutopilotSettingsIn(BaseModel):
     pause_until: date | None = Field(
         default=None, description="Nothing new is prepared up to this day"
     )
+    review_direct: bool = Field(
+        default=True, description="Apply runs for jobs you found: start only on 'start now'"
+    )
+    review_vendor_submitted: bool = Field(
+        default=True, description="Apply runs for jobs a vendor sent: start only on 'start now'"
+    )
+    review_auto_prepared: bool = Field(
+        default=True,
+        description="Apply runs for jobs autopilot prepared: start only on 'start now'",
+    )
 
 
 class AutopilotSettingsOut(AutopilotSettingsIn):

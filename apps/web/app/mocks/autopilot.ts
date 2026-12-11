@@ -21,6 +21,9 @@ export const SETTINGS: AutopilotSettingsOut = {
   min_fit: "good",
   tax_terms: [],
   pause_until: null,
+  review_direct: true,
+  review_vendor_submitted: true,
+  review_auto_prepared: true,
   paused: false,
   still_looking_due: false,
 };

@@ -187,6 +187,12 @@ class AlreadyAppliedError(AppError):
     message = "You already applied to this job. Open that application instead."
 
 
+class ReviewRequiredError(AppError):
+    status = 409
+    code = "review_required"
+    message = "This lane waits for your review. Send start_now to start the run."
+
+
 class RunFinishedError(AppError):
     status = 409
     code = "run_finished"

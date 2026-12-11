@@ -118,6 +118,9 @@ def test_co_app_04_settings_start_off_with_the_defaults_and_save_per_person(admi
         "min_fit": "good",
         "tax_terms": [],
         "pause_until": None,
+        "review_direct": True,
+        "review_vendor_submitted": True,
+        "review_auto_prepared": True,
         "paused": False,
         "still_looking_due": False,
     }
