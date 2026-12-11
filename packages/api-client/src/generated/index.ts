@@ -280,6 +280,8 @@ export * from "./model/channelsOut";
 
 export * from "./model/channelsOutSuggestion";
 
+export * from "./model/checkReferralRepeatParams";
+
 export * from "./model/chipCountOut";
 
 export * from "./model/chipCountOutChip";
@@ -1099,6 +1101,8 @@ export * from "./model/reminderListOut";
 export * from "./model/reminderOut";
 
 export * from "./model/reminderOutDaysBefore";
+
+export * from "./model/repeatCheckOut";
 
 export * from "./model/replyByDay";
 
