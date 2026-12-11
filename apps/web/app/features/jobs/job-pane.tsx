@@ -11,6 +11,7 @@ import { Link, useNavigate } from "react-router";
 import { SecondaryButton } from "../../components/button";
 import { DetailPane, Tabs } from "../../components/detail-pane";
 import { UndoToast } from "../../components/undo-toast";
+import { DidYouSubmit } from "./did-you-submit";
 import { SafeLink, safeHref } from "../../lib/safe-link";
 import { STAGE_LABELS } from "../../lib/stages";
 import { type RateFloor, DealFacts } from "./deal-sheet";
@@ -53,9 +54,11 @@ type Moved = { id: string; message: string; undo: () => void };
 export function JobPane({ id, ids, hrefFor, wide, floors, focusRef }: Props) {
   const navigate = useNavigate();
   const [moved, setMoved] = useState<Moved | null>(null);
+  // After Apply, the job whose "Did you submit it?" is waiting for an answer.
+  const [asking, setAsking] = useState<Job | null>(null);
   const pass = usePassJob();
   const unpass = useUnpassJob();
-  // Apply and Pass move on to the next job; Undo comes back (and takes the Pass back).
+  // Pass moves on to the next job; Undo comes back and takes the Pass back.
   function moveOn(job: Job, message: string, undo?: () => void) {
     const next = ids[ids.indexOf(job.id) + 1] ?? null;
     void navigate(hrefFor(next));
@@ -85,7 +88,12 @@ export function JobPane({ id, ids, hrefFor, wide, floors, focusRef }: Props) {
           jobId={id}
           floors={floors}
           focusRef={focusRef}
-          onApply={(job) => moveOn(job, `Opened the apply page for ${job.title}.`)}
+          onApply={(job) => {
+            // The site opens in a new tab; this pane goes on, and asks when the person is back.
+            void navigate(hrefFor(ids[ids.indexOf(job.id) + 1] ?? null));
+            setMoved(null);
+            setAsking(job);
+          }}
           onPass={(job) =>
             pass.mutate(
               { jobId: job.id, data: {} },
@@ -97,7 +105,8 @@ export function JobPane({ id, ids, hrefFor, wide, floors, focusRef }: Props) {
           }
         />
       </DetailPane>
-      {moved && (
+      {asking && <DidYouSubmit key={asking.id} job={asking} onDone={() => setAsking(null)} />}
+      {moved && !asking && (
         <UndoToast
           key={moved.id}
           message={moved.message}
