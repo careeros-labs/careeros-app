@@ -170,6 +170,58 @@ async def re_enrich(conn: AsyncConnection, limit: int, at: datetime) -> int:
     return written
 
 
+@dataclass(frozen=True)
+class ToEmbed:
+    job_id: UUID
+    content_hash: bytes
+    title: str
+    company: str | None
+    text: str
+
+
+# Newest first: those are the jobs people search. No lock: the vector is made outside any
+# transaction, and save_job_vectors keeps it only if the text is still the same.
+_TO_EMBED = """
+SELECT j.id, j.content_hash, j.title, c.name, j.raw_text
+FROM jobs j
+LEFT JOIN companies c ON c.id = j.company_id
+LEFT JOIN job_vectors v ON v.job_id = j.id
+WHERE j.owner_workspace_id IS NULL AND j.status = 'active'
+  AND (v.job_id IS NULL OR v.model <> %s OR v.content_hash <> j.content_hash)
+ORDER BY j.first_seen_at DESC, j.id
+LIMIT %s
+"""
+
+_SAVE_VECTOR = """
+INSERT INTO job_vectors (job_id, model, content_hash, embedding, embedded_at)
+SELECT j.id, %s, j.content_hash, %s::vector, %s FROM jobs j
+WHERE j.id = %s AND j.content_hash = %s AND j.owner_workspace_id IS NULL
+ON CONFLICT (job_id) DO UPDATE SET model = EXCLUDED.model, content_hash = EXCLUDED.content_hash,
+  embedding = EXCLUDED.embedding, embedded_at = EXCLUDED.embedded_at
+"""
+
+
+async def jobs_to_embed(conn: AsyncConnection, model: str, limit: int) -> list[ToEmbed]:
+    """Active public jobs with no vector from this model for their current text."""
+    cur = await conn.execute(_TO_EMBED, (model, limit))
+    return [ToEmbed(i, bytes(h), t, c, x) for i, h, t, c, x in await cur.fetchall()]
+
+
+async def save_job_vectors(
+    conn: AsyncConnection,
+    model: str,
+    jobs: Sequence[ToEmbed],
+    vectors: Sequence[str],
+    at: datetime,
+) -> int:
+    """Stores each vector (pgvector text form) unless its job's text changed meanwhile."""
+    written = 0
+    for job, vector in zip(jobs, vectors, strict=True):
+        cur = await conn.execute(_SAVE_VECTOR, (model, vector, at, job.job_id, job.content_hash))
+        written += cur.rowcount
+    return written
+
+
 async def mark_board_seen(conn: AsyncConnection, board_id: UUID, seen_at: datetime) -> int:
     """The board answered that nothing changed: every job it still lists was seen in this read."""
     cur = await conn.execute(

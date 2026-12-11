@@ -4,16 +4,20 @@ asked again every 90 days and when a rule changes state."""
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
+import psycopg
 import pytest
+from fastapi.testclient import TestClient
 
 from careeros_api.status import clocks
 from careeros_api.status.rule_changes import last_change
 from careeros_api.status.rule_changes import last_change_of as changed_on
 from tests.conftest import World
+from tests.profile.test_contact import new_profile
 from tests.status.test_status_clocks import fresh_email, today
 from tests.support.client import signed_in_client
 
 URL = "/api/v1/me/status"
+PREFS = "/api/v1/profiles/{}/preferences"
 SRC = Path(clocks.__file__).resolve().parents[1]
 
 
@@ -66,3 +70,75 @@ def test_co_usr_05_no_ai_code_reads_or_writes_the_status() -> None:
         text = path.read_text()
         assert "anthropic" not in text, path.name
         assert "careeros_api.tailor" not in text, path.name
+
+
+def _h1b_rules_changed(monkeypatch: pytest.MonkeyPatch, days_ago: int) -> None:
+    """The rules that touch an H-1B last changed state `days_ago`; no other status has any."""
+    changed = today() - timedelta(days=days_ago)
+    monkeypatch.setattr(clocks, "last_change_for", lambda s: changed if s == "h1b" else None)
+
+
+def _save_h1b(client: TestClient, admin_db: str, days_ago: int) -> str:
+    profile_id = new_profile(client)
+    saved = client.put(
+        PREFS.format(profile_id), json={"work_status": "h1b", "work_status_consent": True}
+    )
+    assert saved.status_code == 200, saved.text
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute(
+            "UPDATE profile_facts SET created_at = created_at - make_interval(days => %s)"
+            " WHERE profile_id = %s",
+            (days_ago, profile_id),
+        )
+    return profile_id
+
+
+def test_co_usr_05_a_rule_change_after_you_saved_your_status_asks_for_the_status_again(
+    world: World, admin_db: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _h1b_rules_changed(monkeypatch, 3)
+    with signed_in_client(fresh_email()) as client:
+        _save_h1b(client, admin_db, 5)
+        asked = client.get(URL).json()
+        confirmed = client.post("/api/v1/me/legal/confirm")
+        after = client.get(URL).json()
+    assert confirmed.status_code == 200, confirmed.text
+    assert asked["work_status_needs_confirm"] is True
+    assert asked["work_status_rule_changed_on"] == (today() - timedelta(days=3)).isoformat()
+    assert (after["work_status_needs_confirm"], after["work_status_rule_changed_on"]) == (
+        False,
+        None,
+    )
+
+
+def test_co_usr_05_a_rule_that_changed_before_you_saved_does_not_ask(
+    world: World, admin_db: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _h1b_rules_changed(monkeypatch, 6)
+    with signed_in_client(fresh_email()) as client:
+        _save_h1b(client, admin_db, 2)
+        got = client.get(URL).json()
+    assert got["work_status_needs_confirm"] is False
+
+
+def test_co_usr_05_a_rule_for_another_status_does_not_ask(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _h1b_rules_changed(monkeypatch, 3)
+    with signed_in_client(fresh_email()) as client:
+        pid = new_profile(client)
+        client.put(PREFS.format(pid), json={"work_status": "opt", "work_status_consent": True})
+        got = client.get(URL).json()
+    assert got["work_status_needs_confirm"] is False
+
+
+def test_co_usr_05_the_asking_never_blanks_the_status_for_fillers(
+    world: World, admin_db: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Question 87 is open: only the person's own 90-day "still true" (CO-ANS-09) holds fillers."""
+    _h1b_rules_changed(monkeypatch, 3)
+    with signed_in_client(fresh_email()) as client:
+        pid = _save_h1b(client, admin_db, 5)
+        assert client.get(URL).json()["work_status_needs_confirm"] is True
+        kept = client.get(PREFS.format(pid)).json()
+    assert kept["work_status"] == "h1b"
