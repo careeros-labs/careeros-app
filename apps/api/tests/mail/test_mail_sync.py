@@ -7,7 +7,7 @@ Nothing goes over the network.
 import base64
 import logging
 import secrets
-from collections.abc import Callable, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime, parseaddr
@@ -33,6 +33,8 @@ from careeros_api.platform import crypto, limits
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.queue import Task
+from careeros_api.profile import service as profile_service
+from careeros_api.profile.schemas import ContactDetails
 from careeros_api.settings import Settings
 from tests.conftest import DATA_KEY, Person, World
 from tests.mailjobs.mails import (
@@ -663,6 +665,53 @@ async def test_e6_hotlist_makes_no_job_and_is_not_kept(
     assert stored(admin_db) == []
     with psycopg.connect(admin_db) as conn:
         assert conn.execute("SELECT count(*) FROM jobs WHERE source = 'mail'").fetchone() == (0,)
+
+
+@pytest.fixture
+async def named(app_pool: AsyncConnectionPool, world: World, admin_db: str) -> AsyncIterator[None]:
+    """Ravi has a profile with his first and last name."""
+    who = ravi_principal(world)
+    profile = await profile_service.create_profile(app_pool, who, "Main")
+    details = ContactDetails(first_name="Ravi", last_name="Kumar")
+    await profile_service.put_contact(app_pool, KEK, who, profile.id, details)
+    yield
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute("DELETE FROM profiles WHERE id = %s", (profile.id,))
+
+
+def listed(name: str) -> Message:
+    text = f"Our hotlist of available consultants, C2C. {name} | Java | Dallas | $55/hr"
+    return mail("Bench Sales <sales@benchvendor.example>", "Hotlist - available consultants", text)
+
+
+@pytest.mark.usefixtures("named")
+@pytest.mark.parametrize("who", ["Ravi Kumar", "KUMAR, ravi"])
+async def test_co_mail_16_own_name_on_a_hotlist_keeps_it_with_a_warning(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str, who: str
+) -> None:
+    gmail.add(at(listed(who), 3))
+
+    await run_sync(app_pool, gmail, connected)
+
+    [row] = stored(admin_db)
+    assert row["category"] == "unknown"
+    assert row["kind"] is None
+    assert "Your name is on this vendor's hotlist" in row["reason"]
+    with psycopg.connect(admin_db) as conn:
+        assert conn.execute("SELECT count(*) FROM jobs WHERE source = 'mail'").fetchone() == (0,)
+        assert conn.execute("SELECT count(*) FROM mail_suggestions").fetchone() == (0,)
+
+
+@pytest.mark.usefixtures("named")
+@pytest.mark.parametrize("who", ["Ravi Kumarasamy", "Aravi Kumar", "Arjun Rao"])
+async def test_co_mail_16_another_name_on_a_hotlist_is_still_not_kept(
+    app_pool: AsyncConnectionPool, connected: Person, gmail: FakeGmail, admin_db: str, who: str
+) -> None:
+    gmail.add(at(listed(who), 3))
+
+    await run_sync(app_pool, gmail, connected)
+
+    assert stored(admin_db) == []
 
 
 async def test_e5_alert_digest_gives_alert_only_jobs_merged_by_link(
