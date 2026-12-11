@@ -104,6 +104,8 @@ EXPORTED = {
     "contract_start_steps": "money.contracts",
     "start_check_off": "money.start_check_on",
     "invoices": "money.invoices",
+    "insurance_policies": "money.insurance",
+    "contract_insurance": "money.contracts",
     "status_dates": "work_permits",
     "status_unemployment": "work_permits",
     "application_receipts": "receipts",
