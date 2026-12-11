@@ -4,6 +4,7 @@
  * CareerOS API
  * OpenAPI spec version: 0.1.0
  */
+import type { CountJobChipsMaxEducation } from './countJobChipsMaxEducation';
 import type { CountJobChipsMinRateUnit } from './countJobChipsMinRateUnit';
 import type { PostedWithin } from './postedWithin';
 
@@ -39,6 +40,20 @@ export type CountJobChipsParams = {
   opt_cpt_ok?: boolean;
   /** The posting says the employer is a non-profit or cap-exempt */
   nonprofit?: boolean;
+  /** Only jobs that ask for at most this many years of experience. A job that does not say stays unless hide_unknown. */
+  max_years?: number | null;
+  /** Only jobs whose lowest asked degree is this or lower. A job that does not say stays unless hide_unknown. */
+  max_education?: CountJobChipsMaxEducation;
+  /** Leave out jobs that require a security clearance (preferred stays) */
+  no_clearance?: boolean;
+  /** Who posted the job. unknown is a kind too; it stays unless hide_unknown. */
+  company_kind?: ('employer' | 'staffing_agency' | 'prime_vendor' | 'implementation_partner' | 'consulting' | 'unknown')[] | null;
+  city?: string | null;
+  /** A US state: TX or Texas */
+  state?: string | null;
+  country?: string | null;
+  /** Also hide jobs that do not say (years, degree, who posted, place) for the filters you chose; without it they stay. */
+  hide_unknown?: boolean;
   /** Hide jobs whose posting clearly refuses your work status (open_to_you not_open); needs a saved work status. It only filters within the newest 1,000 matches, so older jobs can still show, and JobSearchOut.hidden_not_open is a lower bound. */
   hide_not_open?: boolean;
   /** Minimum pay. Hides only jobs whose stated USD pay (its top figure) is below it, compared per hour or per year (2,080 hours a year). A job with no stated pay, another currency or a per-day/week/month figure stays; hidden_below_floor counts the ones hidden. The tax term is not compared: pass the floor you chose. */
