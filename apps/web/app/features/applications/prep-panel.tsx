@@ -1,6 +1,8 @@
 import {
   GetInterviewPrepMinutes,
   type PrepOut,
+  type PrepStar,
+  type VendorScreenCard,
   type PrepSkillLevel,
   type RoundOut,
   type PrepOutSayFor,
@@ -8,6 +10,7 @@ import {
   useListCaseStudies,
 } from "@careeros/api-client";
 import { useState } from "react";
+import { Link } from "react-router";
 
 import { Chip } from "../../components/chip";
 import { LoadError } from "../../lib/load-error";
@@ -43,6 +46,71 @@ const askedDay = (at: string) =>
     timeZone: myZone(),
   }).format(new Date(at));
 
+function Star({ star }: { star: PrepStar }) {
+  return (
+    <li className="flex flex-col gap-0.5">
+      <strong>
+        <bdi>{star.skill}</bdi>
+      </strong>
+      {star.gap ? (
+        <>
+          <span>Gap: no confirmed story yet. {star.missing}</span>
+          <Link to="/evidence" className="inline-flex min-h-11 items-center text-primary underline">
+            Add one in Evidence
+          </Link>
+        </>
+      ) : (
+        <>
+          {(["situation", "action", "result"] as const).map(
+            (part) =>
+              star[part] && (
+                <span key={part} dir="auto">
+                  {part[0]!.toUpperCase() + part.slice(1)}: {star[part]}
+                </span>
+              ),
+          )}
+          <Link
+            to={`/evidence#${star.evidence_id}`}
+            className="inline-flex min-h-11 items-center text-primary underline"
+          >
+            See the story
+          </Link>
+        </>
+      )}
+    </li>
+  );
+}
+
+function VendorCard({ card }: { card: VendorScreenCard }) {
+  const facts = [
+    ...card.rates.map((r) => `${r.tax_term.toUpperCase()}: ${r.text}`),
+    card.work_status && `Work status: ${card.work_status}`,
+    card.start_date && `Start date: ${card.start_date}`,
+    card.location && `Location: ${card.location}`,
+    card.rtr === "active"
+      ? `Right to represent: ${card.rtr_vendor ?? "a vendor"}, until ${card.rtr_expires_on}`
+      : "Right to represent: none logged for this job",
+  ].filter(Boolean);
+  return (
+    <section
+      aria-label="Vendor screen card"
+      className="flex flex-col gap-1 rounded-2xl border border-line bg-surface p-3 text-small"
+    >
+      <h3 className="font-medium">Your answers for the vendor screen</h3>
+      <ul className="flex flex-col gap-0.5">
+        {facts.map((f) => (
+          <li key={String(f)} dir="auto">
+            {f}
+          </li>
+        ))}
+      </ul>
+      {card.missing.length > 0 && (
+        <p className="text-muted">Not saved yet: {card.missing.join(", ")}</p>
+      )}
+    </section>
+  );
+}
+
 function Plan({ prep }: { prep: PrepOut }) {
   const {
     skills = [],
@@ -72,6 +140,14 @@ function Plan({ prep }: { prep: PrepOut }) {
             <li key={s.skill}>
               <bdi>{s.skill}</bdi>: {LEVEL[s.level]}
             </li>
+          ))}
+        </ul>
+      )}
+      {prep.vendor_card && <VendorCard card={prep.vendor_card} />}
+      {(prep.star ?? []).length > 0 && (
+        <ul aria-label="Your stories, one per skill" className="flex flex-col gap-2 text-small">
+          {prep.star?.map((star) => (
+            <Star key={star.skill} star={star} />
           ))}
         </ul>
       )}

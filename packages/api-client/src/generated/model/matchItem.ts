@@ -23,4 +23,5 @@ export interface MatchItem {
   reason: MatchItemReason;
   status: MatchItemStatus;
   value: string | null;
+  warning?: string | null;
 }

@@ -309,6 +309,9 @@ class AnswerIn(BaseModel):
     answer: AnswerValue
     question_text_example: Annotated[str, StringConstraints(max_length=500)] | None = None
     consent: bool = False
+    # CO-PROF-10, for a learned answer (a q_ key): the company the person wrote it for, so a
+    # reuse for another company carries a warning.
+    company: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = None
 
 
 class AnswerOut(BaseModel):
@@ -379,12 +382,35 @@ class MatchItem(BaseModel):
     # CO-ANS-05: for an EEO question, what the person's EEO policy did: declined (the form's own
     # decline option, when it has one), mine (their saved answer) or ask (they answer it).
     eeo: Literal["declined", "mine", "ask"] | None = None
+    # CO-PROF-10: a filled learned answer that names the company it was written for, or a date
+    # that has passed; the person reads it before submitting.
+    warning: str | None = None
 
 
 class LegalReconfirmOut(BaseModel):
     """The legal facts waiting for "still true", as plain questions; empty when all are fresh."""
 
     items: list[str]
+
+
+class AnswerSuggestIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    question: FormQuestion
+    job_id: UUID | None = Field(
+        default=None, description="The job this form is for: its company becomes {company}"
+    )
+
+
+class AnswerSuggestOut(BaseModel):
+    """Where a typed answer would be saved if the person says yes to "Save this answer?". Nothing
+    is saved here."""
+
+    key: str | None = Field(
+        description="The answer-bank key to save under; null for a legal question or one the"
+        " person always answers (never learned from typing)"
+    )
+    normalised: str = Field(description="Lower case, no punctuation, the company as {company}")
+    legal: bool
 
 
 class MatchOut(BaseModel):

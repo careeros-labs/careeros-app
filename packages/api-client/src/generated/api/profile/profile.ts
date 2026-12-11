@@ -36,6 +36,14 @@ import type {
 } from '../../model/answerOut';
 
 import type {
+  AnswerSuggestIn
+} from '../../model/answerSuggestIn';
+
+import type {
+  AnswerSuggestOut
+} from '../../model/answerSuggestOut';
+
+import type {
   BackgroundCheckSheetOut
 } from '../../model/backgroundCheckSheetOut';
 
@@ -269,6 +277,83 @@ export const useMatchAnswers = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getMatchAnswersMutationOptions(options), queryClient);
+    }
+    export const getSuggestAnswerKeyUrl = () => {
+
+
+
+
+  return `/api/v1/answers/suggest`
+}
+
+/**
+ * CO-PROF-10: where a typed answer would be saved if the person says yes to "Save this
+ * answer?" (save it with putAnswer under `key`). Never saves; null key for a legal question.
+ * @summary Suggest Answer Key
+ */
+export const suggestAnswerKey = async (answerSuggestIn: AnswerSuggestIn, options?: Parameters<typeof apiFetch>[1]): Promise<AnswerSuggestOut> => {
+
+  return apiFetch<AnswerSuggestOut>(getSuggestAnswerKeyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(answerSuggestIn)
+  }
+);}
+
+
+
+
+
+export const getSuggestAnswerKeyMutationKey = () => ['suggestAnswerKey'] as const;
+
+export const getSuggestAnswerKeyMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof suggestAnswerKey>>, TError,SuggestAnswerKeyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof suggestAnswerKey>>, TError,SuggestAnswerKeyMutationVariables, TContext> => {
+
+const mutationKey = getSuggestAnswerKeyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof suggestAnswerKey>>, SuggestAnswerKeyMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  suggestAnswerKey(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SuggestAnswerKeyMutationResult = NonNullable<Awaited<ReturnType<typeof suggestAnswerKey>>>
+    export type SuggestAnswerKeyMutationBody = AnswerSuggestIn
+    export type SuggestAnswerKeyMutationError = ErrorOut
+    export type SuggestAnswerKeyMutationVariables = {data: AnswerSuggestIn}
+
+    /**
+ * CO-PROF-10: where a typed answer would be saved if the person says yes to "Save this
+ * answer?" (save it with putAnswer under `key`). Never saves; null key for a legal question.
+ * @summary Suggest Answer Key
+ */
+export const useSuggestAnswerKey = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof suggestAnswerKey>>, TError,SuggestAnswerKeyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof suggestAnswerKey>>,
+        TError,
+        SuggestAnswerKeyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSuggestAnswerKeyMutationOptions(options), queryClient);
     }
     export const getCheckLinkedInUrl = () => {
 
