@@ -32,6 +32,14 @@ import type {
 } from '../../model/channelsOut';
 
 import type {
+  CompareInsightsParams
+} from '../../model/compareInsightsParams';
+
+import type {
+  CompareOut
+} from '../../model/compareOut';
+
+import type {
   ErrorOut
 } from '../../model/errorOut';
 
@@ -578,7 +586,137 @@ export const useApproveChannelPlan = <TError = ErrorOut,
       > => {
       return useMutation(getApproveChannelPlanMutationOptions(options), queryClient);
     }
-    export const getGetMetricsUrl = (params?: GetMetricsParams,) => {
+    export const getCompareInsightsUrl = (params: CompareInsightsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/insights/compare?${stringifiedParams}` : `/api/v1/insights/compare`
+}
+
+/**
+ * Source A against source B (a board name such as greenhouse), or resume A against resume B (a
+ * file name, or "not recorded"), on the reply rate. Only when each side has 20 applications; a
+ * winner only at P(A better) of 0.9 or more.
+ * @summary Compare Insights
+ */
+export const compareInsights = async (params: CompareInsightsParams, options?: Parameters<typeof apiFetch>[1]): Promise<CompareOut> => {
+
+  return apiFetch<CompareOut>(getCompareInsightsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getCompareInsightsQueryKey = (params?: CompareInsightsParams,) => {
+    return [
+    `/api/v1/insights/compare`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getCompareInsightsQueryOptions = <TData = Awaited<ReturnType<typeof compareInsights>>, TError = ErrorOut>(params: CompareInsightsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof compareInsights>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCompareInsightsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof compareInsights>>> = ({ signal }) => compareInsights(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof compareInsights>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type CompareInsightsQueryResult = NonNullable<Awaited<ReturnType<typeof compareInsights>>>
+export type CompareInsightsQueryError = ErrorOut
+
+
+/**
+ * Source A against source B (a board name such as greenhouse), or resume A against resume B (a
+ * file name, or "not recorded"), on the reply rate. Only when each side has 20 applications; a
+ * winner only at P(A better) of 0.9 or more.
+ * @summary Compare Insights
+ */
+export function useCompareInsights<TData = Awaited<ReturnType<typeof compareInsights>>, TError = ErrorOut>(
+ params: CompareInsightsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof compareInsights>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof compareInsights>>,
+          TError,
+          Awaited<ReturnType<typeof compareInsights>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Source A against source B (a board name such as greenhouse), or resume A against resume B (a
+ * file name, or "not recorded"), on the reply rate. Only when each side has 20 applications; a
+ * winner only at P(A better) of 0.9 or more.
+ * @summary Compare Insights
+ */
+export function useCompareInsights<TData = Awaited<ReturnType<typeof compareInsights>>, TError = ErrorOut>(
+ params: CompareInsightsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof compareInsights>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof compareInsights>>,
+          TError,
+          Awaited<ReturnType<typeof compareInsights>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Source A against source B (a board name such as greenhouse), or resume A against resume B (a
+ * file name, or "not recorded"), on the reply rate. Only when each side has 20 applications; a
+ * winner only at P(A better) of 0.9 or more.
+ * @summary Compare Insights
+ */
+export function useCompareInsights<TData = Awaited<ReturnType<typeof compareInsights>>, TError = ErrorOut>(
+ params: CompareInsightsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof compareInsights>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Source A against source B (a board name such as greenhouse), or resume A against resume B (a
+ * file name, or "not recorded"), on the reply rate. Only when each side has 20 applications; a
+ * winner only at P(A better) of 0.9 or more.
+ * @summary Compare Insights
+ */
+export function useCompareInsights<TData = Awaited<ReturnType<typeof compareInsights>>, TError = ErrorOut>(
+ params: CompareInsightsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof compareInsights>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getCompareInsightsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetMetricsUrl = (params?: GetMetricsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {

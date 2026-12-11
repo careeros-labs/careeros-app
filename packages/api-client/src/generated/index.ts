@@ -286,7 +286,19 @@ export * from "./model/companyOut";
 
 export * from "./model/companyOutKind";
 
+export * from "./model/compareInsightsBy";
+
+export * from "./model/compareInsightsParams";
+
 export * from "./model/compareOffersParams";
+
+export * from "./model/compareOut";
+
+export * from "./model/compareOutBy";
+
+export * from "./model/compareOutVerdict";
+
+export * from "./model/compareSide";
 
 export * from "./model/contactDetails";
 
