@@ -202,3 +202,27 @@ class AutonomyLevelOut(BaseModel):
 
 class AutonomyLevelsOut(BaseModel):
     tasks: list[AutonomyLevelOut]
+
+
+class SwitchOut(BaseModel):
+    scope: Literal["global", "ats", "user"]
+    key: str = Field(description="global, the ATS (e.g. greenhouse), or the person's id")
+    paused: bool = Field(description="true: nothing is submitted in this scope")
+    reason: str
+    tripped_at: datetime = Field(description="When the switch last changed")
+    automatic: bool = Field(description="true: tripped by the rate check; false: by a person")
+
+
+class TeamSwitchIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    scope: Literal["global", "ats"]
+    key: Annotated[str, StringConstraints(pattern=r"^[a-z0-9_-]{1,60}$")] = Field(
+        description='"global" for the global switch, else the ATS, e.g. greenhouse'
+    )
+    paused: bool
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+
+
+class MySwitchIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    paused: bool

@@ -14,7 +14,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from careeros_api import activity
 from careeros_api.applications import mark_applied
-from careeros_api.autopilot import levels, repo
+from careeros_api.autopilot import levels, repo, switches
 from careeros_api.autopilot.policy import blocked, eligible, first_step, pick
 from careeros_api.autopilot.schemas import (
     ApplyMetricsOut,
@@ -174,6 +174,9 @@ async def prepare(pool: AsyncConnectionPool, kek: Kek, who: Principal, key: UUID
         stop = await _stop(conn, who, settings, now)
         if stop is not None:
             return PrepareOut(items=[], stopped=stop[0], message=stop[1])
+        # A global switch or the person's own stops everything before any run is made.
+        if (held := await switches.blocked(conn, who.user_id, "")) is not None:
+            return PrepareOut(items=[], stopped="paused", message=held)
         if await still_looking_due(conn, who):
             return PrepareOut(
                 items=[], stopped="paused", message=STILL_LOOKING, still_looking_due=True
@@ -354,6 +357,13 @@ async def _add_runs(
     facts = {row["id"]: row["facts"] for row in rows}
     cards = [card for row in rows if eligible(card := job_card(row, None, prefs), settings, now)]
     cards.sort(key=_best_first)
+    # A paused ATS gets no new run; the note says why.
+    sources = await repo.job_sources(conn, [card.id for card in cards])
+    paused = {}
+    for ats in sorted(set(sources.values())):
+        if (held := await switches.blocked(conn, who.user_id, ats)) is not None:
+            paused[ats] = held
+    cards = [card for card in cards if sources[card.id] not in paused]
     counted = [h for h in history if h["counts"]]
     picked, note = pick(
         [card for card in cards if blocked(card) is None],
@@ -376,7 +386,7 @@ async def _add_runs(
                 "key": key,
             },
         )
-    return note
+    return " ".join([*paused.values(), *([note] if note else [])]) or None
 
 
 def _best_first(card: JobCard) -> tuple[int, float]:

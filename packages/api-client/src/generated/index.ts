@@ -954,6 +954,8 @@ export * from "./model/myApplication";
 
 export * from "./model/myApplicationStage";
 
+export * from "./model/mySwitchIn";
+
 export * from "./model/notificationOut";
 
 export * from "./model/notificationSettings";
@@ -1572,6 +1574,10 @@ export * from "./model/supportTicketOut";
 
 export * from "./model/supportTicketOutState";
 
+export * from "./model/switchOut";
+
+export * from "./model/switchOutScope";
+
 export * from "./model/systemHealth";
 
 export * from "./model/tailorIn";
@@ -1601,6 +1607,10 @@ export * from "./model/taskStartedState";
 export * from "./model/taxTermsFact";
 
 export * from "./model/taxTermsFactSource";
+
+export * from "./model/teamSwitchIn";
+
+export * from "./model/teamSwitchInScope";
 
 export * from "./model/termOut";
 

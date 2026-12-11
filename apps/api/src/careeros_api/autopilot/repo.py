@@ -300,3 +300,13 @@ async def save_level(
         " dropped_reason = NULL",
         (workspace_id, user_id, task, level),
     )
+
+
+async def job_sources(conn: AsyncConnection, job_ids: list[UUID]) -> dict[UUID, str]:
+    """Each job's ATS: its board's reader (lever, greenhouse…), else the job's own source."""
+    cur = await conn.execute(
+        "SELECT j.id, coalesce(b.reader, j.source) FROM jobs j"
+        " LEFT JOIN boards b ON b.id = j.board_id WHERE j.id = ANY(%s)",
+        (job_ids,),
+    )
+    return {job: source for job, source in await cur.fetchall()}
