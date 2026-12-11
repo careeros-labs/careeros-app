@@ -1,6 +1,6 @@
 """SQL for automatic replies. Reading, adding and stopping run as careeros_app in one person's
 scope; claiming and finishing a send run as the scheduler's role through the database's own
-functions (migration 0158), the only way a reply becomes sending or sent."""
+functions (migration 0219), the only way a reply becomes sending or sent."""
 
 from datetime import datetime
 from typing import Any
