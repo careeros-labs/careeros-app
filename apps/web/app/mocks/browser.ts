@@ -57,6 +57,7 @@ import { peopleApi } from "./contacts";
 import { referralsApi } from "./referrals";
 import { INSIGHTS } from "./insights";
 import { makeContract, moneyApi } from "./money";
+import { moneyClockApi } from "./money-clock";
 import { networkApi } from "./network";
 import { planApi } from "./plan";
 import { PROFILE, makeResume } from "./profile";
@@ -1723,6 +1724,7 @@ export const worker = setupWorker(
     .handlers,
   ...people.handlers,
   ...calls.handlers,
+  ...moneyClockApi().handlers,
   ...referrals.handlers,
   ...autopilotApi().handlers,
   http.get("/api/v1/saved-searches", () => HttpResponse.json(searches)),
