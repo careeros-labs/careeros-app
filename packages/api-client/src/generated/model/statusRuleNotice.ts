@@ -10,6 +10,8 @@ import type { StatusRuleNoticeState } from './statusRuleNoticeState';
  * A rule that would change a number but is not in force: an info card, never a number.
  */
 export interface StatusRuleNotice {
+  /** The day a person read that page; null = not checked */
+  checked_on: string | null;
   id: string;
   note: string;
   /** When it was published or blocked */

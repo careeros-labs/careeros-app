@@ -23,7 +23,9 @@ class Rule(Strict):
     sets: dict[str, int]
     source: str = Text
     source_url: str = Field(pattern=r"^https://")
-    checked_on: dt.date
+    checked_on: dt.date | None = Field(
+        description="The day a person read the page; null = not checked"
+    )
     date: dt.date | None = Field(
         default=None, description="Published or blocked; not in force only"
     )
@@ -73,6 +75,7 @@ class StatusClocksFile(Strict):
     confirm_days: int = Field(gt=0)
     note: str = Text
     clocks: dict[str, ClockRule]
+    warn_at_note: str = Text
     typical_search: TypicalSearch
     reporting: Reporting
     h1b_grace: dict[str, str]

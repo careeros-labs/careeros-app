@@ -190,7 +190,9 @@ function RuleNoticeCard({ notice }: { notice: StatusRuleNotice }) {
           className="inline-flex min-h-11 items-center underline"
         >
           {notice.source}
-        </a>
+        </a>{" "}
+        ·{" "}
+        {notice.checked_on ? `read ${dateText(notice.checked_on)}` : "not checked by a person yet"}
       </p>
     </article>
   );
