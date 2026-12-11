@@ -35,6 +35,23 @@ const jobs = placeById("jobs");
 export function JobsPage() {
   const me = useGetMe();
   const [url, setUrl] = useSearchParams();
+  // The router hands click handlers the address of the last render, so a click right after another
+  // change (before React re-rendered) would build on a stale address. The address we just pushed
+  // is the newest one until the router shows a new address of its own.
+  const pending = useRef<URLSearchParams | null>(null);
+  const shown = useRef(url);
+  const newest = () => {
+    if (shown.current !== url) {
+      // The router shows a new address: whatever we pushed before it is no longer the newest.
+      shown.current = url;
+      pending.current = null;
+    }
+    return pending.current ?? url;
+  };
+  const push = (params: URLSearchParams) => {
+    pending.current = params;
+    setUrl(params);
+  };
   const wide = useWideScreen();
   const focusRef = useRef(false);
   const save = useSaveJob();
@@ -79,9 +96,9 @@ export function JobsPage() {
     : { employment_type: ["contract", "contract_to_hire"] };
   // Anything that shows every job also says so, or the saved choices would come back.
   const writeAll = (next: JobFilters) => {
-    const params = writeFilters(next, url);
+    const params = writeFilters(next, newest());
     if (!hasFilters(next) && myJobFilters(prefs)) params.set("mine", "off");
-    setUrl(params);
+    push(params);
   };
   const student =
     prefs?.work_status === "opt" || (prefs?.employment_types ?? []).includes("internship");
@@ -92,16 +109,16 @@ export function JobsPage() {
   const openId = url.get("open") ?? url.get("job");
 
   // Merged into the newest URL, so a late debounced edit never undoes a newer click.
-  const change = (changed: JobFilters) =>
-    setUrl((current) => {
-      const next = { ...withMine(current), ...changed };
-      const params = writeFilters(next, current);
-      if (!hasFilters(next) && myJobFilters(prefs)) params.set("mine", "off");
-      return params;
-    });
+  const change = (changed: JobFilters) => {
+    const current = newest();
+    const next = { ...withMine(current), ...changed };
+    const params = writeFilters(next, current);
+    if (!hasFilters(next) && myJobFilters(prefs)) params.set("mine", "off");
+    push(params);
+  };
 
   function withParam(key: string, value: string | null): URLSearchParams {
-    const next = new URLSearchParams(url);
+    const next = new URLSearchParams(newest());
     if (value === null) next.delete(key);
     else next.set(key, value);
     return next;
@@ -113,7 +130,7 @@ export function JobsPage() {
     const next = withParam("view", value);
     next.delete("open");
     next.delete("job");
-    setUrl(next);
+    push(next);
   }
 
   // V flips cards and table (design v3); a phone has no table, so only on a wide screen.
@@ -210,7 +227,7 @@ export function JobsPage() {
         {(onlyNew || newCount > 0) && (
           <Chip
             selected={onlyNew}
-            onClick={() => setUrl(withParam("since", onlyNew ? null : "last_visit"))}
+            onClick={() => push(withParam("since", onlyNew ? null : "last_visit"))}
           >
             New since your last visit ({newCount})
           </Chip>
@@ -234,14 +251,14 @@ export function JobsPage() {
             <Chip
               kind="choice"
               selected={!compact}
-              onClick={() => setUrl(withParam("density", null))}
+              onClick={() => push(withParam("density", null))}
             >
               Roomy
             </Chip>
             <Chip
               kind="choice"
               selected={compact}
-              onClick={() => setUrl(withParam("density", "compact"))}
+              onClick={() => push(withParam("density", "compact"))}
             >
               Compact
             </Chip>
