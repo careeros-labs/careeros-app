@@ -65,6 +65,7 @@ def test_co_int_10_a_scam_sign_is_careful_a_softer_one_is_check() -> None:
         "Build a small CLI that summarises articles. Use your own OpenAI API key; never commit it.",
         "Keep your API keys in environment variables, not in the code.",
         "The exercise mirrors our production stack.",
+        "Give the password field a label.",
     ],
 )
 def test_co_int_10_normal_tasks_stay_fine(text: str) -> None:
@@ -77,6 +78,9 @@ def test_co_int_10_normal_tasks_stay_fine(text: str) -> None:
         ("Pay a $200 software license fee before starting.", "asks_fee"),
         ("Pay $99 for the test environment.", "asks_fee"),
         ("Share your bank login.", "asks_credentials"),
+        ("Please share credentials for your AWS account.", "asks_credentials"),
+        ("What is your bank password?", "asks_credentials"),
+        ("Payment of $75 is required to unlock the test.", "asks_fee"),
     ],
 )
 def test_co_int_10_more_asks_are_flagged(text: str, code: str) -> None:

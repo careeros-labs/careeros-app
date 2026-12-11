@@ -28,6 +28,12 @@ _FROM_POSTING = frozenset(
 )
 
 
+_ASKED_WORDS = (
+    r"passwords?|passcode|logins?|api keys?|ssh keys?|secret keys?|private keys?"
+    r"|access tokens?|2fa code|otp|verification code|credentials"
+)
+
+
 class _Rule(NamedTuple):
     code: str
     high: bool
@@ -42,9 +48,10 @@ _RULES = (
         True,
         "Asks for a password, key or login. A real task never needs your accounts.",
         re.compile(
-            r"\b(?:share|send|give|provide|email|enter|tell us)\s+(?:(?:us|me)\s+)?(?:your|the)\s+"
-            r"(?:[\w-]+\s+){0,2}(?:passwords?|passcode|credentials|logins?|api keys?|ssh keys?"
-            r"|secret keys?|private keys?|access tokens?|2fa code|otp|verification code)\b",
+            r"\b(?:share|send|give|provide|email|enter|tell us)\s+(?:(?:us|me)\s+)?"
+            r"(?:(?:your|the)\s+(?:[\w-]+\s+){0,2}(?:@)|credentials)\b"
+            r"(?!\s+(?:field|input|box|label|form|page|screen|reset|hash\w*))"
+            r"|\bwhat(?:'s|\s+is)\s+your\s+(?:[\w-]+\s+){0,2}(?:@)\b".replace("@", _ASKED_WORDS),
             re.I,
         ),
     ),
@@ -56,7 +63,8 @@ _RULES = (
             r"(?:^|\b(?:please|must|to)\s+|\byou(?:\s+(?:will|must|need to|have to))?\s+)"
             r"pay\s+(?:(?:a|the|an)\s+)?(?:\$\s?\d[\d,]*\s+)?(?:[\w-]+\s+){0,3}fees?\b"
             r"|(?:^|\b(?:please|must|to)\s+|\byou(?:\s+(?:will|must|need to|have to))?\s+)"
-            r"pay\s+\$\s?\d[\d,]*\s+(?:for|to)\b",
+            r"pay\s+\$\s?\d[\d,]*\s+(?:for|to)\b"
+            r"|\bpayments?\s+(?:of\s+\$\s?\d[\d,]*\s+)?(?:is|are)\s+(?:required|due|needed)\b",
             re.I,
         ),
     ),
