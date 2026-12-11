@@ -9,7 +9,14 @@ import { STAGE_LABELS } from "../../lib/stages";
 import { fitText, honestyLine, payLine, seenText, shownFit } from "./format";
 import { FromMailLine } from "./from-mail";
 import { RateEstimate } from "./rate-estimate";
-import { CompanyLine, StatusPills, TaxTags, WatchingChip, placeLine } from "./job-facts";
+import {
+  CompanyLine,
+  ContractToHireChip,
+  StatusPills,
+  TaxTags,
+  WatchingChip,
+  placeLine,
+} from "./job-facts";
 import { WarningChips } from "./job-warnings";
 
 type JobRowProps = {
@@ -95,15 +102,19 @@ export function JobRow({ job, href, selected, onPick, isNew, actions }: JobRowPr
         className="grid grid-cols-[1fr_auto] gap-x-3 rounded-2xl p-4 md:rounded-xl md:px-3 md:py-2"
       >
         <span className="flex min-w-0 flex-col gap-1 md:gap-0.5">
+          <span className="flex flex-wrap items-center gap-2 text-small font-semibold">
+            <span>
+              {payLine(job.pay)}
+              <RateEstimate job={job} />
+            </span>
+            <ContractToHireChip type={job.employment_type} />
+          </span>
           <bdi className="font-semibold">{job.title}</bdi>
           <span className="flex flex-wrap items-center gap-2 text-small text-muted">
             <CompanyLine job={job} />
             <TaxTags terms={job.tax_terms} />
           </span>
-          <span className="text-small">
-            {[payLine(job.pay), placeLine(job)].filter(Boolean).join(" · ")}
-            <RateEstimate job={job} />
-          </span>
+          <span className="text-small">{placeLine(job)}</span>
           <span className="flex flex-wrap items-center gap-2 text-small text-muted">
             {seenText(job, now)}
             <StatusPills job={job} isNew={isNew} />
