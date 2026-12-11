@@ -5,7 +5,8 @@ import { PrimaryButton, SecondaryButton } from "../components/button";
 
 const ERRORS: Record<string, string> = {
   usage_limit_reached: "You used today's AI allowance. Try again tomorrow.",
-  ai_unavailable: "The local AI is not installed yet, or it is not running. Start it, then try again.",
+  ai_unavailable:
+    "The local AI is not installed yet, or it is not running. Start it, then try again.",
   not_configured: "The local AI is not installed yet. The assistant is off until it is.",
   ai_paused: "AI is paused in your settings.",
 };
