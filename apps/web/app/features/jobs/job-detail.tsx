@@ -214,7 +214,6 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
       </section>
       <p className="text-small text-muted">
         Source: <SafeLink href={job.source.url}>{job.source.name}</SafeLink>
-        {!job.quality && <> · Open {job.activity.days_open} days</>}
       </p>
     </article>
   );

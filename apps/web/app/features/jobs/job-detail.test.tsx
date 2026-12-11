@@ -72,12 +72,21 @@ describe("Job detail", () => {
     expect(screen.getByRole("link", { name: "Greenhouse" }).getAttribute("href")).toBe(
       job.source.url,
     );
-    expect(screen.getByText(/Open 3 days/)).toBeTruthy();
+    // "Open N days" is the posted line's fact: said once, there.
+    expect(screen.getByText(/Posted \d+ days ago/)).toBeTruthy();
+    expect(screen.queryByText(/Open \d+ days/)).toBeNull();
   });
 
   it("shows the job's plain facts in one line, never the quality number or points", async () => {
+    // The earliest copy is older than the posted date, so "Open 75 days" adds a fact here.
     showJob({
       ...job,
+      requisition: {
+        id: "0193b0a0-0000-7000-8000-00000000b001",
+        copies: 1,
+        first_seen_at: "2026-09-23T08:00:00Z",
+        repost_count: 3,
+      },
       quality: {
         score: 35,
         parts: [
