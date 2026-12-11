@@ -13,21 +13,24 @@ from careeros_api.platform.db import scoped_tx
 
 UNDO_DAYS = 30
 
-# A mail's move can be undone with undoMailMove under its rule (mail/repo.py _MOVE): at most 30
-# days old and still the application's last move. A captured job has no shared company; it shows
-# the name its page gave.
+# A mail's move can be undone with undoMailMove under its rule (mail/repo.py _MOVE): the mail is
+# still kept and linked, at most 30 days old, and still the application's last move. A captured
+# job has no shared company; it shows the name its page gave.
 _FEED = """
 (SELECT 'stage_moved' AS kind, e.at, e.id AS event_id, a.id AS application_id, a.job_id,
         j.title AS job_title,
         coalesce(c.name, f.facts->'company_as_given'->>'value') AS company_name,
-        e.from_stage, e.to_stage, e.data->>'mail_id' AS mail_id, NULL AS reason,
-        (e.data ? 'mail_id' AND e.at > now() - make_interval(days => %(undo_days)s)
+        e.from_stage, e.to_stage, m.id AS mail_id, NULL AS reason,
+        (m.id IS NOT NULL AND e.at > now() - make_interval(days => %(undo_days)s)
          AND NOT EXISTS (SELECT 1 FROM application_events l
                           WHERE l.workspace_id = e.workspace_id
                             AND l.application_id = e.application_id
                             AND l.type = 'stage_changed' AND (l.at, l.id) > (e.at, e.id)))
           AS undoable
    FROM application_events e JOIN applications a ON a.id = e.application_id
+   -- The mail that made the move, still kept and still linked to this application.
+   LEFT JOIN mail_messages m ON m.workspace_id = e.workspace_id
+    AND m.id = (e.data->>'mail_id')::uuid AND m.application_id = e.application_id
    JOIN jobs j ON j.id = a.job_id LEFT JOIN companies c ON c.id = j.company_id
    LEFT JOIN job_facts f ON f.job_id = j.id
   WHERE a.workspace_id = %(ws)s AND a.user_id = %(me)s

@@ -3,7 +3,7 @@ product/requirements.md CO-UX-01: "every automatic action ... with time, target 
 proof"). Only automatic actions: what the person did themself is not in it. Fictional people."""
 
 from datetime import UTC, datetime, timedelta
-from uuid import uuid7
+from uuid import UUID, uuid7
 
 import psycopg
 import pytest
@@ -30,8 +30,8 @@ async def test_co_ux_01_the_feed_lists_what_careeros_did_on_its_own_newest_first
         applied = client.post("/api/v1/applications", json={"job_id": jobs[0]["id"]})
         assert applied.status_code == 201, applied.text
     app_id = applied.json()["id"]
-    mail_id = uuid7()
     with psycopg.connect(admin_db, autocommit=True) as conn:
+        mail_id = mail_for(conn, me, app_id)
         for job, state, reason, skipped_from, hours in (
             (jobs[0], "ready_for_you", "Ready: open the link and submit it yourself.", None, 3),
             (jobs[1], "skipped", "Skipped: possible scam (asks for a fee).", None, 2),
@@ -89,6 +89,37 @@ async def test_co_ux_01_the_feed_lists_what_careeros_did_on_its_own_newest_first
     assert prepared["proof"] == "/autopilot"
     assert all(item["job_title"] for item in feed)
     assert theirs == []
+
+
+def mail_for(conn: psycopg.Connection, me: dict[str, str], app_id: str) -> UUID:
+    """A kept mail linked to the application, as the mail that moved it would be."""
+    row = conn.execute(
+        "INSERT INTO mail_messages (workspace_id, user_id, provider_id, from_address, subject,"
+        " received_at, application_id) VALUES (%s, %s, %s, 'jobs@vendor.example', 'Applied',"
+        " now(), %s) RETURNING id",
+        (me["workspace_id"], me["id"], f"m-{uuid7().hex}", app_id),
+    ).fetchone()
+    assert row is not None
+    return UUID(str(row[0]))
+
+
+def test_co_ux_01_a_move_whose_mail_is_gone_cannot_be_undone(admin_db: str) -> None:
+    """undoMailMove needs the mail, still linked to the application (81's review)."""
+    email = f"gone.{uuid7().hex[:8]}@example.com"
+    with signed_in_client(email) as client:
+        me = client.get("/api/v1/me").json()
+        job = client.get("/api/v1/jobs/search").json()["items"][0]
+        app_id = client.post("/api/v1/applications", json={"job_id": job["id"]}).json()["id"]
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute(
+            "INSERT INTO application_events (workspace_id, application_id, at, actor, type,"
+            " from_stage, to_stage, data) VALUES (%s, %s, now() + interval '1 second', 'system',"
+            " 'stage_changed', 'saved', 'applied', %s)",
+            (me["workspace_id"], app_id, Jsonb({"mail_id": str(uuid7())})),  # no such mail
+        )
+    with signed_in_client(email) as client:
+        (moved,) = client.get(FEED).json()["items"]
+    assert (moved["undo"], moved["proof"]) == ("cannot_undo", "/applications")
 
 
 def test_co_ux_01_a_later_move_ends_the_undo(admin_db: str) -> None:
