@@ -58,6 +58,34 @@ def test_co_int_10_a_scam_sign_is_careful_a_softer_one_is_check() -> None:
     assert check(SIGNS["personal_email"]).verdict == "check"
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Build a sign-up page. Hash your passwords with bcrypt.",
+        "Build a small CLI that summarises articles. Use your own OpenAI API key; never commit it.",
+        "Keep your API keys in environment variables, not in the code.",
+        "The exercise mirrors our production stack.",
+    ],
+)
+def test_co_int_10_normal_tasks_stay_fine(text: str) -> None:
+    assert check(text).verdict == "fine"
+
+
+@pytest.mark.parametrize(
+    ("text", "code"),
+    [
+        ("Pay a $200 software license fee before starting.", "asks_fee"),
+        ("Pay $99 for the test environment.", "asks_fee"),
+        ("Share your bank login.", "asks_credentials"),
+    ],
+)
+def test_co_int_10_more_asks_are_flagged(text: str, code: str) -> None:
+    out = check(text)
+    assert code in {s.code for s in out.signals}
+    assert [s.code for s in out.signals].count(code) == 1
+    assert out.verdict == "careful"
+
+
 def test_co_int_10_a_refused_sign_does_not_count() -> None:
     assert codes("This is not production work. We never ask for a password.") == set()
 

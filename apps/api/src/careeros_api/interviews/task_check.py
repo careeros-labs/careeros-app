@@ -42,9 +42,21 @@ _RULES = (
         True,
         "Asks for a password, key or login. A real task never needs your accounts.",
         re.compile(
-            r"\b(?:your|share|send|give|provide|enter)\b[^.]{0,30}"
-            r"\b(?:passwords?|passcode|login (?:details|credentials)|credentials|api keys?"
-            r"|access tokens?|private keys?|2fa code|otp|verification code)\b",
+            r"\b(?:share|send|give|provide|email|enter|tell us)\s+(?:(?:us|me)\s+)?(?:your|the)\s+"
+            r"(?:[\w-]+\s+){0,2}(?:passwords?|passcode|credentials|logins?|api keys?|ssh keys?"
+            r"|secret keys?|private keys?|access tokens?|2fa code|otp|verification code)\b",
+            re.I,
+        ),
+    ),
+    _Rule(
+        "asks_fee",
+        True,
+        "Asks you to pay a fee or cost to start the task. Real employers do not charge you.",
+        re.compile(
+            r"(?:^|\b(?:please|must|to)\s+|\byou(?:\s+(?:will|must|need to|have to))?\s+)"
+            r"pay\s+(?:(?:a|the|an)\s+)?(?:\$\s?\d[\d,]*\s+)?(?:[\w-]+\s+){0,3}fees?\b"
+            r"|(?:^|\b(?:please|must|to)\s+|\byou(?:\s+(?:will|must|need to|have to))?\s+)"
+            r"pay\s+\$\s?\d[\d,]*\s+(?:for|to)\b",
             re.I,
         ),
     ),
@@ -86,7 +98,7 @@ _RULES = (
         False,
         "Looks like real work on their live product. A fair task is a made-up exercise.",
         re.compile(
-            r"\b(?:live|real|actual|our|your)\s+production\b"
+            r"\b(?:live|real|actual)\s+production\b"
             r"|\bproduction[- ](?:bug|code|system|issue|site|database|app)\b"
             r"|\b(?:fix|ship|deploy|push|merge)\b[^.]{0,40}\b(?:live|production)\b"
             r"|\breal (?:customer|client)\s+(?:project|work|data)\b"
@@ -128,10 +140,13 @@ def check(text: str) -> TaskCheckOut:
     ]
     folded = original.translate(_FOLD)
     sentences = [s for m in _SENTENCE.finditer(folded) if (s := m.group().strip())]
+    seen = {sig.code for _, sig in signals}
     for rule in _RULES:
         for s in sentences:
             m = next((m for m in rule.pattern.finditer(s) if _counts(s, m, None)), None)
             if m and not (rule.unless_paid and _PAID.search(s)):
+                if any(code == rule.code for code in seen):
+                    break
                 quote = _quote(s, m.start(), m.end())
                 signals.append(
                     (rule.high, TaskCheckSignal(code=rule.code, text=rule.text, quote=quote))
