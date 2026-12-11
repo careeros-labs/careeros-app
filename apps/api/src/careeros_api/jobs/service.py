@@ -308,7 +308,7 @@ def _work_authorization(facts: dict[str, Any]) -> WorkAuthorizationOut:
 
 
 # Boards whose terms ask us to name them as the source, not only link to them.
-NAMED_SOURCES = {"remoteok": "Remote OK"}
+NAMED_SOURCES = {"remoteok": "Remote OK", "dice": "Dice"}
 
 
 def job_card(
@@ -352,6 +352,7 @@ def job_card(
         posted_at=row["posted_at"],
         first_seen_at=row["first_seen_at"],
         last_checked_at=row.get("last_seen_at"),
+        unchecked_since=row.get("unchecked_since"),
         fit=None,
         closed=row["status"] != "active",
         my_application=mine,

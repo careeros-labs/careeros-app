@@ -6,6 +6,7 @@ Recruitee's too (acme.recruitee.com), with the slug "acme"; Oracle Recruiting Cl
 """
 
 import re
+from collections.abc import Callable
 from urllib.parse import urlsplit
 
 from careeros_api.sources.readers import (
@@ -13,6 +14,7 @@ from careeros_api.sources.readers import (
     breezy,
     bullhorn,
     careers_site,
+    dice,
     feeds,
     gem,
     greenhouse,
@@ -42,11 +44,13 @@ READERS: dict[str, Reader] = {
         breezy.READER,
         smartrecruiters.READER,
         careers_site.READER,
+        careers_site.TEXT_READER,
         feeds.READER,
         bullhorn.READER,
         jobicy.READER,
         himalayas.READER,
         remoteok.READER,
+        dice.READER,
     )
 }
 
@@ -80,27 +84,26 @@ _BOARD_PAGES = {
 }
 
 
+# Readers whose stored board link is built by the reader itself.
+_OWN_URLS: dict[str, Callable[[str], str]] = {
+    "workday": workday.board_url,
+    "recruitee": recruitee.board_url,
+    "breezy": breezy.board_url,
+    "oracle": oracle.board_url,
+    "gem": gem.board_url,
+    jobicy.NAME: jobicy.board_url,
+    himalayas.NAME: himalayas.board_url,
+    remoteok.NAME: remoteok.board_url,
+    dice.NAME: dice.board_url,
+}
+
+
 def board_url(reader: str, slug: str) -> str:
     """The one stored form of a board link."""
-    if reader == "workday":
-        return workday.board_url(slug)
-    if reader == "recruitee":
-        return recruitee.board_url(slug)
-    if reader == "breezy":
-        return breezy.board_url(slug)
-    if reader == "oracle":
-        return oracle.board_url(slug)
-    if reader in (careers_site.NAME, feeds.NAME, bullhorn.NAME):
+    if reader in (*careers_site.SITE_READERS, feeds.NAME, bullhorn.NAME):
         return slug  # the site root or the feed address itself
-    if reader == "gem":
-        return gem.board_url(slug)
-    if reader == jobicy.NAME:
-        return jobicy.board_url(slug)
-    if reader == himalayas.NAME:
-        return himalayas.board_url(slug)
-    if reader == remoteok.NAME:
-        return remoteok.board_url(slug)
-    return f"{_BOARD_PAGES[reader]}/{slug}"
+    own = _OWN_URLS.get(reader)
+    return own(slug) if own else f"{_BOARD_PAGES[reader]}/{slug}"
 
 
 def parse_board_url(url: str) -> tuple[Reader, str]:
@@ -117,6 +120,8 @@ def parse_board_url(url: str) -> tuple[Reader, str]:
         reader, slug = "recruitee", recruitee.slug_for(host)
     elif host.endswith(breezy.DOMAIN):
         reader, slug = "breezy", breezy.slug_for(host)
+    elif oracle.is_career_site_path(path):  # an Oracle career site on the company's own host
+        reader, slug = "oracle", oracle.slug_for(host, path)
     else:
         reader, slug = _BOARD_HOSTS.get(host), path[0] if _SLUG.match(path[0]) else None
         if reader == "workable" and slug in workable.NOT_ACCOUNTS:
@@ -132,11 +137,13 @@ def parse_board_url(url: str) -> tuple[Reader, str]:
 # Boards that are never guessed from a link: their reader comes from the stored or chosen name.
 CHOSEN_READERS = (
     careers_site.NAME,
+    careers_site.TEXT_NAME,
     feeds.NAME,
     bullhorn.NAME,
     jobicy.NAME,
     himalayas.NAME,
     remoteok.NAME,
+    dice.NAME,
 )
 
 
@@ -144,6 +151,8 @@ def reader_for_board(reader: str, url: str) -> tuple[Reader, str]:
     """The reader and slug of a stored board."""
     if reader == careers_site.NAME:
         return careers_site.READER, careers_site.site_root(url)
+    if reader == careers_site.TEXT_NAME:
+        return careers_site.TEXT_READER, careers_site.site_root(url)
     if reader == feeds.NAME:
         return feeds.READER, feeds.feed_address(url)
     if reader == bullhorn.NAME:
@@ -154,6 +163,8 @@ def reader_for_board(reader: str, url: str) -> tuple[Reader, str]:
         return himalayas.READER, himalayas.search_of(url)
     if reader == remoteok.NAME:
         return remoteok.READER, remoteok.tag_of(url)
+    if reader == dice.NAME:
+        return dice.READER, dice.search_of(url)
     return parse_board_url(url)
 
 

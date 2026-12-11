@@ -12,4 +12,6 @@ export type ListContractsParams = {
    */
   limit?: number;
   cursor?: string | null;
+  /** Only the contracts of these applications */
+  application_id?: string[] | null;
 };

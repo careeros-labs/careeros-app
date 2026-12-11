@@ -112,6 +112,7 @@ describe("Work permit dates", () => {
           note: "DHS proposed ending this grace period; it is a proposal and not in force.",
           source: "Federal Register 2026-18631",
           source_url: "https://www.federalregister.gov/d/2026-18631",
+          checked_on: null,
         },
       ],
     });
@@ -121,23 +122,35 @@ describe("Work permit dates", () => {
     expect(card.textContent).toContain("not in force");
     const link = within(card).getByRole("link", { name: "Federal Register 2026-18631" });
     expect(link.getAttribute("href")).toBe("https://www.federalregister.gov/d/2026-18631");
+    expect(card.textContent).toContain("not checked by a person yet");
   });
 
   it("shows the warning on a clock and offers deadline mode when a clock is shorter than a search", async () => {
-    fake([{ ...ead, days_left: 25, warning: "25 days left. You are inside the 30-day mark." }], {
-      deadline_offer: {
-        label: "EAD ends",
-        days_left: 25,
-        typical_days: 102,
-        as_of: "Q3 2026",
-        source: "Huntr job search trends, Q3 2026",
-        source_url: "https://huntr.co/research/job-search-trends-q3-2026",
+    fake(
+      [
+        {
+          ...ead,
+          days_left: 25,
+          warning: "30 days or fewer left (a CareerOS reminder, not a legal deadline).",
+        },
+      ],
+      {
+        deadline_offer: {
+          label: "EAD ends",
+          days_left: 25,
+          typical_days: 102,
+          as_of: "Q3 2026",
+          source: "Huntr job search trends, Q3 2026",
+          source_url: "https://huntr.co/research/job-search-trends-q3-2026",
+        },
       },
-    });
+    );
     open();
 
     const card = await screen.findByRole("article", { name: "EAD ends" });
-    expect(card.textContent).toContain("25 days left. You are inside the 30-day mark.");
+    expect(card.textContent).toContain(
+      "30 days or fewer left (a CareerOS reminder, not a legal deadline).",
+    );
     const offer = screen.getByRole("region", { name: "Shorter than a typical search" });
     expect(offer.textContent).toContain("EAD ends in 25 days");
     expect(offer.textContent).toContain("a typical search takes about 102 days");
@@ -159,9 +172,9 @@ describe("Work permit dates", () => {
           due_on: "2026-12-17",
           days_left: 7,
           label: "Tell your DSO about this job",
-          act: "On STEM OPT your school's DSO must hear about a new employer within 10 days of the start date. Ask your DSO how to report it.",
-          source: "STEM OPT reporting duties (8 CFR 214.2(f)(10)(ii)(C))",
-          source_url: "https://www.ecfr.gov/current/title-8/section-214.2",
+          act: "Submit a new Form I-983 to your DSO within 10 days of starting this job.",
+          source: "StudyInTheStates, STEM OPT reporting requirements",
+          source_url: "https://studyinthestates.dhs.gov/students-stem-opt-reporting-requirements",
         },
       ],
     });
@@ -170,7 +183,7 @@ describe("Work permit dates", () => {
     const card = await screen.findByRole("article", { name: "Tell your DSO about this job" });
     expect(card.textContent).toContain("Job started 7 Dec 2026");
     expect(card.textContent).toContain("7 days left (by 17 Dec 2026)");
-    expect(card.textContent).toContain("Ask your DSO how to report it.");
+    expect(card.textContent).toContain("Submit a new Form I-983 to your DSO");
   });
 
   it("says plainly when the 10 days have passed", async () => {
@@ -183,7 +196,7 @@ describe("Work permit dates", () => {
           label: "Tell your DSO about this job",
           act: "Ask your DSO.",
           source: "STEM OPT reporting duties",
-          source_url: "https://www.ecfr.gov/current/title-8/section-214.2",
+          source_url: "https://studyinthestates.dhs.gov/students-stem-opt-reporting-requirements",
         },
       ],
     });

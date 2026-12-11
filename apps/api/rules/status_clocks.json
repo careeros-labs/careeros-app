@@ -40,12 +40,13 @@
       ]
     }
   },
+  "warn_at_note": "warn_at days are CareerOS's own reminder schedule, not a legal deadline or a rule from any agency. The OPT and STEM OPT end dates and the EAD end date carry them; change them here with a new release.",
   "typical_search": {
     "days": 102,
     "as_of": "Q3 2026",
-    "source": "Huntr job search trends, Q3 2026: median search to a first offer is 102 days (a company claim, copied from the CareerOS book, not re-read)",
+    "source": "Huntr job search trends, Q3 2026: the median search to a first offer is 102 days (a company's own report)",
     "source_url": "https://huntr.co/research/job-search-trends-q3-2026",
-    "checked_on": "2026-12-09"
+    "checked_on": "2026-12-10"
   },
   "reporting": {
     "days": 10,
@@ -53,10 +54,10 @@
       "stem_opt"
     ],
     "label": "Tell your DSO about this job",
-    "act": "On STEM OPT your school's DSO must hear about a new employer within 10 days of the start date. Ask your DSO how to report it.",
-    "source": "STEM OPT reporting duties (8 CFR 214.2(f)(10)(ii)(C)); your school's DSO decides what to report",
-    "source_url": "https://www.ecfr.gov/current/title-8/chapter-I/subchapter-B/part-214/section-214.2",
-    "checked_on": "2026-12-09"
+    "act": "Submit a new Form I-983 to your DSO within 10 days of starting this job.",
+    "source": "StudyInTheStates, STEM OPT reporting requirements: \"The student must also submit a new Form I-983 to their DSO within 10 days of starting the new practical training opportunity.\"",
+    "source_url": "https://studyinthestates.dhs.gov/students-stem-opt-reporting-requirements",
+    "checked_on": "2026-12-10"
   },
   "h1b_grace": {
     "source": "8 CFR 214.1(l)(2): up to 60 consecutive days or until the I-94 end date, whichever is shorter.",
@@ -85,7 +86,7 @@
       },
       "source": "8 CFR 214.1(l)(2)",
       "source_url": "https://www.ecfr.gov/current/title-8/chapter-I/subchapter-B/part-214/section-214.1",
-      "checked_on": "2026-12-09"
+      "checked_on": null
     },
     {
       "id": "h1b_grace_end_proposed",
@@ -97,7 +98,7 @@
       "source": "Federal Register 2026-18631",
       "note": "DHS proposed ending this grace period (Federal Register 2026-18631, 11 Sep 2026); it is a proposal and not in force, so the 60 days still apply today.",
       "source_url": "https://www.federalregister.gov/d/2026-18631",
-      "checked_on": "2026-12-09"
+      "checked_on": null
     },
     {
       "id": "opt_unemployment_90",
@@ -107,7 +108,7 @@
       },
       "source": "see unemployment.source",
       "source_url": "https://studyinthestates.dhs.gov/sevis-help-hub/student-records/fm-student-employment/unemployment-counter",
-      "checked_on": "2026-12-09"
+      "checked_on": "2026-12-10"
     },
     {
       "id": "stem_unemployment_150",
@@ -117,7 +118,7 @@
       },
       "source": "see unemployment.source",
       "source_url": "https://studyinthestates.dhs.gov/sevis-help-hub/student-records/fm-student-employment/unemployment-counter",
-      "checked_on": "2026-12-09"
+      "checked_on": "2026-12-10"
     }
   ]
 }

@@ -4,6 +4,7 @@ import { HttpResponse, delay, http } from "msw";
 import { describe, expect, it } from "vitest";
 
 import { applicationPage, makeApplication } from "../../mocks/applications";
+import { makeContract } from "../../mocks/money";
 import { renderScreens, server } from "../../mocks/test-server";
 import { ApplicationsPage } from "./applications-page";
 
@@ -360,5 +361,39 @@ describe("Applications", () => {
     expect(await screen.findByText("Moved to Applied")).toBeTruthy();
     expect(screen.queryByText(/changed in another tab/)).toBeNull();
     expect(sent).toEqual(['"3"']);
+  });
+
+  it("shows contract details as optional columns, read only for the rows on screen", async () => {
+    listReturns(applicationPage([ravisJob, vendorJob]));
+    const asked: string[][] = [];
+    const contract = makeContract({ application_id: ravisJob.id, end_date: "2099-12-31" });
+    server.use(
+      http.get("/api/v1/contracts", ({ request }) => {
+        asked.push(new URL(request.url).searchParams.getAll("application_id"));
+        return HttpResponse.json({ items: [contract], next_cursor: null });
+      }),
+    );
+    open();
+    await screen.findByRole("table");
+    expect(screen.queryByRole("columnheader", { name: "Client" })).toBeNull();
+    expect(asked).toEqual([]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Contract details" }));
+
+    // The table is asked for in the address (#300); the contract switch keeps it.
+    await waitFor(() => expect(address()).toBe("/applications?view=table&contract=1"));
+    expect(await screen.findByRole("columnheader", { name: "Client" })).toBeTruthy();
+    const row = screen.getByRole("row", { name: /Senior Data Engineer/ });
+    await waitFor(() => expect(row.textContent).toContain("$85/hr C2C"));
+    const days = Math.round(
+      (Date.UTC(2099, 11, 31) - Date.parse(new Date().toISOString().slice(0, 10))) / 86_400_000,
+    );
+    expect(row.textContent).toContain("Example Bank");
+    expect(row.textContent).toContain("31 Dec 2099");
+    expect(row.textContent).toContain(`${days} days`);
+    expect(screen.getByRole("row", { name: /Java Backend Developer/ }).textContent).not.toContain(
+      "Example Bank",
+    );
+    expect(asked).toEqual([[ravisJob.id, vendorJob.id]]);
   });
 });

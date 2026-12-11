@@ -24,7 +24,14 @@ def test_co_usr_06_the_reminder_counts_ten_days_from_the_start_and_only_near_tod
         (DAY - timedelta(days=3), DAY + timedelta(days=7), 7),
         (DAY + timedelta(days=5), DAY + timedelta(days=15), 15),
     ]
-    assert found[0].source_url.startswith("https://")
+    assert (
+        found[0].act == "Submit a new Form I-983 to your DSO within 10 days of starting this job."
+    )
+    assert "within 10 days of starting the new practical training" in found[0].source
+    assert (
+        found[0].source_url
+        == "https://studyinthestates.dhs.gov/students-stem-opt-reporting-requirements"
+    )
 
 
 def test_co_usr_06_a_past_due_reminder_stays_for_a_month_with_negative_days() -> None:

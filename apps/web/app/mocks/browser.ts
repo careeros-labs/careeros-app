@@ -195,6 +195,17 @@ const OPEN_ROUTES = [
   "/api/v1/auth/options",
 ];
 
+// The welcome steps done (CO-UX-02), in the welcome's order, like the API.
+const WELCOME_STEPS = [
+  "path",
+  "work_status",
+  "titles",
+  "places",
+  "jobs_and_pay",
+  "skills",
+  "matches",
+];
+let stepsDone: string[] = [];
 const statusDates = new Map<string, { kind: string; ends_on: string }>();
 let optStart: string | null = null;
 // Like the API without contracts: every day from the start counts, the start day is day 1.
@@ -291,6 +302,9 @@ let profiles: ProfileOut[] = [];
 // AI use: a little used, AI on; Pause lives only in this page's memory.
 const usage: UsageOut = {
   ai_paused: false,
+  ai_provider: "anthropic",
+  ai_label: "Claude",
+  ai_reachable: null,
   items: [
     { feature: "tailor", period: "day", used: 1, limit: 5, resets_at: "2026-12-10T00:00:00Z" },
     { feature: "tailor", period: "month", used: 12, limit: 100, resets_at: "2027-01-01T00:00:00Z" },
@@ -443,6 +457,12 @@ export const worker = setupWorker(
     return new HttpResponse(null, { status: 204 });
   }),
   http.get("/api/v1/health", () => HttpResponse.json<Health>({ status: "ok", version: "mock" })),
+  http.get("/api/v1/onboarding", () => HttpResponse.json({ steps_done: stepsDone })),
+  http.patch("/api/v1/onboarding", async ({ request }) => {
+    const { done } = (await request.json()) as { done: string[] };
+    stepsDone = WELCOME_STEPS.filter((step) => stepsDone.includes(step) || done.includes(step));
+    return HttpResponse.json({ steps_done: stepsDone });
+  }),
   http.get("/api/v1/auth/options", () => HttpResponse.json({ google: GOOGLE_ON })),
   http.get("/api/v1/me", () =>
     signedIn

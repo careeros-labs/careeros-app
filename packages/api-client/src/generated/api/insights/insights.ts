@@ -32,12 +32,28 @@ import type {
 } from '../../model/channelsOut';
 
 import type {
+  CompareInsightsParams
+} from '../../model/compareInsightsParams';
+
+import type {
+  CompareOut
+} from '../../model/compareOut';
+
+import type {
   ErrorOut
 } from '../../model/errorOut';
 
 import type {
   GetInsightsParams
 } from '../../model/getInsightsParams';
+
+import type {
+  GetMetricsParams
+} from '../../model/getMetricsParams';
+
+import type {
+  GetPredictorsParams
+} from '../../model/getPredictorsParams';
 
 import type {
   GetSignalOutcomesParams
@@ -48,12 +64,24 @@ import type {
 } from '../../model/insightsOut';
 
 import type {
+  MetricDictionaryOut
+} from '../../model/metricDictionaryOut';
+
+import type {
+  MetricsOut
+} from '../../model/metricsOut';
+
+import type {
   PlanIn
 } from '../../model/planIn';
 
 import type {
   PlanOut
 } from '../../model/planOut';
+
+import type {
+  PredictorsOut
+} from '../../model/predictorsOut';
 
 import type {
   RankingQualityOut
@@ -570,7 +598,515 @@ export const useApproveChannelPlan = <TError = ErrorOut,
       > => {
       return useMutation(getApproveChannelPlanMutationOptions(options), queryClient);
     }
-    export const getGetRankingQualityUrl = () => {
+    export const getCompareInsightsUrl = (params: CompareInsightsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/insights/compare?${stringifiedParams}` : `/api/v1/insights/compare`
+}
+
+/**
+ * Source A against source B (a board name such as greenhouse), or resume A against resume B (a
+ * file name, or "not recorded"), on the reply rate. Only when each side has 20 applications; a
+ * winner only at P(A better) of 0.9 or more.
+ * @summary Compare Insights
+ */
+export const compareInsights = async (params: CompareInsightsParams, options?: Parameters<typeof apiFetch>[1]): Promise<CompareOut> => {
+
+  return apiFetch<CompareOut>(getCompareInsightsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getCompareInsightsQueryKey = (params?: CompareInsightsParams,) => {
+    return [
+    `/api/v1/insights/compare`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getCompareInsightsQueryOptions = <TData = Awaited<ReturnType<typeof compareInsights>>, TError = ErrorOut>(params: CompareInsightsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof compareInsights>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getCompareInsightsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof compareInsights>>> = ({ signal }) => compareInsights(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof compareInsights>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type CompareInsightsQueryResult = NonNullable<Awaited<ReturnType<typeof compareInsights>>>
+export type CompareInsightsQueryError = ErrorOut
+
+
+/**
+ * Source A against source B (a board name such as greenhouse), or resume A against resume B (a
+ * file name, or "not recorded"), on the reply rate. Only when each side has 20 applications; a
+ * winner only at P(A better) of 0.9 or more.
+ * @summary Compare Insights
+ */
+export function useCompareInsights<TData = Awaited<ReturnType<typeof compareInsights>>, TError = ErrorOut>(
+ params: CompareInsightsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof compareInsights>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof compareInsights>>,
+          TError,
+          Awaited<ReturnType<typeof compareInsights>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Source A against source B (a board name such as greenhouse), or resume A against resume B (a
+ * file name, or "not recorded"), on the reply rate. Only when each side has 20 applications; a
+ * winner only at P(A better) of 0.9 or more.
+ * @summary Compare Insights
+ */
+export function useCompareInsights<TData = Awaited<ReturnType<typeof compareInsights>>, TError = ErrorOut>(
+ params: CompareInsightsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof compareInsights>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof compareInsights>>,
+          TError,
+          Awaited<ReturnType<typeof compareInsights>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Source A against source B (a board name such as greenhouse), or resume A against resume B (a
+ * file name, or "not recorded"), on the reply rate. Only when each side has 20 applications; a
+ * winner only at P(A better) of 0.9 or more.
+ * @summary Compare Insights
+ */
+export function useCompareInsights<TData = Awaited<ReturnType<typeof compareInsights>>, TError = ErrorOut>(
+ params: CompareInsightsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof compareInsights>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Source A against source B (a board name such as greenhouse), or resume A against resume B (a
+ * file name, or "not recorded"), on the reply rate. Only when each side has 20 applications; a
+ * winner only at P(A better) of 0.9 or more.
+ * @summary Compare Insights
+ */
+export function useCompareInsights<TData = Awaited<ReturnType<typeof compareInsights>>, TError = ErrorOut>(
+ params: CompareInsightsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof compareInsights>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getCompareInsightsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetMetricsUrl = (params?: GetMetricsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/insights/metrics?${stringifiedParams}` : `/api/v1/insights/metrics`
+}
+
+/**
+ * Positive response rate, screen rate, interviews per week and results by resume, for the
+ * applications you sent in the last 7, 30 or 90 days. Each number is defined in the metric
+ * dictionary and follows its small-number rule.
+ * @summary Get Metrics
+ */
+export const getMetrics = async (params?: GetMetricsParams, options?: Parameters<typeof apiFetch>[1]): Promise<MetricsOut> => {
+
+  return apiFetch<MetricsOut>(getGetMetricsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMetricsQueryKey = (params?: GetMetricsParams,) => {
+    return [
+    `/api/v1/insights/metrics`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetMetricsQueryOptions = <TData = Awaited<ReturnType<typeof getMetrics>>, TError = ErrorOut>(params?: GetMetricsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMetrics>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMetricsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMetrics>>> = ({ signal }) => getMetrics(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMetrics>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMetricsQueryResult = NonNullable<Awaited<ReturnType<typeof getMetrics>>>
+export type GetMetricsQueryError = ErrorOut
+
+
+/**
+ * Positive response rate, screen rate, interviews per week and results by resume, for the
+ * applications you sent in the last 7, 30 or 90 days. Each number is defined in the metric
+ * dictionary and follows its small-number rule.
+ * @summary Get Metrics
+ */
+export function useGetMetrics<TData = Awaited<ReturnType<typeof getMetrics>>, TError = ErrorOut>(
+ params: undefined |  GetMetricsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMetrics>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMetrics>>,
+          TError,
+          Awaited<ReturnType<typeof getMetrics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Positive response rate, screen rate, interviews per week and results by resume, for the
+ * applications you sent in the last 7, 30 or 90 days. Each number is defined in the metric
+ * dictionary and follows its small-number rule.
+ * @summary Get Metrics
+ */
+export function useGetMetrics<TData = Awaited<ReturnType<typeof getMetrics>>, TError = ErrorOut>(
+ params?: GetMetricsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMetrics>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMetrics>>,
+          TError,
+          Awaited<ReturnType<typeof getMetrics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Positive response rate, screen rate, interviews per week and results by resume, for the
+ * applications you sent in the last 7, 30 or 90 days. Each number is defined in the metric
+ * dictionary and follows its small-number rule.
+ * @summary Get Metrics
+ */
+export function useGetMetrics<TData = Awaited<ReturnType<typeof getMetrics>>, TError = ErrorOut>(
+ params?: GetMetricsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMetrics>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Positive response rate, screen rate, interviews per week and results by resume, for the
+ * applications you sent in the last 7, 30 or 90 days. Each number is defined in the metric
+ * dictionary and follows its small-number rule.
+ * @summary Get Metrics
+ */
+export function useGetMetrics<TData = Awaited<ReturnType<typeof getMetrics>>, TError = ErrorOut>(
+ params?: GetMetricsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMetrics>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMetricsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetMetricDictionaryUrl = () => {
+
+
+
+
+  return `/api/v1/insights/metrics/dictionary`
+}
+
+/**
+ * What every tracker number means: its plain definition, what is counted over what, the
+ * window and the small-number rule. The same words the code counts by.
+ * @summary Get Metric Dictionary
+ */
+export const getMetricDictionary = async ( options?: Parameters<typeof apiFetch>[1]): Promise<MetricDictionaryOut> => {
+
+  return apiFetch<MetricDictionaryOut>(getGetMetricDictionaryUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetMetricDictionaryQueryKey = () => {
+    return [
+    `/api/v1/insights/metrics/dictionary`
+    ] as const;
+    }
+
+
+export const getGetMetricDictionaryQueryOptions = <TData = Awaited<ReturnType<typeof getMetricDictionary>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMetricDictionary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetMetricDictionaryQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMetricDictionary>>> = ({ signal }) => getMetricDictionary({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMetricDictionary>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetMetricDictionaryQueryResult = NonNullable<Awaited<ReturnType<typeof getMetricDictionary>>>
+export type GetMetricDictionaryQueryError = ErrorOut
+
+
+/**
+ * What every tracker number means: its plain definition, what is counted over what, the
+ * window and the small-number rule. The same words the code counts by.
+ * @summary Get Metric Dictionary
+ */
+export function useGetMetricDictionary<TData = Awaited<ReturnType<typeof getMetricDictionary>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMetricDictionary>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMetricDictionary>>,
+          TError,
+          Awaited<ReturnType<typeof getMetricDictionary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What every tracker number means: its plain definition, what is counted over what, the
+ * window and the small-number rule. The same words the code counts by.
+ * @summary Get Metric Dictionary
+ */
+export function useGetMetricDictionary<TData = Awaited<ReturnType<typeof getMetricDictionary>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMetricDictionary>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMetricDictionary>>,
+          TError,
+          Awaited<ReturnType<typeof getMetricDictionary>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What every tracker number means: its plain definition, what is counted over what, the
+ * window and the small-number rule. The same words the code counts by.
+ * @summary Get Metric Dictionary
+ */
+export function useGetMetricDictionary<TData = Awaited<ReturnType<typeof getMetricDictionary>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMetricDictionary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What every tracker number means: its plain definition, what is counted over what, the
+ * window and the small-number rule. The same words the code counts by.
+ * @summary Get Metric Dictionary
+ */
+export function useGetMetricDictionary<TData = Awaited<ReturnType<typeof getMetricDictionary>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMetricDictionary>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetMetricDictionaryQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetPredictorsUrl = (params?: GetPredictorsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/insights/predictors?${stringifiedParams}` : `/api/v1/insights/predictors`
+}
+
+/**
+ * What predicts hiring, for your own search: interviews and applications per week, your
+ * channel mix, role breadth and days since your last interview. They describe your search and
+ * prove no cause.
+ * @summary Get Predictors
+ */
+export const getPredictors = async (params?: GetPredictorsParams, options?: Parameters<typeof apiFetch>[1]): Promise<PredictorsOut> => {
+
+  return apiFetch<PredictorsOut>(getGetPredictorsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPredictorsQueryKey = (params?: GetPredictorsParams,) => {
+    return [
+    `/api/v1/insights/predictors`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetPredictorsQueryOptions = <TData = Awaited<ReturnType<typeof getPredictors>>, TError = ErrorOut>(params?: GetPredictorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPredictors>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPredictorsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPredictors>>> = ({ signal }) => getPredictors(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPredictors>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPredictorsQueryResult = NonNullable<Awaited<ReturnType<typeof getPredictors>>>
+export type GetPredictorsQueryError = ErrorOut
+
+
+/**
+ * What predicts hiring, for your own search: interviews and applications per week, your
+ * channel mix, role breadth and days since your last interview. They describe your search and
+ * prove no cause.
+ * @summary Get Predictors
+ */
+export function useGetPredictors<TData = Awaited<ReturnType<typeof getPredictors>>, TError = ErrorOut>(
+ params: undefined |  GetPredictorsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPredictors>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPredictors>>,
+          TError,
+          Awaited<ReturnType<typeof getPredictors>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What predicts hiring, for your own search: interviews and applications per week, your
+ * channel mix, role breadth and days since your last interview. They describe your search and
+ * prove no cause.
+ * @summary Get Predictors
+ */
+export function useGetPredictors<TData = Awaited<ReturnType<typeof getPredictors>>, TError = ErrorOut>(
+ params?: GetPredictorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPredictors>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPredictors>>,
+          TError,
+          Awaited<ReturnType<typeof getPredictors>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What predicts hiring, for your own search: interviews and applications per week, your
+ * channel mix, role breadth and days since your last interview. They describe your search and
+ * prove no cause.
+ * @summary Get Predictors
+ */
+export function useGetPredictors<TData = Awaited<ReturnType<typeof getPredictors>>, TError = ErrorOut>(
+ params?: GetPredictorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPredictors>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What predicts hiring, for your own search: interviews and applications per week, your
+ * channel mix, role breadth and days since your last interview. They describe your search and
+ * prove no cause.
+ * @summary Get Predictors
+ */
+export function useGetPredictors<TData = Awaited<ReturnType<typeof getPredictors>>, TError = ErrorOut>(
+ params?: GetPredictorsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPredictors>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPredictorsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetRankingQualityUrl = () => {
 
 
 

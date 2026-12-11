@@ -169,6 +169,11 @@ class OfferCompared(BaseModel):
         description="Yearly value at 4 bench weeks x months / 12; null without a duration"
     )
     flags: list[OfferFlag]
+    cash_gap: Decimal | None = Field(
+        description="Dollars to carry before the first payment (an estimate, not advice): paid"
+        " hours at 4 bench weeks x rate x (15 + 5 + net days) / 365. null for salary and W2"
+        " (payroll) and when the card has no net days"
+    )
 
 
 class OfferCompareOut(BaseModel):
@@ -305,3 +310,21 @@ class CounterDraftOut(BaseModel):
     reasons: list[str] = Field(description="Up to two lines from your confirmed stories")
     text: str = Field(description="The draft to copy; it never mentions another offer")
     walk_away: str | None = Field(description="Private: your lowest number, never in the text")
+
+
+class ScanIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: Annotated[str, Field(min_length=1, max_length=60_000, description="Pasted contract text")]
+
+
+class ScanHit(BaseModel):
+    key: str
+    label: str
+    count: int
+    excerpts: list[str] = Field(description="Up to 3 short pieces of the text around the word")
+
+
+class ScanOut(BaseModel):
+    hits: list[ScanHit]
+    note: str
+    ai_used: Literal[False] = Field(description="Fixed word lists only; no AI cost")
