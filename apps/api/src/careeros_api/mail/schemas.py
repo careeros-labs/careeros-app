@@ -5,7 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from careeros_api.applications import ApplicationOut, ApplicationStage
-from careeros_api.jobs.schemas import PayOut, TaxTermsFact, TextFact
+from careeros_api.jobs.schemas import JobCard, PayOut, TaxTermsFact, TextFact
 from careeros_api.mail.signals import MailCategory, MailDirection
 
 # How long kept job mail stays: until the person deletes it (the default), or a time they chose,
@@ -231,6 +231,23 @@ class MailLinkIn(BaseModel):
     application_id: UUID | None = Field(
         description="One of the person's own applications; null removes the link"
     )
+
+
+TrackOutcome = Literal["tracked", "already_linked", "had_application", "same_opening"]
+
+
+class MailTrackOut(BaseModel):
+    """What one click on Track this job did. The job's facts each carry the mail's own words
+    (quote); a fact the mail did not state is empty, never guessed."""
+
+    outcome: TrackOutcome = Field(
+        description="tracked: a new application was made; already_linked: the mail already had"
+        " one; had_application: you already tracked this job; same_opening: you already tracked"
+        " the same opening (same title, client and length) from another mail"
+    )
+    application: ApplicationOut
+    job: JobCard
+    mail: MailMessageOut
 
 
 class MailMessageListOut(BaseModel):

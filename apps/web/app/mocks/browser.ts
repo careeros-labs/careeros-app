@@ -66,6 +66,7 @@ import { makeDocument, tailorApi } from "./tailor";
 import { makeSavedSearch } from "./saved-searches";
 import { makeEvent, timelineApi } from "./timeline";
 import { PIPELINE_APPS, PIPELINE_MAIL, pipelineToday } from "./pipeline";
+import { makeTracked } from "./track";
 import { demoLegal, makeToday, makeTodayApplication } from "./today";
 import { watchesApi } from "./watches";
 import {
@@ -1587,6 +1588,25 @@ export const worker = setupWorker(
       );
     }
     return HttpResponse.json({ ...mail, body: `Hi Ravi,\n\n${mail.subject}.\n\nThanks, Sam` });
+  }),
+  // Track this job on a demo vendor mail: its application appears (Screening), Undo removes it.
+  http.post("/api/v1/mail/messages/:id/track", ({ params }) => {
+    const mail = MAIL_ON ? DEMO_MAIL.find((m) => m.id === params.id) : undefined;
+    if (!mail) {
+      return HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 });
+    }
+    const outcome = mail.application ? "already_linked" : "tracked";
+    const tracked = makeTracked(mail, outcome);
+    mail.application = tracked.application;
+    return HttpResponse.json(tracked);
+  }),
+  http.delete("/api/v1/mail/messages/:id/track", ({ params }) => {
+    const mail = MAIL_ON ? DEMO_MAIL.find((m) => m.id === params.id) : undefined;
+    if (!mail) {
+      return HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 });
+    }
+    mail.application = null;
+    return HttpResponse.json(mail);
   }),
   http.get("/api/v1/sources/health", () => HttpResponse.json(boards)),
   http.post("/api/v1/admin/sources", async ({ request }) => {

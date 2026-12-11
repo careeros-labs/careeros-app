@@ -11,6 +11,8 @@ from careeros_api.applications.schemas import (
 from careeros_api.applications.service import (
     application_owner,
     applications_by_id,
+    create_from_mail,
+    delete_made_by_mail,
     jobs_of,
     list_applications,
     list_views,
@@ -30,6 +32,8 @@ __all__ = [
     "application_owner",
     "applications_by_id",
     "change_stage",
+    "create_from_mail",
+    "delete_made_by_mail",
     "jobs_of",
     "list_applications",
     "list_views",

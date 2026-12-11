@@ -525,6 +525,17 @@ async def reply_job(
         return await cur.fetchone()
 
 
+async def mail_job(conn: AsyncConnection, who: Scope, provider_id: str) -> UUID | None:
+    """The job the sync made from this vendor requirement mail."""
+    cur = await conn.execute(
+        "SELECT job_id FROM mail_job_sources WHERE workspace_id = %s AND user_id = %s"
+        " AND provider_id = %s AND kind = 'vendor_requirement' ORDER BY job_id LIMIT 1",
+        (who.workspace_id, who.user_id, provider_id),
+    )
+    row = await cur.fetchone()
+    return row[0] if row else None
+
+
 async def category_counts(conn: AsyncConnection, who: Scope) -> dict[str, int]:
     cur = await conn.execute(
         "SELECT coalesce(category, 'unknown'), count(*) FROM mail_messages"

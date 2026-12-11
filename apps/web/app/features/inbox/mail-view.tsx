@@ -9,6 +9,7 @@ import { InterviewCard, asksForLink } from "./interview-card";
 import { MailWarnings } from "./mail-card";
 import { MailLink } from "./mail-link";
 import { ReplyDraft } from "./reply-draft";
+import { TrackJob } from "./track-job";
 import { shownTime } from "./inbox-words";
 
 // Most mail is read again from Gmail when opened, so Gmail's answer decides what can be shown.
@@ -67,7 +68,9 @@ export function MailView({
         </pre>
         <DealFacts mail={mail.data} />
         <div className="flex flex-wrap gap-2">
-          {mail.data.application ? (
+          {mail.data.kind === "vendor_requirement" ? (
+            <TrackJob key={mail.data.id} mail={mail.data} />
+          ) : mail.data.application ? (
             <Link
               to="/applications"
               className="btn-main inline-flex min-h-11 items-center justify-center rounded-full px-4 font-medium md:min-h-9"

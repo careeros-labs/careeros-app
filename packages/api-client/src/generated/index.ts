@@ -786,6 +786,10 @@ export * from "./model/mailSuggestionOutKind";
 
 export * from "./model/mailSuggestionOutProposedStage";
 
+export * from "./model/mailTrackOut";
+
+export * from "./model/mailTrackOutOutcome";
+
 export * from "./model/mailUnderstoodOut";
 
 export * from "./model/markFindableParams";

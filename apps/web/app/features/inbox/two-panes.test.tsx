@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -129,9 +129,12 @@ describe("Inbox two panes (v4.1)", () => {
     expect(screen.getByText(/Nothing is sent/)).toBeTruthy();
   });
 
-  it("Track goes to the existing paste flow, or to Applications when already linked", async () => {
+  it("a vendor mail offers Track this job; other mail keeps the paste link", async () => {
     connected();
     renderScreens({ "/inbox": InboxPage }, "/inbox?mail=m-vendor");
+    expect(await screen.findByRole("button", { name: "Track this job" })).toBeTruthy();
+    cleanup();
+    renderScreens({ "/inbox": InboxPage }, "/inbox?mail=m-receipt");
     const track = await screen.findByRole("link", { name: "Track" });
     expect(track.getAttribute("href")).toBe("/jobs/paste");
   });
