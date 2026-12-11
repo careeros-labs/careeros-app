@@ -89,6 +89,23 @@ describe("Inbox two panes (v4.1)", () => {
     expect(screen.getByLabelText("Address").textContent).toBe("/inbox?group=vendor&terms=c2c");
   });
 
+  it("opens the quoted mail by itself when the own words are under three lines", async () => {
+    connected();
+    server.use(
+      http.get("/api/v1/mail/messages/:id", () =>
+        HttpResponse.json({
+          ...offer,
+          body: "Please see below.\n\nOn Mon, Marcus wrote:\n> The rate is $75/hr on C2C.",
+        }),
+      ),
+    );
+    renderScreens({ "/inbox": InboxPage }, "/inbox?mail=m-offer");
+    const text = await screen.findByLabelText("Mail text");
+    const full = within(text).getByText("Show the full mail");
+    expect(full.closest("details")?.hasAttribute("open")).toBe(true);
+    expect(text.textContent).toContain("The rate is $75/hr on C2C.");
+  });
+
   it("shows the mail's own words as paragraphs and keeps the quoted mail behind one click", async () => {
     connected();
     server.use(
@@ -105,6 +122,7 @@ describe("Inbox two panes (v4.1)", () => {
     expect(text.querySelector("p")?.textContent).toBe("Hi Ravi,");
     const full = within(text).getByText("Show the full mail");
     expect(full.closest("details")?.textContent).toContain("On Mon, Ravi wrote:");
+    expect(full.closest("details")?.hasAttribute("open")).toBe(false);
     // The deal facts come before the mail text, as on the demo page.
     const pane = screen.getByRole("region", { name: "Open mail" });
     const order = [...pane.querySelectorAll("[aria-label]")].map((n) =>
