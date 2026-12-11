@@ -288,6 +288,89 @@ export const useUpdateMail = <TError = ErrorOut | HTTPValidationError,
       > => {
       return useMutation(getUpdateMailMutationOptions(options), queryClient);
     }
+    export const getReadOlderMailUrl = () => {
+
+
+
+
+  return `/api/v1/mail/backfill`
+}
+
+/**
+ * Read the whole mail window again (24 months by default, received and sent, no drafts): a
+ * new listing, then a few hundred mails a run, shown as older_mail in the status. Mail already
+ * kept is skipped, so pressing it twice adds nothing, and mail this old never moves a stage by
+ * itself. Same limit and answers as sync (429 rate_limited, 409 mail_not_connected or
+ * mail_paused).
+ * @summary Read Older Mail
+ */
+export const readOlderMail = async ( options?: Parameters<typeof apiFetch>[1]): Promise<unknown> => {
+
+  return apiFetch<unknown>(getReadOlderMailUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getReadOlderMailMutationKey = () => ['readOlderMail'] as const;
+
+export const getReadOlderMailMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readOlderMail>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof readOlderMail>>, TError,void, TContext> => {
+
+const mutationKey = getReadOlderMailMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof readOlderMail>>, void> = () => {
+
+
+          return  readOlderMail(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReadOlderMailMutationResult = NonNullable<Awaited<ReturnType<typeof readOlderMail>>>
+
+    export type ReadOlderMailMutationError = ErrorOut
+
+
+    /**
+ * Read the whole mail window again (24 months by default, received and sent, no drafts): a
+ * new listing, then a few hundred mails a run, shown as older_mail in the status. Mail already
+ * kept is skipped, so pressing it twice adds nothing, and mail this old never moves a stage by
+ * itself. Same limit and answers as sync (429 rate_limited, 409 mail_not_connected or
+ * mail_paused).
+ * @summary Read Older Mail
+ */
+export const useReadOlderMail = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readOlderMail>>, TError,void, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof readOlderMail>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getReadOlderMailMutationOptions(options), queryClient);
+    }
     export const getFinishGmailConnectUrl = (params?: FinishGmailConnectParams,) => {
   const normalizedParams = new URLSearchParams();
 
