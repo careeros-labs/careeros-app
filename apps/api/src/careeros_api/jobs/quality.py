@@ -131,7 +131,9 @@ _FEE = _Signal(
         r"|starter kit|background[- ]check|admin|marketing|placement)\s+(?:fees?|costs?|charges?"
         r"|deposits?)\b"
         # A share of your pay to the recruiter (CO-TRUST-03): "you pay us 10% of your salary".
-        r"|\b(?:pay|deduct|charge|share|give|keep|take)\w*\b[^.]{0,30}?\b\d{1,2}\s?%\s+of\s+"
+        # Only when you are the payer: "we pay 10% of your salary into your 401(k)" is a benefit.
+        r"|\b(?:you\s+(?:\w+\s+){0,3}?(?:pay|give|share|transfer)"
+        r"|we\s+(?:will\s+)?(?:deduct|take|keep|charge\s+you))\b[^.]{0,30}?\b\d{1,2}\s?%\s+of\s+"
         r"(?:your\s+)?(?:first\s+|monthly\s+|annual\s+)?(?:(?:month|year)'?s?\s+)?"
         r"(?:salary|pay|wages|earnings|income)\b"
         r"|\bpay (?:a |the |an )?(?:small |one[- ]time |refundable )?(?:fee|deposit)\b"
@@ -143,7 +145,7 @@ _FEE = _Signal(
     # Skip only when the employer pays the fee (a visa word alone does not hide "pay a fee of
     # $200 for visa sponsorship").
     re.compile(
-        r"\b(?:paid|covered) by (?:the |our )?(?:company|employer|us)\b"
+        r"\b(?:paid|covered) by (?:the |our )?(?:hiring company|company|employer|client|us)\b"
         r"|\b(?:we|company|employer)\b(?:(?!\byou\b)[^.]){0,20}\b(?:pays?|covers?)\b"
         r"(?:(?!\byou\b)[^.]){0,40}\b(?:fees?|costs?|charges?)\b",
         re.I,
