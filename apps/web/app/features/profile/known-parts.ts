@@ -18,7 +18,7 @@ export function knownParts(p: PreferencesOutput, resumeCount: number): KnownPart
       label: "Work status",
       known: !!p.work_status && !!p.work_status_consent,
       step: "Choose your work status",
-      unlocks: "jobs that are not open to you are left out",
+      unlocks: "each job says if it is open to you",
     },
     {
       id: "titles",
@@ -39,7 +39,7 @@ export function knownParts(p: PreferencesOutput, resumeCount: number): KnownPart
       label: "Pay floor",
       known: !!p.rate_floors?.length,
       step: "Add your pay floor",
-      unlocks: "jobs below it are hidden for you",
+      unlocks: "one filter hides jobs below it",
     },
     {
       id: "resume",

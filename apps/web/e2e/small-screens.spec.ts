@@ -27,7 +27,9 @@ test("the main pages fit a small screen and pass the accessibility check", async
   // The work-status step: skip it with "Prefer not to say".
   await page.getByRole("button", { name: /I look for contracts/ }).click();
   await expect(page.getByText("Step 2 of 7")).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "Your work status" })).toHaveValue("");
+  // CO-PRIV-06: the opt-in comes first; the question waits for a yes.
+  await expect(page.getByRole("checkbox", { name: /may keep my work status/ })).not.toBeChecked();
+  await expect(page.getByRole("combobox", { name: "Your work status" })).toHaveCount(0);
   await checkPage(page);
   await page.getByRole("link", { name: "Skip for now" }).click();
 
@@ -37,14 +39,13 @@ test("the main pages fit a small screen and pass the accessibility check", async
 
   await page.goto("/jobs");
   await page.getByRole("list", { name: "Jobs" }).getByRole("link").first().click();
-  // Below 1280 px a job opens as its own page.
-  await expect(page).toHaveURL(/\/jobs\/[0-9a-f-]+$/);
+  // On a phone or tablet the job fills the screen (?open=), with Back to the list.
+  await expect(page).toHaveURL(/\/jobs\?open=[0-9a-f-]+$/);
   await expect(page.getByRole("heading", { level: 2, name: "Senior Data Engineer" })).toBeVisible();
-  await expect(page).toHaveTitle("Job details · CareerOS");
   await checkPage(page);
   await page.getByRole("button", { name: "Save Senior Data Engineer" }).click();
   await expect(page.getByRole("link", { name: "Open in Applications" })).toBeVisible();
-  await page.getByRole("link", { name: "← All jobs" }).click();
+  await page.getByRole("link", { name: "Back to jobs" }).click();
   await expect(page).toHaveURL("/jobs");
   await checkPage(page);
 
@@ -120,10 +121,60 @@ test("table boxes scroll by keyboard only when they need to", async ({ page }) =
   await checkPage(page);
 });
 
-test("Today puts its one-line answer within 250 px of the top on a phone", async ({ page }) => {
+test("Me: the pay section shows the rate lens and fits a phone", async ({ page }) => {
+  await skipWelcome(page);
+  await page.goto("/me");
+  await expect(page.getByRole("heading", { name: "Pay", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Your pay floors, three ways" })).toBeVisible();
+  await checkPage(page);
+});
+
+// F3.1: the first job mail within 250 px of the top on a 390 px phone (at most 194 px below the
+// bar, no sideways scroll), and the kind chips 44 px tall.
+test("Inbox: the first job mail starts within 250 px on a phone", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("careeros.mock.mail", "1"));
+  await skipWelcome(page);
+  await page.goto("/inbox");
+  const first = page.getByRole("region", { name: "Vendor requirements" }).getByRole("listitem");
+  await expect(first.first()).toBeVisible();
+  if ((page.viewportSize()?.width ?? 0) < 768) {
+    const top = (await first.first().boundingBox())?.y ?? Infinity;
+    const bar = await page.getByRole("banner").boundingBox();
+    expect(top).toBeLessThan(250);
+    expect(top - ((bar?.y ?? 0) + (bar?.height ?? 0))).toBeLessThanOrEqual(194);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  }
+  for (const chip of await page.getByRole("group", { name: "Show" }).getByRole("button").all()) {
+    expect((await chip.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  }
+  await checkPage(page);
+});
+
+test("Inbox: on a phone the mail opens over the list, and Back returns to it", async ({ page }) => {
+  test.skip((page.viewportSize()?.width ?? 0) >= 768, "phone only");
+  await page.addInitScript(() => localStorage.setItem("careeros.mock.mail", "1"));
+  await skipWelcome(page);
+  await page.goto("/inbox");
+  await page.getByRole("link", { name: "C2C Sr Data Engineer, Charlotte NC" }).click();
+  await expect(page.getByRole("region", { name: "Open mail" })).toBeVisible();
+  await expect(page.locator("[data-list-item]").first()).toBeHidden();
+  const back = page.getByRole("link", { name: "Back to the list" });
+  expect((await back.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+  for (const name of ["Done", "Track"]) {
+    const control = page.getByRole(name === "Done" ? "button" : "link", { name, exact: true });
+    expect((await control.boundingBox())?.height ?? 0, name).toBeGreaterThanOrEqual(44);
+  }
+  await checkPage(page);
+  await page.screenshot({ path: "test-results/inbox-reading-390.png" });
+  await back.click();
+  await expect(page.locator("[data-list-item]").first()).toBeVisible();
+  await page.screenshot({ path: "test-results/inbox-390.png" });
+});
+
+test("Today puts its Monday brief within 250 px of the top on a phone", async ({ page }) => {
   await skipWelcome(page);
   await page.goto("/");
-  const line = page.getByRole("region", { name: "Today in one line" });
+  const line = page.getByRole("region", { name: /needs? you/ });
   await expect(line).toBeVisible();
   const box = await line.boundingBox();
   const phone = (page.viewportSize()?.width ?? 0) < 768;

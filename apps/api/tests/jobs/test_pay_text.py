@@ -130,4 +130,4 @@ def test_co_ing_11_gold_set_finds_no_pay_where_there_is_none() -> None:
     "text", ["$" * 200_000, "$70 - " * 40_000, "70/hr " * 33_000, "1" * 200_000, "$1,000," * 28_000]
 )
 def test_co_ing_11_hostile_text_is_read_quickly(text: str) -> None:
-    assert best_cpu_seconds(lambda: pay_in_text(text)) < 0.5
+    assert best_cpu_seconds(lambda: pay_in_text(text), limit=0.5) < 0.5

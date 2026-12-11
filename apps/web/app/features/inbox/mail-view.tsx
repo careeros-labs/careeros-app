@@ -1,11 +1,15 @@
 import { ApiError, useGetMailMessage } from "@careeros/api-client";
 import { Link } from "react-router";
 
+import { SecondaryButton } from "../../components/button";
 import { LoadError } from "../../lib/load-error";
+import { Avatar } from "./mail-card";
+import { DealFacts } from "./deal-facts";
 import { InterviewCard, asksForLink } from "./interview-card";
 import { MailWarnings } from "./mail-card";
 import { MailLink } from "./mail-link";
 import { ReplyDraft } from "./reply-draft";
+import { ReplyFull } from "./reply-full";
 import { shownTime } from "./inbox-words";
 
 // Most mail is read again from Gmail when opened, so Gmail's answer decides what can be shown.
@@ -18,7 +22,15 @@ const CANNOT_OPEN: Record<string, string> = {
 };
 
 /** One mail as plain text: never its HTML, and its addresses are never links. */
-export function MailView({ mailId, closeHref }: { mailId: string; closeHref: string }) {
+export function MailView({
+  mailId,
+  closeHref,
+  onDone,
+}: {
+  mailId: string;
+  closeHref: string;
+  onDone: () => void;
+}) {
   const mail = useGetMailMessage(mailId);
   let body;
   if (mail.isPending) body = <p className="text-muted">Loading…</p>;
@@ -29,14 +41,24 @@ export function MailView({ mailId, closeHref }: { mailId: string; closeHref: str
   } else {
     body = (
       <>
+        <div className="flex items-center gap-3">
+          <Avatar address={mail.data.from_address} />
+          <p className="min-w-0 text-small text-muted">
+            {mail.data.direction === "sent" ? "To" : "From"}{" "}
+            <bdi className="font-semibold text-ink">{mail.data.from_address}</bdi>
+            <br />
+            {shownTime(mail.data.received_at)}
+          </p>
+        </div>
         <h2 className="text-h2 font-semibold">
           <bdi>{mail.data.subject || "(no subject)"}</bdi>
         </h2>
-        <p className="text-small text-muted">
-          From <bdi>{mail.data.from_address}</bdi> · {shownTime(mail.data.received_at)}
-        </p>
         <MailWarnings mail={mail.data} />
-        {!asksForLink(mail.data) && <MailLink mail={mail.data} />}
+        {mail.data.end_client_unknown && (
+          <p role="note" className="text-small">
+            End client not named; ask before any RTR.
+          </p>
+        )}
         <InterviewCard mail={mail.data} />
         <pre
           aria-label="Mail text"
@@ -44,7 +66,32 @@ export function MailView({ mailId, closeHref }: { mailId: string; closeHref: str
         >
           {mail.data.body}
         </pre>
+        <DealFacts mail={mail.data} />
+        <div className="flex flex-wrap gap-2">
+          {mail.data.application ? (
+            <Link
+              to="/applications"
+              className="btn-main inline-flex min-h-11 items-center justify-center rounded-full px-4 font-medium md:min-h-9"
+            >
+              See in Applications
+            </Link>
+          ) : (
+            <Link
+              to="/jobs/paste"
+              className="btn-main inline-flex min-h-11 items-center justify-center rounded-full px-4 font-medium md:min-h-9"
+            >
+              Track
+            </Link>
+          )}
+          <SecondaryButton onClick={onDone}>Done</SecondaryButton>
+        </div>
+        <p className="text-small text-muted">
+          Nothing is sent. Done hides the mail on this device only; it stays in Gmail. A reply draft
+          stays here and you send it from Gmail.
+        </p>
+        {!asksForLink(mail.data) && <MailLink mail={mail.data} />}
         <ReplyDraft key={mail.data.id} mail={mail.data} />
+        <ReplyFull key={`full-${mail.data.id}`} mail={mail.data} />
       </>
     );
   }
@@ -53,7 +100,10 @@ export function MailView({ mailId, closeHref }: { mailId: string; closeHref: str
       aria-label="Open mail"
       className="flex flex-col gap-3 rounded-card border border-line p-4"
     >
-      <Link to={closeHref} className="self-start text-small underline">
+      <Link
+        to={closeHref}
+        className="inline-flex min-h-11 items-center self-start text-small underline md:hidden"
+      >
         Back to the list
       </Link>
       {body}

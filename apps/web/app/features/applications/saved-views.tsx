@@ -11,9 +11,9 @@ import { useSearchParams } from "react-router";
 
 import { SecondaryButton } from "../../components/button";
 import { LoadError } from "../../lib/load-error";
-import { readSettings, settingsToUrl } from "./list-settings";
+import { readLayout, readSettings, settingsToUrl } from "./list-settings";
 
-const field = "min-h-9 rounded-full border border-line-strong bg-surface px-3 text-body";
+const field = "min-h-11 rounded-full border border-line-strong bg-surface px-3 text-body";
 
 /** Pick a saved view (it sets the page's filters, sort and columns), save the current one, delete one. */
 export function SavedViews() {
@@ -28,7 +28,11 @@ export function SavedViews() {
 
   // The view whose settings match the address is the one shown as chosen.
   const current = settingsToUrl(readSettings(url)).toString();
-  const chosen = views.data?.find((v) => settingsToUrl(v.settings).toString() === current);
+  // Saved views are tables or boards, so none of them is the list.
+  const inList = readLayout(url) === "list";
+  const chosen = inList
+    ? undefined
+    : views.data?.find((v) => settingsToUrl(v.settings).toString() === current);
   const cleanName = name.trim();
 
   let picker;
@@ -97,6 +101,9 @@ export function SavedViews() {
         <SecondaryButton type="submit" disabled={!cleanName || save.isPending}>
           Save view
         </SecondaryButton>
+        {inList && (
+          <span className="text-small text-muted">This view opens as a table for now</span>
+        )}
       </form>
       {(save.isError || remove.isError) && (
         <p role="alert" className="basis-full text-small text-danger">

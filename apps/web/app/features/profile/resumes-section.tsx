@@ -54,7 +54,7 @@ function Warnings({ title, items }: { title: string; items: ResumeWarning[] }) {
 function DateChecks({ items, more }: { items: ResumeDateCheck[]; more: number }) {
   if (items.length === 0) return null;
   return (
-    <div className="flex flex-col gap-1 text-small">
+    <div id="resume-date-checks" className="flex flex-col gap-1 text-small">
       <p className="font-semibold">Dates to check in your newest file (only you see these notes)</p>
       <ul className="list-disc pl-5">
         {items.map((c) => (
@@ -173,7 +173,7 @@ export function ResumesSection() {
             choose(event.target.files?.[0]);
             event.target.value = "";
           }}
-          className="text-small file:mr-3 file:min-h-9 file:rounded-full file:border file:border-line-strong file:bg-surface file:px-4 file:font-medium"
+          className="text-small file:mr-3 file:min-h-11 file:rounded-full file:border file:border-line-strong file:bg-surface file:px-4 file:font-medium"
         />
       </label>
       <output className="block">{upload.isPending ? "Uploading…" : message}</output>
@@ -193,7 +193,7 @@ export function ResumesSection() {
           {resumes.data?.map((resume) => (
             <li
               key={resume.id}
-              className="flex flex-col gap-2 rounded-2xl border border-line bg-surface p-4"
+              className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4"
             >
               <div className="flex flex-wrap items-center gap-3">
                 <bdi className="font-medium [overflow-wrap:anywhere]">{resume.filename}</bdi>

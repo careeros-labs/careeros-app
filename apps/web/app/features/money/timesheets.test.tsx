@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { makeContract, moneyApi } from "../../mocks/money";
 import { renderScreens, server } from "../../mocks/test-server";
-import { ContractPage } from "./contract-page";
+import { ContractPage } from "../../mocks/money-pages";
 
 const bank = makeContract();
 

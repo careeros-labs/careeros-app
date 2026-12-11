@@ -25,6 +25,7 @@ from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import (
+    AiNotAllowedForJobError,
     AiNotConfiguredError,
     AiPausedError,
     ConflictError,
@@ -37,7 +38,8 @@ from careeros_api.platform.worker.runner import Handler, task_tx
 from careeros_api.profile import repo as profile_repo
 from careeros_api.profile.service import open_resume_lines
 from careeros_api.settings import Settings
-from careeros_api.tailor import drafting, letter, repo
+from careeros_api.sources.readers.remoteok import NO_AI_SOURCES
+from careeros_api.tailor import drafting, letter, local_ai, repo
 from careeros_api.tailor.ai import AiFailedError, Model
 from careeros_api.tailor.drafting import Edit
 from careeros_api.tailor.letter import Sentence
@@ -61,7 +63,13 @@ TASK_KIND = "tailor"
 MAX_ATTEMPTS = 2
 ERRORS = {
     "ai_paused": "AI was paused before this run started, so nothing was changed.",
+    "ai_budget_full": "AI work is paused until 00:00 UTC (today's AI allowance is used up). Try"
+    " again after that.",
+    "ai_price_missing": "This AI model has no price on file, so it was not called.",
     "ai_output_invalid": "The AI answer could not be used, so nothing was changed. Try again.",
+    "local_ai_invalid": "Local AI could not produce a valid answer, so nothing was changed."
+    " Try again, or use the smaller model.",
+    "local_ai_unreachable": "The free model on this Mac did not answer. Is Ollama running?",
     "letter_too_long": "The letter came out longer than 250 words twice, so none was saved."
     " Try again.",
     "not_enough_evidence": "Too few sentences of the letter could be checked against your resume,"
@@ -74,6 +82,12 @@ ERRORS = {
 logger = logging.getLogger(__name__)
 
 
+def _ai_may_read(job: dict[str, Any]) -> None:
+    """The owner's rule (10 Dec 2026): Remote OK's job text never goes to the AI."""
+    if job["source"] in NO_AI_SOURCES:
+        raise AiNotAllowedForJobError
+
+
 async def start(
     request: Request, who: Principal, job_id: UUID, body: TailorIn | CoverLetterIn, key: UUID
 ) -> TaskStarted:
@@ -82,7 +96,7 @@ async def start(
     limit, and ai.md §5.1 prices a resume and its letter together)."""
     state = request.app.state
     settings: Settings = state.settings
-    if settings.anthropic_api_key is None:
+    if settings.ai_provider == "anthropic" and settings.anthropic_api_key is None:
         raise AiNotConfiguredError
     row: dict[str, Any] = {"workspace_id": who.workspace_id, "user_id": who.user_id}
     row |= {"job_id": job_id, "resume_id": body.resume_id, "key": key}
@@ -98,11 +112,13 @@ async def start(
         found = await repo.run_by_key(conn, who.user_id, key)
         if found is not None:
             return TaskStarted(task_id=found["id"], state=found["state"])
+        job = await get_job(conn, job_id)
         if (
-            await get_job(conn, job_id) is None
+            job is None
             or await profile_repo.resume_text(conn, who.workspace_id, body.resume_id) is None
         ):
             raise NotFoundError
+        _ai_may_read(job)
         if await repo.ai_paused(conn, who.user_id):
             raise AiPausedError
         # Counted from the runs themselves, in this locked transaction: a start that fails
@@ -138,6 +154,7 @@ async def start(
 
 
 async def usage(pool: AsyncConnectionPool, settings: Settings, who: Principal) -> UsageOut:
+    local = settings.ai_provider == "local"
     day, month, next_month = _periods(datetime.now(UTC))
     async with _tx(pool, who) as conn:
         paused = await repo.ai_paused(conn, who.user_id)
@@ -146,6 +163,9 @@ async def usage(pool: AsyncConnectionPool, settings: Settings, who: Principal) -
     tomorrow = day + timedelta(days=1)
     return UsageOut(
         ai_paused=paused,
+        ai_provider=settings.ai_provider,
+        ai_label=f"free model on this Mac ({settings.local_ai_model})" if local else "Claude",
+        ai_reachable=await local_ai.reachable(settings.local_ai_url) if local else None,
         items=[
             UsageItem(
                 feature="tailor",

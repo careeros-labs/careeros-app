@@ -130,10 +130,14 @@ def test_co_app_12_scam_signs_and_hidden_companies_are_blocked_with_a_reason() -
     )
     said = blocked(card(quality_flags=[scam]))
     assert said is not None
-    assert "It asks you to pay." in said
-    assert "pay $50 to start" in said
+    code, reason = said
+    assert code == "possible_scam"
+    assert "It asks you to pay." in reason
+    assert "pay $50 to start" in reason
     assert blocked(card(quality_flags=[check])) is None
-    assert blocked(card(company=None)) is not None
+    hidden = blocked(card(company=None))
+    assert hidden is not None
+    assert hidden[0] == "hidden_company"
     assert blocked(card(company=None, company_as_given=TextFact(value="Example Bank"))) is None
     assert blocked(card()) is None
 
@@ -159,9 +163,9 @@ def test_co_app_09_pick_takes_one_posting_of_the_same_opening() -> None:
 
 
 def test_co_app_07_a_sensitive_question_or_no_apply_link_needs_the_user() -> None:
-    assert first_step(card(), {})[0] == "ready_for_you"
-    state, reason = first_step(card(), {"citizenship": {"value": "usc"}})
-    assert state == "needs_you"
+    assert first_step(card(), {})[:2] == ("ready_for_you", "ready")
+    state, code, reason = first_step(card(), {"citizenship": {"value": "usc"}})
+    assert (state, code) == ("needs_you", "legal_question")
     assert "citizenship" in reason
     assert first_step(card(), {"clearance": {"value": "unknown"}})[0] == "ready_for_you"
-    assert first_step(card(apply_url=None), {})[0] == "needs_you"
+    assert first_step(card(apply_url=None), {})[:2] == ("needs_you", "no_apply_link")

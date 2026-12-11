@@ -197,4 +197,4 @@ HOSTILE = [
 
 @pytest.mark.parametrize("text", HOSTILE, ids=lambda t: repr(t[:16]))
 def test_co_ing_11_hostile_text_is_read_quickly(text: str) -> None:
-    assert best_cpu_seconds(lambda: employment_type(text[:300], text, None)) < 0.5
+    assert best_cpu_seconds(lambda: employment_type(text[:300], text, None), limit=0.5) < 0.5

@@ -122,10 +122,15 @@ async def _key_row(conn: AsyncConnection, user_id: UUID) -> tuple[bytes | None, 
 
 
 async def shred(conn: AsyncConnection, user_id: UUID) -> bool:
-    """Forget the person's data key; a tombstone stays so no fresh key is ever made for them."""
+    """Forget the person's data key; a tombstone stays so no fresh key is ever made for them. The
+    shred is also written down in key_shreds (main backup), so a restore can shred the key again
+    in an older keys file (CO-PRIV-04)."""
     cur = await conn.execute(
         "UPDATE user_keys SET dek_wrapped = NULL, destroyed_at = now()"
         " WHERE user_id = %s AND dek_wrapped IS NOT NULL",
         (user_id,),
     )
-    return cur.rowcount == 1
+    if cur.rowcount != 1:
+        return False
+    await conn.execute("INSERT INTO key_shreds (user_id) VALUES (%s)", (user_id,))
+    return True

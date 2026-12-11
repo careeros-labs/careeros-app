@@ -3,6 +3,7 @@ import {
   getListApplicationsQueryKey,
   listApplications,
   useGetMe,
+  useListFollowUps,
   useUpdateApplication,
 } from "@careeros/api-client";
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
@@ -14,14 +15,19 @@ import { Chip } from "../../components/chip";
 import { NoAccess, isForbidden } from "../../lib/no-access";
 import { STAGE_LABELS } from "../../lib/stages";
 import { PageHeader } from "../../shell/page-header";
+import { useApplicationContracts } from "../money/contract-columns";
 import { placeById } from "../../shell/places";
+import { useWideScreen } from "../jobs/use-wide-screen";
+import { ApplicationDetail, NarrowList } from "./application-detail";
 import { useApplicationKeys } from "./application-keys";
+import { ApplicationsList } from "./application-list";
 import { ApplicationsBoard, ApplicationsTable } from "./application-views";
 import { BulkBar } from "./bulk-bar";
 import { InterviewsTab } from "./interviews-tab";
 import { FollowUps, SilenceIsNormal } from "./follow-ups";
-import { type ListSettings, readSettings } from "./list-settings";
+import { type ListSettings, readLayout, readSettings } from "./list-settings";
 import { ListFilters } from "./list-filters";
+import { UnlinkedMoney } from "./unlinked-money";
 import { SavedViews } from "./saved-views";
 import { cacheApplication, reloadTracker } from "./stage-select";
 import { type Tab, stagesIn } from "./stage-groups";
@@ -63,7 +69,11 @@ export function ApplicationsPage() {
   const settings = readSettings(url);
   const interviews = settings.tab === "interviews";
   const tab: Tab = settings.tab === "closed" ? "closed" : "active";
-  const view = settings.layout;
+  const view = readLayout(url);
+  const withContracts = url.get("contract") === "1";
+  const wide = useWideScreen();
+  const followUps = useListFollowUps({ query: { enabled: !interviews && view === "list" } });
+  const [now] = useState(() => new Date());
   const pages = useApplicationPages(tab, settings, !interviews);
   const queryClient = useQueryClient();
   const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
@@ -100,12 +110,28 @@ export function ApplicationsPage() {
       const next = new URLSearchParams(current);
       if (value === fallback) next.delete(key);
       else next.set(key, value);
+      // Another tab shows other applications, so the open one closes.
+      if (key === "tab") next.delete("open");
       return next;
     });
   }
 
   const items = pages.data?.pages.flatMap((page) => page.items) ?? [];
+  const openId = interviews ? null : url.get("open");
+  // ?open=<id> keeps the open item in the address, so Back closes it.
+  function hrefFor(id: string | null): string {
+    const next = new URLSearchParams(url);
+    if (id === null) next.delete("open");
+    else next.set("open", id);
+    const query = next.toString();
+    return query ? `?${query}` : "?";
+  }
   const markFailed = useApplicationKeys(items, showMoved);
+  const showContracts = withContracts && view === "table" && !interviews;
+  const contracts = useApplicationContracts(
+    items.map((application) => application.id),
+    showContracts,
+  );
 
   if (me.data && !me.data.flags.tracker) {
     return (
@@ -116,14 +142,39 @@ export function ApplicationsPage() {
     );
   }
 
-  const views = { onMoved: showMoved, items };
+  const views = { onMoved: showMoved, items, openHref: hrefFor };
   const selected = items.filter((item) => selection.has(item.id));
+  const importLink = (
+    <Link
+      to="/applications/import"
+      className="inline-flex min-h-11 items-center font-medium text-primary underline"
+    >
+      Import from a spreadsheet
+    </Link>
+  );
+  const filters = !interviews && (
+    <ListFilters key={settings.tag} settings={settings} choose={choose} table={view === "table"} />
+  );
+  const followUpsPanel = !interviews && tab === "active" && <FollowUps onMoved={showMoved} />;
+  const silence = !interviews &&
+    items.some((a) => a.stage === "rejected" || a.stage === "ghosted") && (
+      <div className="mb-4">
+        <SilenceIsNormal />
+      </div>
+    );
 
   return (
     <>
-      <PageHeader title={applications.label} purpose={applications.purpose} />
-      <SavedViews />
-      <div className="mb-4 flex flex-wrap items-center gap-4">
+      {/* A phone already names the page in the bottom bar; the heading stays for screen readers. */}
+      <div className={wide ? undefined : "sr-only"}>
+        <PageHeader title={applications.label} purpose={applications.purpose} />
+      </div>
+      {wide && <SavedViews />}
+      {/* On a phone the choices are one row that scrolls sideways; py-1 keeps focus rings. */}
+      <div
+        hidden={Boolean(openId) && !wide}
+        className="mb-2 flex items-center gap-4 overflow-x-auto py-1 *:shrink-0 lg:mb-4 lg:flex-wrap lg:overflow-visible"
+      >
         <fieldset className="flex gap-1.5">
           <legend className="sr-only">Show</legend>
           <Chip
@@ -152,25 +203,54 @@ export function ApplicationsPage() {
           <legend className="sr-only">View</legend>
           <Chip
             kind="choice"
+            selected={view === "list"}
+            onClick={() => choose("view", "list", "list")}
+          >
+            List
+          </Chip>
+          <Chip
+            kind="choice"
             selected={view === "table"}
-            onClick={() => choose("view", "table", "table")}
+            onClick={() => choose("view", "table", "list")}
           >
             Table
           </Chip>
           <Chip
             kind="choice"
             selected={view === "board"}
-            onClick={() => choose("view", "board", "table")}
+            onClick={() => choose("view", "board", "list")}
           >
             Board
           </Chip>
+          {view === "table" && (
+            <Chip
+              selected={withContracts}
+              onClick={() => choose("contract", withContracts ? "" : "1", "")}
+            >
+              Contract details
+            </Chip>
+          )}
         </fieldset>
-        <Link to="/applications/import" className="font-medium text-primary underline">
-          Import from a spreadsheet
-        </Link>
+        {wide && importLink}
       </div>
-      {!interviews && <ListFilters key={settings.tag} settings={settings} choose={choose} />}
-      {!interviews && view === "table" && (
+      {openId ? null : wide ? (
+        filters
+      ) : (
+        // Research/10: the first row starts high up on a phone, so the rest folds into one "More".
+        <details className="mb-2">
+          <summary className="min-h-11 cursor-pointer content-center font-medium text-primary">
+            Filters and more
+          </summary>
+          <div className="mt-2 flex flex-col gap-3">
+            <SavedViews />
+            {importLink}
+            {filters}
+            {followUpsPanel}
+            {silence}
+          </div>
+        </details>
+      )}
+      {!interviews && !openId && view === "table" && (
         <BulkBar
           selected={selected}
           archived={settings.archived}
@@ -197,13 +277,31 @@ export function ApplicationsPage() {
           Could not change the stage. Try again.
         </p>
       )}
-      {!interviews && tab === "active" && <FollowUps onMoved={showMoved} />}
-      {!interviews && items.some((a) => a.stage === "rejected" || a.stage === "ghosted") && (
-        <div className="mb-4">
-          <SilenceIsNormal />
-        </div>
-      )}
-      {interviews ? (
+      {wide && !openId && followUpsPanel}
+      {wide && !openId && silence}
+      {openId && !pages.isPending ? (
+        // The owner's one detail pattern: the list slides narrow, the item fills the right.
+        wide ? (
+          <div className="grid grid-cols-[22rem_minmax(0,1fr)] items-start gap-6">
+            <NarrowList items={items} openId={openId} hrefFor={hrefFor} />
+            <ApplicationDetail
+              id={openId}
+              items={items}
+              hrefFor={hrefFor}
+              wide
+              onMoved={showMoved}
+            />
+          </div>
+        ) : (
+          <ApplicationDetail
+            id={openId}
+            items={items}
+            hrefFor={hrefFor}
+            wide={false}
+            onMoved={showMoved}
+          />
+        )
+      ) : interviews ? (
         <InterviewsTab />
       ) : pages.isPending ? (
         <div
@@ -232,15 +330,18 @@ export function ApplicationsPage() {
         )
       ) : view === "board" ? (
         <ApplicationsBoard {...views} stages={stagesIn(tab)} />
+      ) : view === "list" ? (
+        <ApplicationsList {...views} followUps={followUps.data?.items ?? []} now={now} />
       ) : (
         <ApplicationsTable
           {...views}
           columns={settings.columns}
           selection={selection}
           onSelect={setSelection}
+          contracts={showContracts ? contracts : undefined}
         />
       )}
-      {!interviews && pages.hasNextPage && (
+      {!interviews && !openId && pages.hasNextPage && (
         <div className="mt-4">
           <SecondaryButton
             busy={pages.isFetchingNextPage}
@@ -250,6 +351,7 @@ export function ApplicationsPage() {
           </SecondaryButton>
         </div>
       )}
+      {!interviews && !openId && <UnlinkedMoney />}
     </>
   );
 }

@@ -2,12 +2,11 @@
 from the dictionary (rules/skill_synonyms.json) plus the person's own skills. Fictional text only.
 """
 
-import time
-
 import pytest
 
 from careeros_api.matching.coverage import job_skills, split_parts
 from careeros_api.matching.skills import known_skills
+from tests.support.timing import best_cpu_seconds
 
 POSTING = """Senior Data Engineer at Example Bank
 
@@ -99,9 +98,8 @@ def test_co_ing_12_dictionary_has_display_names() -> None:
 
 def test_long_hostile_text_is_read_quickly() -> None:
     # CPU time, not wall time: a busy machine must not fail this; slow backtracking still does.
-    started = time.process_time()
-    job_skills("Python, Kafka and Go. " * 20_000 + "\n" * 50_000, ["Fivetran", "R"])
-    assert time.process_time() - started < 2
+    text = "Python, Kafka and Go. " * 20_000 + "\n" * 50_000
+    assert best_cpu_seconds(lambda: job_skills(text, ["Fivetran", "R"]), limit=2) < 2
 
 
 @pytest.mark.parametrize(
@@ -154,3 +152,12 @@ def test_each_clause_of_a_sentence_has_its_own_part() -> None:
     out = job_skills("Python required; AWS preferred.", [])
     assert names(out["required"]) == ["Python"]
     assert names(out["nice_to_have"]) == ["AWS"]
+
+
+def test_a_client_named_in_the_posting_is_never_a_skill() -> None:
+    # A C2C posting names who the work is for; that company is not something the person must know.
+    text = "Senior Data Engineer at Snowflake. Client: Databricks. Requirements: Python and SQL."
+    found = job_skills(text, [], "Snowflake")
+    assert [i["name"] for i in found["required"]] == ["Python", "SQL"]
+    ended = job_skills("End client - Databricks\nRequirements:\n- Spark", [], None)
+    assert [i["name"] for i in ended["required"]] == ["Spark"]

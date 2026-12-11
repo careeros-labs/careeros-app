@@ -20,7 +20,7 @@ const BOOK_BOARDS = [
 ];
 // Not in the book's list, but the API reads its alert mails, so the page lists it after the book's.
 const ALL_BOARDS = [...BOOK_BOARDS, "HiringCafe"];
-const NO_ALERT_READER = ["Monster", "Work at a Startup", "foundit"];
+const NO_ALERT_READER = ["Work at a Startup", "foundit"];
 const CONNECTED: MailStatusOut = {
   ...NO_MAILBOX,
   connected: true,
@@ -106,6 +106,7 @@ describe("Job boards page", () => {
     );
     expect(line.textContent).not.toMatch(/Connected/);
     expect(await alertsLine("HiringCafe", /Set up alerts on HiringCafe to use this/)).toBeTruthy();
+    expect(await alertsLine("Monster", /Set up alerts on Monster to use this/)).toBeTruthy();
   });
 
   it("test_co_brd_01 says paused while mail reading is paused", async () => {

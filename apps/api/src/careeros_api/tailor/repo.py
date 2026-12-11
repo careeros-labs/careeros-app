@@ -184,6 +184,21 @@ async def versions(
         return await cur.fetchall()
 
 
+async def version_for_application(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, application_id: UUID
+) -> UUID | None:
+    """The resume the person sent for this application's job, else the newest approved one."""
+    cur = await conn.execute(
+        "SELECT d.id FROM applications a JOIN documents d ON d.job_id = a.job_id"
+        " WHERE a.workspace_id = %s AND a.user_id = %s AND a.id = %s AND d.workspace_id = %s"
+        " AND d.user_id = %s AND d.kind = 'resume' AND d.status IN ('approved', 'sent')"
+        " ORDER BY d.status = 'sent' DESC, coalesce(d.approved_at, d.created_at) DESC LIMIT 1",
+        (workspace_id, user_id, application_id, workspace_id, user_id),
+    )
+    row = await cur.fetchone()
+    return row[0] if row else None
+
+
 async def version(conn: AsyncConnection, document_id: UUID) -> dict[str, Any] | None:
     return await _one(conn, _VERSION + " WHERE d.id = %s", (document_id,))
 
@@ -259,3 +274,33 @@ async def runs_since(conn: AsyncConnection, user_id: UUID, since: datetime) -> i
     )
     found = await cur.fetchone()
     return found[0] if found else 0
+
+
+async def mark_resume_sent(
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    user_id: UUID,
+    job_id: UUID,
+    document_id: UUID | None,
+) -> UUID | None:
+    """The person said they submitted: the resume version they sent for this job is marked sent
+    (frozen from now on). document_id names it; without one, the one already sent or the newest
+    approved one for this job. None when there is no approved version; a named one that is not
+    the person's approved or sent resume for this job is None too (the caller refuses it)."""
+    cur = await conn.execute(
+        "SELECT id FROM documents WHERE workspace_id = %s AND user_id = %s AND job_id = %s"
+        " AND kind = 'resume' AND status IN ('approved', 'sent') AND (%s::uuid IS NULL OR id = %s)"
+        " ORDER BY status = 'sent' DESC, coalesce(approved_at, created_at) DESC LIMIT 1",
+        (workspace_id, user_id, job_id, document_id, document_id),
+    )
+    row = await cur.fetchone()
+    if row is None:
+        return None
+    # A version already sent stays exactly as it was (sent_is_frozen); only an approved one moves.
+    await conn.execute(
+        "UPDATE documents SET status = 'sent', sent_at = now()"
+        " WHERE id = %s AND status = 'approved'",
+        (row[0],),
+    )
+    found: UUID = row[0]
+    return found

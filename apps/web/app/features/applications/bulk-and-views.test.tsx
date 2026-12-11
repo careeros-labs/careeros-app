@@ -27,7 +27,7 @@ const vendorJob = makeApplication({
   },
 });
 
-function open(path = "/applications") {
+function open(path = "/applications?view=table") {
   return renderScreens({ "/applications": ApplicationsPage }, path);
 }
 
@@ -177,7 +177,7 @@ describe("Applications bulk edit", () => {
 
     await waitFor(() =>
       expect(address()).toBe(
-        "/applications?tag=referral&archived=1&sort=changed_asc&cols=stage%2Cchanged%2Cinterviews%2Ctags",
+        "/applications?view=table&tag=referral&archived=1&sort=changed_asc&cols=stage%2Cchanged%2Cinterviews%2Ctags",
       ),
     );
     await waitFor(() => expect(asked.at(-1)?.get("sort")).toBe("changed_asc"));

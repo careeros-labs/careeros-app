@@ -12,8 +12,8 @@ from psycopg import AsyncConnection, sql
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from careeros_api.jobs import place, query, requisitions
 from careeros_api.jobs import quality_score as w
-from careeros_api.jobs import query, requisitions
 from careeros_api.jobs.facts import (
     RULES_VERSION,
     SCHEMA_VERSION,
@@ -22,6 +22,7 @@ from careeros_api.jobs.facts import (
     to_facts,
 )
 from careeros_api.jobs.schemas import COUNT_CAP, Pay, QualityCode, RawJob, Workplace
+from careeros_api.platform import embed
 
 # Changes only when the content changed, so an unchanged job keeps its facts and first_seen_at.
 _UPSERT = """
@@ -170,6 +171,68 @@ async def re_enrich(conn: AsyncConnection, limit: int, at: datetime) -> int:
     return written
 
 
+@dataclass(frozen=True)
+class ToEmbed:
+    job_id: UUID
+    content_hash: bytes
+    title: str
+    company: str | None
+    text: str
+
+
+# Newest first: those are the jobs people search. No lock: the vector is made outside any
+# transaction, and save_job_vectors keeps it only if the text is still the same.
+_TO_EMBED = """
+SELECT j.id, j.content_hash, j.title, c.name, j.raw_text
+FROM jobs j
+LEFT JOIN companies c ON c.id = j.company_id
+LEFT JOIN job_vectors v ON v.job_id = j.id
+WHERE j.owner_workspace_id IS NULL AND j.status = 'active'
+  AND (v.job_id IS NULL OR v.model <> %s OR v.content_hash <> j.content_hash)
+ORDER BY j.first_seen_at DESC, j.id
+LIMIT %s
+"""
+
+_SAVE_VECTOR = """
+INSERT INTO job_vectors (job_id, model, content_hash, embedding, embedded_at)
+SELECT j.id, %s, j.content_hash, %s::vector, %s FROM jobs j
+WHERE j.id = %s AND j.content_hash = %s AND j.owner_workspace_id IS NULL
+ON CONFLICT (job_id) DO UPDATE SET model = EXCLUDED.model, content_hash = EXCLUDED.content_hash,
+  embedding = EXCLUDED.embedding, embedded_at = EXCLUDED.embedded_at
+"""
+
+
+async def jobs_to_embed(conn: AsyncConnection, model: str, limit: int) -> list[ToEmbed]:
+    """Active public jobs with no vector from this model for their current text."""
+    cur = await conn.execute(_TO_EMBED, (model, limit))
+    return [ToEmbed(i, bytes(h), t, c, x) for i, h, t, c, x in await cur.fetchall()]
+
+
+async def save_job_vectors(
+    conn: AsyncConnection,
+    model: str,
+    jobs: Sequence[ToEmbed],
+    vectors: Sequence[str],
+    at: datetime,
+) -> int:
+    """Stores each vector (pgvector text form) unless its job's text changed meanwhile."""
+    written = 0
+    for job, vector in zip(jobs, vectors, strict=True):
+        cur = await conn.execute(_SAVE_VECTOR, (model, vector, at, job.job_id, job.content_hash))
+        written += cur.rowcount
+    return written
+
+
+async def mark_board_seen(conn: AsyncConnection, board_id: UUID, seen_at: datetime) -> int:
+    """The board answered that nothing changed: every job it still lists was seen in this read."""
+    cur = await conn.execute(
+        "UPDATE jobs SET last_seen_at = %s"
+        " WHERE board_id = %s AND status = 'active' AND owner_workspace_id IS NULL",
+        (seen_at, board_id),
+    )
+    return cur.rowcount
+
+
 async def mark_seen(
     conn: AsyncConnection, source: str, source_job_ids: Sequence[str], seen_at: datetime
 ) -> None:
@@ -308,7 +371,14 @@ async def expire_missing(
 
 _CARD_COLUMNS = """
 j.id, j.title, j.status, j.url, j.apply_url, j.source, j.posted_at, j.first_seen_at,
-c.id AS company_id, c.name AS company_name, coalesce(f.facts, '{}'::jsonb) AS facts, j.raw_text,
+-- Only a board read moves last_seen_at: a closed or private job was not checked open.
+CASE WHEN j.owner_workspace_id IS NULL AND j.status = 'active' THEN j.last_seen_at END
+  AS last_seen_at,
+-- A paused board is never read again: when its open job was last seen, so the card can say so.
+(SELECT j.last_seen_at FROM boards b WHERE b.id = j.board_id AND b.status = 'paused'
+   AND j.owner_workspace_id IS NULL AND j.status = 'active') AS unchecked_since,
+c.id AS company_id, c.name AS company_name,
+coalesce(f.facts, '{}'::jsonb) AS facts, j.raw_text,
 j.description_words,
 r.id AS requisition_id, r.first_seen_at AS requisition_first_seen_at, r.repost_count,
 (SELECT count(*) FROM jobs o WHERE o.requisition_id = r.id AND o.status = 'active') AS copies,
@@ -318,7 +388,9 @@ p.reason AS passed_reason, p.note AS passed_note, p.passed_at,
    'vendor_names', coalesce(jsonb_agg(DISTINCT s.sender_name)
                             FILTER (WHERE s.kind = 'vendor_requirement'), '[]'),
    'first_arrived_at', min(s.arrived_at),
-   'alert_only', bool_and(s.kind = 'job_alert'))
+   'alert_only', bool_and(s.kind = 'job_alert') AND j.page_state IS DISTINCT FROM 'read',
+   'page', CASE WHEN j.page_state = 'read' THEN 'read'
+                WHEN j.page_state IS NOT NULL AND j.page_next_at IS NULL THEN 'not_readable' END)
  FROM mail_job_sources s WHERE s.job_id = j.id HAVING count(*) > 0) AS from_mail
 """
 _FROM = """
@@ -359,6 +431,20 @@ class JobFilters:
     hide_staffing: bool = False
     hide_ghost: bool = False
     hide_applied: bool = False  # the person's own applications past "saved"
+    # The posting says so itself (jobs/audience.py): new grads, OPT/CPT, a non-profit employer.
+    new_grad: bool = False
+    opt_cpt_ok: bool = False
+    nonprofit: bool = False
+    # CO-SRCH-01: what the posting asks of you and where it is. A job whose fact is unknown stays
+    # unless hide_unknown is on.
+    max_years: int | None = None
+    max_education: str | None = None
+    no_clearance: bool = False  # a clearance the posting only prefers, or never names, stays
+    company_kind: tuple[str, ...] = ()
+    city: str | None = None
+    state: str | None = None
+    country: str | None = None
+    hide_unknown: bool = False
     # Minimum pay: hides only jobs whose STATED USD hourly/yearly pay is below it (2,080 h a year).
     min_rate: Decimal | None = None
     min_rate_unit: str = "hour"
@@ -368,6 +454,58 @@ class JobFilters:
     # hide_not_open is read by the service, which turns it into exclude_ids (jobs to leave out).
     hide_not_open: bool = False
     exclude_ids: tuple[UUID, ...] = ()
+
+
+_EDUCATION = ("high_school", "associate", "bachelor", "master", "doctorate")
+
+
+def _fact_or_unknown(fact: str, known_sql: str, hide_unknown: bool) -> sql.Composable:
+    """A job passes when its fact is known and known_sql ({} = the fact's value) holds, or the
+    fact is unknown and the person did not ask to hide those. known_sql runs only for known."""
+    path = sql.SQL("f.facts->{}->>'value'").format(sql.Literal(fact))
+    return sql.SQL(
+        "CASE WHEN coalesce({path}, 'unknown') = 'unknown' THEN {unknown} ELSE ({known}) END"
+    ).format(
+        path=path,
+        unknown=sql.SQL("false" if hide_unknown else "true"),
+        known=sql.SQL(known_sql).format(path),
+    )
+
+
+def _asked(filters: JobFilters) -> tuple[list[sql.Composable], list[object]]:
+    """The CO-SRCH-01 filters on what a posting asks for and where it is."""
+    parts: list[sql.Composable] = []
+    params: list[object] = []
+    hide = filters.hide_unknown
+    if filters.max_years is not None:
+        parts.append(_fact_or_unknown("years_experience", "({})::int <= %s", hide))
+        params.append(filters.max_years)
+    if filters.max_education:
+        allowed = _EDUCATION[: _EDUCATION.index(filters.max_education) + 1]
+        parts.append(_fact_or_unknown("education", "{} = ANY(%s)", hide))
+        params.append(list(allowed))
+    if filters.no_clearance:
+        parts.append(sql.SQL("coalesce(f.facts->'clearance'->>'value', '') <> 'required'"))
+    if filters.company_kind:
+        parts.append(_fact_or_unknown("poster_kind", "{} = ANY(%s)", hide))
+        params.append(list(filters.company_kind))
+    for pattern in (
+        place.city_pattern(filters.city) if filters.city else None,
+        place.state_pattern(filters.state) if filters.state else None,
+        place.country_pattern(filters.country) if filters.country else None,
+    ):
+        if pattern:
+            parts.append(_place_matches(hide))
+            params.append(pattern)
+    return parts, params
+
+
+def _place_matches(hide_unknown: bool) -> sql.Composable:
+    places = sql.SQL("f.facts->'location'->'value'")
+    return sql.SQL(
+        "CASE WHEN jsonb_typeof({places}) <> 'array' THEN {unknown} ELSE EXISTS (SELECT 1"
+        " FROM jsonb_array_elements_text({places}) AS place WHERE place ~* %s) END"
+    ).format(places=places, unknown=sql.SQL("false" if hide_unknown else "true"))
 
 
 def _contains(text: str) -> str:
@@ -431,8 +569,16 @@ def _watching(terms: tuple[query.Term, ...]) -> tuple[sql.Composable, list[objec
     return sql.SQL("array_remove(ARRAY[{}]::text[], NULL) AS watching").format(names), params
 
 
+# A paused board's job is never closed without proof; after this long unseen it leaves the lists.
+PAUSED_UNSEEN = "30 days"
+_NOT_STALE_ON_PAUSED = sql.SQL(
+    "NOT EXISTS (SELECT 1 FROM boards b WHERE b.id = j.board_id AND b.status = 'paused'"
+    " AND j.last_seen_at < now() - {}::interval)"
+).format(sql.Literal(PAUSED_UNSEEN))
+
+
 def _where(filters: JobFilters) -> tuple[sql.Composable, list[object]]:
-    parts: list[sql.Composable] = [sql.SQL("j.status = 'active'")]
+    parts: list[sql.Composable] = [sql.SQL("j.status = 'active'"), _NOT_STALE_ON_PAUSED]
     params: list[object] = []
     if filters.q:
         found, found_params = _search_text(query.parse(filters.q))
@@ -447,6 +593,9 @@ def _where(filters: JobFilters) -> tuple[sql.Composable, list[object]]:
             )
         )
         params.append(_contains(filters.location))
+    asked, asked_params = _asked(filters)
+    parts += asked
+    params += asked_params
     if filters.workplace:
         parts.append(sql.SQL("f.facts->'workplace'->>'value' = ANY(%s)"))
         params.append(list(filters.workplace))
@@ -523,11 +672,26 @@ async def count_below_floor(conn: AsyncConnection, filters: JobFilters) -> int:
     return int(row["n"]) if row else 0
 
 
+def _posting_says(filters: JobFilters) -> list[sql.Composable]:
+    """The chips the posting answers itself with a yes (jobs/audience.py)."""
+    wanted = {
+        "new_grad": filters.new_grad,
+        "opt_cpt": filters.opt_cpt_ok,
+        "nonprofit": filters.nonprofit,
+    }
+    return [
+        sql.SQL("f.facts->{}->>'value' = 'yes'").format(sql.Literal(fact))
+        for fact, on in wanted.items()
+        if on
+    ]
+
+
 def _chips(filters: JobFilters) -> tuple[list[sql.Composable], list[object]]:
     parts: list[sql.Composable] = []
     params: list[object] = []
     if filters.sponsors_visa:
         parts.append(sql.SQL("f.facts->'sponsorship'->>'value' = 'offered'"))
+    parts += _posting_says(filters)
     if filters.min_rate is not None:
         below, below_params = _below_floor(filters, filters.min_rate)
         parts.append(sql.SQL("NOT coalesce({}, false)").format(below))
@@ -646,7 +810,8 @@ def _quality_sql() -> sql.Composable:
     )
 
 
-JobSort = Literal["newest", "quality"]
+JobSort = Literal["newest", "quality", "match"]
+NO_VECTOR = -2_000_000  # below any similarity (-1 to 1, in millionths): not compared yet, last
 
 
 def _newest(where: sql.Composable, limit: sql.Composable) -> sql.Composable:
@@ -663,14 +828,39 @@ async def search_jobs(
     after: tuple[Any, ...] | None,
     limit: int,
     sort: JobSort = "newest",
+    near: str | None = None,
 ) -> tuple[list[dict[str, Any]], int]:
     """One page of jobs and the total that match, counted up to COUNT_CAP. newest: newest first,
     after = (date, id). quality: best quality score first, then newest, among the newest
-    COUNT_CAP matches; after = (score, date, id), and each row carries its quality_score."""
+    COUNT_CAP matches; after = (score, date, id), and each row carries its quality_score.
+    match: closest to the vector `near` first (as embed.as_sql writes it), the same way, with
+    match_score; jobs with no vector of the current model come last."""
     where, params = _where(filters)
     page_params = list(params)
     watching, watching_params = _watching(filters.watches)
-    if sort == "quality":
+    if sort == "match":
+        if near is None:
+            raise ValueError("the match sort needs a vector")
+        # Cosine similarity in millionths: an integer keyset, like the quality sort's.
+        keyset = sql.SQL("WHERE (q.match_score, q.sort_at, q.id) < (%s, %s, %s)")
+        query = sql.SQL(
+            "SELECT * FROM (SELECT s.*, coalesce(round((1 - (v.embedding <=> %s::vector))"
+            " * 1000000)::int, {missing}) AS match_score FROM"
+            " (SELECT {cols}, {watching}, coalesce(j.posted_at, j.first_seen_at) AS sort_at {frm}"
+            " WHERE j.id = ANY(ARRAY(SELECT id FROM ({newest}) n))) s"
+            " LEFT JOIN job_vectors v ON v.job_id = s.id AND v.model = %s)"
+            " q {keyset} ORDER BY q.match_score DESC, q.sort_at DESC, q.id DESC LIMIT %s"
+        ).format(
+            missing=sql.Literal(NO_VECTOR),
+            cols=sql.SQL(_CARD_COLUMNS),
+            watching=watching,
+            frm=sql.SQL(_FROM),
+            newest=_newest(where, sql.Literal(COUNT_CAP)),
+            keyset=keyset if after is not None else sql.SQL(""),
+        )
+        watching_params = [near, *watching_params]
+        page_params += [embed.MODEL, *(after or ())]
+    elif sort == "quality":
         # The score is read at query time, so a page boundary can move when a job ages a day.
         # Only the newest COUNT_CAP matches are scored: scoring every match of a broad search
         # takes seconds at a million jobs.
@@ -759,6 +949,9 @@ async def fresh_jobs(
                 " AND p.job_id IS NULL"
                 " AND NOT EXISTS (SELECT 1 FROM applications a"
                 "  WHERE a.workspace_id = %s AND a.job_id = j.id)"
+                # Nobody checks a paused board's jobs, so none is new today.
+                " AND NOT EXISTS (SELECT 1 FROM boards b WHERE b.id = j.board_id"
+                "  AND b.status = 'paused')"
                 " ORDER BY j.title ILIKE ANY(%s) DESC, j.first_seen_at DESC, j.id DESC LIMIT %s"
             ).format(cols=sql.SQL(_CARD_COLUMNS), frm=sql.SQL(_FROM)),
             (seen_after, workspace_id, workspace_id, [_contains(w) for w in title_words], limit),
@@ -1028,6 +1221,22 @@ async def add_private_job(
     )
     job_id: UUID = row[0]
     return job_id
+
+
+async def refresh_private_job(
+    conn: AsyncConnection, workspace_id: UUID, job_id: UUID, job: RawJob, facts: dict[str, Any]
+) -> None:
+    """New text and facts for one of the workspace's own jobs; its title and links stay."""
+    await conn.execute(
+        "UPDATE jobs SET raw_text = %s, content_hash = %s, posted_at = coalesce(%s, posted_at)"
+        " WHERE id = %s AND owner_workspace_id = %s",
+        (job.text, content_hash(job), job.posted_at, job_id, workspace_id),
+    )
+    await conn.execute(
+        "UPDATE job_facts SET schema_version = %s, rules_version = %s, facts = %s,"
+        " enriched_at = %s WHERE job_id = %s",
+        (SCHEMA_VERSION, RULES_VERSION, Jsonb(facts), datetime.now(UTC), job_id),
+    )
 
 
 async def openings(

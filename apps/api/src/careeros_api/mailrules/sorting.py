@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
-from careeros_api.mailjobs import HOTLIST, is_marketing, requirement_subject
+from careeros_api.mailjobs import HOTLIST, ROLE_NOUN, is_marketing, requirement_subject
 from careeros_api.mailrules.documents import ITEM_NAMES, find_document_requests
 from careeros_api.mailrules.message import (
     MAX_HEADER,
@@ -189,9 +189,28 @@ _ANSWER = _rule(r"^\s*(?:re|fwd?|aw|sv)\s*:")
 _NO_REPLY = _rule(r"no-?reply|donotreply|do-not-reply|notifications?@|mailer-daemon")
 _NEWSLETTER = _rule(r"\b(?:unsubscribe|newsletter|weekly digest|daily digest)\b")
 _REPLY = _rule(r"^\s*re\s*:")
-_ALERT = _rule(
+# A list of jobs; "is hiring" also starts an alert, but a vendor's ad says it too.
+_JOB_LIST = _rule(
     r"\b(?:job alert|jobs? for you|new jobs?|jobs? (?:matching|that match|like this)|match your"
-    r" preferences|recommended jobs?|jobs? you may|is hiring|top job picks|saved search)\b"
+    r" preferences|recommended jobs?|jobs? you may|top job picks|saved search)\b"
+)
+_ALERT = _rule(rf"{_JOB_LIST.pattern}|\bis hiring\b")
+
+# A vendor's ad in the body: "My client needs a Java developer in Dallas, $70/hr W2, 12 months.
+# Interested?" It names a role, at least two of these terms and asks for a resume or an answer.
+_AD_TERMS = (
+    _rule(
+        r"(?:\$\s?\d[\d,.]*(?:\s?(?:-|\u2013|to)\s?\$?\d[\d,.]*)?|\b\d{2,3})\s?"
+        r"(?:/\s?h(?:ou)?r\b|per h(?:ou)?r\b|an hour\b|hourly\b)"
+    ),
+    _rule(r"\b(?:c2c|corp[- ]to[- ]corp|w-?2|1099)\b"),
+    _rule(r"\b\d{1,2}\s?\+?\s?(?:months?|mos?)\b|\b(?:long[- ]term|contract|c2h)\b"),
+    _rule(r"\b(?:on-?site|remote|hybrid)\b|(?-i:\b[A-Z][a-z]+(?: [A-Z][a-z]+)?, [A-Z]{2}\b)"),
+    _rule(r"\b(?:my|our|end|direct)[- ]client\b|\bimplementation partner\b|\bprime vendor\b"),
+)
+_AD_ASK = _rule(
+    r"\binterested\?|\bif (?:you are |you[\u2019']re )?interested\b|\brate confirmation\b"
+    r"|\b(?:send|share|forward|e-?mail|revert with)\b[^.?!\n]{0,25}\b(?:resume|cv)\b"
 )
 
 _INVITES = "Invites you to an interview or changes its time."
@@ -247,6 +266,8 @@ def classify(message: Message) -> Sorted:
     if found := _vendor_mail(subject, body):
         return found
     found = _after_documents(message, deciding, subject, body, address)
+    if found.category == "recruiter_outreach" and (ad := _vendor_ad(deciding, subject, body)):
+        return ad
     return _newsletter(message, subject, body, address, found)
 
 
@@ -339,6 +360,24 @@ def _vendor_mail(subject: str, body: str) -> Sorted | None:
         reason = "A staffing vendor's requirement, by its subject line."
         return Sorted("vendor_requirement", reason, Evidence("subject", quote(subject, 0, 0)))
     return None
+
+
+def _vendor_ad(deciding: str, subject: str, body: str) -> Sorted | None:
+    """A vendor's job ad written in the body. Never good news about an offer ("they're offering
+    you $88/hr"), a mailing or a job alert."""
+    if (
+        not _find(ROLE_NOUN, subject, body)
+        or not _find(_AD_ASK, subject, body)
+        or _find(_NEWSLETTER, subject, body)
+        or _find(_JOB_LIST, subject, body)
+        or (_stated(_OFFERING, deciding, body) and _find(_GOOD_NEWS, subject, body))
+    ):
+        return None
+    terms = [found for p in _AD_TERMS if (found := _find(p, subject, body))]
+    if len(terms) < 2:
+        return None
+    reason = "A staffing vendor's job ad: a role, its terms and an ask for a resume."
+    return Sorted("vendor_requirement", reason, terms[0])
 
 
 def _fallback(message: Message, subject: str, body: str, address: str) -> Sorted:

@@ -22,8 +22,8 @@ function api() {
 }
 
 async function openTimeline() {
-  renderScreens({ "/applications": ApplicationsPage }, "/applications");
-  fireEvent.click(await screen.findByRole("button", { name: "Timeline for Senior Data Engineer" }));
+  renderScreens({ "/applications": ApplicationsPage }, "/applications?view=table");
+  fireEvent.click(await screen.findByRole("link", { name: "Open Senior Data Engineer" }));
   return screen.findByRole("region", { name: "Timeline for Senior Data Engineer" });
 }
 
@@ -240,8 +240,9 @@ describe("Timeline of an application", () => {
     expect(await within(panel).findByText(/Nothing here yet/)).toBeTruthy();
 
     server.use(http.get("/api/v1/applications/:id/timeline", failure));
-    fireEvent.click(screen.getByRole("button", { name: "Timeline for Senior Data Engineer" }));
-    fireEvent.click(screen.getByRole("button", { name: "Timeline for Senior Data Engineer" }));
+    // Another tab and back mounts the timeline again, so it asks once more.
+    fireEvent.click(screen.getByRole("tab", { name: "Job" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Timeline" }));
     panel = await screen.findByRole("region", { name: "Timeline for Senior Data Engineer" });
     expect(await within(panel).findByText("The timeline could not be loaded.")).toBeTruthy();
     expect(within(panel).getByRole("button", { name: "Try again" })).toBeTruthy();

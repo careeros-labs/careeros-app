@@ -1,7 +1,6 @@
 """N4: which vendor copy of one opening is likely closest to the client, a guess from stored
 data (arrival, text the other copies repeat, the highest rate per tax term). Fictional data."""
 
-import time
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID, uuid7
@@ -25,6 +24,7 @@ from tests.mail.test_mail_sync import (
     vendor_mail,
 )
 from tests.support.client import signed_in_client
+from tests.support.timing import best_cpu_seconds
 
 pytestmark = pytest.mark.anyio
 
@@ -129,9 +129,7 @@ def test_n4_copies_without_readable_text_still_count_by_arrival_and_rate() -> No
 def test_n4_hostile_long_text_stays_fast() -> None:
     huge = "\n".join(f"line {i} " + "x" * 400 for i in range(20_000)) + "|" * 100_000
     copies = [copy(f"Vendor {i}", i * 60, huge, str(60 + i)) for i in range(20)]
-    started = time.process_time()
-    likely_first(copies)
-    assert time.process_time() - started < 0.5
+    assert best_cpu_seconds(lambda: likely_first(copies), limit=0.5) < 0.5
 
 
 async def test_n4_the_api_names_the_vendor_that_came_first(

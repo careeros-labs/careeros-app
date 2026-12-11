@@ -36,7 +36,7 @@ from careeros_api.profile.schemas import (
 )
 from careeros_api.tailor import repo as tailor_repo
 from careeros_api.tailor import service as tailor_service
-from careeros_api.tailor.drafting import _is_heading, clean, role_lines, sections
+from careeros_api.tailor.drafting import clean, is_heading, locked_lines, role_lines, sections
 
 SAMPLE = 60
 TINY_PT = 4
@@ -115,10 +115,13 @@ async def resume_date_checks(
             return ResumeDateChecksOut(items=[], more=0)
         dek = await crypto.data_key(conn, kek, who.user_id)
     text = _opened(dek, who, "text", r["id"], r["text_enc"], (r["text"] or "").encode())
-    # A month is "after this month" only once it has begun everywhere (UTC+14), so nobody's new
-    # month is flagged for the few hours before the server's own date catches up.
-    today = (datetime.now(UTC) + timedelta(hours=14)).date()
-    return await anyio.to_thread.run_sync(checked, text.decode().split("\n"), today)
+    return await anyio.to_thread.run_sync(checked, text.decode().split("\n"), today())
+
+
+def today() -> date:
+    """A month is "after this month" only once it has begun everywhere (UTC+14), so nobody's new
+    month is flagged for the few hours before the server's own date catches up."""
+    return (datetime.now(UTC) + timedelta(hours=14)).date()
 
 
 def checked(lines: list[str], today: date) -> ResumeDateChecksOut:
@@ -193,11 +196,11 @@ def _dated(lines: list[str]) -> list[tuple[str, str, str, int, bool]]:
     per dated part. A part under an Education or Certifications heading is not a job."""
     under, heading = [], ""
     for line in lines:
-        heading = line if _is_heading(line) else heading
+        heading = line if is_heading(line) else heading
         under.append(heading)
-    found = []
-    for part in sorted(set(sections(lines)) - {0}):
-        text = " ".join(lines[n - 1] for n in role_lines(lines, part))
+    found, parts, locked = [], sections(lines), locked_lines(lines)
+    for part in sorted(set(parts) - {0}):
+        text = " ".join(lines[n - 1] for n in role_lines(lines, part, parts, locked))
         dates = list(_DATE.finditer(text))
         if not dates:
             continue

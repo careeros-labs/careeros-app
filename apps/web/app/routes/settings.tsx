@@ -3,19 +3,23 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 
 import { FollowUpSettings } from "../features/applications/follow-up-settings";
+import { DigestSection } from "../features/settings/digest-section";
 import { AccountSection } from "../features/auth/account-section";
 import { YourDataSection } from "../features/auth/your-data";
 import {
+  AppearanceSection,
   ComingSoonSections,
   ExportSection,
   KeyboardSection,
   PayEstimatesSection,
 } from "../features/settings/settings-sections";
 import { AiUseSection } from "../features/settings/ai-use-section";
+import { FillSharingSection } from "../features/settings/fill-sharing-section";
 import { AvailabilitySection } from "../features/settings/availability-section";
 import { JobSourcesSection } from "../features/settings/job-sources";
 import { MailSection } from "../features/settings/mail-section";
 import { SystemHealthSection } from "../features/settings/system-health";
+import { TimeZoneSection } from "../features/settings/time-zone";
 import { PageHeader } from "../shell/page-header";
 import { placeById } from "../shell/places";
 
@@ -51,14 +55,15 @@ export default function Settings() {
     <>
       <PageHeader title={settings.label} purpose={settings.purpose} />
       <div className="flex max-w-2xl flex-col gap-10">
-        {/* light only by owner's choice (10 Dec): AppearanceSection is not shown */}
         <Group
           id="account"
           title="You and this device"
           leaves="Nothing here leaves your account unless you export it or put it in a reply you send."
         >
           <AccountSection />
+          <AppearanceSection />
           <KeyboardSection />
+          <TimeZoneSection />
           <AvailabilitySection />
         </Group>
         <Group
@@ -77,6 +82,7 @@ export default function Settings() {
             </Link>
           </p>
           <FollowUpSettings />
+          <DigestSection />
         </Group>
         <Group
           id="autopilot"
@@ -94,6 +100,7 @@ export default function Settings() {
           <JobSourcesSection />
           <PayEstimatesSection />
           <AiUseSection />
+          <FillSharingSection />
         </Group>
         <Group
           id="privacy"

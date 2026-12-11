@@ -6,12 +6,14 @@ import { COLUMNS, COLUMN_LABELS, type ListSettings } from "./list-settings";
 type ListFiltersProps = {
   settings: ListSettings;
   choose: (key: string, value: string, fallback: string) => void;
+  /** Columns change only the table. */
+  table: boolean;
 };
 
-const field = "min-h-9 rounded-full border border-line-strong bg-surface px-3 text-body";
+const field = "min-h-11 rounded-full border border-line-strong bg-surface px-3 text-body";
 
 /** Tag, archived, sort and columns. Each lives in the address, so a saved view can bring it back. */
-export function ListFilters({ settings, choose }: ListFiltersProps) {
+export function ListFilters({ settings, choose, table }: ListFiltersProps) {
   const [tag, setTag] = useState(settings.tag ?? "");
   return (
     <div className="mb-4 flex flex-wrap items-end gap-4">
@@ -31,7 +33,7 @@ export function ListFilters({ settings, choose }: ListFiltersProps) {
             className={field}
           />
         </label>
-        <button type="submit" className="min-h-9 font-medium underline">
+        <button type="submit" className="min-h-11 font-medium underline">
           Filter
         </button>
       </form>
@@ -63,7 +65,7 @@ export function ListFilters({ settings, choose }: ListFiltersProps) {
           <option value="changed_asc">Oldest change first</option>
         </select>
       </label>
-      <fieldset className="flex flex-wrap items-center gap-3 text-small">
+      <fieldset hidden={!table} className="flex flex-wrap items-center gap-3 text-small">
         <legend className="mb-1">Columns</legend>
         {COLUMNS.map((column) => (
           <label key={column} className="flex min-h-6 items-center gap-1.5">

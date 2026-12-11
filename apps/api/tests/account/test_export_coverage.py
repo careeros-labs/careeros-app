@@ -22,6 +22,7 @@ KEK = crypto.load_kek(Settings(data_key=DATA_KEY))
 NOT_EXPORTED = {
     "sessions": "sign-in sessions: secrets for this browser, not the person's data",
     "user_keys": "the person's data key, wrapped: exporting it would leak the lock",
+    "key_shreds": "only that a key was shredded and when; it exists after the account is gone",
     "memberships": "which workspace the person is in; the export is of that workspace",
     "account_exports": "the export files themselves",
     "account_deletions": "the pending delete request; shown in Settings",
@@ -82,15 +83,35 @@ async def test_co_adm_01_export_holds_money_and_mail_rows_opened(
                 "amount": "3400.00",
             },
         )
+        number = f"PL-{uuid7().hex[-8:]}"
+        client.post(
+            "/api/v1/insurance/policies",
+            json={
+                "kind": "professional_liability",
+                "insurer": "Example Mutual",
+                "policy_number": number,
+                "limit_amount": "1000000",
+                "expires_on": "2027-06-30",
+            },
+        )
+        client.post(
+            f"/api/v1/contracts/{contract['id']}/insurance",
+            json={"kind": "professional_liability", "minimum_amount": "2000000"},
+        )
     who = Principal(world.ravi.user_id, world.ravi.workspace_id, b"")
     data = json.loads(await build_export(app_pool, KEK, who, datetime.now(UTC)))
     money = data["money"]
+    # The person's own download: the policy number whole, not masked as on screen.
+    assert number in [p["policy_number"] for p in money["insurance"]]
     assert secret in [r["rtr_text"] for r in money["rtrs"]]
     assert "Apex Staffing" in [v["name"] for v in money["vendors"]]
     assert secret in [o["notes"] for o in money["offers"]]
     ours = next(c for c in money["contracts"] if c["id"] == contract["id"])
     assert len(ours["terms"]["items"]) == 11
     assert [t["week_start"] for t in ours["timesheets"]] == ["2026-01-05"]
+    assert [(r["kind"], r["minimum_amount"]) for r in ours["insurance"]] == [
+        ("professional_liability", "2000000.00")
+    ]
     assert contract["id"] in [i["contract_id"] for i in money["invoices"]]
     assert set(data["mail"]) == {"mailbox", "messages", "job_sources", "suggestions"}
 

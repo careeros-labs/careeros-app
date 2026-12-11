@@ -3,7 +3,14 @@
  * reads GET /api/v1/profiles/default/fill-snapshot, sends the values in one message to the one tab
  * the user is looking at, and keeps nothing: no cache, no Chrome storage.
  */
-import type { ProfileSnapshot } from "@careeros/fill-core";
+import {
+  atsOf,
+  isProfileKey,
+  type Ats,
+  type ProfileKey,
+  type ProfileSnapshot,
+} from "@careeros/fill-core";
+import { isAtsUrl } from "./ats-hosts";
 import { fieldsOf, isOwnPage, MESSAGES, SignInError, type Auth, type Sender } from "./auth";
 import type { FrameTarget } from "./fill-frames";
 
@@ -69,8 +76,45 @@ export function profileFromSnapshot(raw: unknown): ProfileSnapshot {
   return profile;
 }
 
+/** [questionKey, profile key] pairs of the question map (CO-APP-14): keys only, never answers. */
+export type Questions = [string, ProfileKey][];
+
+/** The map's rows this filler can use, yours and other people's apart; a question you confirmed is yours. */
+export function questionsFromMap(raw: unknown, ats: Ats): { yours: Questions; shared: Questions } {
+  const yours = new Map<string, ProfileKey>();
+  const shared = new Map<string, ProfileKey>();
+  const items = fieldsOf(raw).get("items");
+  for (const item of Array.isArray(items) ? items : []) {
+    const row = fieldsOf(item);
+    const [path, hash, key, source] = ["field_path", "question_hash", "answer_key", "source"].map(
+      (k) => row.get(k),
+    );
+    if (typeof path !== "string" || typeof hash !== "string" || !/^[0-9a-f]{8}$/.test(hash))
+      continue;
+    // Answer-bank keys (notice_period) have no value in the fill snapshot, so they are left out.
+    if (typeof key !== "string" || !isProfileKey(key)) continue;
+    const id = `${ats}|${path}|${hash}`;
+    if (source === "you") yours.set(id, key);
+    else if (source === "people") shared.set(id, key);
+  }
+  for (const id of yours.keys()) shared.delete(id);
+  return { yours: [...yours], shared: [...shared] };
+}
+
+/** The resume file for this click only; Chrome messages carry JSON, so the bytes are base64. */
+export type ResumeFile = { name: string; type: string; base64: string };
+const MAX_RESUME_BYTES = 10 * 1024 * 1024;
+
 /** What the content script receives: the profile, once, for this click. */
-export type FillMessage = { type: "fill-page"; profile: ProfileSnapshot; label?: string };
+export type FillMessage = {
+  type: "fill-page";
+  profile: ProfileSnapshot;
+  resume?: ResumeFile;
+  label?: string;
+  /** Your own confirmations ("Sure") and other people's ("Check"). */
+  questions?: Questions;
+  shared?: Questions;
+};
 export type FillReply = { ok: boolean; error?: string; profile?: ProfileSnapshot };
 export type FillDeps = {
   /** The one ATS frame of the tab to fill; "ask" when the user must pick; null when none. */
@@ -91,6 +135,40 @@ async function loadProfile(auth: Auth): Promise<ProfileSnapshot | string> {
   if (code === "acceptance_required") return FILL_MESSAGES.acceptance;
   if (response.status === 404 || response.status === 501) return FILL_MESSAGES.contact;
   return FILL_MESSAGES.failed;
+}
+
+async function loadQuestions(
+  auth: Auth,
+  ats: Ats,
+): Promise<{ yours: Questions; shared: Questions }> {
+  try {
+    const response = await auth.apiFetch(`/api/v1/fill/question-map?ats=${ats}`);
+    if (response.ok) return questionsFromMap(await response.json(), ats);
+  } catch {
+    // The map only helps: without it the form still fills from the rules.
+  }
+  return { yours: [], shared: [] };
+}
+
+/** The person's newest resume, or nothing: a missing, failed or too big file never stops the fill. */
+async function loadResume(auth: Auth): Promise<ResumeFile | undefined> {
+  try {
+    const response = await auth.apiFetch("/api/v1/profiles/default/fill-resume");
+    if (!response.ok) return undefined;
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.length === 0 || bytes.length > MAX_RESUME_BYTES) return undefined;
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 0x8000)
+      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    const name = /filename="([^"]+)"/.exec(response.headers.get("Content-Disposition") ?? "")?.[1];
+    return {
+      name: name ?? "resume.pdf",
+      type: response.headers.get("Content-Type") ?? "application/pdf",
+      base64: btoa(binary),
+    };
+  } catch {
+    return undefined;
+  }
 }
 
 /** Answers a "fill-page" click from our own pages; anything else gets no answer. */
@@ -120,16 +198,49 @@ export async function fillReply(
   const label = deps.sample?.label;
   // No fill script in this tab: the popup (our own page) shows the values to copy instead.
   if (!frame) return { ok: false, error: FILL_MESSAGES.notAts, profile };
+  const { yours, shared } =
+    frame.ats && !deps.sample ? await loadQuestions(auth, frame.ats) : { yours: [], shared: [] };
+  const resume = deps.sample ? undefined : await loadResume(auth);
   try {
     const answer = await deps.sendToFrame(tabId, frame, {
       type: "fill-page",
       profile,
+      ...(resume ? { resume } : {}),
       ...(label ? { label } : {}),
+      ...(yours.length ? { questions: yours } : {}),
+      ...(shared.length ? { shared } : {}),
     });
     // The frame checks again as the profile arrives, and drops it when it is hidden.
     if (fieldsOf(answer).get("hidden") === true) return { ok: false, error: FILL_MESSAGES.hidden };
     return { ok: true };
   } catch {
     return { ok: false, error: FILL_MESSAGES.notAts, profile };
+  }
+}
+
+/**
+ * "This question is my First name": saved on the user's click in the panel (CO-APP-14). Only our own
+ * script in an ATS frame may ask; the ATS comes from the browser-given address, and only a key is
+ * sent, never an answer.
+ */
+export async function confirmReply(
+  message: unknown,
+  sender: { id?: string; url?: string },
+  extensionId: string,
+  auth: Auth,
+): Promise<{ ok: boolean } | undefined> {
+  const fields = fieldsOf(message);
+  if (fields.get("type") !== "fill-confirm") return undefined;
+  const ats = sender.id === extensionId && isAtsUrl(sender.url) ? atsOf(sender.url ?? "") : null;
+  const [path, hash, key] = ["field_path", "question_hash", "answer_key"].map((k) => fields.get(k));
+  if (!ats || typeof path !== "string" || path.length > 200) return undefined;
+  if (typeof hash !== "string" || !/^[0-9a-f]{8}$/.test(hash)) return undefined;
+  if (typeof key !== "string" || !isProfileKey(key)) return undefined;
+  try {
+    if (!(await auth.isSignedIn())) return { ok: false };
+    const body = { ats, field_path: path, question_hash: hash, answer_key: key };
+    return { ok: (await auth.apiFetch("/api/v1/fill/question-map", body, "PUT")).ok };
+  } catch {
+    return { ok: false };
   }
 }

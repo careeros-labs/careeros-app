@@ -12,11 +12,13 @@ import { Link, useSearchParams } from "react-router";
 
 import { PrimaryButton, SecondaryButton } from "../../components/button";
 import { Chip } from "../../components/chip";
+import { LogoTile } from "../../components/logo-tile";
 import { NoAccess, isForbidden } from "../../lib/no-access";
+import { PeopleSection, WarmContacts } from "./network-people";
 import { RtrCard } from "./rtr-card";
 import { KIND_LABELS, dateText, rateText, useReloadNetwork } from "./words";
 
-const box = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
+const box = "min-h-11 rounded-xl border border-line-strong bg-surface px-3";
 
 /** Facts counted from the person's own RTRs, never a verdict on the vendor. */
 function Scorecard({ card }: { card: VendorOut["scorecard"] }) {
@@ -60,11 +62,35 @@ function Scorecard({ card }: { card: VendorOut["scorecard"] }) {
   );
 }
 
+/** One calm line each, from the person's own RTRs and applications only (never a rating). */
+function RowFacts({ card }: { card: VendorOut["scorecard"] }) {
+  if (card.rtrs === 0) return <p className="text-small text-muted">No RTRs yet</p>;
+  const last = card.last_rtr_at ? ` · last RTR ${dateText(card.last_rtr_at)}` : "";
+  const lines = [
+    `Open RTRs: ${card.active_rtrs}${last}`,
+    card.submissions > 0 &&
+      `Your history: ${card.replies} of ${card.submissions} submission${card.submissions === 1 ? "" : "s"} answered` +
+        (card.reply_rate.enough_data ? ` · ${card.reply_rate.text}` : ""),
+    card.min_rate_per_hour &&
+      `${rateText(card.min_rate_per_hour, card.max_rate_per_hour ?? undefined)} · from your RTRs` +
+        (card.last_rtr_at ? `, last ${dateText(card.last_rtr_at)}` : ""),
+  ].filter(Boolean);
+  return (
+    <div className="flex flex-col text-small">
+      {lines.map((line) => (
+        <p key={String(line)}>
+          <bdi>{line}</bdi>
+        </p>
+      ))}
+    </div>
+  );
+}
+
 function AvoidLine({ vendor }: { vendor: Pick<VendorOut, "avoid" | "avoid_reason"> }) {
   if (!vendor.avoid) return null;
   return (
-    <p className="text-small font-medium text-danger">
-      Avoid: {vendor.avoid_reason || "no reason written"}
+    <p className="text-small font-medium text-warn">
+      {vendor.avoid_reason ? `You marked avoid: ${vendor.avoid_reason}` : "You marked avoid"}
     </p>
   );
 }
@@ -202,16 +228,17 @@ function VendorCard({ vendor }: { vendor: VendorOut }) {
   return (
     <article
       aria-labelledby={id}
-      className="flex flex-col gap-2 rounded-2xl border border-line p-4"
+      className="flex flex-col gap-2 rounded-card border border-line p-3"
     >
-      <h2 id={id} className="font-semibold">
+      <h2 id={id} className="flex items-center gap-2 font-semibold">
+        <LogoTile name={vendor.name} small />
         <Link to={{ search: `?vendor=${vendor.id}` }} className="text-primary underline">
           <bdi>{vendor.name}</bdi>
         </Link>
       </h2>
       {vendor.kind && <p className="text-small text-muted">{KIND_LABELS[vendor.kind]}</p>}
       <AvoidLine vendor={vendor} />
-      <Scorecard card={vendor.scorecard} />
+      <RowFacts card={vendor.scorecard} />
       <div>
         <SecondaryButton aria-label={`Edit ${vendor.name}`} onClick={() => setEditing(true)}>
           Edit
@@ -265,7 +292,8 @@ function VendorPanel({ vendorId }: { vendorId: string }) {
   return (
     <section aria-labelledby="vendor-name" className="flex flex-col gap-3">
       <div>{back}</div>
-      <h2 id="vendor-name" className="text-h2 font-semibold">
+      <h2 id="vendor-name" className="flex items-center gap-3 text-h2 font-semibold">
+        <LogoTile name={v.name} />
         <bdi>{v.name}</bdi>
       </h2>
       {v.kind && <p className="text-small text-muted">{KIND_LABELS[v.kind]}</p>}
@@ -319,7 +347,7 @@ function VendorList() {
   }
 
   return (
-    <section aria-label="Vendors" className="flex flex-col gap-4">
+    <section aria-label="Vendors" className="flex flex-col gap-2 lg:gap-4">
       <div className="flex flex-wrap items-center gap-3">
         {!adding && <PrimaryButton onClick={() => setAdding(true)}>Add a vendor</PrimaryButton>}
         <Chip selected={avoidOnly} onClick={() => setUrl(avoidOnly ? {} : { avoid: "1" })}>
@@ -327,7 +355,9 @@ function VendorList() {
         </Chip>
       </div>
       {adding && <VendorForm onDone={() => setAdding(false)} />}
+      <WarmContacts />
       {list}
+      <PeopleSection />
     </section>
   );
 }

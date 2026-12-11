@@ -38,6 +38,7 @@ from careeros_api.contacts import list_people
 from careeros_api.events.service import export_events
 from careeros_api.evidence.case_studies import export_case_studies
 from careeros_api.evidence.service import export_evidence
+from careeros_api.fill_map.service import own_rows as fill_map_rows
 from careeros_api.followups import get_waits
 from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import rounds_of_application
@@ -67,8 +68,10 @@ from careeros_api.referrals import every_referral
 from careeros_api.roles.briefs import export_briefs
 from careeros_api.signals.service import export_signals
 from careeros_api.status import clocks as work_permits
+from careeros_api.status.money import export_money_clock
 from careeros_api.support_tickets.service import export_tickets
 from careeros_api.tailor.export import export_tailoring
+from careeros_api.today import digest
 from careeros_api.watches import list_watches
 
 EXPORT_LIFETIME = timedelta(hours=24)
@@ -90,6 +93,8 @@ EXPORTED = {
     "consents": "consents",
     "jobs": "captured_jobs",
     "follow_up_settings": "follow_up_settings",
+    "digest_settings": "digest.settings",
+    "today_digests": "digest.digests",
     "availability_windows": "availability",
     "rtr_records": "money.rtrs",
     "vendor_records": "money.vendors",
@@ -100,8 +105,11 @@ EXPORTED = {
     "contract_start_steps": "money.contracts",
     "start_check_off": "money.start_check_on",
     "invoices": "money.invoices",
+    "insurance_policies": "money.insurance",
+    "contract_insurance": "money.contracts",
     "status_dates": "work_permits",
     "status_unemployment": "work_permits",
+    "money_profile": "money_clock",
     "application_receipts": "receipts",
     "channel_plans": "channel_plans",
     "evidence": "evidence",
@@ -135,6 +143,7 @@ EXPORTED = {
     "journal_entries": "journal",
     "support_tickets": "support_tickets",
     "support_ticket_replies": "support_tickets",
+    "question_confirmations": "fill.question_map",
 }
 
 
@@ -228,6 +237,10 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "resumes": resumes,
         "applications": await _applications(pool, kek, who),
         "follow_up_settings": (await get_waits(pool, who)).model_dump(mode="json"),
+        "digest": {
+            "settings": (await digest.get_settings(pool, who)).model_dump(mode="json"),
+            "digests": [d.model_dump(mode="json") for d in await digest.every_digest(pool, who)],
+        },
         "availability": await export_availability(pool, who),
         "autopilot": {
             "settings": (await autopilot_settings(pool, who)).model_dump(mode="json"),
@@ -241,12 +254,14 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "contacts": await _contacts(pool, kek, who),
         "calls": [c.model_dump(mode="json") for c in await every_call(pool, kek, who)],
         "referrals": [r.model_dump(mode="json") for r in await every_referral(pool, kek, who)],
+        "fill": {"question_map": await fill_map_rows(pool, who)},
         "journal": await _journal(pool, kek, who),
         "plan": await stored_plan(pool, who),
         "passed_jobs": passed,
         "tailoring": await export_tailoring(pool, kek, who),
         "money": await export_money(pool, kek, who),
         "work_permits": (await work_permits.status(pool, kek, who)).model_dump(mode="json"),
+        "money_clock": await export_money_clock(pool, kek, who),
         "receipts": await export_receipts(pool, kek, who),
         "channel_plans": await export_plans(pool, who),
         "evidence": await export_evidence(pool, kek, who),
@@ -372,8 +387,8 @@ async def erase_account(
     async with scoped_tx(pool, user_id=user_id, workspace_id=None) as conn:
         if not await repo.lock_due_deletion(conn, deletion_id):
             return False
-        # Today the key row also goes with the person; the shred is what still works once keys
-        # live in their own key store, out of reach of the cascade (book data.md §6).
+        # The key row also goes with the person (cascade); the shred is written down in
+        # key_shreds, so a restore from backups shreds the key again (CO-PRIV-04).
         await crypto.shred(conn, user_id)
         if not await repo.erase(conn, deletion_id):
             raise RuntimeError("account_erase refused a request that was due")

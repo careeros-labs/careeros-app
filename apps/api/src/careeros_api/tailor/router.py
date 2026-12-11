@@ -5,7 +5,7 @@ approved as a document too."""
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from fastapi import APIRouter, Depends, Form, Header, Query, Request, Response, UploadFile
 
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.platform.errors import (
@@ -13,14 +13,18 @@ from careeros_api.platform.errors import (
     ErrorOut,
     IdempotencyKeyRequiredError,
     InvalidVersionError,
+    PayloadTooLargeError,
 )
 from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
-from careeros_api.tailor import service, versions
+from careeros_api.profile.resume_text import MAX_UPLOAD
+from careeros_api.tailor import service, vendor_copy, versions
 from careeros_api.tailor.schemas import (
     AiPauseIn,
     ChangeUpdateIn,
     CoverLetterIn,
     DocumentOut,
+    KeywordCheckOut,
+    ParserViewOut,
     PinIn,
     PinnedFor,
     PinOut,
@@ -28,6 +32,7 @@ from careeros_api.tailor.schemas import (
     TaskOut,
     TaskStarted,
     UsageOut,
+    VendorResumeCheckOut,
     VersionListOut,
 )
 
@@ -183,6 +188,28 @@ async def download_document_docx(
     )
 
 
+@router.post("/documents/{document_id}/keyword-check", operation_id="checkDocumentKeywords")
+async def document_keyword_check(
+    document_id: UUID, who: Writer, request: Request
+) -> KeywordCheckOut:
+    """CO-ATS-01/02 parse and keyword check: the job's skills against the document, as parts,
+    label first ("Good · 7 of 9 must-haves shown"); missing skills split into "you have proof,
+    tailor again" and "add only if true". Rules only; never "passes the ATS"."""
+    state = request.app.state
+    return await versions.keyword_check(state.pool, state.kek, who, document_id)
+
+
+@router.get("/documents/{document_id}/parser-view", operation_id="getDocumentParserView")
+async def document_parser_view(
+    document_id: UUID, who: Reader, request: Request, layout: versions.Layout = "plain"
+) -> ParserViewOut:
+    """CO-ATS-03 "What an ATS reads": the document exported in the same layout as the Word download
+    and read back by our parser, with the fields and order that survived. A parse check, never a
+    pass or fail."""
+    state = request.app.state
+    return await versions.parser_view(state.pool, state.kek, who, document_id, layout)
+
+
 @router.put("/documents/{document_id}/pin", operation_id="pinResumeVersion")
 async def pin_resume_version(
     document_id: UUID, body: PinIn, who: Writer, request: Request
@@ -200,6 +227,29 @@ async def unpin_resume_version(
 ) -> None:
     """204 also when it was not pinned for that."""
     await versions.unpin(request.app.state.pool, who, document_id, on)
+
+
+@router.post(
+    "/applications/{application_id}/vendor-resume-check",
+    operation_id="checkVendorResume",
+    responses={413: {"model": ErrorOut}, 415: {"model": ErrorOut}},
+)
+async def check_vendor_resume(
+    application_id: UUID,
+    file: UploadFile,
+    who: Writer,
+    request: Request,
+    version_id: Annotated[UUID | None, Form()] = None,
+) -> VendorResumeCheckOut:
+    """The vendor's copy of your resume (PDF or DOCX up to 10 MB), compared with `version_id`,
+    else with the newest version you sent or approved for this job: lines they added, dates and
+    titles they changed, jobs left out. Rules only; the file is read and forgotten, never stored.
+    422 when no version is given and none is linked."""
+    body = await file.read(MAX_UPLOAD + 1)
+    if len(body) > MAX_UPLOAD:
+        raise PayloadTooLargeError(limit=MAX_UPLOAD)
+    state = request.app.state
+    return await vendor_copy.check(state.pool, state.kek, who, application_id, body, version_id)
 
 
 @router.get("/jobs/{job_id}/resume-pins", operation_id="listJobResumePins")

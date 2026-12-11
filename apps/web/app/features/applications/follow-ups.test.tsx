@@ -153,10 +153,8 @@ describe("Follow-ups on Applications", () => {
         return HttpResponse.json({ items: [] });
       }),
     );
-    renderScreens({ "/applications": ApplicationsPage }, "/applications");
-    expect(
-      await screen.findByRole("button", { name: "Timeline for Senior Data Engineer" }),
-    ).toBeTruthy();
+    renderScreens({ "/applications": ApplicationsPage }, "/applications?view=table");
+    expect(await screen.findByRole("link", { name: "Open Senior Data Engineer" })).toBeTruthy();
     expect(screen.queryByText("No follow-ups due.")).toBeNull();
   });
 });

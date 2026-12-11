@@ -22,8 +22,8 @@ function api(...rounds: ReturnType<typeof makeRound>[]) {
 }
 
 async function openRounds() {
-  renderScreens({ "/applications": ApplicationsPage }, "/applications");
-  fireEvent.click(await screen.findByRole("button", { name: "Rounds for Senior Data Engineer" }));
+  renderScreens({ "/applications": ApplicationsPage }, "/applications?view=table");
+  fireEvent.click(await screen.findByRole("link", { name: "Rounds for Senior Data Engineer" }));
   return screen.findByRole("region", { name: "Rounds for Senior Data Engineer" });
 }
 

@@ -30,10 +30,16 @@ from careeros_api.platform.errors import (
     UnknownBoardError,
 )
 from careeros_api.platform.net import make_client, safe_fetch
-from careeros_api.platform.net.fetch import Fetched, OffSiteRedirectError, Resolver, resolve
+from careeros_api.platform.net.fetch import (
+    MAX_BYTES,
+    Fetched,
+    OffSiteRedirectError,
+    Resolver,
+    resolve,
+)
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.queue import NewTask, Task
-from careeros_api.sources import repo
+from careeros_api.sources import portfolio, repo
 from careeros_api.sources.readers import (
     BOARD_LINK_PATTERN,
     CHOSEN_READERS,
@@ -50,6 +56,7 @@ from careeros_api.sources.readers.sitemaps import parse_robots
 from careeros_api.sources.schemas import (
     SourceHealth,
     SourceIn,
+    SourcesSummary,
     SourceSuggestion,
     SourceUpdateIn,
     SystemHealth,
@@ -57,11 +64,18 @@ from careeros_api.sources.schemas import (
 
 TASK_KIND = "ingest.board"
 READ_EVERY = {"hot": timedelta(minutes=15), "normal": timedelta(hours=8), "cold": timedelta(days=7)}
+CATCH_UP = timedelta(minutes=15)  # next read while a board still has new jobs left to read
+RECHECK_EMPTY_PAGES = timedelta(days=30)  # a careers-site page with no job is read again after
+FORGET_EMPTY_PAGES = timedelta(days=90)
 PAUSE_AFTER_FAILURES = 6
 MAX_WAIT = timedelta(hours=24)
 # One read of one board (Workday: 1 request a second, at most 120 a read).
 MAX_REQUESTS = 60  # Workday: 10 list pages and 50 job texts
 READ_SECONDS = 90.0  # checked before each request; each request also stops after 15 s
+# An ETag is sent only this long after the full read that gave it, so every board is read in
+# full at least daily: a reader fix or a missed change reaches it within a day.
+ETAG_FOR = timedelta(days=1)
+MAX_ETAG = 200
 PAUSE_SECONDS = 2.0  # at least, between two requests to one host, also across reads
 
 HTTP_WORDS = {
@@ -142,6 +156,8 @@ async def add_boards(
                 raise ValueError("unknown tier")
             if status not in ("active", "paused"):
                 raise ValueError("unknown status")  # a paused board stays paused in a new install
+            if row.get("replaces") not in (None, "workday"):
+                raise ValueError("only a Workday board can be replaced")
             reader, slug = _pack_reader(row.get("reader"), url)
         except ValueError:
             skipped.append(url)
@@ -152,7 +168,15 @@ async def add_boards(
             added += await repo.add_new_board(
                 conn, company_id, name, canonical, host, row_tier, status
             )
+            if row.get("replaces") == "workday" and status == "active":
+                # #346: the starter list reads some companies from their careers site now; an
+                # install seeded before keeps their old Workday board, which would read them twice.
+                # Only a row that says so pauses anything: a company may have other Workday boards.
+                await repo.pause_replaced(conn, company_id, "workday", REPLACED_NOTE)
     return added, skipped
+
+
+REPLACED_NOTE = "Paused: replaced by the careers site (10 Dec)"
 
 
 def _pack_reader(name: object, url: str) -> tuple[Reader, str]:
@@ -177,6 +201,26 @@ async def read_all_now(ingest_pool: AsyncConnectionPool) -> int:
     read re-writes stored jobs with the current rules. Boards resting after errors stay resting."""
     async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
         return await repo.make_all_due(conn)
+
+
+async def find_portfolio_boards(
+    ingest_pool: AsyncConnectionPool,
+    companies: list[str],
+    client: httpx2.AsyncClient | None = None,
+    resolver: Resolver = resolve,
+    pause: float = PAUSE_SECONDS,
+) -> list[portfolio.Found]:
+    """The public ATS boards of a portfolio's companies (plan row C10). Reads nothing into the
+    database; boards we already read are not asked for."""
+    async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
+        cur = await conn.execute("SELECT url FROM boards")
+        known = frozenset(row[0] for row in await cur.fetchall())
+    http = client or make_client()
+    spacing = HostSpacing(pause)
+    found: list[portfolio.Found] = []
+    for company in dict.fromkeys(name.strip() for name in companies if name.strip()):
+        found += await portfolio.find(fetcher(http, resolver, MAX_BYTES, spacing), company, known)
+    return found
 
 
 async def enqueue_due_boards(
@@ -254,27 +298,27 @@ def make_read_board(
             return
         reader, slug = reader_for_board(board.reader, board.url)
         known: frozenset[str] = frozenset()
+        skip: frozenset[str] = frozenset()
         if reader.paged is not None:
             async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
                 known = await jobs_repo.board_job_ids(
                     conn, board.id, reader.reread_textless, reader.known_open_only
                 )
-        fetch = fetcher(http, resolver, reader.max_bytes, spacing, reader.same_host)
+                if reader.name in careers_site.SITE_READERS:
+                    skip = await repo.pages_without_job(conn, board.id, now - RECHECK_EMPTY_PAGES)
         try:
             # No transaction is open while we wait on the network.
-            if reader.name == careers_site.NAME:
-                # Only a careers site says when a page changed (sitemap lastmod), so only it is
-                # told when the board was last read well.
-                got = await careers_site.read(fetch, slug, known, now, board.last_ok_at)
-            elif reader.paged is not None:
-                got = await reader.paged(fetch, slug, known, now)
-            else:
-                got = BoardRead(reader.parse(await fetch("GET", reader.api_url(slug), None), slug))
+            got, etag = await _read_once(
+                http, resolver, spacing, board, (reader, slug), (known, skip), now
+            )
         except (BoardReadError, BadExtractionError, AppError, httpx2.TransportError) as exc:
             await _record_failure(ingest_pool, board, exc)
             return
         except Exception as exc:  # untrusted board data: any surprise is a bad read, never a loop
             await _record_failure(ingest_pool, board, BadExtractionError(type(exc).__name__))
+            return
+        if got is None:
+            await _record_unchanged(ingest_pool, board, now)
             return
         async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
             counts = await jobs_repo.upsert_postings(
@@ -286,8 +330,17 @@ def make_read_board(
             # separate last_full_read_at if that ever matters.
             expired = 0
             if got.complete:
-                expired = await jobs_repo.expire_missing(conn, board.id, board.last_ok_at)
-            await repo.record_ok(conn, board.id, now, READ_EVERY[board.tier])
+                before = board.last_ok_at and board.last_ok_at - reader.missing_grace
+                expired = await jobs_repo.expire_missing(conn, board.id, before)
+            every = READ_EVERY[board.tier]
+            await repo.record_ok(
+                conn, board.id, now, min(every, CATCH_UP) if got.waiting else every
+            )
+            await repo.keep_etag(conn, board.id, etag, now)
+            if reader.name in careers_site.SITE_READERS:
+                await repo.remember_pages_without_job(
+                    conn, board.id, got.no_job, now, now - FORGET_EMPTY_PAGES
+                )
         logger.info(
             "board.read",
             extra={
@@ -296,11 +349,52 @@ def make_read_board(
                 "changed": counts.changed,
                 "seen": counts.seen + len(got.seen_ids),
                 "complete": got.complete,
+                "waiting": got.waiting,
+                "no_job": len(got.no_job),
                 "expired": expired,
             },
         )
 
     return read_board
+
+
+async def _read_once(
+    http: httpx2.AsyncClient,
+    resolver: Resolver,
+    spacing: HostSpacing,
+    board: repo.Board,
+    reading: tuple[Reader, str],
+    stored: tuple[frozenset[str], frozenset[str]],
+    now: datetime,
+) -> tuple[BoardRead | None, str | None]:
+    """(the read, the ETag worth keeping); no read when a one-answer board did not change.
+    stored: (the board's stored job ids, careers-site pages to skip as they lately held no job)."""
+    reader, slug = reading
+    known, skip = stored
+    fetch = fetcher(http, resolver, reader.max_bytes, spacing, reader.same_host, reader.accept)
+    if reader.name in careers_site.SITE_READERS:
+        # Only a careers site says when a page changed (sitemap lastmod), so only it is told when
+        # the board was last read well.
+        page_text = reader.name == careers_site.TEXT_NAME
+        # A job-ad vendor may keep the sitemap: one the site's robots.txt names may lead there.
+        listed = fetcher(http, resolver, reader.max_bytes, spacing, False, reader.accept)
+        got = await careers_site.read(
+            fetch, slug, known, now, board.last_ok_at, skip, page_text, listed
+        )
+        return got, None
+    if reader.paged is not None:
+        return await reader.paged(fetch, slug, known, now), None
+    etag = board.etag if board.etag_at and now - board.etag_at < ETAG_FOR else None
+    body, etag = await _one_answer(http, resolver, spacing, reader, reader.api_url(slug), etag)
+    return (None if body is None else BoardRead(reader.parse(body, slug))), etag
+
+
+async def _record_unchanged(pool: AsyncConnectionPool, board: repo.Board, now: datetime) -> None:
+    """The board answered 304 to our ETag: its jobs are as they were, and all were seen now."""
+    async with scoped_tx(pool, user_id=None, workspace_id=None) as conn:
+        seen = await jobs_repo.mark_board_seen(conn, board.id, now)
+        await repo.record_ok(conn, board.id, now, READ_EVERY[board.tier])
+    logger.info("board.read", extra={"board_id": str(board.id), "unchanged": seen})
 
 
 def failure_wait(exc: Exception, fail_count: int) -> tuple[str, timedelta]:
@@ -334,6 +428,7 @@ def fetcher(
     max_bytes: int,
     spacing: HostSpacing,
     same_host: bool = False,
+    accept: str | None = None,
 ) -> Fetch:
     """One read's requests: each through safe_fetch, at most MAX_REQUESTS within READ_SECONDS."""
     sent = 0
@@ -354,6 +449,7 @@ def fetcher(
                 method=method,
                 json_body=body,
                 same_host=same_host,
+                accept=accept,
             )
         except OffSiteRedirectError as exc:
             raise BoardReadError("redirect_off_site") from exc
@@ -362,6 +458,41 @@ def fetcher(
         return found
 
     return fetch
+
+
+async def _one_answer(
+    http: httpx2.AsyncClient,
+    resolver: Resolver,
+    spacing: HostSpacing,
+    reader: Reader,
+    url: str,
+    etag: str | None,
+) -> tuple[bytes | None, str | None]:
+    """A one-answer board: (its body, the ETag worth keeping), or (None, etag) when it answered
+    304 to our ETag, so nothing changed and nothing was downloaded."""
+    await spacing.wait(httpx2.URL(url).host)
+    try:
+        fetched = await safe_fetch(
+            http,
+            url,
+            max_bytes=reader.max_bytes,
+            resolver=resolver,
+            same_host=reader.same_host,
+            if_none_match=etag,
+        )
+    except OffSiteRedirectError as exc:
+        raise BoardReadError("redirect_off_site") from exc
+    if fetched.status == 304 and etag:
+        return None, etag
+    return _body(fetched), _usable_etag(fetched.etag)
+
+
+def _usable_etag(etag: str | None) -> str | None:
+    """Only a short, plain ETag is kept: it is sent back to the site as a header."""
+    etag = (etag or "").strip()
+    if not etag or len(etag) > MAX_ETAG or not all(" " <= ch <= "~" for ch in etag):
+        return None
+    return etag
 
 
 def _body(fetched: Fetched) -> bytes:
@@ -379,6 +510,23 @@ async def _record_failure(pool: AsyncConnectionPool, board: repo.Board, exc: Exc
     async with scoped_tx(pool, user_id=None, workspace_id=None) as conn:
         await repo.record_failure(conn, board.id, code, wait, PAUSE_AFTER_FAILURES)
     logger.warning("board.read_failed", extra={"board_id": str(board.id), "error": code})
+
+
+async def sources_summary(pool: AsyncConnectionPool, who: Principal) -> SourcesSummary:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        counts = await repo.board_counts(conn)
+    return summary_out(counts)
+
+
+def summary_out(counts: repo.BoardCounts) -> SourcesSummary:
+    return SourcesSummary(
+        boards=counts.boards,
+        read=counts.read,
+        waiting=counts.waiting,
+        failing=counts.failing,
+        last_read_at=counts.last_read_at,
+        collecting=counts.waiting > 0,
+    )
 
 
 async def source_health(pool: AsyncConnectionPool, who: Principal) -> list[SourceHealth]:

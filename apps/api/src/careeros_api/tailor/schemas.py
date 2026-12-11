@@ -4,6 +4,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from careeros_api.evidence.schemas import ProofLevel
+
 # Honest rewrites lines to show how each skill was used; Strong also reorders and rewrites more.
 # Neither may add anything the person's evidence does not prove.
 Strength = Literal["honest", "strong"]
@@ -142,9 +144,104 @@ class UsageOut(BaseModel):
     """Counts and dates only: never credits, money or tokens."""
 
     ai_paused: bool
+    ai_provider: Literal["anthropic", "local"]
+    ai_label: str  # "Claude" or "free model on this Mac (<model>)"
+    ai_reachable: bool | None  # local only: does the model server answer; null for Claude
     items: list[UsageItem]
 
 
 class AiPauseIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     ai_paused: bool
+
+
+class ParserViewFields(BaseModel):
+    name: str | None
+    email: str | None
+    phone: str | None
+    links: list[str]
+    sections: list[str]  # section headings, in order
+    dates: int  # years found
+
+
+class ParserViewOut(BaseModel):
+    """CO-ATS-03: what a parser reads back from the exported Word file. A parse check only: it
+    never says the resume passes an ATS."""
+
+    readable: bool
+    parse_score: int | None = Field(
+        description="0-100 for the fields and order that survived; null when it cannot be read"
+    )
+    label: str = Field(description="Good, Fair or Check; or why there is no score")
+    lines: list[str] = Field(description="The text read back, in reading order")
+    fields: ParserViewFields
+    columns: int
+    unreadable_lines: int = Field(description="Lines of the document not found in the read-back")
+    size_bytes: int
+    over_size_limit: bool = Field(description="Over 2.5 MB: Greenhouse cannot parse it")
+
+
+class KeywordItem(BaseModel):
+    name: str
+    need: Literal["must", "nice", "listed"]
+    quote: str = Field(description="The posting's own words it came from")
+    status: Literal["shown", "missing_with_evidence", "missing"] = Field(
+        description="shown: the document names it (synonyms count); missing_with_evidence: you"
+        " have proof, tailor again; missing: no proof, add it only if true (I have this)"
+    )
+    proof: Literal["proven", "mentioned", "none"] | None
+    stories: int
+
+
+class KeywordCount(BaseModel):
+    shown: int
+    total: int
+
+
+class KeywordCheckOut(BaseModel):
+    """CO-ATS-01/02: the job's skills against the document. Parts, label first; never a pass."""
+
+    label: str = Field(description='e.g. "Good · 7 of 9 must-haves shown"')
+    coverage_score: int | None = Field(
+        description="0-100: must and listed skills shown; null when the posting names none"
+    )
+    must: KeywordCount
+    listed: KeywordCount
+    nice: KeywordCount
+    items: list[KeywordItem]
+    fixes: list[str] = Field(description="What to do, one plain sentence per missing skill")
+    note: str
+
+
+class VendorResumeAddedLine(BaseModel):
+    text: str = Field(description="The vendor's line as written, at most 300 characters")
+    skills: list[str] = Field(description="Skills the line names")
+    evidence: ProofLevel = Field(
+        description="The weakest proof your evidence bank has for those skills; none = not in it"
+    )
+
+
+class VendorResumeDateChange(BaseModel):
+    employer: str
+    yours: str  # "2022 to 2024", as your sent version says
+    theirs: str  # as the vendor's copy says
+
+
+class VendorResumeDiff(BaseModel):
+    """Only differences that matter: re-wording and a different layout are left out."""
+
+    added: list[VendorResumeAddedLine]
+    dates_changed: list[VendorResumeDateChange]
+    roles_changed: list[str] = Field(description="Titles changed, jobs left out or added")
+    draft: str | None = Field(
+        description='A polite reply asking for the fixes, gaps as "[please fill: ...]"; never'
+        " sent by CareerOS. None when there is nothing to fix"
+    )
+    partial: bool = Field(
+        description="A copy was too long to check fully: only its start was compared, and jobs"
+        " left out or added are not said for the side that was cut"
+    )
+
+
+class VendorResumeCheckOut(VendorResumeDiff):
+    version_id: UUID = Field(description="The resume version the copy was compared with")

@@ -126,6 +126,55 @@ def test_c3_other_oracle_like_links_are_refused(url: str) -> None:
         parse_board_url(url)
 
 
+OWN_HOST = "careers.example-bank.com"
+OWN_SITE = f"https://{OWN_HOST}/hcmUI/CandidateExperience/en/sites/careers"
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        OWN_SITE,
+        f"{OWN_SITE}/jobs?mode=location",
+        "https://Careers.Example-Bank.com/hcmUI/CandidateExperience/en-US/sites/careers/job/1042",
+    ],
+)
+def test_c3_oracle_on_a_company_own_domain_is_recognised(url: str) -> None:
+    # Seen 10 Dec: a big employer's careers link leads to Oracle Recruiting Cloud on its own host.
+    reader, slug = parse_board_url(url)
+    assert (reader.name, slug) == ("oracle", f"{OWN_HOST}/careers")
+    assert board_url("oracle", slug) == OWN_SITE
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://10.0.0.1/hcmUI/CandidateExperience/en/sites/careers",
+        "https://localhost/hcmUI/CandidateExperience/en/sites/careers",
+        "https://careers.example-bank.com:8443/hcmUI/CandidateExperience/en/sites/careers",
+        "https://user@careers.example-bank.com/hcmUI/CandidateExperience/en/sites/careers",
+        "http://careers.example-bank.com/hcmUI/CandidateExperience/en/sites/careers",
+        "https://careers.example-bank.com/careers/hcmUI/CandidateExperience/en/sites/careers",
+        "https://careers.example-bank.com/hcmUI/CandidateExperience/en/sites/CX%2F1",
+        "https://bad_host.example-bank.com/hcmUI/CandidateExperience/en/sites/careers",
+    ],
+)
+def test_c3_other_own_domain_oracle_like_links_are_refused(url: str) -> None:
+    with pytest.raises(ValueError, match="board link"):
+        parse_board_url(url)
+
+
+async def test_c3_an_own_domain_oracle_board_is_read_on_that_host() -> None:
+    board = FakeOracle({0: page([row(1)], total=1)}, {"1001": detail(1)})
+    paged = READERS["oracle"].paged
+    assert paged is not None
+    got = await paged(board, f"{OWN_HOST}/careers", frozenset(), NOW)
+    assert all(url.startswith(f"https://{OWN_HOST}/hcmRestApi/") for url in board.sent)
+    assert all("siteNumber=careers" in url for url in board.sent)
+    (job,) = got.postings
+    assert job.source_job_id == f"{OWN_HOST}/careers/1001"
+    assert job.url == f"{OWN_SITE}/job/1001"
+
+
 async def test_c3_reads_every_page_then_details_only_for_new_jobs() -> None:
     rows = [row(n) for n in range(30)]
     board = FakeOracle(
@@ -201,8 +250,14 @@ async def test_c3_the_budget_running_out_keeps_what_was_read() -> None:
     got = await read(board)
     assert [job.source_job_id for job in got.postings] == ["fictional/CX_1/1000"]
     assert got.complete  # the list was whole; the rest wait for the next read
+    assert got.waiting
     partial = await read(FakeOracle({0: page(rows, total=60)}, budget=1))
     assert not partial.complete
+    assert not partial.waiting  # no job was read, so coming back soon would gain nothing
+    whole = await read(
+        FakeOracle({0: page(rows[:2], total=2)}, {"1000": detail(0), "1001": detail(1)})
+    )
+    assert not whole.waiting
 
 
 async def test_c3_other_errors_from_a_detail_fail_the_read() -> None:

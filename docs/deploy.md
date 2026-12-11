@@ -163,11 +163,39 @@ cd ~/careeros-app/infra
 docker compose run --rm worker python -m careeros_api.worker_main add-board https://jobs.lever.co/<company> --company "Name"
 ```
 
+The starter list (263 boards) in one go (the list is not in the image, so it is lent to this one run):
+
+```sh
+docker compose run --rm -v "$PWD/seed:/seed:ro" worker python -m careeros_api.worker_main add-boards /seed/boards.json
+```
+
+**Loaded the starter list before 10 Dec 2026?** Load it again with the same command. Boards you
+already have are left as they are, but for each company the list now reads from its own careers
+site (Adobe, Amgen, BlackRock, Cisco, CVS Health, Fiserv, Fidelity Investments, Mastercard and Micron
+Technology) the old Workday board is paused (never deleted) with the note "Paused: replaced by the
+careers site (10 Dec)". Only list rows marked `"replaces": "workday"` do this. Running it again
+changes nothing. A new install needs nothing. Known limit: the paused board's jobs are not closed
+(someone may have saved one, and a job that moved must never say "Closed"), so its old Workday
+copies stay listed; requisition grouping should show them as copies of the careers-site postings.
+
 ## 10. Back up and restore
 
-Back up now: `~/careeros-app/infra/backup.sh`. Each backup is one encrypted file (`careeros-<date>.dump.age`) in
-`~/careeros-backups/daily` (newest 7) and `~/careeros-backups/weekly` (newest 4). The plain dump never touches the disk.
-Every night: `crontab -e` and paste the cron line from the top of `backup.sh`.
+Back up now: `~/careeros-app/infra/backup.sh`. Each backup is two encrypted files:
+
+- `careeros-<date>.dump.age`: the whole database except the person keys, in `~/careeros-backups/daily`
+  (newest 7) and `~/careeros-backups/weekly` (newest 4).
+- `careeros-keys-<date>.dump.age`: only the person keys, in `~/careeros-backups/daily-keys` (newest 7, never a
+  weekly copy). Keeping keys only a week is what makes a deleted person's data unreadable in every backup
+  within 7 days (CO-PRIV-04, docs/decisions/keys-out-of-backups.md).
+
+**A restore needs a main file AND the newest keys file.** Without a keys file from the last 7 days, no main
+file opens anyone's resume or work status, the weekly ones too. So copy `daily-keys` off the VM as well (the
+`scp` line below copies the whole folder). Keep an old master key (`CAREEROS_DATA_KEY`) until the last keys
+file made with it is older than 7 days. The plain dump never touches the disk. Every night: `crontab -e` and
+paste the cron line from the top of `backup.sh`.
+
+Backups written before 10 Dec 2026 still hold the keys inside the main file until they age out (up to 4 weeks
+for a weekly file).
 
 A backup on the VM is lost with the VM, so copy the files to your Mac: `scp -r ubuntu@<vm-ip>:careeros-backups ~/`.
 A second copy in Cloudflare R2 is planned but not built yet.
@@ -182,8 +210,23 @@ ssh ubuntu@<vm-ip> 'cd careeros-app/infra && docker compose stop api worker sche
 age -d -i ~/careeros-backup-key.txt ~/careeros-backups/daily/careeros-2026-12-09.dump.age |
   ssh ubuntu@<vm-ip> 'cd careeros-app/infra && docker compose exec -T postgres sh -c \
     "pg_restore -U \$POSTGRES_USER -d \$POSTGRES_DB --clean --if-exists --single-transaction"'
+# Then the NEWEST keys file (data only), and shred again every key deleted since it was made:
+age -d -i ~/careeros-backup-key.txt ~/careeros-backups/daily-keys/<newest>.dump.age |
+  ssh ubuntu@<vm-ip> 'cd careeros-app/infra && docker compose exec -T postgres sh -c \
+    "pg_restore -U \$POSTGRES_USER -d \$POSTGRES_DB --data-only --disable-triggers --single-transaction"'
+ssh ubuntu@<vm-ip> 'cd careeros-app/infra && docker compose cp restore-keys.sh postgres:/tmp/ &&
+  docker compose exec -T postgres sh -c "bash /tmp/restore-keys.sh postgresql://\$POSTGRES_USER@/\$POSTGRES_DB"'
 ssh ubuntu@<vm-ip> 'cd careeros-app/infra && docker compose start api worker scheduler cloudflared'
 ```
+
+The keys file is newer than the main file, so it can hold keys of people who signed up after the main file;
+`--disable-triggers` lets those rows in past the person link, and `restore-keys.sh` removes them. It prints
+`keys without a person removed: N` and `keys shredded again: N`, and stops with an error if any deleted person
+still has a key: then do not start the app; ask for help.
+
+Known gap: an account erased after the main file was made comes back with that restore (its account row and
+its plain columns). Its sealed data stays unreadable, because the newer keys file has no key for it, but
+erase it again by hand until the deletion list is replayed automatically (docs/decisions/keys-out-of-backups.md).
 
 Once a month, check on your Mac that the newest backup really opens (needs Postgres tools: `brew install postgresql@18`):
 

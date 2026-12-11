@@ -12,6 +12,16 @@ export const COLUMN_LABELS: Record<Column, string> = {
   tags: "Tags",
 };
 
+/** The calm list is the default view. The API's saved views know only table and board, so it lives
+ * in the URL alone (no "view"); shortcut: a view saved from List opens as a table until the API
+ * gets a "list" layout. */
+export type Layout = "list" | ListSettings["layout"];
+
+export function readLayout(url: URLSearchParams): Layout {
+  const view = url.get("view");
+  return view === "table" || view === "board" ? view : "list";
+}
+
 /** What the Applications URL shows. A value left out of the URL means its default. */
 export function readSettings(url: URLSearchParams): ListSettings {
   const tab = url.get("tab");
@@ -30,7 +40,8 @@ export function readSettings(url: URLSearchParams): ListSettings {
 export function settingsToUrl(settings: ViewSettings): URLSearchParams {
   const url = new URLSearchParams();
   if (settings.tab && settings.tab !== "active") url.set("tab", settings.tab);
-  if (settings.layout === "board") url.set("view", "board");
+  // Without "view" the page shows the list, so a saved table says so.
+  url.set("view", settings.layout ?? "table");
   if (settings.tag) url.set("tag", settings.tag);
   if (settings.archived) url.set("archived", "1");
   if (settings.sort === "changed_asc") url.set("sort", "changed_asc");

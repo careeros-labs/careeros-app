@@ -1,11 +1,13 @@
 import type { PreferencesInput } from "@careeros/api-client";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { autopilotApi } from "../mocks/autopilot";
 import { JOBS, searchPage } from "../mocks/jobs";
 import { PROFILE } from "../mocks/profile";
 import { renderScreens, server } from "../mocks/test-server";
+import { EMPTY_PREFERENCES, toDraft } from "../features/profile/preferences";
 import Welcome from "./welcome";
 
 let saved: PreferencesInput | undefined;
@@ -29,6 +31,7 @@ beforeEach(() => {
     http.get(`/api/v1/profiles/${PROFILE.id}/preferences`, () => HttpResponse.json(saved)),
     http.get("/api/v1/resumes", () => HttpResponse.json([])),
     http.get("/api/v1/jobs/search", () => HttpResponse.json(searchPage(JOBS))),
+    ...autopilotApi().handlers,
   );
 });
 
@@ -103,6 +106,124 @@ describe("Welcome", () => {
     expect(within(matches).getAllByRole("article")).toHaveLength(3);
   });
 
+  it("says how long each step and the rest take, as estimates (CO-AUTO-11)", async () => {
+    open();
+    expect(
+      await screen.findByText(
+        "About 15 seconds for this step · about 5 minutes in all (an estimate)",
+      ),
+    ).toBeTruthy();
+    open("/welcome?step=3");
+    expect(
+      await screen.findByText(
+        "About 45 seconds for this step · about 3 minutes left (an estimate)",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("says how long it really took, and nothing when it cannot know", async () => {
+    const draft = toDraft(EMPTY_PREFERENCES);
+    const started = Date.now() - 4 * 60_000 - 10_000;
+    sessionStorage.setItem(ANSWERS, JSON.stringify({ draft, path: "contractor", started }));
+    open("/welcome?step=6");
+    fireEvent.click(await screen.findByRole("button", { name: "Save and see my matches" }));
+    // It ends with one real action, or Skip: only then is it done (CO-AUTO-11).
+    expect(await screen.findByText("Save or pass one job to finish.")).toBeTruthy();
+    expect(screen.queryByText(/^Done in/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    expect(await screen.findByText("Done in 4 minutes.")).toBeTruthy();
+    cleanup();
+
+    sessionStorage.setItem(ANSWERS, JSON.stringify({ draft, path: "contractor" }));
+    open("/welcome?step=6");
+    fireEvent.click(await screen.findByRole("button", { name: "Save and see my matches" }));
+    await screen.findByText("Step 7 of 7");
+    fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+    expect(await screen.findByText("Done.")).toBeTruthy();
+    expect(screen.queryByText(/^Done in/)).toBeNull();
+  });
+
+  it("is done once the person saves one of the first matches", async () => {
+    server.use(
+      http.post("/api/v1/applications", () =>
+        HttpResponse.json({ id: "app-1", stage: "saved" }, { status: 201 }),
+      ),
+    );
+    open("/welcome?step=6");
+    fireEvent.click(await screen.findByRole("button", { name: "Save and see my matches" }));
+    const matches = await screen.findByRole("region", { name: "Your first matches" });
+    const [first] = await within(matches).findAllByRole("article");
+    if (!first) throw new Error("no first match");
+    fireEvent.click(within(first).getByRole("button", { name: /^Save / }));
+    expect(await screen.findByText(/^Done/)).toBeTruthy();
+    expect(screen.queryByText("Save or pass one job to finish.")).toBeNull();
+  });
+
+  it("shows what Careful sets before turning it on, and Undo turns it back off", async () => {
+    const autopilot = autopilotApi();
+    server.use(...autopilot.handlers);
+    open("/welcome?step=6");
+    fireEvent.click(await screen.findByRole("button", { name: "Save and see my matches" }));
+
+    const preset = await screen.findByRole("region", { name: "How much CareerOS does for you" });
+    await within(preset).findByText(/prepares up to 5 jobs a day/);
+    expect(preset.textContent).toContain("Nothing is sent without you.");
+    // Balanced and Hands-off do not exist yet: never promised as if they will open on their own.
+    expect(preset.textContent).toContain(
+      "Planned, not built yet: Balanced (after your first 7 days) and Hands-off (task by task, once you have approved enough).",
+    );
+    expect(preset.textContent).not.toContain("opens after");
+    fireEvent.click(within(preset).getByRole("button", { name: "Turn on Careful" }));
+    expect(await within(preset).findByText("Careful is on.")).toBeTruthy();
+    fireEvent.click(within(preset).getByRole("button", { name: "Undo" }));
+    expect(await within(preset).findByRole("button", { name: "Turn on Careful" })).toBeTruthy();
+    const modes = autopilot.sent
+      .filter((s) => s.path === "/api/v1/autopilot/settings")
+      .map((s) => (s.body as { mode: string }).mode);
+    expect(modes).toEqual(["careful", "off"]);
+  });
+
+  it("shows a pay choice as a card: what it changes, the safe default, and Undo", async () => {
+    open("/welcome?step=5");
+    fireEvent.change(await screen.findByRole("textbox", { name: "C2C lowest pay" }), {
+      target: { value: "65" },
+    });
+    next();
+    fireEvent.click(await screen.findByRole("button", { name: "Save and see my matches" }));
+
+    const choices = await screen.findByRole("region", { name: "Your choices" });
+    const card = within(choices).getByRole("article", { name: "Lowest pay" });
+    expect(card.textContent).toContain("C2C $65 an hour");
+    expect(card.textContent).toContain("What it changes:");
+    expect(card.textContent).toContain("Safe default:");
+    fireEvent.click(within(card).getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(saved?.rate_floors).toEqual([]));
+    expect(await within(card).findByText("Undone: back to the safe default.")).toBeTruthy();
+  });
+
+  it("says Undo puts back what the person had before, when they had something", async () => {
+    saved = {
+      ...EMPTY_PREFERENCES,
+      rate_floors: [{ tax_term: "c2c", amount: "50", currency: "USD", period: "hour" }],
+    };
+    server.use(http.get("/api/v1/profiles", () => HttpResponse.json([PROFILE])));
+    open("/welcome?step=5");
+    const c2c = await screen.findByRole("textbox", { name: "C2C lowest pay" });
+    await waitFor(() => expect((c2c as HTMLInputElement).value).toBe("50"));
+    fireEvent.change(c2c, { target: { value: "65" } });
+    next();
+    fireEvent.click(await screen.findByRole("button", { name: "Save and see my matches" }));
+
+    const card = await screen.findByRole("article", { name: "Lowest pay" });
+    fireEvent.click(within(card).getByRole("button", { name: "Undo" }));
+    await waitFor(() =>
+      expect(saved?.rate_floors).toEqual([
+        { tax_term: "c2c", amount: "50", currency: "USD", period: "hour" },
+      ]),
+    );
+    expect(await within(card).findByText("Undone: back to what you had before.")).toBeTruthy();
+  });
+
   it("keeps the answers after a reload of the tab", async () => {
     const first = open();
     fireEvent.click(await screen.findByRole("button", { name: /I look for contracts/ }));
@@ -171,15 +292,20 @@ describe("Welcome work status", () => {
     open("/welcome?step=2");
     expect(await screen.findByText("Step 2 of 7")).toBeTruthy();
     expect(screen.getByText(/We never guess this/)).toBeTruthy();
+    // CO-PRIV-06: the opt-in and why come first; the question only after a yes.
+    expect(screen.queryByRole("combobox", { name: "Your work status" })).toBeNull();
+    const consent = screen.getByRole("checkbox", { name: /may keep my work status/ });
+    fireEvent.click(consent);
     fireEvent.change(screen.getByRole("combobox", { name: "Your work status" }), {
       target: { value: "opt" },
     });
-
+    // Taking the yes back stops the step, so nothing is kept without it.
+    fireEvent.click(consent);
     next();
     expect(await screen.findByText(/Tick this box to save your work status/)).toBeTruthy();
     expect(address()).toBe("/welcome?step=2");
 
-    fireEvent.click(screen.getByRole("checkbox", { name: /stores my work status/ }));
+    fireEvent.click(consent);
     next();
     await waitFor(() => expect(address()).toBe("/welcome?step=3"));
 
@@ -209,7 +335,8 @@ describe("Welcome work status", () => {
 
   it("has no Remove button, which would claim a deletion that has not happened", async () => {
     open("/welcome?step=2");
-    fireEvent.change(await screen.findByRole("combobox", { name: "Your work status" }), {
+    fireEvent.click(await screen.findByRole("checkbox", { name: /may keep my work status/ }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Your work status" }), {
       target: { value: "opt" },
     });
     expect(screen.queryByRole("button", { name: "Remove my work status" })).toBeNull();
@@ -218,10 +345,10 @@ describe("Welcome work status", () => {
 
   it("stops at Next when a date is typed but its box is not ticked", async () => {
     open("/welcome?step=2");
-    fireEvent.change(await screen.findByRole("combobox", { name: "Your work status" }), {
+    fireEvent.click(await screen.findByRole("checkbox", { name: /may keep my work status/ }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Your work status" }), {
       target: { value: "opt" },
     });
-    fireEvent.click(screen.getByRole("checkbox", { name: /stores my work status/ }));
     fireEvent.change(screen.getByLabelText(/OPT end date/), { target: { value: "2027-06-30" } });
     next();
     expect(await screen.findByText(/Date not saved: tick the box/)).toBeTruthy();
@@ -237,10 +364,10 @@ describe("Welcome work status", () => {
       }),
     );
     open("/welcome?step=2");
-    fireEvent.change(await screen.findByRole("combobox", { name: "Your work status" }), {
+    fireEvent.click(await screen.findByRole("checkbox", { name: /may keep my work status/ }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Your work status" }), {
       target: { value: "opt" },
     });
-    fireEvent.click(screen.getByRole("checkbox", { name: /stores my work status/ }));
     fireEvent.change(screen.getByLabelText(/OPT end date/), { target: { value: "2027-06-30" } });
     fireEvent.click(screen.getByRole("checkbox", { name: /stores this date/ }));
     next();
@@ -255,5 +382,78 @@ describe("Welcome work status", () => {
     await waitFor(() =>
       expect(sent).toEqual({ path: "opt_end", body: { ends_on: "2027-06-30", consent: true } }),
     );
+  });
+});
+
+describe("Welcome progress (CO-UX-02): stop and come back", () => {
+  let asked = 0;
+  function progress(done: string[] = []) {
+    const sent: string[][] = [];
+    asked = 0;
+    server.use(
+      http.get("/api/v1/onboarding", () => {
+        asked += 1;
+        return HttpResponse.json({ steps_done: done });
+      }),
+      http.patch("/api/v1/onboarding", async ({ request }) => {
+        const body = (await request.json()) as { done: string[] };
+        sent.push(body.done);
+        return HttpResponse.json({ steps_done: [...done, ...body.done] });
+      }),
+    );
+    return sent;
+  }
+
+  it("saves each step as done when the person moves on", async () => {
+    const sent = progress();
+    open();
+    fireEvent.click(await screen.findByRole("button", { name: /I look for contracts/ }));
+    await waitFor(() => expect(address()).toBe("/welcome?step=2"));
+    await waitFor(() => expect(sent).toEqual([["path"]]));
+    next();
+    await waitFor(() => expect(sent).toEqual([["path"], ["work_status"]]));
+  });
+
+  it("opened again in the same tab, it goes on at the first step not done", async () => {
+    progress(["path", "work_status"]);
+    // This tab still holds the answers typed so far.
+    sessionStorage.setItem(
+      ANSWERS,
+      JSON.stringify({ draft: toDraft(EMPTY_PREFERENCES), path: "contractor" }),
+    );
+    open();
+    await waitFor(() => expect(address()).toBe("/welcome?step=3"));
+    expect(await screen.findByText("Step 3 of 7")).toBeTruthy();
+  });
+
+  it("in a new tab without those answers, it starts again until the Save step was done", async () => {
+    // Steps 1-4 were left in another tab; their answers were never saved.
+    progress(["path", "work_status", "titles", "places"]);
+    open();
+    await waitFor(() => expect(asked).toBe(1));
+    // Give the answer time to arrive and be used, then check it did not jump ahead.
+    await new Promise((done) => setTimeout(done, 50));
+    expect(address()).toBe("/welcome");
+    expect(screen.getByText("Step 1 of 7")).toBeTruthy();
+  });
+
+  it("in a new tab after the Save step, it goes on at the matches", async () => {
+    progress(["path", "work_status", "titles", "places", "jobs_and_pay", "skills"]);
+    open();
+    await waitFor(() => expect(address()).toBe("/welcome?step=7"));
+  });
+
+  it("a step in the address wins over the saved progress", async () => {
+    progress(["path", "work_status", "titles"]);
+    open("/welcome?step=2");
+    expect(await screen.findByText("Step 2 of 7")).toBeTruthy();
+    expect(address()).toBe("/welcome?step=2");
+  });
+
+  it("Skip on the matches step marks the last step done", async () => {
+    const sent = progress(["path", "work_status", "titles", "places", "jobs_and_pay", "skills"]);
+    open("/welcome?step=7");
+    fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
+    await waitFor(() => expect(sent).toEqual([["matches"]]));
   });
 });

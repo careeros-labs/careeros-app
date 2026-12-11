@@ -81,7 +81,7 @@ function StillLooking() {
         Still looking? You have not shared your card or checked in for 14 days, so nothing new is
         prepared.
       </span>
-      <Link to="/money?tab=card" className="font-medium text-primary underline">
+      <Link to="/me#submit-card" className="font-medium text-primary underline">
         Answer &quot;Still looking?&quot; to restart
       </Link>
     </output>

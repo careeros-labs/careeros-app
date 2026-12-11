@@ -11,6 +11,7 @@ a hint shown next to the draft.
 """
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal
@@ -52,7 +53,13 @@ _FLOOR_FOR = {
     "full_time": "full_time",
 }
 _TERM_WORDS = {"c2c": "C2C", "w2": "W2", "1099": "1099", "full_time": "full-time"}
-_PER = {"hour": " an hour", "day": " a day", "week": " a week", "month": " a month"}
+_PER = {
+    "hour": " an hour",
+    "day": " a day",
+    "week": " a week",
+    "month": " a month",
+    "year": " a year",
+}
 
 
 @dataclass(frozen=True)
@@ -109,8 +116,11 @@ def reply_draft(f: ReplyFacts) -> Draft:
         lines += _answers(f, asks, used)
         if "rate" in asks:
             hints = [Hint("rate", _floor_hint(fl)) for fl in _floors_for(f.floors, f.job_terms)]
-        if f.kind == "vendor" and (missing := _missing(f, client)):
-            lines.append(f"Could you share {_listed(missing)}?")
+        if f.kind == "vendor":
+            if missing := _missing(f):
+                lines.append(f"Could you share {_listed(missing)}?")
+            if not client:
+                lines.append(CHAIN_QUESTION)
     name = (f.name or "").strip()
     if name:
         used.append("your name (your account)")
@@ -149,11 +159,14 @@ def _money(amount: Decimal, currency: str) -> str:
     return f"${number}" if currency == "USD" else f"{number} {currency}"
 
 
-def _missing(f: ReplyFacts, client: str | None) -> list[str]:
+# a prime vendor holds the contract with the end client; the sender may be a sub-vendor
+CHAIN_QUESTION = "Who is the end client, and who is the prime vendor?"
+
+
+def _missing(f: ReplyFacts) -> list[str]:
     return [
         what
         for what, known in (
-            ("the end client", client),
             ("the rate", f.job_states_rate),
             ("the full job description", _DESCRIBES.search(f.mail_text)),
         )
@@ -173,3 +186,113 @@ def _plain(value: str | None) -> str | None:
     if too_long or not _NAME_CHARS.fullmatch(text) or _UNSAFE_NAME.search(text):
         return None
     return text
+
+
+@dataclass(frozen=True)
+class SkillAsk:
+    name: str  # a skill the mail names
+    quote: str  # the mail's own sentence for it
+    proof: str | None  # the person's confirmed story for it; None = nothing confirmed
+
+
+@dataclass(frozen=True)
+class FullFacts:
+    mail_text: str
+    title: str | None  # what the mail's labelled lines say
+    location: str | None
+    end_client: str | None
+    duration: str | None
+    vendor_name: str | None
+    terms: tuple[str, ...]  # the mail's tax terms
+    floors: tuple[RateFloor, ...]
+    work_status: str | None  # words, only when saved with the person's OK
+    start_date: str | None  # from the saved answers
+    skills: tuple[SkillAsk, ...]
+
+
+@dataclass(frozen=True)
+class Source:
+    line: str
+    source: str
+    quote: str | None
+
+
+@dataclass(frozen=True)
+class FullDraft:
+    subject: str
+    text: str
+    placeholders: list[str]
+    sources: list[Source]
+    gaps: list[str]  # skills the mail names that the person has no confirmed story for
+
+
+FIT_LINES = 3
+_QUOTE = 120
+
+
+def full_reply(f: FullFacts) -> FullDraft:
+    """The reply to a vendor requirement. Every filled fact has a source (the mail or something the
+    person saved); any other fact stays a {placeholder} and nothing is guessed."""
+    sources: list[Source] = []
+
+    def line(text: str, source: str, quote: str | None) -> str:
+        sources.append(Source(text, source, quote))
+        return text
+
+    title, place = _plain(f.title), _plain(f.location)
+    first = _plain((f.vendor_name or "").split(" ")[0])
+    subject = "Re: " + (title or "{job_title}") + (f" - {place}" if place else "")
+    about = f"the {title or '{job_title}'} role" + (f" in {place}" if place else "")
+    thanks = f"Thanks for {about}. I am interested."
+    thanks = line(thanks, "The mail's title and place", f"{title} / {place}" if title else None)
+    claims = [s for s in f.skills if s.proof][:FIT_LINES]
+    fits = [line(f"{s.name} ({s.proof})", "Your confirmed evidence", s.quote) for s in claims] + [
+        f"{{fit_{n}}}" for n in range(len(claims) + 1, FIT_LINES + 1)
+    ]
+    floor = next(iter(_floors_for(f.floors, f.terms)), None)
+    term = _TERM_WORDS.get(floor.tax_term if floor else next(iter(f.terms), ""), "{tax_term}")
+    if floor:
+        # an unknown period is a placeholder: the draft never guesses how the floor is paid
+        per = "/hr" if floor.period == "hour" else _PER.get(floor.period, " {rate_period}")
+        rate = line(
+            f"Rate: {_money(floor.amount, floor.currency)}{per} on {term}.",
+            "Your rate floor for this tax term (Profile)",
+            _find(f.mail_text, term),
+        )
+    else:
+        rate = f"Rate: {{rate}} on {term}."
+    available = _saved(f"Available: {f.start_date or '{date}'}.", f.start_date, line, "start date")
+    status = _saved(
+        f"Work status: {f.work_status or '{work_status}'}.", f.work_status, line, "work"
+    )
+    ask = [] if f.duration else ["contract length"]
+    body = "\n".join(
+        [
+            f"Hi {first or '{vendor_first}'},",
+            thanks,
+            "Fit: " + "; ".join(fits) + ".",
+            rate,
+            available,
+            status,
+            "Resume attached.",
+            *([f"Could you share the {' and the '.join(ask)}?"] if ask else []),
+            *([] if f.end_client else [CHAIN_QUESTION]),
+        ]
+    )
+    gaps = [s.name for s in f.skills if not s.proof]
+    found = list(dict.fromkeys(re.findall(r"\{(\w+)\}", f"{subject}\n{body}")))
+    return FullDraft(subject, body, found, sources, gaps)
+
+
+def _saved(
+    text: str, known: str | None, line: Callable[[str, str, str | None], str], what: str
+) -> str:
+    """The line with its source when the person saved the fact, else its placeholder text."""
+    return line(text, f"Your saved {what} (Profile)", None) if known else text
+
+
+def _find(text: str, word: str) -> str | None:
+    """The mail's own line that holds the word."""
+    return next(
+        (ln.strip()[:_QUOTE] for ln in text.splitlines() if word.casefold() in ln.casefold()), None
+    )

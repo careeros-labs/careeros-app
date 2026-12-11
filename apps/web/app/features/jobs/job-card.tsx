@@ -2,10 +2,12 @@ import type { JobCard as Job } from "@careeros/api-client";
 import { useId, useState } from "react";
 import { Link } from "react-router";
 
-import { Card, CardFooter, type Tone } from "../../components/card";
+import { LogoTile } from "../../components/logo-tile";
 import { rememberJob } from "../../lib/recent-jobs";
 import { SafeLink, safeHref } from "../../lib/safe-link";
-import { FIT_LABELS, honestyLine, payLine, seenText, shownFit } from "./format";
+import { type RateFloor, floorLines } from "./deal-sheet";
+import { honestyLine, isProfileGap, payLine, seenText, shownFit } from "./format";
+import { FitMark } from "./fit-mark";
 import { FromMailLine } from "./from-mail";
 import {
   CompanyLine,
@@ -15,94 +17,96 @@ import {
   WatchingChip,
   placeLine,
 } from "./job-facts";
-import { WarningChips } from "./job-warnings";
+import { WarningChips, WarningWhy } from "./job-warnings";
+import { FactMarks } from "./jobs-table";
 import { RateEstimate } from "./rate-estimate";
 import { PassButton } from "./pass-button";
 import { SaveButton } from "./save-button";
 
-const TONES: Tone[] = ["mint", "rose", "butter", "peach", "lavender", "sky"];
+const BAD_NEWS_FIRST = { miss: 0, check: 1, match: 2 } as const;
 
-// Decoration only: the same company always gets the same tone.
-function toneOf(job: Job): Tone {
-  const key = job.company?.id ?? job.id;
-  let sum = 0;
-  for (const char of key) sum += char.charCodeAt(0);
-  return TONES[sum % TONES.length] ?? "mint";
+// The marks already show every fact; the words stay short on a phone card, but a miss is
+// never the part hidden in "and N more".
+function whyLine(reasons: { status: keyof typeof BAD_NEWS_FIRST; text: string }[]): string {
+  const texts = [...reasons]
+    .sort((a, b) => BAD_NEWS_FIRST[a.status] - BAD_NEWS_FIRST[b.status])
+    .map((r) => r.text);
+  const rest = texts.length - 2;
+  return [...texts.slice(0, 2), ...(rest > 0 ? [`and ${rest} more`] : [])].join(" · ");
 }
 
-function MatchRing({ score, label }: { score: number; label: string }) {
-  return (
-    <div className="flex shrink-0 flex-col items-center gap-0.5">
-      <span className="sr-only">
-        Match {score} · {label}
-      </span>
-      <div aria-hidden="true" className="relative size-12">
-        <svg viewBox="0 0 36 36" className="size-full -rotate-90">
-          <circle
-            cx="18"
-            cy="18"
-            r="15"
-            pathLength="100"
-            fill="none"
-            strokeWidth="3"
-            className="stroke-surface"
-          />
-          <circle
-            cx="18"
-            cy="18"
-            r="15"
-            pathLength="100"
-            fill="none"
-            strokeWidth="3"
-            strokeDasharray={`${score} 100`}
-            strokeLinecap="round"
-            className="stroke-primary"
-          />
-        </svg>
-        <span className="absolute inset-0 grid place-items-center text-caption font-semibold">
-          {score}
-        </span>
-      </div>
-      <span aria-hidden="true" className="text-caption font-medium">
-        {label}
-      </span>
-    </div>
-  );
-}
+type JobCardProps = {
+  job: Job;
+  detailsHref: string;
+  isNew?: boolean;
+  /** The user's rate floors, to say how the pay compares (design v3). */
+  floors?: RateFloor[];
+  /** The design's Compact: no why line. */
+  compact?: boolean;
+};
 
-type JobCardProps = { job: Job; detailsHref: string; isNew?: boolean };
-
-export function JobCard({ job, detailsHref, isNew }: JobCardProps) {
+export function JobCard({ job, detailsHref, isNew, floors = [], compact = false }: JobCardProps) {
   const titleId = useId();
   const [now] = useState(() => new Date());
   const fit = shownFit(job);
+  const client = job.end_client.value;
+  const company = job.company?.name ?? job.company_as_given.value;
   return (
-    <Card tone={toneOf(job)} labelledBy={titleId}>
-      <div className="flex flex-1 flex-col gap-3 p-5">
+    <article
+      aria-labelledby={titleId}
+      className="flex flex-col overflow-hidden rounded-card border border-line bg-surface"
+    >
+      <div className="flex flex-1 flex-col gap-3 p-5 md:gap-2 md:p-4">
+        <div className="flex flex-wrap items-center gap-2 pr-10 text-small text-muted md:pr-8">
+          <span>{placeLine(job)}</span>
+          <span>{seenText(job, now)}</span>
+          <StatusPills job={job} isNew={isNew} />
+          <WatchingChip names={job.watching} />
+        </div>
         <div className="flex items-start justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2 text-small text-muted">
-            <span>{placeLine(job)}</span>
-            <span>{seenText(job, now)}</span>
-            <StatusPills job={job} isNew={isNew} />
-            <WatchingChip names={job.watching} />
-          </div>
+          <h2 id={titleId} className="flex items-center gap-2 text-h2 font-semibold">
+            {company && <LogoTile name={company} />}
+            <bdi>{job.title}</bdi>
+          </h2>
+          {/* "Set your preferences" is said once above the cards (ProfileBanner), not on each one. */}
           {fit ? (
-            <MatchRing score={fit.score} label={FIT_LABELS[fit.label]} />
+            <FitMark fit={fit} />
           ) : (
-            <PreferencesHint job={job} />
+            job.open_to_you?.state === "not_open" && <PreferencesHint job={job} />
           )}
         </div>
-        <h2 id={titleId} className="text-h2 font-semibold">
-          <bdi>{job.title}</bdi>
-        </h2>
+        <p className="text-small text-muted">
+          <CompanyLine job={job} />
+        </p>
+        {client && (
+          <p className="text-small text-muted">
+            Client: <bdi>{client}</bdi>
+          </p>
+        )}
         <FromMailLine fromMail={job.from_mail} />
         <TaxTags terms={job.tax_terms} />
         <WarningChips flags={job.quality_flags} />
+        <WarningWhy flags={job.quality_flags} />
         {honestyLine(job) && <p className="text-small text-muted">{honestyLine(job)}</p>}
         <p className="font-medium">
           {payLine(job.pay)}
           <RateEstimate job={job} />
         </p>
+        {floorLines(job, floors).map((line) => (
+          <p key={line.name} className="-mt-2 text-small text-muted">
+            {line.text}
+          </p>
+        ))}
+        {fit && fit.reasons.length > 0 && (
+          <p className="flex items-center gap-2 text-small">
+            <FactMarks reasons={fit.reasons} />
+            {!compact && (
+              <span className="text-muted">
+                {whyLine(fit.reasons.filter((r) => !isProfileGap(r)))}
+              </span>
+            )}
+          </p>
+        )}
         <div className="mt-auto flex flex-wrap items-center gap-2">
           <SaveButton job={job} />
           <Link
@@ -121,9 +125,6 @@ export function JobCard({ job, detailsHref, isNew }: JobCardProps) {
           <PassButton job={job} />
         </div>
       </div>
-      <CardFooter>
-        <CompanyLine job={job} />
-      </CardFooter>
-    </Card>
+    </article>
   );
 }

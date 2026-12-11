@@ -44,7 +44,13 @@ describe("RTR ledger", () => {
 
     expect(await screen.findByRole("heading", { name: "Senior Data Engineer" })).toBeTruthy();
     expect(fake.checked).toEqual([
-      { vendor: "Meera Tech", title: "Senior Data Engineer", end_client: "Example Bank" },
+      {
+        vendor: "Meera Tech",
+        title: "Senior Data Engineer",
+        end_client: "Example Bank",
+        rate_per_hour: null,
+        rtr_text: null,
+      },
     ]);
     expect(fake.created).toHaveLength(1);
     expect(fake.created[0]?.key).toMatch(/^[0-9a-f-]{36}$/);
@@ -158,6 +164,87 @@ describe("RTR ledger", () => {
     expect(fake.created[0]?.body.override_reason ?? null).toBeNull();
   });
 
+  it("names each matched fact of a same-job fingerprint, and still lets you log it", async () => {
+    const fake = api();
+    server.use(
+      http.post("/api/v1/rtr/check", () =>
+        HttpResponse.json({
+          conflicts: [],
+          blocked: false,
+          client_unknown: false,
+          vendor_trust: UNKNOWN_TRUST,
+          same_job_hints: [
+            {
+              rtr_id: "00000000-0000-4000-8000-000000000009",
+              vendor: "Arjun Staffing",
+              signed_at: "2026-12-08T12:00:00Z",
+              days_apart: 2,
+              facts: [
+                { fact: "End client", ours: "Example Bank", theirs: "Example Bank" },
+                { fact: "Rate", ours: "$68/hr", theirs: "$70/hr" },
+              ],
+            },
+          ],
+        }),
+      ),
+    );
+    open();
+    await logRtr();
+
+    const notice = await screen.findByRole("alertdialog", {
+      name: "Another vendor may have sent you for this job",
+    });
+    expect(within(notice).getByText("Arjun Staffing")).toBeTruthy();
+    expect(within(notice).getByText(/2 days ago that matches on/)).toBeTruthy();
+    expect(within(notice).getByText(/Rate:/).textContent).toBe("Rate: $68/hr (theirs: $70/hr)");
+    expect(within(notice).getByText(/ask the vendor to confirm/i)).toBeTruthy();
+    expect(within(notice).queryByLabelText(/Why log a second vendor/)).toBeNull();
+    fireEvent.click(within(notice).getByRole("button", { name: "Log it anyway" }));
+    await waitFor(() => expect(fake.created).toHaveLength(1));
+  });
+
+  it("shows the old same-client warning and the same-job facts as one block", async () => {
+    const fake = api();
+    server.use(
+      http.post("/api/v1/rtr/check", () =>
+        HttpResponse.json({
+          conflicts: [
+            {
+              vendor: "Arjun Staffing",
+              end_client: "Example Bank",
+              signed_at: "2026-12-08T12:00:00Z",
+              title: "Senior Data Engineer",
+            },
+          ],
+          blocked: false,
+          client_unknown: false,
+          vendor_trust: UNKNOWN_TRUST,
+          same_job_hints: [
+            {
+              rtr_id: "00000000-0000-4000-8000-000000000009",
+              vendor: "Arjun Staffing",
+              signed_at: "2026-12-08T12:00:00Z",
+              days_apart: 2,
+              facts: [{ fact: "End client", ours: "Example Bank", theirs: "Example Bank" }],
+            },
+          ],
+        }),
+      ),
+    );
+    open();
+    await logRtr();
+
+    const notice = await screen.findByRole("alertdialog", {
+      name: "Another vendor may have sent you for this job",
+    });
+    expect(screen.getAllByRole("alertdialog")).toHaveLength(1);
+    expect(within(notice).getAllByText("Arjun Staffing")).toHaveLength(1);
+    expect(within(notice).queryByText(/already holds your RTR/)).toBeNull();
+    fireEvent.click(within(notice).getByRole("button", { name: "Log it anyway" }));
+    expect(await within(notice).findByText("Write why, so you remember later.")).toBeTruthy();
+    expect(fake.created).toHaveLength(0);
+  });
+
   it("warns about a risky vendor with its trust line, and still lets you log it", async () => {
     const fake = api();
     fake.trust.set("meera tech", RISKY);
@@ -246,17 +333,18 @@ describe("RTR ledger", () => {
         }),
       ),
     );
-    open("/network?tab=rtr&status=active&vendor=arjun");
+    open("/network?tab=rtr&status=active&vendor=arjun&client=bank");
 
     expect(await screen.findAllByRole("article")).toHaveLength(25);
     expect(asked[0]?.get("status")).toBe("active");
     expect(asked[0]?.get("vendor")).toBe("arjun");
+    expect(asked[0]?.get("end_client")).toBe("bank"); // CO-RTR-05: vendor, client and status
     fireEvent.click(screen.getByRole("button", { name: "Show more" }));
     await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(26));
 
     fireEvent.click(screen.getByRole("button", { name: "Expired" }));
     expect(screen.getByLabelText("Address").textContent).toBe(
-      "/network?tab=rtr&status=expired&vendor=arjun",
+      "/network?tab=rtr&status=expired&vendor=arjun&client=bank",
     );
     expect(await screen.findByText("No RTRs match these filters.")).toBeTruthy();
     server.events.removeAllListeners();
@@ -280,10 +368,13 @@ describe("Vendors", () => {
     open("/network");
 
     const card = await screen.findByRole("article", { name: "Arjun Staffing" });
-    expect(within(card).getByText("2 RTRs · 1 active")).toBeTruthy();
-    expect(within(card).getByText("$70–$80/hr")).toBeTruthy();
-    expect(within(card).getByText("Example Bank, Lina Health")).toBeTruthy();
-    expect(within(card).getByText("1 Mar 2027 – 2 Apr 2027")).toBeTruthy();
+    expect(within(card).getByText("Open RTRs: 1 · last RTR 2 Apr 2027")).toBeTruthy();
+    expect(within(card).getByText("$70–$80/hr · from your RTRs, last 2 Apr 2027")).toBeTruthy();
+    // The full scorecard is on the vendor's own page.
+    fireEvent.click(within(card).getByRole("link", { name: "Arjun Staffing" }));
+    expect(await screen.findByText("2 RTRs · 1 active")).toBeTruthy();
+    expect(screen.getByText("Example Bank, Lina Health")).toBeTruthy();
+    expect(screen.getByText("1 Mar 2027 – 2 Apr 2027")).toBeTruthy();
   });
 
   it("shows how many of a vendor's submissions got an answer, with a percent only from 30", async () => {
@@ -321,9 +412,11 @@ describe("Vendors", () => {
     open("/network");
 
     const arjun = await screen.findByRole("article", { name: "Arjun Staffing" });
-    expect(within(arjun).getByText("1 of 2 submissions answered")).toBeTruthy();
+    expect(within(arjun).getByText("Your history: 1 of 2 submissions answered")).toBeTruthy();
     const lakeside = screen.getByRole("article", { name: "Lakeside Talent" });
-    expect(within(lakeside).getByText("12 of 36 submissions answered · 33% (20-50%)")).toBeTruthy();
+    expect(
+      within(lakeside).getByText("Your history: 12 of 36 submissions answered · 33% (20-50%)"),
+    ).toBeTruthy();
   });
 
   it("filters to avoided vendors through the URL", async () => {
@@ -345,7 +438,7 @@ describe("Vendors", () => {
     await waitFor(() =>
       expect(screen.queryByRole("article", { name: "Arjun Staffing" })).toBeNull(),
     );
-    expect(await screen.findByText(/Avoid: Paid late/)).toBeTruthy();
+    expect(await screen.findByText("You marked avoid: Paid late")).toBeTruthy();
   });
 
   it("adds a vendor, then marks it avoid with a reason", async () => {
@@ -367,7 +460,7 @@ describe("Vendors", () => {
     fill(edit, "Why avoid?", "Asked for my SSN early");
     fireEvent.click(within(edit).getByRole("button", { name: "Save vendor" }));
 
-    expect(await screen.findByText(/Avoid: Asked for my SSN early/)).toBeTruthy();
+    expect(await screen.findByText("You marked avoid: Asked for my SSN early")).toBeTruthy();
     expect(fake.vendors[0]).toMatchObject({ avoid: true, avoid_reason: "Asked for my SSN early" });
   });
 
@@ -381,7 +474,8 @@ describe("Vendors", () => {
     expect(screen.getByLabelText("Address").textContent).toBe(
       `/network?vendor=${fake.vendors[0]?.id}`,
     );
-    expect(await screen.findByRole("heading", { level: 2, name: "Arjun Staffing" })).toBeTruthy();
+    const name = await screen.findByRole("heading", { level: 2, name: "Arjun Staffing" });
+    expect(name.querySelector("[aria-hidden]")?.textContent).toBe("AS"); // the company tile
     expect(screen.getByText("Replies the same day")).toBeTruthy();
     expect(await screen.findByRole("article", { name: "Senior Data Engineer" })).toBeTruthy();
   });

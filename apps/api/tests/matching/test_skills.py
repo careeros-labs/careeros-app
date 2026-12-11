@@ -60,4 +60,4 @@ def test_co_ing_12_rules_file_shape() -> None:
     "text", ["postgres " * 22_000, "a" * 200_000, "Go. " * 50_000, " " * 199_999 + "Go"]
 )
 def test_co_ing_12_hostile_long_text_is_fast(skill: str, text: str) -> None:
-    assert best_cpu_seconds(lambda: mentions(skill, text)) < 0.5
+    assert best_cpu_seconds(lambda: mentions(skill, text), limit=0.5) < 0.5
