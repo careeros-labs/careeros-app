@@ -285,6 +285,8 @@ export const server = setupServer(
   // No account deletion waiting.
   http.get("/api/v1/me/deletion", () => HttpResponse.json(null)),
   http.get("/api/v1/mail/status", () => HttpResponse.json(NO_MAILBOX)),
+  // Nothing found on a resume, unless a test says otherwise.
+  http.get("/api/v1/resumes/:id/profile-suggestions", () => HttpResponse.json([])),
   // No pinned resume versions, unless a test says otherwise.
   http.get("/api/v1/jobs/:jobId/resume-pins", () => HttpResponse.json([])),
   // EEO questions: "always decline" unless a test says otherwise (CO-ANS-05).

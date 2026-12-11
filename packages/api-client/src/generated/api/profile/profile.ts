@@ -124,6 +124,10 @@ import type {
 } from '../../model/resumeEngagementsOut';
 
 import type {
+  ResumeFact
+} from '../../model/resumeFact';
+
+import type {
   ResumeLinesOut
 } from '../../model/resumeLinesOut';
 
@@ -3243,6 +3247,134 @@ export function useGetResumeLines<TData = Awaited<ReturnType<typeof getResumeLin
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetResumeLinesQueryOptions(resumeId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetResumeProfileSuggestionsUrl = (resumeId: string,) => {
+
+
+
+
+  return `/api/v1/resumes/${resumeId}/profile-suggestions`
+}
+
+/**
+ * CO-PROF-01: job titles and skills found on this resume, each with its line number, minus
+ * what your default profile already has. Nothing is saved: the person adds each fact with
+ * putPreferences or addSkill. With the free local model set up it may add facts, each still on
+ * a real line; any trouble with it returns the rules result.
+ * @summary Get Resume Profile Suggestions
+ */
+export const getResumeProfileSuggestions = async (resumeId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ResumeFact[]> => {
+
+  return apiFetch<ResumeFact[]>(getGetResumeProfileSuggestionsUrl(resumeId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetResumeProfileSuggestionsQueryKey = (resumeId: string,) => {
+    return [
+    `/api/v1/resumes/${resumeId}/profile-suggestions`
+    ] as const;
+    }
+
+
+export const getGetResumeProfileSuggestionsQueryOptions = <TData = Awaited<ReturnType<typeof getResumeProfileSuggestions>>, TError = ErrorOut>(resumeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeProfileSuggestions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetResumeProfileSuggestionsQueryKey(resumeId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getResumeProfileSuggestions>>> = ({ signal }) => getResumeProfileSuggestions(resumeId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: resumeId !== null && resumeId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getResumeProfileSuggestions>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetResumeProfileSuggestionsQueryResult = NonNullable<Awaited<ReturnType<typeof getResumeProfileSuggestions>>>
+export type GetResumeProfileSuggestionsQueryError = ErrorOut
+
+
+/**
+ * CO-PROF-01: job titles and skills found on this resume, each with its line number, minus
+ * what your default profile already has. Nothing is saved: the person adds each fact with
+ * putPreferences or addSkill. With the free local model set up it may add facts, each still on
+ * a real line; any trouble with it returns the rules result.
+ * @summary Get Resume Profile Suggestions
+ */
+export function useGetResumeProfileSuggestions<TData = Awaited<ReturnType<typeof getResumeProfileSuggestions>>, TError = ErrorOut>(
+ resumeId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeProfileSuggestions>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getResumeProfileSuggestions>>,
+          TError,
+          Awaited<ReturnType<typeof getResumeProfileSuggestions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-PROF-01: job titles and skills found on this resume, each with its line number, minus
+ * what your default profile already has. Nothing is saved: the person adds each fact with
+ * putPreferences or addSkill. With the free local model set up it may add facts, each still on
+ * a real line; any trouble with it returns the rules result.
+ * @summary Get Resume Profile Suggestions
+ */
+export function useGetResumeProfileSuggestions<TData = Awaited<ReturnType<typeof getResumeProfileSuggestions>>, TError = ErrorOut>(
+ resumeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeProfileSuggestions>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getResumeProfileSuggestions>>,
+          TError,
+          Awaited<ReturnType<typeof getResumeProfileSuggestions>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-PROF-01: job titles and skills found on this resume, each with its line number, minus
+ * what your default profile already has. Nothing is saved: the person adds each fact with
+ * putPreferences or addSkill. With the free local model set up it may add facts, each still on
+ * a real line; any trouble with it returns the rules result.
+ * @summary Get Resume Profile Suggestions
+ */
+export function useGetResumeProfileSuggestions<TData = Awaited<ReturnType<typeof getResumeProfileSuggestions>>, TError = ErrorOut>(
+ resumeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeProfileSuggestions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-PROF-01: job titles and skills found on this resume, each with its line number, minus
+ * what your default profile already has. Nothing is saved: the person adds each fact with
+ * putPreferences or addSkill. With the free local model set up it may add facts, each still on
+ * a real line; any trouble with it returns the rules result.
+ * @summary Get Resume Profile Suggestions
+ */
+export function useGetResumeProfileSuggestions<TData = Awaited<ReturnType<typeof getResumeProfileSuggestions>>, TError = ErrorOut>(
+ resumeId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getResumeProfileSuggestions>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetResumeProfileSuggestionsQueryOptions(resumeId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

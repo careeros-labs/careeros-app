@@ -1202,6 +1202,14 @@ export * from "./model/resumeEngagementOut";
 
 export * from "./model/resumeEngagementsOut";
 
+export * from "./model/resumeFact";
+
+export * from "./model/resumeFactKind";
+
+export * from "./model/resumeFactSource";
+
+export * from "./model/resumeFactSureness";
+
 export * from "./model/resumeGroup";
 
 export * from "./model/resumeLine";

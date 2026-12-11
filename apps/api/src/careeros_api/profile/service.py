@@ -19,7 +19,7 @@ from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.identity import Principal, account_of
-from careeros_api.platform import crypto, legal_log
+from careeros_api.platform import ai_budget, crypto, legal_log
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import (
@@ -30,7 +30,7 @@ from careeros_api.platform.errors import (
     TooManySkillsError,
 )
 from careeros_api.platform.net import site_link
-from careeros_api.profile import answers, contract_lines, how_heard, legal_core, repo
+from careeros_api.profile import answers, contract_lines, how_heard, legal_core, repo, suggestions
 from careeros_api.profile.resume_text import file_type, text_lines
 from careeros_api.profile.schemas import (
     CHOICE_FIELDS,
@@ -57,6 +57,7 @@ from careeros_api.profile.schemas import (
     ResumeLinesOut,
     ResumeOut,
 )
+from careeros_api.profile.suggestions import ResumeFact
 
 PREFIX = "pref."
 # Immigration status is sensitive data, so its value is sealed. The
@@ -215,6 +216,9 @@ async def list_resumes(pool: AsyncConnectionPool, who: Principal) -> list[Resume
         return [_resume(row) for row in await repo.list_resumes(conn, who.workspace_id)]
 
 
+MODEL_SECONDS = 60  # a slow free model must not hold the screen; the rules answer stands
+
+
 async def resume_lines(
     pool: AsyncConnectionPool, kek: Kek, who: Principal, resume_id: UUID
 ) -> ResumeLinesOut:
@@ -224,6 +228,37 @@ async def resume_lines(
     if lines is None:
         raise NotFoundError
     return ResumeLinesOut(lines=[ResumeLine(n=n, text=line) for n, line in enumerate(lines, 1)])
+
+
+async def resume_suggestions(
+    pool: AsyncConnectionPool,
+    kek: Kek,
+    who: Principal,
+    resume_id: UUID,
+    model: suggestions.Model | None,
+    model_name: str,
+) -> list[ResumeFact]:
+    """Titles and skills read from the resume, each with its line, minus what the default profile
+    already holds. The model (None unless the free local one is set up) only adds to the rules."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        lines = await open_resume_lines(conn, kek, who.workspace_id, resume_id)
+        if lines is None:
+            raise NotFoundError
+        have = await own_preferences(conn, kek, who) or Preferences()
+    facts = suggestions.from_rules(lines)
+    if model is not None and facts:
+        token = ai_budget.current_user.set(who.user_id)  # whose daily allowance the call uses
+        try:
+            with anyio.move_on_after(MODEL_SECONDS):
+                facts = await suggestions.with_model(model, model_name, lines, facts)
+        finally:
+            ai_budget.current_user.reset(token)
+    known = {
+        "title": {t.casefold() for t in have.titles},
+        "skill": {s.casefold() for s in have.skills},
+        "location": {p.casefold() for p in have.places},
+    }
+    return [f for f in facts if f.value.casefold() not in known[f.kind]]
 
 
 async def resume_engagements(

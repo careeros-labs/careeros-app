@@ -18,6 +18,7 @@ import { useSearchParams } from "react-router";
 
 import { SecondaryButton } from "../../components/button";
 import { ContractEntries } from "./contract-entries";
+import { ResumeFacts } from "./resume-facts";
 
 // Same limit and types as the API; checked here first so a wrong file never travels.
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -226,6 +227,9 @@ export function ResumesSection() {
             </li>
           ))}
         </ul>
+      )}
+      {resumes.data?.[0] && !resumes.data[0].scanned && (
+        <ResumeFacts resumeId={resumes.data[0].id} />
       )}
       <Warnings title={DATES} items={warnings.filter((w) => w.kind === "dates_differ")} />
       <DateChecks items={dateChecks.items} more={dateChecks.more} />
