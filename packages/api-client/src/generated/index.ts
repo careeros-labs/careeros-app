@@ -92,6 +92,10 @@ export * from "./model/answerOut";
 
 export * from "./model/answerOutKind";
 
+export * from "./model/answerSuggestIn";
+
+export * from "./model/answerSuggestOut";
+
 export * from "./model/applicationCreateIn";
 
 export * from "./model/applicationImportIn";
