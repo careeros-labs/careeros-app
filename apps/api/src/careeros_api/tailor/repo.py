@@ -274,3 +274,33 @@ async def runs_since(conn: AsyncConnection, user_id: UUID, since: datetime) -> i
     )
     found = await cur.fetchone()
     return found[0] if found else 0
+
+
+async def mark_resume_sent(
+    conn: AsyncConnection,
+    workspace_id: UUID,
+    user_id: UUID,
+    job_id: UUID,
+    document_id: UUID | None,
+) -> UUID | None:
+    """The person said they submitted: the resume version they sent for this job is marked sent
+    (frozen from now on). document_id names it; without one, the one already sent or the newest
+    approved one for this job. None when there is no approved version; a named one that is not
+    the person's approved or sent resume for this job is None too (the caller refuses it)."""
+    cur = await conn.execute(
+        "SELECT id FROM documents WHERE workspace_id = %s AND user_id = %s AND job_id = %s"
+        " AND kind = 'resume' AND status IN ('approved', 'sent') AND (%s::uuid IS NULL OR id = %s)"
+        " ORDER BY status = 'sent' DESC, coalesce(approved_at, created_at) DESC LIMIT 1",
+        (workspace_id, user_id, job_id, document_id, document_id),
+    )
+    row = await cur.fetchone()
+    if row is None:
+        return None
+    # A version already sent stays exactly as it was (sent_is_frozen); only an approved one moves.
+    await conn.execute(
+        "UPDATE documents SET status = 'sent', sent_at = now()"
+        " WHERE id = %s AND status = 'approved'",
+        (row[0],),
+    )
+    found: UUID = row[0]
+    return found
