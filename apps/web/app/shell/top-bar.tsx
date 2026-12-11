@@ -4,6 +4,7 @@ import { Link } from "react-router";
 
 import { setTheme, useTheme } from "../lib/theme";
 import { AutopilotPill } from "./autopilot-pill";
+import { NotificationBell } from "./notification-bell";
 
 const icon = { size: 16, "aria-hidden": true } as const;
 
@@ -58,6 +59,7 @@ export function TopBar({ onSearch }: { onSearch: () => void }) {
         <kbd className="ml-1 hidden text-caption text-muted lg:inline">⌘K</kbd>
       </button>
       <div className="ml-auto flex min-w-0 items-center gap-1">
+        <NotificationBell />
         <AutopilotPill />
         <ThemeButton />
       </div>
