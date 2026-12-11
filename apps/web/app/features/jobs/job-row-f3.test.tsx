@@ -68,6 +68,27 @@ describe("Job row, F3.1", () => {
     );
   });
 
+  it("says why the job fits in one line, the bad news first", () => {
+    const job = toCard(makeJob());
+    const fit = {
+      score: 70,
+      label: "good" as const,
+      reasons: [
+        { fact: "title" as const, status: "match" as const, text: "The title matches." },
+        {
+          fact: "workplace" as const,
+          status: "miss" as const,
+          text: "On-site; you asked for remote.",
+        },
+      ],
+    };
+    expect(row({ ...job, fit }).textContent).toContain(
+      "On-site; you asked for remote. · The title matches.",
+    );
+    cleanup();
+    expect(row({ ...job, fit: null }).textContent).not.toContain("The title matches.");
+  });
+
   it("f3_resting_on_a_row_loads_the_job_ahead_after_80_ms", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const asked: string[] = [];
