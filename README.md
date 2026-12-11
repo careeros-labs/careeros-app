@@ -18,3 +18,5 @@ Multi-user job-search product. Plan, requirements and design: the architecture b
 4. Before every commit: `make check`. AI agents: read `AGENTS.md` first.
 
 How a change gets into `main` (branches, checks, pull requests, review): [CONTRIBUTING.md](CONTRIBUTING.md).
+
+The web app has no separate Money page: offers and contracts are tabs of their application, and pay floors are on Me.

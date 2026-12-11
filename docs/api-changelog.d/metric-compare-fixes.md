@@ -1,0 +1,1 @@
+- 2026-12-10 `GET /api/v1/insights/compare`: `by=resume` takes a resume's id (not its file name) in `a` and `b`; each side has an additive `label`; only applications sent 30 or more days ago are counted on both sides. The endpoint is new in this release, so no released client changes.

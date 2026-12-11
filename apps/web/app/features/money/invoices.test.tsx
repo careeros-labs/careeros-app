@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { makeContract, moneyApi } from "../../mocks/money";
 import { renderScreens, server } from "../../mocks/test-server";
-import { MoneyPage } from "./money-page";
+import { InvoicesTab } from "./invoices-tab";
 
 const bank = makeContract();
 const daysAgo = (n: number) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
@@ -17,7 +17,7 @@ function api() {
 }
 
 function open() {
-  return renderScreens({ "/money": MoneyPage }, "/money?tab=invoices");
+  return renderScreens({ "/money": InvoicesTab }, "/money");
 }
 
 async function addInvoice(number: string, extra: Record<string, string> = {}) {

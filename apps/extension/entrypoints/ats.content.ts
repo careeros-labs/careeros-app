@@ -67,14 +67,21 @@ async function fill(request: FillMessage) {
     const answer: unknown = await browser.runtime.sendMessage(message).catch(() => null);
     return typeof answer === "object" && answer !== null && "ok" in answer && answer.ok === true;
   };
-  showPanel(document, plan, request.profile, request.label, ats ? confirm : undefined);
+  showPanel(
+    document,
+    plan,
+    request.profile,
+    request.label,
+    ats ? confirm : undefined,
+    request.resume,
+  );
   return { fields: plan.length };
 }
 
 function fillRequest(message: unknown): FillMessage | null {
   if (typeof message !== "object" || message === null) return null;
   // Only our own worker gets here (checked by the caller), so the shape is the one it sends.
-  const { type, profile, label, questions, shared } = message as Partial<FillMessage>;
+  const { type, profile, label, questions, shared, resume } = message as Partial<FillMessage>;
   if (type !== "fill-page" || typeof profile !== "object" || profile === null) return null;
-  return { type, profile, label, questions, shared };
+  return { type, profile, label, questions, shared, resume };
 }

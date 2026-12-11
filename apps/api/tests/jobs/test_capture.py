@@ -8,13 +8,15 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid7
 
+import httpx2
 import psycopg
 import pytest
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api.jobs import by_link
 from careeros_api.jobs.capture import canonical_url
 from careeros_api.platform.db import scoped_tx
-from careeros_api.platform.errors import UrlNotAllowedError
+from careeros_api.platform.errors import PageNotReadableError, UrlNotAllowedError
 from tests.conftest import World
 from tests.identity.test_extension_sign_in import as_extension, code_for, exchange, ravi
 from tests.support.client import signed_in_client
@@ -296,11 +298,175 @@ def test_co_src_06_pasted_text_only_uses_its_first_line_as_title(world: World) -
     assert card["pay"]["min"]["amount"] == "55"
 
 
-def test_co_src_06_url_only_is_not_built_yet(world: World) -> None:
-    with signed_in_client("ravi@example.com") as client:
-        response = client.post(CAPTURE, json={"url": f"https://careers.example.com/{new_marker()}"})
-    assert response.status_code == 501
-    assert response.json()["error"]["code"] == "not_built"
+PUBLIC_IP = "93.184.216.34"
+JOB_TEXT = (
+    "Responsibilities: build and run Python APIs for a bank. Requirements: five years of"
+    " experience, SQL, Docker. Apply with your resume. Corp to corp is fine. Rate: $70/hr. "
+) * 3
+
+
+async def public_only(host: str, port: int) -> list[str]:
+    return [PUBLIC_IP]
+
+
+class Web:
+    """A fake internet: answers by URL, remembers what was asked."""
+
+    def __init__(self, answers: dict[str, httpx2.Response]) -> None:
+        self.answers = answers
+        self.asked: list[str] = []
+
+    def handle(self, request: httpx2.Request) -> httpx2.Response:
+        url = f"https://{request.headers['host']}{request.url.raw_path.decode()}"
+        self.asked.append(url)
+        return self.answers.get(url, httpx2.Response(404))
+
+    def client(self) -> httpx2.AsyncClient:
+        return httpx2.AsyncClient(transport=httpx2.MockTransport(self.handle))
+
+
+def page(body: str) -> httpx2.Response:
+    return httpx2.Response(200, text=body, headers={"content-type": "text/html"})
+
+
+def link_only(web: Web, url: str, **kw: Any) -> Any:
+    with signed_in_client(
+        "ravi@example.com", page_http=web.client(), page_resolver=public_only
+    ) as client:
+        first = client.post(CAPTURE, json={"url": url})
+        again = client.post(CAPTURE, json={"url": url}) if kw.get("twice") else None
+        return first, again
+
+
+def test_co_src_06_greenhouse_link_alone_is_read_from_its_board(world: World) -> None:
+    api = "https://boards-api.greenhouse.io/v1/boards/acme/jobs?content=true"
+    rows = {
+        "jobs": [
+            {
+                "id": 4242,
+                "title": "Platform Engineer",
+                "content": JOB_TEXT,
+                "absolute_url": "https://boards.greenhouse.io/acme/jobs/4242",
+                "location": {"name": "Remote"},
+            },
+            {
+                "id": 1,
+                "title": "Other",
+                "content": "x",
+                "absolute_url": "https://boards.greenhouse.io/acme/jobs/1",
+            },
+        ]
+    }
+    web = Web({api: httpx2.Response(200, json=rows, headers={"content-type": "application/json"})})
+    first, _ = link_only(web, "https://boards.greenhouse.io/acme/jobs/4242?utm_source=x")
+    assert first.status_code == 201, first.text
+    assert first.json()["title"] == "Platform Engineer"
+    assert web.asked == [api]
+
+
+def test_co_src_06_lever_link_alone_is_read_from_its_board(world: World) -> None:
+    api = "https://api.lever.co/v0/postings/acme?mode=json"
+    rows = [
+        {
+            "id": "ab12-cd34",
+            "text": "Site Reliability Engineer",
+            "descriptionPlain": JOB_TEXT,
+            "hostedUrl": "https://jobs.lever.co/acme/ab12-cd34",
+        }
+    ]
+    web = Web({api: httpx2.Response(200, json=rows, headers={"content-type": "application/json"})})
+    first, _ = link_only(web, "https://jobs.lever.co/acme/ab12-cd34")
+    assert first.status_code == 201, first.text
+    assert first.json()["title"] == "Site Reliability Engineer"
+    assert web.asked == [api]
+
+
+@pytest.mark.anyio
+async def test_co_src_06_a_host_that_stays_busy_gives_422_without_a_fetch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    waits: list[float] = []
+
+    async def no_sleep(seconds: float) -> None:
+        waits.append(seconds)
+
+    async def busy(host: str) -> int | None:
+        return 5
+
+    monkeypatch.setattr("anyio.sleep", no_sleep)
+    web = Web({})
+    with pytest.raises(PageNotReadableError):
+        await by_link.read_link(web.client(), public_only, busy, "k", "https://busy.example.com/j")
+    assert waits == [5, 5, 5]
+    assert web.asked == []
+
+
+def test_co_src_06_unknown_site_with_job_data_makes_a_job(world: World) -> None:
+    host = f"{new_marker()}.example.com"
+    ld = json.dumps(
+        {
+            "@type": "JobPosting",
+            "title": "Data Engineer",
+            "description": JOB_TEXT,
+            "hiringOrganization": {"name": "Example Bank"},
+        }
+    )
+    body = f'<html><script type="application/ld+json">{ld}</script></html>'
+    web = Web({f"https://{host}/careers/7": page(body)})
+    first, _ = link_only(web, f"https://{host}/careers/7")
+    assert first.status_code == 201, first.text
+    assert first.json()["title"] == "Data Engineer"
+
+
+def test_co_src_06_same_link_twice_is_one_job(world: World) -> None:
+    host = f"{new_marker()}.example.com"
+    body = f"<html><title>Backend Developer</title><body>{JOB_TEXT}</body></html>"
+    web = Web({f"https://{host}/j": page(body)})
+    first, again = link_only(web, f"https://{host}/j", twice=True)
+    assert (first.status_code, again.status_code) == (201, 200)
+    assert first.json()["id"] == again.json()["id"]
+    assert first.json()["title"] == "Backend Developer"
+    assert len(web.asked) == 1  # the second click reads nothing
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        page("<html><title>News</title><body>The mayor opened a park today. " * 30 + "</body>"),
+        page("<html><body>Short.</body></html>"),
+        httpx2.Response(403),
+        httpx2.Response(404),
+        httpx2.Response(500),
+    ],
+)
+def test_co_src_06_a_page_that_is_not_a_job_is_422(world: World, answer: httpx2.Response) -> None:
+    host = f"{new_marker()}.example.com"
+    first, _ = link_only(Web({f"https://{host}/p": answer}), f"https://{host}/p")
+    assert first.status_code == 422, first.text
+    assert first.json()["error"]["code"] == "page_not_readable"
+
+
+@pytest.mark.parametrize(
+    "url",
+    ["file:///etc/passwd", "http://localhost/job", "http://127.0.0.1/job", "http://10.0.0.5/j"],
+)
+def test_co_src_06_private_and_non_web_links_are_never_read(world: World, url: str) -> None:
+    web = Web({})
+    first, _ = link_only(web, url)
+    assert first.status_code == 422
+    assert first.json()["error"]["code"] == "url_not_allowed"
+    assert web.asked == []
+
+
+def test_co_src_06_a_name_that_resolves_to_a_private_address_is_never_read(world: World) -> None:
+    async def inside(host: str, port: int) -> list[str]:
+        return ["10.0.0.9"]
+
+    web = Web({})
+    with signed_in_client("ravi@example.com", page_http=web.client(), page_resolver=inside) as c:
+        response = c.post(CAPTURE, json={"url": f"https://{new_marker()}.example.com/j"})
+    assert response.status_code == 422
+    assert web.asked == []
 
 
 @pytest.mark.parametrize(

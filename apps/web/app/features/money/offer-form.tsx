@@ -25,7 +25,13 @@ const orNull = (text: string) => text.trim() || null;
 const numberOrNull = (text: string) => (text.trim() ? Number(text) : null);
 
 /** Add one offer you are weighing. The money maths happens in the API. */
-export function OfferForm({ onDone }: { onDone: () => void }) {
+export function OfferForm({
+  onDone,
+  applicationId,
+}: {
+  onDone: () => void;
+  applicationId?: string;
+}) {
   const titleId = useId();
   const rateHint = useId();
   const reload = useReloadMoney();
@@ -50,6 +56,7 @@ export function OfferForm({ onDone }: { onDone: () => void }) {
     event.preventDefault();
     const data: OfferIn = {
       vendor_chain: [f.vendor, f.prime].map((v) => v.trim()).filter(Boolean),
+      application_id: applicationId ?? null,
       end_client: orNull(f.client),
       tax_term: f.tax,
       rate_amount: f.rate.trim(),

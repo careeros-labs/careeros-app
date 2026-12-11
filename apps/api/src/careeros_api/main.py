@@ -46,6 +46,8 @@ from careeros_api.live.service import Hub
 from careeros_api.mail.router import router as mail_router
 from careeros_api.matching.eligibility import rules as eligibility_rules
 from careeros_api.network.router import router as vendors_router
+from careeros_api.offers.due_router import router as money_due_router
+from careeros_api.offers.insurance_router import policies_router, requirements_router
 from careeros_api.offers.invoice_router import router as invoices_router
 from careeros_api.offers.router import contracts_router, offers_router, reminders_router
 from careeros_api.offers.router import router as rates_router
@@ -57,18 +59,22 @@ from careeros_api.platform import clock, crypto, errors, legal_log
 from careeros_api.platform.db import make_pool
 from careeros_api.platform.logs import drop_query_strings
 from careeros_api.platform.mail import Mailer, mailer_for
+from careeros_api.platform.net import make_client
+from careeros_api.platform.net.fetch import Resolver, resolve
 from careeros_api.profile.router import router as profile_router
 from careeros_api.receipts.router import router as receipts_router
 from careeros_api.referrals.router import router as referrals_router
 from careeros_api.roles.router import router as briefs_router
 from careeros_api.roles.router import rubric_router
 from careeros_api.rtr.router import router as rtr_router
+from careeros_api.rules_check.router import router as rules_check_router
 from careeros_api.security_headers import SecurityHeaders
 from careeros_api.settings import Settings, get_settings
 from careeros_api.signals.router import router as signals_router
 from careeros_api.sources.router import admin_router
 from careeros_api.sources.router import router as sources_router
 from careeros_api.status.clocks import check_rules as check_clocks
+from careeros_api.status.money import router as money_clock_router
 from careeros_api.status.router import router as status_router
 from careeros_api.storycheck.router import router as story_check_router
 from careeros_api.support_tickets.router import router as support_router
@@ -118,8 +124,11 @@ def create_app(
     settings: Settings | None = None,
     mailer: Mailer | None = None,
     google_http: httpx2.AsyncClient | None = None,
+    page_http: httpx2.AsyncClient | None = None,
+    page_resolver: Resolver = resolve,
 ) -> FastAPI:
-    """google_http: how the API talks to Google; tests pass a fake."""
+    """google_http: how the API talks to Google; page_http and page_resolver: how it reads a pasted
+    job link. Tests pass fakes."""
     settings = settings or get_settings()
 
     @asynccontextmanager
@@ -147,6 +156,8 @@ def create_app(
         app.state.google_http = google_http or httpx2.AsyncClient(
             timeout=httpx2.Timeout(10.0), follow_redirects=False
         )
+        app.state.page_http = page_http or make_client()
+        app.state.page_resolver = page_resolver
         app.state.google_keys = KeyCache()
         app.state.pool = make_pool(settings.database_url)
         # Only tailoring queues work from the API; no connection is made until it does.
@@ -167,6 +178,8 @@ def create_app(
             await app.state.pool.close()
             if google_http is None:
                 await app.state.google_http.aclose()
+            if page_http is None:
+                await app.state.page_http.aclose()
 
     # Outside dev there is no public contract or docs page (/docs and /redoc need openapi_url).
     # `make gen` still works: app.openapi() builds the contract either way.
@@ -212,10 +225,15 @@ def create_app(
     app.include_router(invoices_router, responses=errors.COUNTED)
     app.include_router(timesheets_router, responses=errors.COUNTED)
     app.include_router(watches_router, responses=errors.COUNTED)
+    app.include_router(policies_router, responses=errors.COUNTED)
+    app.include_router(requirements_router, responses=errors.COUNTED)
+    app.include_router(money_due_router, responses=errors.COUNTED)
     app.include_router(paste_router, responses=errors.COUNTED)
     app.include_router(evidence_router, responses=errors.COUNTED)
     app.include_router(case_studies_router, responses=errors.COUNTED)
+    app.include_router(rules_check_router, responses=errors.COUNTED)
     app.include_router(status_router, responses=errors.COUNTED)
+    app.include_router(money_clock_router, responses=errors.COUNTED)
     app.include_router(receipts_router, responses=errors.COUNTED)
     app.include_router(posting_changes_router, responses=errors.COUNTED)
     app.include_router(story_check_router, responses=errors.COUNTED)

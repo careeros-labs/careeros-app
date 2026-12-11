@@ -40,7 +40,10 @@ function WeekRow({ sheet }: { sheet: TimesheetOut }) {
     request: { headers: ifMatch(sheet.version) },
     mutation: { onSettled: reload },
   });
-  const remove = useDeleteTimesheet({ mutation: { onSettled: reload } });
+  const remove = useDeleteTimesheet({
+    request: { headers: ifMatch(sheet.version) },
+    mutation: { onSettled: reload },
+  });
   const mark = (data: { submitted_on?: string | null; approved_on?: string | null }) =>
     update.mutate({ timesheetId: sheet.id, data });
   const week = dateText(sheet.week_start);

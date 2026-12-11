@@ -112,4 +112,54 @@ describe("Filter bar", () => {
       within(screen.getByRole("list", { name: "Active filters" })).getByText("C2C"),
     ).toBeTruthy();
   });
+
+  it.each([false, true])(
+    "co_legal_02_citizens_only_notice_and_doj_link_show_with_the_chip_on=%s",
+    (on) => {
+      bar({ no_citizenship_required: on });
+      fireEvent.click(within(top()).getByRole("button", { name: /^Filters/ }));
+      const notice = screen.getByText(
+        "Jobs that say citizens only (this may be unlawful unless required by law).",
+        { exact: false },
+      );
+      const chip = screen.getByRole("button", { name: "No citizenship needed" });
+      expect(chip.getAttribute("aria-describedby")).toBe(notice.id);
+      expect(screen.getByRole("link", { name: "DOJ IER" }).getAttribute("href")).toBe(
+        "https://www.justice.gov/crt/employer-information",
+      );
+    },
+  );
+
+  it("srch01_what_the_job_asks_for_is_in_filters_and_unknown_stays_unless_hidden", () => {
+    const onChange = bar();
+    fireEvent.click(within(top()).getByRole("button", { name: "Filters" }));
+    const more = screen.getByRole("region", { name: "More filters" });
+    fireEvent.change(within(more).getByRole("combobox", { name: "Years of experience up to" }), {
+      target: { value: "3" },
+    });
+    expect(onChange).toHaveBeenLastCalledWith({ max_years: 3 });
+    fireEvent.change(within(more).getByRole("combobox", { name: "Degree asked up to" }), {
+      target: { value: "bachelor" },
+    });
+    expect(onChange).toHaveBeenLastCalledWith({ max_education: "bachelor" });
+    fireEvent.click(within(more).getByRole("button", { name: "No clearance needed" }));
+    expect(onChange).toHaveBeenLastCalledWith({ no_clearance: true });
+    fireEvent.click(within(more).getByRole("button", { name: "Staffing agency" }));
+    expect(onChange).toHaveBeenLastCalledWith({ company_kind: ["staffing_agency"] });
+    fireEvent.click(within(more).getByRole("button", { name: "Hide jobs that do not say" }));
+    expect(onChange).toHaveBeenLastCalledWith({ hide_unknown: true });
+    expect(within(more).getByText(/stays in the list unless you tick this/)).toBeTruthy();
+  });
+
+  it("srch01_city_state_and_country_are_pills_that_remove_themselves", () => {
+    const onChange = bar({ city: "Austin", state: "TX", country: "US", max_years: 3 });
+    const pills = screen.getByRole("list", { name: "Active filters" });
+    expect(
+      within(pills)
+        .getAllByRole("listitem")
+        .map((p) => p.textContent),
+    ).toEqual(["Up to 3 years✕", "City Austin✕", "State TX✕", "Country US✕"]);
+    fireEvent.click(within(pills).getByRole("button", { name: "Remove State TX" }));
+    expect(onChange).toHaveBeenCalledWith({ state: undefined });
+  });
 });
