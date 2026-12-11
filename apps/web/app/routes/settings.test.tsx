@@ -63,10 +63,11 @@ describe("Settings", () => {
     expect(loggedOut).toBe(true);
   });
 
-  it("says in plain words what is coming", async () => {
+  it("has one home for notifications, quiet hours, and no coming-soon stub", async () => {
     open();
-    const section = await screen.findByRole("region", { name: "Notifications" });
-    expect(section.textContent).toMatch(/Coming soon/);
+    expect(await screen.findByRole("region", { name: "Quiet hours" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Notifications" })).toBeNull();
+    expect(screen.queryByText(/Coming soon/)).toBeNull();
     // Autopilot is real now: it has its own page, linked from here.
     expect(screen.queryByRole("region", { name: "Autopilot" })).toBeNull();
   });

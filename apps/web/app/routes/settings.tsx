@@ -8,7 +8,6 @@ import { NotificationsSection } from "../features/settings/notifications-section
 import { AccountSection } from "../features/auth/account-section";
 import { YourDataSection } from "../features/auth/your-data";
 import {
-  ComingSoonSections,
   ExportSection,
   KeyboardSection,
   PayEstimatesSection,
@@ -111,7 +110,6 @@ export default function Settings() {
           <ExportSection />
           <YourDataSection />
           {isAdmin && <SystemHealthSection />}
-          <ComingSoonSections />
         </Group>
       </div>
     </>
