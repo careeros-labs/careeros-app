@@ -48,7 +48,8 @@ _FEE = re.compile(
     re.I,
 )
 _PAYROLL = re.compile(r"direct deposit", re.I)
-_BANKISH = re.compile(r"\b(?:bank|routing|void|account (?:number|no))", re.I)
+# a bank named as end client ("Bank of America") is not a bank-details ask
+_BANKISH = re.compile(r"\bbank\b(?! of\b)|\b(?:routing|void|account (?:number|no))", re.I)
 _MONEY = re.compile(
     r"\bgift ?cards?\b|\b(?:bitcoin|crypto(?:currency)?|usdt|western union|money order)\b"
     r"|(?<!background )(?<!credit )\b(?:deposit|cash)\s{1,3}(?:the|this|that|it|a|your)"
@@ -57,7 +58,8 @@ _MONEY = re.compile(
     r"|(?<!background )(?<!credit )\bche(?:que|ck)s?\b[^.\n]{0,40}\b(?:to|and)\s{1,3}"
     r"(?:deposit|cash)\s{1,3}(?:it|the|this)\b"
     r"|\bcashier[\u2019']?s che(?:que|ck)s?\b"
-    r"|\b(?<!background )(?<!credit )(?<!reference )(?<!drug )(?<!e-verify )(?<!employment )"
+    r"|\b(?<!background )(?<!background-)(?<!credit )(?<!reference )(?<!drug )(?<!e-verify )"
+    r"(?<!e verify )(?<!employment )"
     r"che(?:que|ck)s?\b[^\n]{0,60}\b(?:deposit|cash)\s{1,3}(?:it|the|this)\b",
     re.I,
 )
@@ -139,9 +141,10 @@ def _content(message: mailrules.Message, text: str) -> list[Reason]:
             found.append(Reason(code, _TEXT[code], quote(text, m.start(), m.end())))
     asked = {r.item: r for r in mailrules.find_document_requests(message)}
     for item, code in (("ssn", "ssn_early"), ("bank", "bank_early")):
-        # Payroll talk ("check your direct deposit details") is not a first-mail bank ask.
+        # Payroll talk ("check your direct deposit details") is not a first-mail bank ask
+        # unless the asking sentence itself names bank details.
         payroll = _PAYROLL.search(asked[item].quote) if item in asked else None
-        if item == "bank" and payroll and not _BANKISH.search(text):
+        if item == "bank" and payroll and not _BANKISH.search(asked[item].quote):
             continue
         if item in asked:
             found.append(Reason(code, _TEXT[code], asked[item].quote))

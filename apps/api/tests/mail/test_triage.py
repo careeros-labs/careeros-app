@@ -118,6 +118,9 @@ HONEST = (
     "Reference check, then we cash out your PTO by deposit.",
     "Please check your direct deposit details in the portal after onboarding.",
     "We pay the placement fee for you; you pay nothing.",
+    "End client Bank of America. Please share your direct deposit details at onboarding.",
+    "E Verify check first, then deposit the signed forms in the portal.",
+    "Background-check is required; deposit the signed I-9 in the portal.",
 )
 
 
