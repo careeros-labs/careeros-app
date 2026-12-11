@@ -3,6 +3,7 @@ private, in the export, gone with the account; deadline mode offered from the ru
 
 import json
 from datetime import UTC, datetime
+from typing import Any
 
 import psycopg
 import pytest
@@ -18,7 +19,7 @@ from tests.support.client import signed_in_client
 URL = "/api/v1/me/money-clock"
 
 
-def rows(admin_db: str) -> list[tuple]:
+def rows(admin_db: str) -> list[tuple[Any, ...]]:
     with psycopg.connect(admin_db, autocommit=True) as conn:
         return conn.execute(
             "SELECT runway_mode, range_bucket, savings_enc, monthly_spend_enc FROM money_profile"
