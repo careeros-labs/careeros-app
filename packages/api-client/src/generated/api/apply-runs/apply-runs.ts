@@ -210,7 +210,10 @@ export const getStartApplyRunUrl = (applicationId: string,) => {
  * Starts a run for this application: the record of one apply attempt. Nothing is filled or
  * sent for you yet: the run waits in needs_person ("the browser helper fills the form; you
  * press Submit") until you say you submitted it or cancel. 409 run_already_open while another
- * run of this application is open; 404 for anyone else's application.
+ * run of this application is open; 409 already_applied (details.application_id) when the person
+ * already applied to this job or the same posting. Optional Idempotency-Key (a UUID): the same key
+ * again within 24 hours gives the first run, 202 and Idempotent-Replayed: true; the same key for
+ * another application is 422 idempotency_key_reused. 404 for anyone else's application.
  * @summary Start Run
  */
 export const startApplyRun = async (applicationId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ApplyRunOut> => {
@@ -266,7 +269,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * Starts a run for this application: the record of one apply attempt. Nothing is filled or
  * sent for you yet: the run waits in needs_person ("the browser helper fills the form; you
  * press Submit") until you say you submitted it or cancel. 409 run_already_open while another
- * run of this application is open; 404 for anyone else's application.
+ * run of this application is open; 409 already_applied (details.application_id) when the person
+ * already applied to this job or the same posting. Optional Idempotency-Key (a UUID): the same key
+ * again within 24 hours gives the first run, 202 and Idempotent-Replayed: true; the same key for
+ * another application is 422 idempotency_key_reused. 404 for anyone else's application.
  * @summary Start Run
  */
 export const useStartApplyRun = <TError = ErrorOut | HTTPValidationError,
@@ -465,7 +471,9 @@ export const useCancelApplyRun = <TError = ErrorOut | HTTPValidationError,
 /**
  * The person's "Yes, I submitted it" for this run, with optional proof (the confirmation text
  * and link). Also moves the application to applied like markApplicationSubmitted. Only ever on
- * their click. 409 run_finished when the run already ended.
+ * their click. 409 run_finished when the run already ended. Optional Idempotency-Key (a UUID): the
+ * same key again within 24 hours gives the same answer, 200 and Idempotent-Replayed: true; the
+ * same key for another run is 422 idempotency_key_reused.
  * @summary Run Submitted
  */
 export const markApplyRunSubmitted = async (runId: string,
@@ -521,7 +529,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     /**
  * The person's "Yes, I submitted it" for this run, with optional proof (the confirmation text
  * and link). Also moves the application to applied like markApplicationSubmitted. Only ever on
- * their click. 409 run_finished when the run already ended.
+ * their click. 409 run_finished when the run already ended. Optional Idempotency-Key (a UUID): the
+ * same key again within 24 hours gives the same answer, 200 and Idempotent-Replayed: true; the
+ * same key for another run is 422 idempotency_key_reused.
  * @summary Run Submitted
  */
 export const useMarkApplyRunSubmitted = <TError = ErrorOut | HTTPValidationError,

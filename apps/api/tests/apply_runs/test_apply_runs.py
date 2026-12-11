@@ -90,7 +90,8 @@ async def test_co_app_10_the_person_says_submitted_and_the_proof_is_kept(
     assert after["applied_at"] is not None
     assert twice.status_code == 409
     assert cancel.status_code == 409
-    assert next_run.status_code == 202  # a finished run no longer blocks a new one
+    assert next_run.status_code == 409  # applied once: no second run (CO-APP-09)
+    assert next_run.json()["error"]["code"] == "already_applied"
 
 
 async def test_co_app_10_proof_may_be_empty_but_a_link_must_be_web(
@@ -116,9 +117,11 @@ async def test_co_app_13_cancel_ends_the_run_and_leaves_the_stage(
         run = client.post(f"/api/v1/applications/{app['id']}/runs").json()
         cancelled = client.post(f"/api/v1/runs/{run['id']}/cancel")
         stage = client.get(f"/api/v1/applications/{app['id']}").json()["stage"]
+        again = client.post(f"/api/v1/applications/{app['id']}/runs")
     assert cancelled.json()["state"] == "cancelled"
     assert cancelled.json()["finished_at"]
     assert stage == "saved"
+    assert again.status_code == 202  # a cancelled run no longer blocks a new one
 
 
 async def test_h7_runs_are_private_and_need_sign_in(
@@ -155,3 +158,34 @@ async def test_co_app_13_a_saved_job_with_a_run_is_not_unsaved_silently(
         client.post(f"/api/v1/applications/{app['id']}/runs")
         gone = client.delete(f"/api/v1/applications/{app['id']}")
     assert gone.status_code == 409
+
+
+async def test_co_app_13_a_cancelled_run_does_not_block_unsave_but_a_submitted_one_does(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client("ravi@example.com") as client:
+        app = application(client, marker)
+        run = client.post(f"/api/v1/applications/{app['id']}/runs").json()
+        client.post(f"/api/v1/runs/{run['id']}/cancel")
+        gone = client.delete(f"/api/v1/applications/{app['id']}")
+        again = application(client, marker)
+        second = client.post(f"/api/v1/applications/{again['id']}/runs").json()
+        client.post(f"/api/v1/runs/{second['id']}/submitted", json={})
+        with psycopg.connect(admin_db, autocommit=True) as conn:
+            conn.execute("UPDATE applications SET stage = 'saved' WHERE id = %s", (again["id"],))
+        kept = client.delete(f"/api/v1/applications/{again['id']}")
+    assert gone.status_code == 204
+    assert kept.status_code == 409
+
+
+async def test_listing_runs_takes_no_row_lock(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    marker = await seed(ingest_pool)
+    with signed_in_client("ravi@example.com") as client:
+        app = application(client, marker)
+        with psycopg.connect(admin_db) as holder:
+            holder.execute("SELECT 1 FROM applications WHERE id = %s FOR UPDATE", (app["id"],))
+            listed = client.get(f"/api/v1/applications/{app['id']}/runs")
+    assert listed.status_code == 200  # would hang until the lock timeout if the list locked the row
