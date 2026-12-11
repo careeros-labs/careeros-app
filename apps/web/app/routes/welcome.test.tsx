@@ -292,15 +292,20 @@ describe("Welcome work status", () => {
     open("/welcome?step=2");
     expect(await screen.findByText("Step 2 of 7")).toBeTruthy();
     expect(screen.getByText(/We never guess this/)).toBeTruthy();
+    // CO-PRIV-06: the opt-in and why come first; the question only after a yes.
+    expect(screen.queryByRole("combobox", { name: "Your work status" })).toBeNull();
+    const consent = screen.getByRole("checkbox", { name: /may keep my work status/ });
+    fireEvent.click(consent);
     fireEvent.change(screen.getByRole("combobox", { name: "Your work status" }), {
       target: { value: "opt" },
     });
-
+    // Taking the yes back stops the step, so nothing is kept without it.
+    fireEvent.click(consent);
     next();
     expect(await screen.findByText(/Tick this box to save your work status/)).toBeTruthy();
     expect(address()).toBe("/welcome?step=2");
 
-    fireEvent.click(screen.getByRole("checkbox", { name: /stores my work status/ }));
+    fireEvent.click(consent);
     next();
     await waitFor(() => expect(address()).toBe("/welcome?step=3"));
 
@@ -330,7 +335,8 @@ describe("Welcome work status", () => {
 
   it("has no Remove button, which would claim a deletion that has not happened", async () => {
     open("/welcome?step=2");
-    fireEvent.change(await screen.findByRole("combobox", { name: "Your work status" }), {
+    fireEvent.click(await screen.findByRole("checkbox", { name: /may keep my work status/ }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Your work status" }), {
       target: { value: "opt" },
     });
     expect(screen.queryByRole("button", { name: "Remove my work status" })).toBeNull();
@@ -339,10 +345,10 @@ describe("Welcome work status", () => {
 
   it("stops at Next when a date is typed but its box is not ticked", async () => {
     open("/welcome?step=2");
-    fireEvent.change(await screen.findByRole("combobox", { name: "Your work status" }), {
+    fireEvent.click(await screen.findByRole("checkbox", { name: /may keep my work status/ }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Your work status" }), {
       target: { value: "opt" },
     });
-    fireEvent.click(screen.getByRole("checkbox", { name: /stores my work status/ }));
     fireEvent.change(screen.getByLabelText(/OPT end date/), { target: { value: "2027-06-30" } });
     next();
     expect(await screen.findByText(/Date not saved: tick the box/)).toBeTruthy();
@@ -358,10 +364,10 @@ describe("Welcome work status", () => {
       }),
     );
     open("/welcome?step=2");
-    fireEvent.change(await screen.findByRole("combobox", { name: "Your work status" }), {
+    fireEvent.click(await screen.findByRole("checkbox", { name: /may keep my work status/ }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Your work status" }), {
       target: { value: "opt" },
     });
-    fireEvent.click(screen.getByRole("checkbox", { name: /stores my work status/ }));
     fireEvent.change(screen.getByLabelText(/OPT end date/), { target: { value: "2027-06-30" } });
     fireEvent.click(screen.getByRole("checkbox", { name: /stores this date/ }));
     next();

@@ -1,0 +1,1 @@
+- 2026-12-10 Mail window (additive): new `POST /api/v1/mail/backfill` (`readOlderMail`, 202; cookie + CSRF; same limit and 409 answers as `syncMailNow`) reads the whole mail window again; `MailStatusOut` gains required `window_months` (24 by default, setting CAREEROS_MAIL_WINDOW_MONTHS) and `check_every_minutes` (CAREEROS_MAIL_SYNC_MINUTES).

@@ -200,7 +200,7 @@ export function FilterBar({ filters, onChange, lead = "tax", floor }: FilterBarP
           aria-expanded={open}
           aria-controls={moreId}
           onClick={() => setOpen(!open)}
-          className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-line-strong px-3 font-medium text-ink hover:bg-soft"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-line-strong px-3 font-medium text-ink hover:bg-soft"
         >
           {pills.length > 0 ? `Filters (${pills.length})` : "Filters"}
         </button>

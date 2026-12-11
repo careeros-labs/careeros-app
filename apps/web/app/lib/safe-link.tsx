@@ -11,13 +11,22 @@ export function safeHref(url: string | null | undefined): string | null {
 }
 
 // shortcut: http and https only; add mailto when a screen needs it.
-export function SafeLink({ href, children }: { href: string | null; children: ReactNode }) {
+export function SafeLink({
+  href,
+  children,
+  onClick,
+}: {
+  href: string | null;
+  children: ReactNode;
+  onClick?: () => void;
+}) {
   const safe = safeHref(href);
   if (!safe) return <span>{children}</span>;
   return (
     <a
       href={safe}
       target="_blank"
+      onClick={onClick}
       rel="noopener noreferrer nofollow"
       className="font-medium text-primary underline"
     >
