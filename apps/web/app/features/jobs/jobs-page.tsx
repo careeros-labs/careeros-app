@@ -38,16 +38,16 @@ export function JobsPage() {
   // The router hands click handlers the address of the last render, so a click right after another
   // change (before React re-rendered) would build on a stale address. The address we just pushed
   // is the newest one until the router shows a new address of its own.
+  // A slow search timer calls change() from an old render, so the newest shown address lives in a
+  // ref too, never in the closure.
   const pending = useRef<URLSearchParams | null>(null);
   const shown = useRef(url);
-  const newest = () => {
-    if (shown.current !== url) {
-      // The router shows a new address: whatever we pushed before it is no longer the newest.
-      shown.current = url;
-      pending.current = null;
-    }
-    return pending.current ?? url;
-  };
+  useEffect(() => {
+    // The router shows a new address: whatever we pushed before it is no longer the newest.
+    shown.current = url;
+    pending.current = null;
+  }, [url]);
+  const newest = () => pending.current ?? shown.current;
   const push = (params: URLSearchParams) => {
     pending.current = params;
     setUrl(params);
