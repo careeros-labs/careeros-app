@@ -68,6 +68,19 @@ class World:
     meera: Person
 
 
+def create_database(name: str) -> str:
+    """An empty database made as make db makes one: owned by careeros_owner, with pgvector (not a
+    trusted extension, so the superuser adds it). Returns the admin login to it."""
+    with psycopg.connect(ADMIN_URL, autocommit=True) as conn:
+        conn.execute(
+            sql.SQL("CREATE DATABASE {} OWNER careeros_owner").format(sql.Identifier(name))
+        )
+    url = make_conninfo(ADMIN_URL, dbname=name)
+    with psycopg.connect(url, autocommit=True) as conn:
+        conn.execute("CREATE EXTENSION IF NOT EXISTS vector")
+    return url
+
+
 @pytest.fixture(scope="session")
 def admin_db() -> Iterator[str]:
     """Create this run's database, migrate it to head, and drop it at the end."""
@@ -77,7 +90,7 @@ def admin_db() -> Iterator[str]:
         conn.execute("SELECT pg_advisory_lock(hashtext('careeros_roles'))")
         conn.execute(ROLES_SQL.read_text())
         conn.execute("SELECT pg_advisory_unlock(hashtext('careeros_roles'))")
-        conn.execute(sql.SQL("CREATE DATABASE {} OWNER careeros_owner").format(db))
+    create_database(TEST_DB)
     os.environ["CAREEROS_MIGRATE_DATABASE_URL"] = as_role("careeros_migrator")
     get_settings.cache_clear()
     command.upgrade(Config(str(API_DIR / "alembic.ini")), "head")
