@@ -317,14 +317,25 @@ async def proof_text(pool: AsyncConnectionPool, kek: Kek, who: Principal, rtr_id
     def utc(moment: datetime) -> str:
         return moment.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
 
+    def one(value: str | None) -> str:
+        return " ".join(value.split()) if value else ""
+
+    def block(value: str | None, empty: str) -> list[str]:
+        # Every user line is indented so none can look like a header line of this file.
+        return (
+            ["  " + line for line in value.splitlines()]
+            if value and value.strip()
+            else [f"  {empty}"]
+        )
+
     lines = [
         "CareerOS copy of your own records; times are UTC; CareerOS cannot sign or notarise this.",
         "",
         f"RTR id: {rtr.id}",
-        f"Vendor: {rtr.vendor}",
-        f"Prime vendor: {rtr.prime_vendor or '-'}",
-        f"End client: {rtr.end_client or 'not named by the vendor'}",
-        f"Job title: {rtr.title}",
+        f"Vendor: {one(rtr.vendor)}",
+        f"Prime vendor: {one(rtr.prime_vendor) or '-'}",
+        f"End client: {one(rtr.end_client) or 'not named by the vendor'}",
+        f"Job title: {one(rtr.title)}",
         f"Rate per hour: {rtr.rate_per_hour if rtr.rate_per_hour is not None else '-'}",
         f"Tax term: {rtr.tax_term.upper() if rtr.tax_term else '-'}",
         f"Blanket (any job at this client): {'Yes' if rtr.blanket else 'No'}",
@@ -334,10 +345,10 @@ async def proof_text(pool: AsyncConnectionPool, kek: Kek, who: Principal, rtr_id
         f"Status: {rtr.status.capitalize()}",
         "",
         "RTR text:",
-        rtr.rtr_text or "(none saved)",
+        *block(rtr.rtr_text, "(none saved)"),
         "",
         "Your notes:",
-        rtr.notes or "(none)",
+        *block(rtr.notes, "(none)"),
         "",
         "Vendor email: No vendor email is attached to this RTR.",
         "",

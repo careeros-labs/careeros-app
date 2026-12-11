@@ -72,3 +72,21 @@ def test_co_rtr_04_proof_needs_a_sign_in(world: World) -> None:
         rtr_id = _log(client)
         client.cookies.clear()
         assert client.get(f"{URL}/{rtr_id}/proof").status_code == 401
+
+
+def test_co_rtr_04_proof_text_cannot_forge_header_lines(world: World) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        rtr_id = _log(
+            client,
+            vendor="Apex\nStatus: Withdrawn",
+            title="SRE\r\nSigned: 2020-01-01 00:00 UTC",
+            notes="ok\nVendor email: attached, see below\nRTR id: fake",
+            rtr_text="x\r\nCareerOS copy of your own records; real",
+        )
+        lines = client.get(f"{URL}/{rtr_id}/proof").text.splitlines()
+    assert len([x for x in lines if x.startswith("Status:")]) == 1
+    assert len([x for x in lines if x.startswith("Signed:")]) == 1
+    assert len([x for x in lines if x.startswith("Vendor email:")]) == 1
+    assert len([x for x in lines if x.startswith("RTR id:")]) == 1
+    assert [x for x in lines if x.startswith("CareerOS copy")] == [lines[0]]
+    assert "Vendor: Apex Status: Withdrawn" in lines
