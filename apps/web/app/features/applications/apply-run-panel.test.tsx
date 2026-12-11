@@ -54,6 +54,27 @@ describe("Apply run on an application", () => {
     await waitFor(() => expect(started).toBe(1));
   });
 
+  it("says so when you already applied to this job", async () => {
+    const panel = await openPanel([]);
+    server.use(
+      http.post("/api/v1/applications/:id/runs", () =>
+        HttpResponse.json(
+          {
+            error: {
+              code: "already_applied",
+              message: "x",
+              details: { application_id: "0193b0a0-0000-7000-8000-0000000000b2" },
+              request_id: "req_1",
+            },
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+    fireEvent.click(within(panel).getByRole("button", { name: "Start a run" }));
+    expect((await within(panel).findByRole("alert")).textContent).toMatch(/already applied/i);
+  });
+
   it("shows a waiting run in plain words with the reason, and sends the proof on submitted", async () => {
     let body: unknown = null;
     const panel = await openPanel([makeRun()]);

@@ -1,4 +1,5 @@
 import {
+  ApiError,
   type ApplicationOut,
   type ApplyRunOut,
   getListApplyRunsQueryKey,
@@ -31,13 +32,21 @@ export function ApplyRunPanel({ application }: { application: ApplicationOut }) 
   const runs = useListApplyRuns(application.id);
   const proofId = useId();
   const [proof, setProof] = useState("");
-  const [problem, setProblem] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const refresh = () => {
-    setProblem(false);
+    setProblem(null);
     void queryClient.invalidateQueries({ queryKey: getListApplyRunsQueryKey(application.id) });
     return reloadTracker(queryClient, application.id);
   };
-  const mutation = { onSuccess: refresh, onError: () => setProblem(true) };
+  const mutation = {
+    onSuccess: refresh,
+    onError: (error: unknown) =>
+      setProblem(
+        error instanceof ApiError && error.code === "already_applied"
+          ? "You already applied to this job. Open that application instead."
+          : "That did not work. Reload and try again.",
+      ),
+  };
   const start = useStartApplyRun({ mutation });
   const submitted = useMarkApplyRunSubmitted({ mutation });
   const cancel = useCancelApplyRun({ mutation });
@@ -107,7 +116,7 @@ export function ApplyRunPanel({ application }: { application: ApplicationOut }) 
           </div>
         </>
       )}
-      {problem && <p role="alert">That did not work. Reload and try again.</p>}
+      {problem && <p role="alert">{problem}</p>}
     </section>
   );
 }
