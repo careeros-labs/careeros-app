@@ -11,6 +11,7 @@ import { FitMark } from "./fit-mark";
 import { FromMailLine } from "./from-mail";
 import {
   CompanyLine,
+  ContractToHireChip,
   PreferencesHint,
   StatusPills,
   TaxTags,
@@ -57,7 +58,20 @@ export function JobCard({ job, detailsHref, isNew, floors = [], compact = false 
       className="flex flex-col overflow-hidden rounded-card border border-line bg-surface"
     >
       <div className="flex flex-1 flex-col gap-3 p-5 md:gap-2 md:p-4">
-        <div className="flex flex-wrap items-center gap-2 pr-10 text-small text-muted md:pr-8">
+        {/* The rate comes first: it is what a contractor looks for. */}
+        <p className="flex flex-wrap items-center gap-2 pr-10 font-semibold md:pr-8">
+          <span>
+            {payLine(job.pay)}
+            <RateEstimate job={job} />
+          </span>
+          <ContractToHireChip type={job.employment_type} />
+        </p>
+        {floorLines(job, floors).map((line) => (
+          <p key={line.name} className="-mt-2 text-small text-muted">
+            {line.text}
+          </p>
+        ))}
+        <div className="flex flex-wrap items-center gap-2 text-small text-muted">
           <span>{placeLine(job)}</span>
           <span>{seenText(job, now)}</span>
           <StatusPills job={job} isNew={isNew} />
@@ -88,15 +102,6 @@ export function JobCard({ job, detailsHref, isNew, floors = [], compact = false 
         <WarningChips flags={job.quality_flags} />
         <WarningWhy flags={job.quality_flags} />
         {honestyLine(job) && <p className="text-small text-muted">{honestyLine(job)}</p>}
-        <p className="font-medium">
-          {payLine(job.pay)}
-          <RateEstimate job={job} />
-        </p>
-        {floorLines(job, floors).map((line) => (
-          <p key={line.name} className="-mt-2 text-small text-muted">
-            {line.text}
-          </p>
-        ))}
         {fit && fit.reasons.length > 0 && (
           <p className="flex items-center gap-2 text-small">
             <FactMarks reasons={fit.reasons} />

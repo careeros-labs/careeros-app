@@ -6,6 +6,7 @@ A job that drops out of the newest list closes after 30 days unseen. Fictional j
 import json
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 from uuid import uuid7
 
@@ -196,3 +197,65 @@ async def test_co_src_07_a_dice_job_names_dice_on_its_card() -> None:
         "source": "dice",
     }
     assert job_card(stored, None, None).via == "Dice"
+
+
+def test_contract_first_a_dice_search_defaults_to_contract_and_third_party() -> None:
+    """Owner, 10 Dec: contract work comes first. A search that names no type reads contract and
+    third-party (C2C via a vendor) jobs; a search that names its types keeps them."""
+    assert reader_for_board("dice", "https://mcp.dice.com/mcp?q=python")[1] == (
+        "q=python&types=CONTRACTS,THIRD_PARTY"
+    )
+    assert reader_for_board("dice", "https://mcp.dice.com/mcp?q=python&types=FULLTIME")[1] == (
+        "q=python&types=FULLTIME"
+    )
+
+
+async def test_contract_first_a_dice_board_is_read_every_2_hours_whatever_its_tier(
+    ingest_pool: AsyncConnectionPool, admin_db: str
+) -> None:
+    def server(request: httpx2.Request) -> httpx2.Response:
+        body = answer([row(1)])
+        return httpx2.Response(200, content=body, headers={"content-type": "text/event-stream"})
+
+    word = f"zq{uuid7().hex[-10:]}"
+    board_id = await service.add_board(
+        ingest_pool, f"https://mcp.dice.com/mcp?q={word}", "Dice", "normal", "dice"
+    )
+    http = httpx2.AsyncClient(transport=httpx2.MockTransport(server))
+    await service.make_read_board(ingest_pool, http, resolver)(task_for(board_id))
+    with psycopg.connect(admin_db) as conn:
+        row_ = conn.execute(
+            "SELECT next_read_at - last_ok_at FROM boards WHERE id = %s", (board_id,)
+        ).fetchone()
+    assert row_ is not None
+    assert abs(row_[0] - timedelta(hours=2)) < timedelta(minutes=1)  # "normal" alone: 8 hours
+
+
+def test_contract_first_the_dice_starter_pack_reads_contract_jobs_for_data_titles() -> None:
+    rows = json.loads(
+        (Path(__file__).parents[4] / "infra/seed/dice-contract-boards.json").read_text()
+    )
+    searches = [reader_for_board(row["reader"], row["url"])[1] for row in rows]
+    assert {row["reader"] for row in rows} == {"dice"}
+    assert len(set(searches)) == len(searches) >= 6
+    assert all(search.endswith("types=CONTRACTS,THIRD_PARTY") for search in searches)
+    assert any("data+engineer" in search for search in searches)
+
+
+def test_contract_first_a_dice_job_carries_its_contract_type_and_rate_with_how_sure() -> None:
+    """Stated in the posting: kept with a quote and 0.9 (Fairly sure). Not stated: unknown, never a
+    guess (a bare "55+" is no rate)."""
+    stated = to_facts(dice._job(row(1, summary="Spark role. W2 contract, 6 months.")))
+    assert stated["tax_terms"]["value"] == ["w2"]
+    assert stated["employment_type"]["value"] == "contract"  # Dice's own field: certain
+    pay = stated["pay"]
+    assert (pay["value"]["min"], pay["value"]["max"], pay["value"]["period"]) == (
+        "65",
+        "70",
+        "hour",
+    )
+    assert (pay["quote"], pay["confidence"]) == ("$65 - $70/hr", 0.9)
+    bare = to_facts(
+        dice._job(row(2, summary="Spark role.", salary="55+", employmentType="Third Party"))
+    )
+    assert (bare["tax_terms"]["value"], bare["pay"]["value"]) == ("unknown", "unknown")

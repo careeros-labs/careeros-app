@@ -117,6 +117,8 @@ async def test_co_ing_04_scheduler_queues_each_due_board_once(
     ingest_pool: AsyncConnectionPool, queue_pool: AsyncConnectionPool, admin_db: str
 ) -> None:
     board_id = await new_board(ingest_pool)
+    with psycopg.connect(admin_db) as conn:  # oldest due board: a full run leaves > limit due ones
+        conn.execute("UPDATE boards SET next_read_at = '2000-01-01' WHERE id = %s", (board_id,))
     first = await service.enqueue_due_boards(ingest_pool, queue_pool)
     again = await service.enqueue_due_boards(ingest_pool, queue_pool)
     assert first >= 1

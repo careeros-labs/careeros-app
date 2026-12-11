@@ -90,6 +90,19 @@ async def run_history(
         return await cur.fetchall()
 
 
+async def counted_since(
+    conn: AsyncConnection, workspace_id: UUID, user_id: UUID, since: datetime
+) -> int:
+    """Runs made since `since` that were not skipped or failed (the usage limit's count)."""
+    cur = await conn.execute(
+        "SELECT count(*) FROM autopilot_runs WHERE workspace_id = %s AND user_id = %s"
+        " AND created_at > %s AND state NOT IN ('skipped', 'failed')",
+        (workspace_id, user_id, since),
+    )
+    row = await cur.fetchone()
+    return row[0] if row else 0
+
+
 async def next_interview(
     conn: AsyncConnection, workspace_id: UUID, user_id: UUID, start: datetime, end: datetime
 ) -> datetime | None:

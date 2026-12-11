@@ -4,6 +4,7 @@ type Actions = {
   openPalette: () => void;
   foldSidebar: () => void;
   openHelp: () => void;
+  openAssistant: () => void;
   go: (path: string) => void;
 };
 
@@ -16,7 +17,7 @@ export function isTyping(target: EventTarget | null): boolean {
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
 
-/** A keydown handler for the app's shortcuts: Cmd/Ctrl+K, Cmd/Ctrl+B, ?, and G then T/J/A/M. */
+/** A keydown handler for the app's shortcuts: Cmd/Ctrl+K, Cmd/Ctrl+B, Cmd/Ctrl+J, ?, and G then T/J/A/M. */
 export function createShortcuts(actions: Actions, now: () => number = Date.now) {
   let gPressedAt = Number.NEGATIVE_INFINITY;
   return (event: KeyboardEvent) => {
@@ -27,6 +28,7 @@ export function createShortcuts(actions: Actions, now: () => number = Date.now) 
       if (event.shiftKey || event.altKey) return;
       if (key === "k") actions.openPalette();
       else if (key === "b" && !typing) actions.foldSidebar();
+      else if (key === "j" && !typing) actions.openAssistant();
       else return;
       event.preventDefault();
       return;
@@ -56,6 +58,7 @@ export function createShortcuts(actions: Actions, now: () => number = Date.now) 
 export const SHORTCUT_LIST: [keys: string, does: string][] = [
   ["⌘ K or Ctrl K", "Open this list"],
   ["⌘ B or Ctrl B", "Fold or open the sidebar"],
+  ["⌘ J or Ctrl J", "Ask the CareerOS Assistant"],
   ["G then T", "Go to Today"],
   ["G then J", "Go to Jobs"],
   ["G then A", "Go to Applications"],

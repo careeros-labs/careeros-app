@@ -8,6 +8,8 @@ export * from "./api/admin/admin";
 
 export * from "./api/applications/applications";
 
+export * from "./api/assistant/assistant";
+
 export * from "./api/autopilot/autopilot";
 
 export * from "./api/availability/availability";
@@ -79,6 +81,8 @@ export * from "./api/system/system";
 export * from "./api/tailor/tailor";
 
 export * from "./api/today/today";
+
+export * from "./api/usage/usage";
 
 export * from "./api/watches/watches";
 
@@ -175,6 +179,18 @@ export * from "./model/applyMetricsRow";
 export * from "./model/askedBefore";
 
 export * from "./model/askedBeforeRoundType";
+
+export * from "./model/assistantAskIn";
+
+export * from "./model/assistantAskOut";
+
+export * from "./model/assistantAskOutCertainty";
+
+export * from "./model/assistantDraft";
+
+export * from "./model/assistantToolUsed";
+
+export * from "./model/assistantToolUsedArgs";
 
 export * from "./model/assumptionOut";
 
@@ -1362,6 +1378,22 @@ export * from "./model/scanIn";
 
 export * from "./model/scanOut";
 
+export * from "./model/screeningAnswersIn";
+
+export * from "./model/screeningAnswersOut";
+
+export * from "./model/screeningAnswersOutAi";
+
+export * from "./model/screeningDraftOut";
+
+export * from "./model/screeningDraftOutCertainty";
+
+export * from "./model/screeningDraftOutKind";
+
+export * from "./model/screeningEvidenceOut";
+
+export * from "./model/screeningQuestionIn";
+
 export * from "./model/searchFilters";
 
 export * from "./model/searchFiltersEmploymentTypeItem";
@@ -1631,6 +1663,10 @@ export * from "./model/unsubscribeFromAlertsParams";
 export * from "./model/usageItem";
 
 export * from "./model/usageItemPeriod";
+
+export * from "./model/usageLeftItem";
+
+export * from "./model/usageLeftOut";
 
 export * from "./model/usageOut";
 

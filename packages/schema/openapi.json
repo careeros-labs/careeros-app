@@ -1371,6 +1371,121 @@
         "title": "AskedBefore",
         "type": "object"
       },
+      "AssistantAskIn": {
+        "properties": {
+          "question": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "AssistantAskIn",
+        "type": "object"
+      },
+      "AssistantAskOut": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "certainty": {
+            "anyOf": [
+              {
+                "enum": [
+                  "Sure",
+                  "Fairly sure",
+                  "Estimate",
+                  "Not stated"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How far to trust the facts in the answer, set by code from where they came from, never by the model. Sure: your own records. Fairly sure: public job posts. Estimate: no record was read. Not stated: the records had nothing. Empty for a draft or a refusal. These are fact words; action words (Safe to fill...) are never mixed in",
+            "title": "Certainty"
+          },
+          "drafts": {
+            "description": "Words only. Nothing was sent or saved: the person decides",
+            "items": {
+              "$ref": "#/components/schemas/AssistantDraft"
+            },
+            "title": "Drafts",
+            "type": "array"
+          },
+          "tools_used": {
+            "items": {
+              "$ref": "#/components/schemas/AssistantToolUsed"
+            },
+            "title": "Tools Used",
+            "type": "array"
+          }
+        },
+        "required": [
+          "answer",
+          "certainty",
+          "tools_used",
+          "drafts"
+        ],
+        "title": "AssistantAskOut",
+        "type": "object"
+      },
+      "AssistantDraft": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "kind": {
+            "description": "What the draft is, for example reply",
+            "title": "Kind",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "subject",
+          "body"
+        ],
+        "title": "AssistantDraft",
+        "type": "object"
+      },
+      "AssistantToolUsed": {
+        "properties": {
+          "args": {
+            "additionalProperties": true,
+            "description": "The checked arguments it ran with",
+            "title": "Args",
+            "type": "object"
+          },
+          "summary": {
+            "description": "What it looked at, in plain words",
+            "title": "Summary",
+            "type": "string"
+          },
+          "tool": {
+            "description": "Which tool ran, for example search_jobs",
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool",
+          "args",
+          "summary"
+        ],
+        "title": "AssistantToolUsed",
+        "type": "object"
+      },
       "AssumptionOut": {
         "properties": {
           "checked_on": {
@@ -11613,6 +11728,18 @@
             "title": "Needs Reconfirm",
             "type": "boolean"
           },
+          "proof": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "\"Worked here before\" only: the confirmed resume entry behind a filled Yes, or \"Check: \u2026\" for work at the client through a vendor (the person chooses)",
+            "title": "Proof"
+          },
           "reason": {
             "anyOf": [
               {
@@ -19311,6 +19438,168 @@
         "title": "ScanOut",
         "type": "object"
       },
+      "ScreeningAnswersIn": {
+        "properties": {
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/ScreeningQuestionIn"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Questions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "questions"
+        ],
+        "title": "ScreeningAnswersIn",
+        "type": "object"
+      },
+      "ScreeningAnswersOut": {
+        "properties": {
+          "ai": {
+            "description": "off: the local model is not switched on; used: it reworded a draft; not_used: it was on but nothing it wrote passed the checks",
+            "enum": [
+              "off",
+              "used",
+              "not_used"
+            ],
+            "title": "Ai",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScreeningDraftOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ai",
+          "items"
+        ],
+        "title": "ScreeningAnswersOut",
+        "type": "object"
+      },
+      "ScreeningDraftOut": {
+        "properties": {
+          "certainty": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sure",
+                  "fairly_sure",
+                  "estimate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "sure: your confirmed words; fairly_sure: an unconfirmed story; estimate: reworded by the local model",
+            "title": "Certainty"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/ScreeningEvidenceOut"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "kind": {
+            "description": "legal: answered by code only (H2); no_evidence: none of your stories fits",
+            "enum": [
+              "answer",
+              "legal",
+              "no_evidence"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "reworded": {
+            "default": false,
+            "title": "Reworded",
+            "type": "boolean"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The draft; null when there is none to give",
+            "title": "Text"
+          }
+        },
+        "required": [
+          "question",
+          "kind",
+          "text",
+          "certainty",
+          "evidence"
+        ],
+        "title": "ScreeningDraftOut",
+        "type": "object"
+      },
+      "ScreeningEvidenceOut": {
+        "properties": {
+          "id": {
+            "description": "The story the quote comes from",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "verified": {
+            "description": "You confirmed this story",
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "quote",
+          "verified"
+        ],
+        "title": "ScreeningEvidenceOut",
+        "type": "object"
+      },
+      "ScreeningQuestionIn": {
+        "properties": {
+          "max_chars": {
+            "default": 500,
+            "description": "The form field's length limit",
+            "maximum": 2000.0,
+            "minimum": 40.0,
+            "title": "Max Chars",
+            "type": "integer"
+          },
+          "question": {
+            "maxLength": 600,
+            "minLength": 3,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "ScreeningQuestionIn",
+        "type": "object"
+      },
       "SearchFilters": {
         "additionalProperties": false,
         "description": "The same filters as GET /jobs/search, so a saved search runs exactly like a typed one.",
@@ -22916,6 +23205,57 @@
           "resets_at"
         ],
         "title": "UsageItem",
+        "type": "object"
+      },
+      "UsageLeftItem": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "resets_at": {
+            "format": "date-time",
+            "title": "Resets At",
+            "type": "string"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "used",
+          "limit",
+          "resets_at"
+        ],
+        "title": "UsageLeftItem",
+        "type": "object"
+      },
+      "UsageLeftOut": {
+        "description": "Counts and dates only: never credits, money or tokens.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UsageLeftItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "UsageLeftOut",
         "type": "object"
       },
       "UsageOut": {
@@ -27834,6 +28174,118 @@
         ]
       }
     },
+    "/api/v1/applications/{application_id}/screening-answers": {
+      "post": {
+        "description": "CO-TLR-08: draft answers to the form's screening questions from your own stories, each with\nthe lines it quotes and Sure / Fairly sure / Estimate. Legal and work-status questions get\n\"legal: answered by code only\". With the local model on it may reword, never add a fact.\nNothing is stored or sent: you confirm or edit each draft.",
+        "operationId": "draftScreeningAnswers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScreeningAnswersIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningAnswersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Draft Screening Answers",
+        "tags": [
+          "applications"
+        ]
+      }
+    },
     "/api/v1/applications/{application_id}/story-check": {
       "get": {
         "description": "Do the vendor's mail, the RTR, the offer and the contract say the same rate, tax term,\nend client, length and start? Only stated values; a warning, never a block.",
@@ -28167,6 +28619,106 @@
         "summary": "Check Vendor Resume",
         "tags": [
           "tailor"
+        ]
+      }
+    },
+    "/api/v1/assistant/ask": {
+      "post": {
+        "description": "Ask in plain words. The assistant picks from a fixed list of read tools and one draft tool,\nruns them on your own records, and shows which it used. It only reads and writes drafts: it\nnever sends mail, applies, or gives an RTR. Uses the free local model and counts toward the\ndaily AI allowance (429 when it is used up).",
+        "operationId": "askAssistant",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantAskIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantAskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Ask Assistant",
+        "tags": [
+          "assistant"
         ]
       }
     },
@@ -45837,7 +46389,7 @@
         ]
       },
       "patch": {
-        "description": "Adds steps to the done list; a step stays done. 422 validation_failed for an empty list or a\nstep name the welcome does not have.",
+        "description": "Adds steps to the done list; a step stays done. 422 validation_failed for an empty list or a\nstep name the welcome does not have. Finishing the last step (matches) the first time saves the\ncontract starter pack of searches from the person's titles and places.",
         "operationId": "updateOnboarding",
         "requestBody": {
           "content": {
@@ -54437,6 +54989,66 @@
         "summary": "Update Usage",
         "tags": [
           "tailor"
+        ]
+      }
+    },
+    "/api/v1/usage/today": {
+      "get": {
+        "description": "Each free daily limit with what was used today and when it starts again.",
+        "operationId": "getUsageLeftToday",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageLeftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Usage Left Today",
+        "tags": [
+          "usage"
         ]
       }
     },
