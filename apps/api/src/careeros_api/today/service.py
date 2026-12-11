@@ -14,9 +14,12 @@ from zoneinfo import ZoneInfo
 
 from psycopg_pool import AsyncConnectionPool
 
+from careeros_api import activity
 from careeros_api.followups import FollowUpOut, follow_ups_due
 from careeros_api.identity import Principal
+from careeros_api.interviews.after import nudges
 from careeros_api.interviews.review import asks_for_questions, reviews_due
+from careeros_api.interviews.schemas import RoundNudge
 from careeros_api.interviews.service import interviews
 from careeros_api.jobs.repo import fresh_jobs
 from careeros_api.jobs.schemas import JobCard
@@ -60,7 +63,9 @@ async def today(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> TodayOut
             words = [word for title in prefs.get("titles") or [] for word in title.split()]
             since = datetime.now(UTC) - NEW_FOR
             rows = await fresh_jobs(conn, who.workspace_id, since, words, CANDIDATES)
-    matches = strong_matches([job_card(row, None, prefs) for row in rows])
+        matches = strong_matches([job_card(row, None, prefs) for row in rows])
+        if matches:
+            await activity.jobs_shown(conn, "today", [card.id for card in matches[:MAX_MATCHES]])
     horizon = datetime.now(UTC) + SOON
     rounds = await interviews(pool, kek, who, upcoming=True, limit=50)
     soon = [item for item in rounds.items if item.starts_at <= horizon]
@@ -72,6 +77,14 @@ async def today(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> TodayOut
     # shortcut: users.time_zone is not on main yet (branch feature/time-zone); pass
     # clock.person_zone(conn, who.user_id) here when it lands.
     reviews = reviews_due(past, now, ZoneInfo("UTC"))
+    round_nudges = sorted(
+        (
+            RoundNudge(round_id=item.id, kind=n.kind, due_on=n.due_on, job=item.job)
+            for item in past
+            for n in nudges(item, now)
+        ),
+        key=lambda n: n.due_on,
+    )
     return TodayOut(
         follow_ups_due=[_follow_up(item) for item in due[:MAX_ITEMS]],
         new_matches=matches[:MAX_MATCHES],
@@ -79,6 +92,7 @@ async def today(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> TodayOut
         interviews_soon=soon[:MAX_ITEMS],
         debriefs_due=ask[:MAX_ITEMS],
         reviews_due=reviews[:MAX_ITEMS],
+        round_nudges=round_nudges[:MAX_ITEMS],
         legal_reconfirm=legal,
         counts=TodayCounts(
             follow_ups_due=len(due),

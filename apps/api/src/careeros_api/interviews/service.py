@@ -14,13 +14,15 @@ from psycopg.errors import UniqueViolation
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.applications import application_owner, jobs_of, round_added, timeline
+from careeros_api.bench.card import build as build_card
 from careeros_api.evidence.case_studies import list_case_studies
 from careeros_api.evidence.service import list_evidence
 from careeros_api.identity import Principal
-from careeros_api.interviews import prep, repo
+from careeros_api.interviews import after, ics, prep, repo, vendor_card
 from careeros_api.interviews.schemas import (
     PRIVATE,
     REQUIRED,
+    AfterRoundOut,
     InterviewListOut,
     InterviewOut,
     PrepOut,
@@ -41,6 +43,8 @@ from careeros_api.platform.errors import (
     UrlNotAllowedError,
 )
 from careeros_api.platform.net import check_link
+from careeros_api.profile.service import card_facts
+from careeros_api.rtr.service import list_rtrs
 
 
 class RoundNotValidError(AppError):
@@ -292,6 +296,12 @@ async def prep_plan(
         jobs = await jobs_of(conn, who.workspace_id, apps)
     here = jobs.get(found.application_id)
     asked = prep.asked_before(here.company_name if here else None, earlier, jobs)
+    vendor = None
+    if found.round_type in ("vendor_screen", "prime_screen") and here is not None:
+        prefs, contact, answers = await card_facts(pool, kek, who)
+        card = build_card(prefs, contact, answers, bank.proof, studies)
+        rtrs = (await list_rtrs(pool, kek, who, "active", None, None, None, 100)).items
+        vendor = vendor_card.build(card, prefs, rtrs, here)
     return PrepOut(
         minutes=minutes,
         hidden=False,
@@ -302,4 +312,24 @@ async def prep_plan(
         say_for=prep.SAY[minutes],
         notes=notes[: prep.NOTES[minutes]],
         asked_before=asked,
+        star=prep.star_stories(skills, {i.id: i for i in bank.items}),
+        vendor_card=vendor,
     )
+
+
+async def after_round(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, round_id: UUID
+) -> AfterRoundOut:
+    """The thank-you and follow-up drafts that are due now: text to edit, never sent."""
+    found = await get(pool, kek, who, round_id)
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        job = (await jobs_of(conn, who.workspace_id, [found.application_id]))[found.application_id]
+    made = {n.kind: after.draft(found, job, n) for n in after.nudges(found, datetime.now(UTC))}
+    return AfterRoundOut(**made)
+
+
+async def calendar_file(pool: AsyncConnectionPool, kek: Kek, who: Principal, round_id: UUID) -> str:
+    found = await get(pool, kek, who, round_id)
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        job = (await jobs_of(conn, who.workspace_id, [found.application_id]))[found.application_id]
+    return ics.calendar_file(found, job)
