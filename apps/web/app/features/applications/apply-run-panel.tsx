@@ -109,7 +109,9 @@ export function ApplyRunPanel({ application }: { application: ApplicationOut }) 
           <div>
             <SecondaryButton
               busy={start.isPending}
-              onClick={() => start.mutate({ applicationId: application.id })}
+              onClick={() =>
+                start.mutate({ applicationId: application.id, data: { start_now: true } })
+              }
             >
               Start a run
             </SecondaryButton>

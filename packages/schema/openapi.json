@@ -1437,6 +1437,20 @@
         "title": "ApplyRunOut",
         "type": "object"
       },
+      "ApplyRunStartIn": {
+        "additionalProperties": false,
+        "description": "Leave the body out, or send start_now: false, to start only in a lane with review off.",
+        "properties": {
+          "start_now": {
+            "default": false,
+            "description": "The person's click: start even though the lane's review is on",
+            "title": "Start Now",
+            "type": "boolean"
+          }
+        },
+        "title": "ApplyRunStartIn",
+        "type": "object"
+      },
       "ApplyRunSubmittedIn": {
         "additionalProperties": false,
         "description": "What the person kept from the confirmation page. Both are optional.",
@@ -2047,6 +2061,24 @@
             "description": "Nothing new is prepared up to this day",
             "title": "Pause Until"
           },
+          "review_auto_prepared": {
+            "default": true,
+            "description": "Apply runs for jobs autopilot prepared: start only on 'start now'",
+            "title": "Review Auto Prepared",
+            "type": "boolean"
+          },
+          "review_direct": {
+            "default": true,
+            "description": "Apply runs for jobs you found: start only on 'start now'",
+            "title": "Review Direct",
+            "type": "boolean"
+          },
+          "review_vendor_submitted": {
+            "default": true,
+            "description": "Apply runs for jobs a vendor sent: start only on 'start now'",
+            "title": "Review Vendor Submitted",
+            "type": "boolean"
+          },
           "tax_terms": {
             "default": [],
             "description": "Empty: any. Else the job must state one of these",
@@ -2129,6 +2161,24 @@
             "title": "Paused",
             "type": "boolean"
           },
+          "review_auto_prepared": {
+            "default": true,
+            "description": "Apply runs for jobs autopilot prepared: start only on 'start now'",
+            "title": "Review Auto Prepared",
+            "type": "boolean"
+          },
+          "review_direct": {
+            "default": true,
+            "description": "Apply runs for jobs you found: start only on 'start now'",
+            "title": "Review Direct",
+            "type": "boolean"
+          },
+          "review_vendor_submitted": {
+            "default": true,
+            "description": "Apply runs for jobs a vendor sent: start only on 'start now'",
+            "title": "Review Vendor Submitted",
+            "type": "boolean"
+          },
           "still_looking_due": {
             "default": false,
             "description": "14 days with no card share and no 'still looking' answer: nothing new is prepared until the person answers on their submit card",
@@ -2159,6 +2209,9 @@
           "min_fit",
           "tax_terms",
           "pause_until",
+          "review_direct",
+          "review_vendor_submitted",
+          "review_auto_prepared",
           "paused",
           "still_looking_due"
         ],
@@ -29216,7 +29269,7 @@
         ]
       },
       "post": {
-        "description": "Starts a run for this application: the record of one apply attempt. Nothing is filled or\nsent for you yet: the run waits in needs_person (\"the browser helper fills the form; you\npress Submit\") until you say you submitted it or cancel. 409 run_already_open while another\nrun of this application is open; 409 already_applied (details.application_id) when the person\nalready applied to this job or the same posting. Optional Idempotency-Key (a UUID): the same key\nagain within 24 hours gives the first run, 202 and Idempotent-Replayed: true; the same key for\nanother application is 422 idempotency_key_reused. 404 for anyone else's application.",
+        "description": "Starts a run for this application: the record of one apply attempt. Nothing is filled or\nsent for you yet: the run waits in needs_person (\"the browser helper fills the form; you\npress Submit\") until you say you submitted it or cancel. 409 run_already_open while another\nrun of this application is open; 409 review_required (details.lane) when this application's\nlane (direct, vendor_submitted or auto_prepared) has \"review before any run\" on in the\nautopilot settings (the default) and the body does not say start_now: true; 409\nalready_applied (details.application_id) when the person\nalready applied to this job or the same posting. Optional Idempotency-Key (a UUID): the same key\nagain within 24 hours gives the first run, 202 and Idempotent-Replayed: true; the same key for\nanother application is 422 idempotency_key_reused. 404 for anyone else's application.",
         "operationId": "startApplyRun",
         "parameters": [
           {
@@ -29247,6 +29300,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ApplyRunStartIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "202": {
             "content": {

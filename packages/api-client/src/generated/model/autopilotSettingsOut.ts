@@ -33,6 +33,12 @@ export interface AutopilotSettingsOut {
   pause_until: string | null;
   /** pause_until is today or later (UTC) */
   paused: boolean;
+  /** Apply runs for jobs autopilot prepared: start only on 'start now' */
+  review_auto_prepared: boolean;
+  /** Apply runs for jobs you found: start only on 'start now' */
+  review_direct: boolean;
+  /** Apply runs for jobs a vendor sent: start only on 'start now' */
+  review_vendor_submitted: boolean;
   /** 14 days with no card share and no 'still looking' answer: nothing new is prepared until the person answers on their submit card */
   still_looking_due: boolean;
   /**
