@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
@@ -58,7 +58,8 @@ describe("Jobs list", () => {
     expect(second).toContain("Found");
     // Unknown kind and unknown tax terms show nothing; the match only when there is one.
     expect(third).not.toContain("Unknown");
-    expect(third).not.toMatch(/C2C|W2|1099/);
+    // The why line may say "didn't say C2C or W2"; the tag list itself must be absent.
+    expect(within(rows()[2]!).queryByRole("list", { name: "Tax terms" })).toBeNull();
     expect(third).toContain("84 · Good");
     expect(first).not.toContain("Good");
     expect(within(rows()[2]!).getByText("Closed")).toBeTruthy();
@@ -172,6 +173,27 @@ describe("Jobs list", () => {
     );
   });
 
+  it("a click right after clearing the search never brings the old words back", async () => {
+    // The router hands click handlers the address of the last render; two changes in one tick
+    // (before React re-rendered) must still build on each other, not on the stale address.
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs?q=engineer");
+    await screen.findByText("About 3 jobs");
+
+    const c2c = within(screen.getByRole("group", { name: "Quick filters" })).getByRole("button", {
+      name: "C2C",
+    });
+    act(() => {
+      fireEvent.change(screen.getByRole("searchbox", { name: "Search jobs" }), {
+        target: { value: "" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Search" }));
+      fireEvent.click(c2c);
+    });
+
+    await waitFor(() => expect(address()).toBe("/jobs?tax_terms=c2c"));
+  });
+
   it("reads the filters back from the URL after a reload", async () => {
     searchReturns(searchPage(JOBS));
     openJobs("/jobs?q=python&tax_terms=w2&employment_type=contract&posted_within=7");
@@ -230,6 +252,25 @@ describe("Jobs list", () => {
     await waitFor(() => expect(address()).toBe("/jobs?sort=quality"));
     fireEvent.click(within(sort).getByRole("button", { name: "Newest first" }));
     await waitFor(() => expect(address()).toBe("/jobs"));
+  });
+
+  it("Best fit first asks for sort=match and says why it cannot run", async () => {
+    const asked = searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    await screen.findByText("About 3 jobs");
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    const sort = screen.getByRole("group", { name: "Sort" });
+    server.use(
+      http.get("/api/v1/jobs/search", () =>
+        HttpResponse.json({ error: { code: "resume_required", message: "" } }, { status: 409 }),
+      ),
+    );
+    fireEvent.click(within(sort).getByRole("button", { name: "Best fit first" }));
+    await waitFor(() => expect(address()).toBe("/jobs?sort=match"));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Best fit first needs a resume with text",
+    );
+    expect(asked.length).toBe(1);
   });
 
   it("says no jobs match, and Clear filters removes every filter", async () => {

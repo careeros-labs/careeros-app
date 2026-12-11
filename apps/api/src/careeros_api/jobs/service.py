@@ -53,6 +53,9 @@ from careeros_api.jobs.schemas import (
     PassIn,
     PayOut,
     PayPeriod,
+    PostingAiUseFact,
+    PostingNoticesOut,
+    PostingVacancyFact,
     QualityCode,
     QualityFlagOut,
     RequisitionOut,
@@ -239,6 +242,7 @@ async def get(pool: AsyncConnectionPool, kek: Kek, who: Principal, job_id: UUID)
         source=SourceOut(name=row["source"], url=row["url"]),
         activity=ActivityOut(days_open=max(0, (datetime.now(UTC) - opened_at(card)).days)),
         work_authorization=_work_authorization(row["facts"]),
+        posting_notices=_posting_notices(row["facts"]),
         apply_at_source=at_source,
         skills=JobSkillsOut(
             **job_skills(
@@ -354,8 +358,29 @@ def _work_authorization(facts: dict[str, Any]) -> WorkAuthorizationOut:
     )
 
 
+def _posting_notices(facts: dict[str, Any]) -> PostingNoticesOut:
+    return PostingNoticesOut(
+        vacancy_status=PostingVacancyFact(
+            **_one_of(facts.get("vacancy_status"), Literal["current", "pipeline_only"])
+        ),
+        expected_hire_by=TextFact(**_fact(facts.get("expected_hire_by"))),
+        ai_used_disclosed=PostingAiUseFact(
+            **_one_of(facts.get("ai_used_disclosed"), Literal["disclosed"])
+        ),
+        jurisdiction=TextFact(**_fact(facts.get("jurisdiction"))),
+    )
+
+
 # Boards whose terms ask us to name them as the source, not only link to them.
 NAMED_SOURCES = {"remoteok": "Remote OK", "dice": "Dice"}
+
+
+def _closeness(match_score: int | None) -> float | None:
+    """The match sort's similarity, kept in millionths for its page keys; None when the row was
+    not compared (another sort, or a job without a vector yet)."""
+    if match_score is None or match_score == repo.NO_VECTOR:
+        return None
+    return round(match_score / 1_000_000, 3)
 
 
 def job_card(
@@ -406,6 +431,7 @@ def job_card(
         apply_url=row["apply_url"],
         quality_flags=stored_quality_flags(facts.get("quality_flags")),
         watching=row.get("watching") or [],
+        resume_closeness=_closeness(row.get("match_score")),
         requisition=RequisitionOut(
             id=row["requisition_id"],
             copies=row["copies"],

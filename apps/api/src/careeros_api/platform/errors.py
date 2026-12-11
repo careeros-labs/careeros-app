@@ -430,6 +430,22 @@ class DraftNotAllowedError(AppError):
     message = "CareerOS offers no reply draft for this mail; answer it yourself."
 
 
+class LevelAboveCeilingError(AppError):
+    """The task's ceiling is fixed in code; details.ceiling says how high it may go."""
+
+    status = 422
+    code = "level_above_ceiling"
+    message = "This task cannot go that high. Pick a lower level."
+
+
+class LevelNeedsEvidenceError(AppError):
+    """CO-AUTO-03: higher levels need clean runs plus one tap; details.allowed is the top."""
+
+    status = 422
+    code = "level_needs_evidence"
+    message = "This task needs a record of clean runs before it can go higher."
+
+
 class UpstreamUnavailableError(AppError):
     """The other service (for example Gmail) failed or asked us to slow down."""
 

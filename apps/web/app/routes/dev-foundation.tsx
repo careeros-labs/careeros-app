@@ -3,6 +3,7 @@ import "../components/foundation.css";
 import { AutomaticItemCard } from "../components/automatic-item-card";
 import { ClockStrip } from "../components/clock-strip";
 import { FoundationJobCard, type FoundationJob } from "../components/job-card-f";
+import { LogoTile } from "../components/logo-tile";
 import { TruthTag } from "../components/truth-tag";
 import { UndoToast } from "../components/undo-toast";
 import { SEVEN_PLACES } from "../shell/places-seven";
@@ -88,6 +89,23 @@ export default function DevFoundation() {
               missing: "add your last work day",
             }}
           />
+        </Section>
+        <Section title="LogoTile: same company, same colour">
+          <div className="flex flex-wrap items-center gap-2">
+            {[
+              "Capital One",
+              "Wells Fargo",
+              "Infosys",
+              "Example Bank",
+              "TEKsystems",
+              "Deloitte",
+            ].map((name) => (
+              <span key={name} className="flex items-center gap-2 text-small">
+                <LogoTile name={name} /> {name}
+              </span>
+            ))}
+            <LogoTile name="Capital One" small />
+          </div>
         </Section>
         <Section title="Seven places">
           <ol className="flex flex-wrap gap-2">

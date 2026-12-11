@@ -6,12 +6,14 @@ import {
   type PrepSkillLevel,
   type RoundOut,
   type PrepOutSayFor,
+  useCheckTakeHomeTask,
   useGetInterviewPrep,
   useListCaseStudies,
 } from "@careeros/api-client";
 import { useState } from "react";
 import { Link } from "react-router";
 
+import { SecondaryButton } from "../../components/button";
 import { Chip } from "../../components/chip";
 import { LoadError } from "../../lib/load-error";
 import { explanations } from "../evidence/explanations";
@@ -111,12 +113,59 @@ function VendorCard({ card }: { card: VendorScreenCard }) {
   );
 }
 
-function Plan({ prep }: { prep: PrepOut }) {
+function TaskCheck({ roundId }: { roundId: string }) {
+  const [text, setText] = useState("");
+  const check = useCheckTakeHomeTask();
+  const result = check.data;
+  return (
+    <section aria-label="Take-home task check" className="flex flex-col gap-2 text-small">
+      <label htmlFor={`task-${roundId}`} className="font-medium">
+        Got a take-home task? Paste it here
+      </label>
+      <textarea
+        id={`task-${roundId}`}
+        value={text}
+        rows={4}
+        maxLength={20000}
+        onChange={(event) => setText(event.target.value)}
+        className="rounded-2xl border border-line-strong bg-page px-4 py-2"
+      />
+      <p className="text-muted">It is read for warning signs and not saved.</p>
+      <SecondaryButton
+        busy={check.isPending}
+        onClick={() => {
+          if (text.trim()) check.mutate({ roundId, data: { text } });
+        }}
+      >
+        Check the task
+      </SecondaryButton>
+      {check.isError && <p role="alert">Could not check it. Try again.</p>}
+      {result && (
+        <output
+          aria-label="Task check result"
+          className="flex flex-col gap-1 rounded-2xl bg-warn-bg p-3 text-warn"
+        >
+          <strong>{result.line}</strong>
+          <ul className="flex flex-col gap-1">
+            {result.signals.map((sign) => (
+              <li key={sign.code}>
+                {sign.text} <q dir="auto">{sign.quote}</q>
+              </li>
+            ))}
+          </ul>
+        </output>
+      )}
+    </section>
+  );
+}
+
+function Plan({ prep, roundId }: { prep: PrepOut; roundId: string }) {
   const {
     skills = [],
     stories = [],
     notes = [],
     asked_before: asked = [],
+    likely_questions: likely = [],
     say_for: say = "long",
   } = prep;
   const studies = useListCaseStudies({ query: { enabled: stories.length > 0 } });
@@ -167,6 +216,15 @@ function Plan({ prep }: { prep: PrepOut }) {
           })}
         </ul>
       )}
+      {likely.length > 0 && (
+        <ul aria-label="Likely questions" className="flex flex-col gap-1 text-small">
+          {likely.map((q) => (
+            <li key={q.text}>
+              <span dir="auto">{q.text}</span> <span className="text-muted">{q.reason}</span>
+            </li>
+          ))}
+        </ul>
+      )}
       {asked.length > 0 && (
         <ul aria-label="Asked before at this company" className="flex flex-col gap-1 text-small">
           {asked.map((a, i) => (
@@ -194,6 +252,7 @@ function Plan({ prep }: { prep: PrepOut }) {
           <li key={q}>{q}</li>
         ))}
       </ul>
+      <TaskCheck roundId={roundId} />
     </div>
   );
 }
@@ -231,7 +290,7 @@ export function PrepPanel({ round }: { round: RoundOut }) {
           ) : prep.isError ? (
             <LoadError what="Your plan" error={prep.error} onRetry={() => void prep.refetch()} />
           ) : (
-            <Plan prep={prep.data} />
+            <Plan prep={prep.data} roundId={round.id} />
           ))}
       </div>
     </details>

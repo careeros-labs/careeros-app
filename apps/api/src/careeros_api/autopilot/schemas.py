@@ -161,3 +161,78 @@ class RunReviewOut(BaseModel):
     resume: ReviewResumeOut | None = Field(description="null: no resume uploaded yet")
     answers: list[ReviewAnswerOut]
     if_ignored: str = Field(description="What happens if you do nothing")
+
+
+class AutopilotTaskEvidenceOut(BaseModel):
+    task: Literal["apply"]
+    submitted: int = Field(description="Runs you marked submitted")
+    clean: int = Field(
+        description="Submitted, no skip of it undone, and none of its review answers saved"
+        " between prepare and submit"
+    )
+    edited: int = Field(description="Submitted after you saved one of its review answers")
+    undone: int = Field(description="Runs whose skip you undid")
+    clean_in_a_row: int = Field(description="Clean runs since the last edit or undo")
+    needed: int = Field(description="Clean runs in a row a promotion would need (CO-AUTO-03)")
+    text: str = Field(description='e.g. "12 of 30 clean in a row · 1 edited · 0 undone"')
+    would_drop: str | None = Field(
+        description="Why the task would drop a level (CO-AUTO-04); shown only, never applied"
+    )
+
+
+class AutopilotEvidenceOut(BaseModel):
+    tasks: list[AutopilotTaskEvidenceOut]
+    note: str
+
+
+class AutonomyLevelIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    level: int = Field(
+        ge=0, le=4, description="0 suggest, 1 prepare, 2 undo window, 3 tell, 4 silent"
+    )
+
+
+class AutonomyLevelOut(BaseModel):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+    task: str
+    label: str
+    level: int
+    default: int
+    ceiling: int = Field(description="The highest level this task may ever have; fixed in code")
+    allowed: int = Field(
+        description="The highest level the person may pick today; higher needs clean runs + a tap"
+    )
+    dropped_at: datetime | None = Field(
+        default=None, description="When this task last dropped a level by itself (CO-AUTO-04)"
+    )
+    dropped_reason: str | None = Field(
+        default=None, description="One line on why; cleared when the person sets a level"
+    )
+
+
+class AutonomyLevelsOut(BaseModel):
+    tasks: list[AutonomyLevelOut]
+
+
+class SwitchOut(BaseModel):
+    scope: Literal["global", "ats", "user"]
+    key: str = Field(description="global, the ATS (e.g. greenhouse), or the person's id")
+    paused: bool = Field(description="true: nothing is submitted in this scope")
+    reason: str
+    tripped_at: datetime = Field(description="When the switch last changed")
+    automatic: bool = Field(description="true: tripped by the rate check; false: by a person")
+
+
+class TeamSwitchIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    scope: Literal["global", "ats"]
+    key: Annotated[str, StringConstraints(pattern=r"^[a-z0-9_-]{1,60}$")] = Field(
+        description='"global" for the global switch, else the ATS, e.g. greenhouse'
+    )
+    paused: bool
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+
+
+class MySwitchIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    paused: bool

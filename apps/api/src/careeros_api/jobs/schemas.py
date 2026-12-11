@@ -153,6 +153,24 @@ class WorkAuthorizationOut(BaseModel):
     note: str = "General information from the posting text, not legal advice."
 
 
+class PostingVacancyFact(Fact):
+    value: Literal["current", "pipeline_only"] | None = None
+
+
+class PostingAiUseFact(Fact):
+    value: Literal["disclosed"] | None = None
+
+
+class PostingNoticesOut(BaseModel):
+    """What the posting says about the opening itself (Ontario 2026 job-posting rules). null = the
+    posting does not say."""
+
+    vacancy_status: PostingVacancyFact
+    expected_hire_by: TextFact = Field(description="ISO date: the closing or hire-by date")
+    ai_used_disclosed: PostingAiUseFact = Field(description="quote = the posting's AI notice")
+    jurisdiction: TextFact = Field(description="Where the posting rules come from")
+
+
 class Money(BaseModel):
     amount: str
     currency: str
@@ -374,7 +392,7 @@ class JobCard(BaseModel):
         " (real jobs fall about 0.4 to 0.9). Only for ordering jobs against each other: not a"
         " percentage, not a chance of an interview and not the fit score. Set only in"
         " searchJobs with sort=match, for a job that has a vector; null everywhere else (other"
-        " sorts, job detail, Today) and until the match sort is built.",
+        " sorts, job detail, Today).",
     )
 
 
@@ -429,6 +447,7 @@ class JobDetail(JobCard):
     source: SourceOut
     activity: ActivityOut
     work_authorization: WorkAuthorizationOut
+    posting_notices: PostingNoticesOut | None = None
     sponsor_history: SponsorHistoryOut | None = Field(
         default=None,
         description="The employer's H-1B filings (DOL LCA data) in the 3 newest loaded fiscal"

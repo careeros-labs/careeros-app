@@ -14,8 +14,10 @@ SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '60s';
 
 ALTER TABLE apply_runs ADD COLUMN start_key uuid, ADD COLUMN submit_key uuid;
+-- squawk-ignore require-concurrent-index-creation
 CREATE UNIQUE INDEX apply_runs_start_key_idx ON apply_runs (user_id, start_key)
   WHERE start_key IS NOT NULL;
+-- squawk-ignore require-concurrent-index-creation
 CREATE UNIQUE INDEX apply_runs_submit_key_idx ON apply_runs (user_id, submit_key)
   WHERE submit_key IS NOT NULL;
 GRANT UPDATE (submit_key) ON apply_runs TO careeros_app;

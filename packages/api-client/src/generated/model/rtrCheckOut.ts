@@ -4,6 +4,7 @@
  * CareerOS API
  * OpenAPI spec version: 0.1.0
  */
+import type { RtrFingerprintHit } from './rtrFingerprintHit';
 import type { RtrOut } from './rtrOut';
 import type { VendorTrust } from './vendorTrust';
 
@@ -14,6 +15,8 @@ export interface RtrCheckOut {
   client_unknown: boolean;
   /** Other vendors' active RTRs for the same opening */
   conflicts: RtrOut[];
+  /** CO-RTR-07: same end client, similar title, rate band and top skills within 7 days; a warning with the matched facts, never a block */
+  same_job_hints?: RtrFingerprintHit[];
   /** The user marked this vendor avoid; a warning, never a block */
   vendor_avoided?: boolean;
   /** The vendor's trust line; a warning, never a block */

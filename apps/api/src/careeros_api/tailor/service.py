@@ -56,6 +56,7 @@ from careeros_api.tailor.schemas import (
     UsageItem,
     UsageOut,
 )
+from careeros_api.usage.window import day_window
 
 TASK_KIND = "tailor"
 # The second try only closes a run whose worker died (see _tailor), so a run calls the AI at
@@ -124,15 +125,21 @@ async def start(
         # Counted from the runs themselves, in this locked transaction: a start that fails
         # later rolls back or ends "not_started", so it never uses a slot.
         day, month, next_month = _periods(datetime.now(UTC))
+        day, tomorrow = await day_window(conn, who.user_id, datetime.now(UTC))
         caps = (
             (month, settings.limit_ai_runs_per_month, next_month),
-            (day, settings.limit_tailorings_per_day, day + timedelta(days=1)),
+            (day, settings.limit_tailorings_per_day, tomorrow),
         )
         for since, cap, resets in caps:
             if await repo.runs_since(conn, who.user_id, since) >= cap:
                 left = int((resets - datetime.now(UTC)).total_seconds()) + 1
                 headers = {"Retry-After": str(left)}
-                raise UsageLimitReachedError(headers=headers, resets_at=resets.isoformat())
+                raise UsageLimitReachedError(
+                    headers=headers,
+                    key="tailorings",
+                    limit=cap,
+                    resets_at=resets.isoformat(),
+                )
         run_id = await repo.add_run(conn, row)
         if run_id is None:
             raise ConflictError
@@ -158,9 +165,9 @@ async def usage(pool: AsyncConnectionPool, settings: Settings, who: Principal) -
     day, month, next_month = _periods(datetime.now(UTC))
     async with _tx(pool, who) as conn:
         paused = await repo.ai_paused(conn, who.user_id)
+        day, tomorrow = await day_window(conn, who.user_id, datetime.now(UTC))
         today = await repo.runs_since(conn, who.user_id, day)
         this_month = await repo.runs_since(conn, who.user_id, month)
-    tomorrow = day + timedelta(days=1)
     return UsageOut(
         ai_paused=paused,
         ai_provider=settings.ai_provider,

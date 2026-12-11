@@ -1,5 +1,5 @@
 import type { MeOut, TodayOut } from "@careeros/api-client";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
@@ -9,6 +9,7 @@ import { CONNECTED, makeMail } from "../mocks/mail";
 import { PREFERENCES, PROFILE } from "../mocks/profile";
 import { NO_MAILBOX, renderScreens, server } from "../mocks/test-server";
 import { makeInterview, makeToday, makeTodayApplication } from "../mocks/today";
+import { NO_RHYTHM } from "../mocks/weeks";
 import Today from "./today";
 
 function job(n: number) {
@@ -159,6 +160,26 @@ describe("Today", () => {
     expect(within(tiles).queryByText(/Interviews/)).toBeNull();
   });
 
+  it("shows one small line with the weekly rhythm, and nothing before the first review", async () => {
+    api();
+    open();
+    await screen.findByRole("heading", { level: 1 });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText(/weeks reviewed/)).toBeNull();
+
+    server.use(
+      http.get("/api/v1/weeks/rhythm", () =>
+        HttpResponse.json({ ...NO_RHYTHM, reviewed: 3, counted: 4, text: "3 of 4 weeks reviewed" }),
+      ),
+    );
+    cleanup();
+    open();
+    expect(await screen.findByText(/3 of 4 weeks reviewed/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Weekly review" }).getAttribute("href")).toBe(
+      "/autopilot",
+    );
+  });
+
   it("keeps the #legal-reconfirm anchor other pages link to", async () => {
     api({ today: { ...makeToday(), legal_reconfirm: { items: ["Work authorization"] } } });
     open();
@@ -239,6 +260,32 @@ describe("Today", () => {
     const titles = [...list.children].map((li) => li.querySelector("bdi")?.textContent);
     expect(titles).toEqual(["Job 3", "Job 1", "Job 2"]);
     expect(within(block).getAllByRole("button", { name: /^Save Job/ })).toHaveLength(3);
+  });
+
+  it("co_eval_04_puts one marked something-different job in its place, and the switch turns it off", async () => {
+    api({ today: makeToday({ new_matches: [job(1), job(2)] }) });
+    let asked = 0;
+    server.use(
+      http.get("/api/v1/today/something-different", () => {
+        asked += 1;
+        return HttpResponse.json({ job: job(9), position: 2 });
+      }),
+    );
+    open();
+
+    const list = await screen.findByRole("list", { name: "New jobs" });
+    await waitFor(() => expect(list.children).toHaveLength(3));
+    const titles = [...list.children].map((li) => li.querySelector("bdi")?.textContent);
+    expect(titles).toEqual(["Job 1", "Job 9", "Job 2"]);
+    expect(list.children[1]?.textContent).toContain("Something different");
+    expect(list.children[0]?.textContent).not.toContain("Something different");
+
+    fireEvent.click(screen.getByRole("button", { name: "Stop showing a different job" }));
+    await waitFor(() => expect(list.children).toHaveLength(2));
+    expect(asked).toBe(1);
+    expect(localStorage.getItem("careeros.something-different-off")).toBe("1");
+    fireEvent.click(screen.getByRole("button", { name: "Show one different job again" }));
+    expect(localStorage.getItem("careeros.something-different-off")).toBeNull();
   });
 
   it("puts applications in stage columns: your move with the API's next step, their move otherwise", async () => {
@@ -338,10 +385,17 @@ describe("Today", () => {
   });
 
   it("shows interviews coming up with the job, the round, the time, the link and a calendar file", async () => {
-    api({ today: makeToday({ interviews_soon: [makeInterview()] }) });
+    const next = makeInterview({ id: "0193b0a0-0000-7000-8000-0000000000aa" });
+    api({ today: makeToday({ interviews_soon: [next, makeInterview()] }) });
     open();
 
+    // The soonest round is the Next interview card, said once; Coming up lists the rest.
+    const card = await screen.findByRole("region", { name: "Next interview" });
+    expect(within(card).getByRole("link", { name: "Senior Data Engineer" })).toBeTruthy();
+    expect(within(card).getByRole("link", { name: "Join the meeting" })).toBeTruthy();
+    expect(within(card).getByRole("link", { name: "Add to calendar (.ics)" })).toBeTruthy();
     const block = await screen.findByRole("region", { name: "Coming up" });
+    expect(within(block).getAllByRole("listitem")).toHaveLength(1);
     const item = await within(block).findByRole("listitem");
     expect(within(item).getByRole("link", { name: "Senior Data Engineer" })).toBeTruthy();
     expect(within(item).getByText("Acme Analytics")).toBeTruthy();

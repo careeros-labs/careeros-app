@@ -100,6 +100,14 @@ import type {
 } from '../../model/postingChangesOut';
 
 import type {
+  ScreeningAnswersIn
+} from '../../model/screeningAnswersIn';
+
+import type {
+  ScreeningAnswersOut
+} from '../../model/screeningAnswersOut';
+
+import type {
   TimelineEventOut
 } from '../../model/timelineEventOut';
 
@@ -1518,7 +1526,89 @@ export function useGetPostingChanges<TData = Awaited<ReturnType<typeof getPostin
 
 
 
-export const getGetApplicationTimelineUrl = (applicationId: string,) => {
+export const getDraftScreeningAnswersUrl = (applicationId: string,) => {
+
+
+
+
+  return `/api/v1/applications/${applicationId}/screening-answers`
+}
+
+/**
+ * CO-TLR-08: draft answers to the form's screening questions from your own stories, each with
+ * the lines it quotes and Sure / Fairly sure / Estimate. Legal and work-status questions get
+ * "legal: answered by code only". With the local model on it may reword, never add a fact.
+ * Nothing is stored or sent: you confirm or edit each draft.
+ * @summary Draft Screening Answers
+ */
+export const draftScreeningAnswers = async (applicationId: string,
+    screeningAnswersIn: ScreeningAnswersIn, options?: Parameters<typeof apiFetch>[1]): Promise<ScreeningAnswersOut> => {
+
+  return apiFetch<ScreeningAnswersOut>(getDraftScreeningAnswersUrl(applicationId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(screeningAnswersIn)
+  }
+);}
+
+
+
+
+
+export const getDraftScreeningAnswersMutationKey = () => ['draftScreeningAnswers'] as const;
+
+export const getDraftScreeningAnswersMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof draftScreeningAnswers>>, TError,DraftScreeningAnswersMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof draftScreeningAnswers>>, TError,DraftScreeningAnswersMutationVariables, TContext> => {
+
+const mutationKey = getDraftScreeningAnswersMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof draftScreeningAnswers>>, DraftScreeningAnswersMutationVariables> = (props) => {
+          const {applicationId,data} = props ?? {};
+
+          return  draftScreeningAnswers(applicationId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DraftScreeningAnswersMutationResult = NonNullable<Awaited<ReturnType<typeof draftScreeningAnswers>>>
+    export type DraftScreeningAnswersMutationBody = ScreeningAnswersIn
+    export type DraftScreeningAnswersMutationError = ErrorOut
+    export type DraftScreeningAnswersMutationVariables = {applicationId: string;data: ScreeningAnswersIn}
+
+    /**
+ * CO-TLR-08: draft answers to the form's screening questions from your own stories, each with
+ * the lines it quotes and Sure / Fairly sure / Estimate. Legal and work-status questions get
+ * "legal: answered by code only". With the local model on it may reword, never add a fact.
+ * Nothing is stored or sent: you confirm or edit each draft.
+ * @summary Draft Screening Answers
+ */
+export const useDraftScreeningAnswers = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof draftScreeningAnswers>>, TError,DraftScreeningAnswersMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof draftScreeningAnswers>>,
+        TError,
+        DraftScreeningAnswersMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDraftScreeningAnswersMutationOptions(options), queryClient);
+    }
+    export const getGetApplicationTimelineUrl = (applicationId: string,) => {
 
 
 

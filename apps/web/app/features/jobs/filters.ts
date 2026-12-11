@@ -1,8 +1,16 @@
-import { PostedWithin, type SearchJobsParams } from "@careeros/api-client";
+import { PostedWithin, type SearchJobsParams, type SearchJobsSort } from "@careeros/api-client";
 
 import { EMPLOYMENT_LABELS, TAX_TERM_LABELS, WORKPLACE_LABELS } from "../../lib/job-labels";
 
 export type JobFilters = Omit<SearchJobsParams, "limit" | "cursor">;
+
+// CO-ING-06: the quality number orders the list, never shown. match = closest to the newest resume.
+export const SORTS = ["quality", "match"] as const;
+export const SORT_LABELS: Record<SearchJobsSort, string> = {
+  newest: "Newest first",
+  quality: "Best quality first",
+  match: "Best fit first",
+};
 
 // The same lengths the API accepts; longer text would only get a 422.
 const MAX_Q = 200;
@@ -111,6 +119,17 @@ export function myFloor(
   return found && { amount: found.amount, period: found.period };
 }
 
+/** The person's saved job types and tax terms as a starting filter; undefined when none is saved,
+ * so nothing is ever invented. */
+export function myJobFilters(prefs?: {
+  employment_types?: JobFilters["employment_type"];
+  tax_terms?: JobFilters["tax_terms"];
+}): JobFilters | undefined {
+  const employment_type = prefs?.employment_types?.length ? prefs.employment_types : undefined;
+  const tax_terms = prefs?.tax_terms?.length ? prefs.tax_terms : undefined;
+  return employment_type || tax_terms ? { employment_type, tax_terms } : undefined;
+}
+
 /** "$70/hr" or "$145,600/yr". */
 export function rateText(rate: number | string, unit?: string): string {
   return `$${Number(rate).toLocaleString("en-US")}/${unit === "year" ? "yr" : "hr"}`;
@@ -145,7 +164,7 @@ export function readFilters(url: URLSearchParams): JobFilters {
     state: text(url, "state", MAX_PLACE_PART),
     country: text(url, "country", MAX_PLACE_PART),
     hide_unknown: url.get("hide_unknown") === "true" || undefined,
-    sort: url.get("sort") === "quality" ? "quality" : undefined,
+    sort: SORTS.find((s) => s === url.get("sort")),
   };
 }
 

@@ -10,7 +10,7 @@ an application with a run is not unsaved (the unsave check lists apply_runs).
 from alembic import op
 
 revision = "0207"
-down_revision = "0187"
+down_revision = "0206"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';

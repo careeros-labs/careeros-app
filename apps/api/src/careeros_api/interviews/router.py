@@ -16,6 +16,8 @@ from careeros_api.interviews.schemas import (
     RoundListOut,
     RoundOut,
     RoundUpdateIn,
+    TaskCheckIn,
+    TaskCheckOut,
 )
 from careeros_api.platform.errors import ErrorOut
 from careeros_api.platform.pagination import DEFAULT_LIMIT, MAX_LIMIT
@@ -83,6 +85,16 @@ async def get_prep(
     and your notes. Rules only. Empty with `hidden` while the round is on."""
     state = request.app.state
     return await service.prep_plan(state.pool, state.kek, who, round_id, minutes)
+
+
+@router.post("/rounds/{round_id}/task-check", operation_id="checkTakeHomeTask")
+async def check_task(
+    round_id: UUID, body: TaskCheckIn, request: Request, who: Writer
+) -> TaskCheckOut:
+    """Read a pasted take-home task for scam signs (fees, cheques, chat apps, passwords, downloads,
+    free production work). A warning only, never a block. The text is not stored."""
+    state = request.app.state
+    return await service.task_check(state.pool, state.kek, who, round_id, body.text)
 
 
 @router.get("/rounds/{round_id}/drafts", operation_id="getAfterRoundDrafts")
