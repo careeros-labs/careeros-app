@@ -122,6 +122,17 @@ def test_a_local_address_off_this_mac_is_refused() -> None:
     with pytest.raises(ValidationError):
         Settings(local_ai_url="http://ai.example.com:11434")
     assert Settings(local_ai_url="http://localhost:11434/").local_ai_url == "http://localhost:11434"
+    with pytest.raises(ValidationError):
+        Settings(local_ai_url="file://localhost/etc/passwd")
+
+
+def test_a_proxy_in_the_environment_is_never_used(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A proxy setting would send the prompt off this Mac even to 127.0.0.1.
+    monkeypatch.setenv("ALL_PROXY", "http://proxy.example.com:3128")
+    monkeypatch.setenv("HTTP_PROXY", "http://proxy.example.com:3128")
+    model = LocalModel("http://127.0.0.1:11434", "qwen3.5:9b")
+    transport = model._client._transport_for_url(httpx2.URL("http://127.0.0.1:11434/v1/chat/completions"))
+    assert "Proxy" not in type(transport._pool).__name__
 
 
 def test_local_tailoring_needs_no_anthropic_key(world: World) -> None:

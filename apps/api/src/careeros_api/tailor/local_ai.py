@@ -25,7 +25,7 @@ class LocalModel:
     def __init__(self, url: str, model: str, http_client: httpx2.AsyncClient | None = None) -> None:
         self._endpoint = f"{url.rstrip('/')}/v1/chat/completions"
         self._model = model
-        self._client = http_client or httpx2.AsyncClient(timeout=TIMEOUT_SECONDS)
+        self._client = http_client or httpx2.AsyncClient(timeout=TIMEOUT_SECONDS, trust_env=False)
         self._one_at_a_time = asyncio.Semaphore(1)
 
     async def ask(self, call: Call) -> str:
@@ -77,7 +77,7 @@ def _fits(text: str, schema: dict[str, Any]) -> bool:
 async def reachable(url: str, http_client: httpx2.AsyncClient | None = None) -> bool:
     """Does the local server answer? (Settings shows it.) Never raises."""
     try:
-        async with http_client or httpx2.AsyncClient(timeout=2) as client:
+        async with http_client or httpx2.AsyncClient(timeout=2, trust_env=False) as client:
             return (await client.get(f"{url.rstrip('/')}/v1/models")).is_success
     except httpx2.HTTPError:
         return False
