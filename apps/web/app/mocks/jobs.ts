@@ -199,6 +199,12 @@ export const CONTRACT_JOB: JobDetail = makeJob({
     kind: "staffing_agency",
     kind_quote: null,
   },
+  employment_type: {
+    value: ["contract_to_hire"],
+    quote: "Contract-to-hire",
+    source: "rules",
+    confidence: 0.9,
+  },
   tax_terms: { value: ["c2c"], quote: "C2C only", source: "rules", confidence: 0.9 },
   pay: {
     min: { amount: "70", currency: "USD", period: "hour" },
