@@ -115,7 +115,7 @@ async def run_worker() -> None:
                 app_pool,
                 secret.get_secret_value().encode(),
                 ai_budget.load_rules(),
-                "anthropic",
+                settings.ai_provider,
             )
             handlers[tailoring.TASK_KIND] = ai_budget.with_user(
                 tailoring.make_run_tailoring(app_pool, kek, budgeted, settings)

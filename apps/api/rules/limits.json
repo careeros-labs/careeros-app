@@ -1,5 +1,5 @@
 {
-  "_about": "Daily AI allowances (UTC day), book ai.md sections 5.3 and 5.4 (H10). The dollar numbers are the book's proposals for about 1,000 users; the owner confirms them (D13). Change them here, never in code.",
+  "_about": "OWNER TO CONFIRM (D13): not verified by the owner. Daily AI allowances (UTC day), book ai.md sections 5.3 and 5.4 (H10). The dollar numbers are the book's proposals for about 1,000 users; the owner confirms them (D13). Change them here, never in code.",
   "ai_user_calls_per_day": 40,
   "ai_user_daily_usd": 1.0,
   "ai_global_daily_usd": 150.0,
