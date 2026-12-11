@@ -9,7 +9,7 @@ and WITH CHECK (true) lets an approved row become sent. Policy only; no data is 
 from alembic import op
 
 revision = "0194"
-down_revision = "0161"
+down_revision = "0166"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';
