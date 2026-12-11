@@ -1,6 +1,9 @@
 import {
   type H1bGraceOut,
   type StatusClock,
+  type StatusDeadlineOffer,
+  type StatusReportingReminder,
+  type StatusRuleNotice,
   getGetStatusClocksQueryKey,
   useDeleteStatusDates,
   useGetStatusClocks,
@@ -51,6 +54,7 @@ function ClockCard({ clock }: { clock: StatusClock }) {
       <p>
         {dateText(clock.ends_on)} · <span className="font-medium">{daysText(clock.days_left)}</span>
       </p>
+      {clock.warning && <p className="font-medium">{clock.warning}</p>}
       {clock.act && <p className="font-medium text-danger">{clock.act}</p>}
       <p className="text-small text-muted">Source: {clock.source}</p>
       {clock.needs_confirm && (
@@ -93,6 +97,102 @@ function GraceCard({ grace }: { grace: H1bGraceOut }) {
       </p>
       <p className="text-small text-muted">
         Change your last day of work in Me, under Work status.
+      </p>
+    </article>
+  );
+}
+
+/** Only an offer: nothing changes until the person chooses. */
+function DeadlineOffer({ offer }: { offer: StatusDeadlineOffer }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-1 rounded-2xl bg-soft p-4">
+      <h2 id={id} className="font-semibold">
+        Shorter than a typical search
+      </h2>
+      <p>
+        {offer.label} {offer.days_left === 0 ? "ends today" : `in ${offer.days_left} days`}, and a
+        typical search takes about {offer.typical_days} days ({offer.as_of}). You may want a plan
+        for the shorter time.
+      </p>
+      <p className="text-small text-muted">
+        Source:{" "}
+        <a
+          href={offer.source_url}
+          target="_blank"
+          rel="noreferrer noopener"
+          className="inline-flex min-h-11 items-center underline"
+        >
+          {offer.source}
+        </a>
+      </p>
+    </section>
+  );
+}
+
+/** STEM OPT: a new job starts a short window to tell the DSO. Calm words, an estimate. */
+function ReportingCard({ reminder }: { reminder: StatusReportingReminder }) {
+  const id = useId();
+  return (
+    <article
+      aria-labelledby={id}
+      className="flex flex-col gap-1 rounded-2xl border border-line p-4"
+    >
+      <h3 id={id} className="font-semibold">
+        {reminder.label}
+      </h3>
+      <p>Job started {dateText(reminder.start_date)}</p>
+      <p className="font-medium">
+        {reminder.days_left < 0
+          ? `The 10 days ended ${dateText(reminder.due_on)}. Tell your DSO now if you have not.`
+          : `${daysText(reminder.days_left)} (by ${dateText(reminder.due_on)})`}
+      </p>
+      <p>{reminder.act}</p>
+      <p className="text-small text-muted">
+        Source:{" "}
+        <a
+          href={reminder.source_url}
+          target="_blank"
+          rel="noreferrer noopener"
+          className="inline-flex min-h-11 items-center underline"
+        >
+          {reminder.source}
+        </a>
+      </p>
+    </article>
+  );
+}
+
+const NOTICE_TITLES: Record<StatusRuleNotice["state"], string> = {
+  proposed: "Proposed rule",
+  final_not_in_force: "Final rule, not in force yet",
+  court_blocked: "Rule blocked by a court",
+};
+
+/** A rule that is not in force yet: dated words and a link, never a number in a clock. */
+function RuleNoticeCard({ notice }: { notice: StatusRuleNotice }) {
+  const id = useId();
+  return (
+    <article
+      aria-labelledby={id}
+      className="flex flex-col gap-1 rounded-2xl border border-line p-4"
+    >
+      <h3 id={id} className="font-semibold">
+        {NOTICE_TITLES[notice.state]}, {dateText(notice.published)}
+      </h3>
+      <p>{notice.note}</p>
+      <p className="text-small text-muted">
+        Source:{" "}
+        <a
+          href={notice.source_url}
+          target="_blank"
+          rel="noreferrer noopener"
+          className="inline-flex min-h-11 items-center underline"
+        >
+          {notice.source}
+        </a>{" "}
+        ·{" "}
+        {notice.checked_on ? `read ${dateText(notice.checked_on)}` : "not checked by a person yet"}
       </p>
     </article>
   );
@@ -214,7 +314,14 @@ export function StatusPage() {
           <p>{data.note}</p>
           <p>Rules checked {dateText(data.checked)}.</p>
         </div>
+        {data.deadline_offer && <DeadlineOffer offer={data.deadline_offer} />}
         {data.h1b_grace && <GraceCard grace={data.h1b_grace} />}
+        {data.reporting?.map((reminder) => (
+          <ReportingCard key={reminder.start_date} reminder={reminder} />
+        ))}
+        {data.rule_notices?.map((notice) => (
+          <RuleNoticeCard key={notice.id} notice={notice} />
+        ))}
         {data.clocks.length === 0 ? (
           <p>No dates stored. Add one below if you want a countdown.</p>
         ) : (

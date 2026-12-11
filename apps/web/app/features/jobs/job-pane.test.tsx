@@ -96,15 +96,62 @@ describe("Job detail (the owner's one pattern: the list slides narrow, the job f
     expect(calls).toEqual([`pass ${acme.id}`, `unpass ${acme.id}`]);
   });
 
-  it("Apply opens the employer's site and moves on, with Undo to come back", async () => {
+  it("Apply opens the site, moves on, and asks: Did you submit it? Yes records it", async () => {
     serve();
+    const sent: unknown[] = [];
+    server.use(
+      http.post("/api/v1/applications/submitted", async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json({
+          application: {
+            id: "0193b0a0-0000-7000-8000-0000000000f1",
+            stage: "applied",
+            stage_changed_at: "2026-12-10T12:00:00Z",
+            applied_at: "2026-12-10T12:00:00Z",
+            created_at: "2026-12-10T12:00:00Z",
+            version: 2,
+            tags: [],
+            archived_at: null,
+            job: {
+              id: acme.id,
+              title: acme.title,
+              company_name: "Acme Analytics",
+              workplace: null,
+            },
+          },
+          resume_document_id: null,
+        });
+      }),
+    );
     openJobs(`/jobs?open=${acme.id}`);
     const detail = await pane();
     fireEvent.click(await within(detail).findByRole("link", { name: /^Apply/ }));
     await waitFor(() => expect(address()).toBe(`/jobs?open=${lakeside.id}`));
-    expect(screen.getByText(`Opened the apply page for ${acme.title}.`)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /^Undo/ }));
-    await waitFor(() => expect(address()).toBe(`/jobs?open=${acme.id}`));
+    // Nothing is recorded until the person says so.
+    expect(sent).toEqual([]);
+    const ask = screen.getByRole("region", { name: `Did you submit ${acme.title}?` });
+    fireEvent.click(within(ask).getByRole("button", { name: "Yes, I submitted it" }));
+    expect(await screen.findByText(`Marked Applied: ${acme.title}.`)).toBeTruthy();
+    expect(sent).toEqual([{ job_id: acme.id }]);
+  });
+
+  it("Not yet records nothing and puts the question away", async () => {
+    serve();
+    const sent: unknown[] = [];
+    server.use(
+      http.post("/api/v1/applications/submitted", async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json({});
+      }),
+    );
+    openJobs(`/jobs?open=${acme.id}`);
+    fireEvent.click(await within(await pane()).findByRole("link", { name: /^Apply/ }));
+    const ask = await screen.findByRole("region", { name: `Did you submit ${acme.title}?` });
+    fireEvent.click(within(ask).getByRole("button", { name: "Not yet" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("region", { name: `Did you submit ${acme.title}?` })).toBeNull(),
+    );
+    expect(sent).toEqual([]);
   });
 
   it("the verdict says a strength, a risk and the next step, from real data only", async () => {

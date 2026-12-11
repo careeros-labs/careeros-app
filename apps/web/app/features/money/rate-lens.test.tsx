@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { moneyApi } from "../../mocks/money";
 import { PREFERENCES } from "../../mocks/profile";
 import { renderScreens, server } from "../../mocks/test-server";
-import { MoneyPage } from "./money-page";
+import { RateLens } from "./rate-lens";
 
 const PROFILE = {
   id: "0193b0a0-0000-7000-8000-0000000000p1",
@@ -28,7 +28,7 @@ const lens = () => screen.findByRole("region", { name: "Your pay floors, three w
 describe("Money rate lens (F3.1)", () => {
   it("shows the person's own floor first, exact in its own family", async () => {
     withFloors();
-    renderScreens({ "/money": MoneyPage }, "/money");
+    renderScreens({ "/money": RateLens }, "/money");
     const box = await lens();
 
     const first = await within(box).findByRole("button", { name: "C2C or 1099 per hour" });
@@ -43,7 +43,7 @@ describe("Money rate lens (F3.1)", () => {
 
   it("marks every converted number an estimate and says how it is made", async () => {
     withFloors();
-    renderScreens({ "/money": MoneyPage }, "/money");
+    renderScreens({ "/money": RateLens }, "/money");
     const box = await lens();
 
     fireEvent.click(await within(box).findByRole("button", { name: "W2 per hour" }));
@@ -57,7 +57,7 @@ describe("Money rate lens (F3.1)", () => {
 
   it("asks for floors instead of inventing a number", async () => {
     withFloors([]);
-    renderScreens({ "/money": MoneyPage }, "/money");
+    renderScreens({ "/money": RateLens }, "/money");
     const box = await lens();
 
     const link = await within(box).findByRole("link", { name: "Add your pay floors" });

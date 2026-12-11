@@ -20,4 +20,6 @@ export interface StatusClock {
   needs_confirm: boolean;
   source: string;
   version: number;
+  /** From the rule's warn_at days: the closest mark the date is inside */
+  warning?: string | null;
 }

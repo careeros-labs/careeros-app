@@ -4,9 +4,8 @@ import { describe, expect, it } from "vitest";
 
 import { makeContract, moneyApi } from "../../mocks/money";
 import { renderScreens, server } from "../../mocks/test-server";
+import { ContractPage } from "../../mocks/money-pages";
 import { daysLeftText } from "./contract-columns";
-import { ContractPage } from "./contract-page";
-import { MoneyPage } from "./money-page";
 
 const bank = makeContract();
 
@@ -14,13 +13,6 @@ function api() {
   const fake = moneyApi([], [bank]);
   server.use(...fake.handlers);
   return fake;
-}
-
-function openTab() {
-  return renderScreens(
-    { "/money": MoneyPage, "/money/contracts/:contractId": ContractPage },
-    "/money?tab=contracts",
-  );
 }
 
 function openContract() {
@@ -31,7 +23,7 @@ function openContract() {
 }
 
 describe("Contracts", () => {
-  it("lists contracts with what is coming up, and opens one", async () => {
+  it("shows what is coming up for this contract", async () => {
     const fake = api();
     fake.reminders.push({
       contract_id: bank.id,
@@ -43,12 +35,8 @@ describe("Contracts", () => {
       message:
         "Example Bank ends on 31 Jul 2027, in 45 days. No written extension yet: start applying?",
     });
-    openTab();
-    const card = await screen.findByRole("article", { name: "Example Bank" });
-    expect(within(card).getByText(/31 Jul 2027/)).toBeTruthy();
+    openContract();
     expect(await screen.findByText(/No written extension yet/)).toBeTruthy();
-    fireEvent.click(within(card).getByRole("link", { name: "Open Example Bank" }));
-    expect(await screen.findByRole("heading", { level: 1, name: "Example Bank" })).toBeTruthy();
   });
 
   it("marks contract terms and counts them, never as legal advice", async () => {
@@ -163,15 +151,10 @@ describe("Contracts", () => {
     );
   });
 
-  it("says when there are no contracts, and when they cannot be loaded", async () => {
-    server.use(...moneyApi().handlers);
-    const first = openTab();
-    expect(await screen.findByText(/No contracts yet/)).toBeTruthy();
-    first.unmount();
-    server.use(http.get("/api/v1/contracts", () => HttpResponse.json({}, { status: 500 })));
-    openTab();
+  it("says when the contract cannot be loaded", async () => {
+    server.use(http.get("/api/v1/contracts/:id", () => HttpResponse.json({}, { status: 500 })));
+    openContract();
     expect(await screen.findByRole("alert")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 
   it("sends the contract's version, and explains a change made elsewhere", async () => {

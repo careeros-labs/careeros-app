@@ -76,6 +76,27 @@
         "title": "ActivityOut",
         "type": "object"
       },
+      "AfterAcceptOut": {
+        "properties": {
+          "autopilot": {
+            "$ref": "#/components/schemas/AutopilotOfferOut"
+          },
+          "withdrawals": {
+            "description": "One draft per other open application, newest first, at most 50",
+            "items": {
+              "$ref": "#/components/schemas/WithdrawalDraftOut"
+            },
+            "title": "Withdrawals",
+            "type": "array"
+          }
+        },
+        "required": [
+          "autopilot",
+          "withdrawals"
+        ],
+        "title": "AfterAcceptOut",
+        "type": "object"
+      },
       "AfterRoundOut": {
         "properties": {
           "follow_up": {
@@ -847,6 +868,60 @@
         "title": "ApplicationOut",
         "type": "object"
       },
+      "ApplicationSubmittedIn": {
+        "additionalProperties": false,
+        "description": "The person's \"Yes, I submitted it\". resume_document_id: the version they sent; leave it out\nfor the one already sent or the newest approved one for this job.",
+        "properties": {
+          "job_id": {
+            "format": "uuid",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "resume_document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume Document Id"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "ApplicationSubmittedIn",
+        "type": "object"
+      },
+      "ApplicationSubmittedOut": {
+        "description": "The application as it is now, and the resume version marked sent (null: no approved one).",
+        "properties": {
+          "application": {
+            "$ref": "#/components/schemas/ApplicationOut"
+          },
+          "resume_document_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume Document Id"
+          }
+        },
+        "required": [
+          "application",
+          "resume_document_id"
+        ],
+        "title": "ApplicationSubmittedOut",
+        "type": "object"
+      },
       "ApplicationUpdateIn": {
         "additionalProperties": false,
         "properties": {
@@ -1318,6 +1393,41 @@
           "dpop_signing_alg_values_supported"
         ],
         "title": "AuthServerMetadata",
+        "type": "object"
+      },
+      "AutopilotOfferOut": {
+        "properties": {
+          "pause_path": {
+            "const": "/api/v1/autopilot/pause",
+            "description": "POST here with the date, only when the person agrees",
+            "title": "Pause Path",
+            "type": "string"
+          },
+          "paused": {
+            "description": "Autopilot is already paused",
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "suggested_until": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The offer's start date when it is today or later, else null (a past or empty date would END a pause, so the person picks one)",
+            "title": "Suggested Until"
+          }
+        },
+        "required": [
+          "paused",
+          "suggested_until",
+          "pause_path"
+        ],
+        "title": "AutopilotOfferOut",
         "type": "object"
       },
       "AutopilotSettingsIn": {
@@ -3467,6 +3577,29 @@
         "title": "ChannelRow",
         "type": "object"
       },
+      "ChannelShare": {
+        "properties": {
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "share": {
+            "$ref": "#/components/schemas/Rate",
+            "description": "Applications through this channel of all applications sent"
+          }
+        },
+        "required": [
+          "channel",
+          "label",
+          "share"
+        ],
+        "title": "ChannelShare",
+        "type": "object"
+      },
       "ChannelsOut": {
         "description": "Measured from the person's own applications; the suggestion changes nothing by itself.",
         "properties": {
@@ -3723,6 +3856,90 @@
           "kind_quote"
         ],
         "title": "CompanyOut",
+        "type": "object"
+      },
+      "CompareOut": {
+        "description": "Two sources, or two resumes, side by side on the reply rate. Each side needs 20 applications.\np_a_better is the chance A's true reply rate is higher, from a Beta(1+replies, 1+silent) model\nof each side; a winner is named only at 0.9 or more (0.1 or less for B). Only applications sent\n30 or more days ago count, on both sides, so a side with many new applications is not\npenalised for answers still to come.",
+        "properties": {
+          "a": {
+            "$ref": "#/components/schemas/CompareSide"
+          },
+          "b": {
+            "$ref": "#/components/schemas/CompareSide"
+          },
+          "by": {
+            "enum": [
+              "source",
+              "resume"
+            ],
+            "title": "By",
+            "type": "string"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "p_a_better": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null until both sides have 20 applications",
+            "title": "P A Better"
+          },
+          "verdict": {
+            "enum": [
+              "a_better",
+              "b_better",
+              "no_clear_winner",
+              "not_enough_data"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "by",
+          "days",
+          "a",
+          "b",
+          "p_a_better",
+          "verdict"
+        ],
+        "title": "CompareOut",
+        "type": "object"
+      },
+      "CompareSide": {
+        "properties": {
+          "applied": {
+            "title": "Applied",
+            "type": "integer"
+          },
+          "key": {
+            "description": "A source name, or a resume's id (or \"not recorded\")",
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "description": "What to show: the source name, or the resume file name",
+            "title": "Label",
+            "type": "string"
+          },
+          "reply": {
+            "$ref": "#/components/schemas/Rate"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "applied",
+          "reply"
+        ],
+        "title": "CompareSide",
         "type": "object"
       },
       "ContactDetails": {
@@ -11245,6 +11462,123 @@
         "title": "Metric",
         "type": "object"
       },
+      "MetricDefOut": {
+        "description": "One written definition: what a number means and exactly how it is counted.",
+        "properties": {
+          "definition": {
+            "title": "Definition",
+            "type": "string"
+          },
+          "denominator": {
+            "title": "Denominator",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "numerator": {
+            "title": "Numerator",
+            "type": "string"
+          },
+          "small_number_rule": {
+            "title": "Small Number Rule",
+            "type": "string"
+          },
+          "window": {
+            "title": "Window",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "definition",
+          "numerator",
+          "denominator",
+          "window",
+          "small_number_rule"
+        ],
+        "title": "MetricDefOut",
+        "type": "object"
+      },
+      "MetricDictionaryOut": {
+        "properties": {
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/MetricDefOut"
+            },
+            "title": "Metrics",
+            "type": "array"
+          }
+        },
+        "required": [
+          "metrics"
+        ],
+        "title": "MetricDictionaryOut",
+        "type": "object"
+      },
+      "MetricsOut": {
+        "description": "The tracker numbers beyond /insights, each named by its key in the metric dictionary.",
+        "properties": {
+          "applied": {
+            "title": "Applied",
+            "type": "integer"
+          },
+          "by_resume": {
+            "items": {
+              "$ref": "#/components/schemas/ResumeGroup"
+            },
+            "title": "By Resume",
+            "type": "array"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "interviews_per_week": {
+            "items": {
+              "$ref": "#/components/schemas/WeekInterviews"
+            },
+            "title": "Interviews Per Week",
+            "type": "array"
+          },
+          "positive_response": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "screen": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "since": {
+            "format": "date-time",
+            "title": "Since",
+            "type": "string"
+          },
+          "vendor_reply_speed": {
+            "items": {
+              "$ref": "#/components/schemas/VendorSpeed"
+            },
+            "title": "Vendor Reply Speed",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "since",
+          "applied",
+          "positive_response",
+          "screen",
+          "interviews_per_week",
+          "by_resume",
+          "vendor_reply_speed"
+        ],
+        "title": "MetricsOut",
+        "type": "object"
+      },
       "Money": {
         "properties": {
           "amount": {
@@ -11274,6 +11608,169 @@
           "period"
         ],
         "title": "Money",
+        "type": "object"
+      },
+      "MoneyClockIn": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "enum": [
+              "exact",
+              "range",
+              "off"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "monthly_spend": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 10000000.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Spend"
+          },
+          "range": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lt1",
+                  "1to3",
+                  "3to6",
+                  "6plus"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Range"
+          },
+          "savings": {
+            "anyOf": [
+              {
+                "maximum": 100000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Savings"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "MoneyClockIn",
+        "type": "object"
+      },
+      "MoneyClockOut": {
+        "properties": {
+          "deadline_offer": {
+            "description": "The runway or a legal clock is shorter than a typical search: offer it",
+            "title": "Deadline Offer",
+            "type": "boolean"
+          },
+          "deadline_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "money",
+                  "legal"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it is offered; legal when both. Money is never the reason while off",
+            "title": "Deadline Reason"
+          },
+          "mode": {
+            "enum": [
+              "exact",
+              "range",
+              "off"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "monthly_spend": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Spend"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "range": {
+            "anyOf": [
+              {
+                "enum": [
+                  "lt1",
+                  "1to3",
+                  "3to6",
+                  "6plus"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Range"
+          },
+          "runway_months": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Exact mode only: savings / monthly spend",
+            "title": "Runway Months"
+          },
+          "savings": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Savings"
+          }
+        },
+        "required": [
+          "mode",
+          "range",
+          "savings",
+          "monthly_spend",
+          "runway_months",
+          "deadline_offer",
+          "deadline_reason",
+          "note"
+        ],
+        "title": "MoneyClockOut",
         "type": "object"
       },
       "MoneyDueItem": {
@@ -11482,6 +11979,18 @@
       },
       "OfferCompared": {
         "properties": {
+          "cash_gap": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Dollars to carry before the first payment (an estimate, not advice): paid hours at 4 bench weeks x rate x (15 + 5 + net days) / 365. null for salary and W2 (payroll) and when the card has no net days",
+            "title": "Cash Gap"
+          },
           "contract_value": {
             "anyOf": [
               {
@@ -11524,7 +12033,8 @@
           "offer",
           "values",
           "contract_value",
-          "flags"
+          "flags",
+          "cash_gap"
         ],
         "title": "OfferCompared",
         "type": "object"
@@ -12111,6 +12621,52 @@
           "yearly_value"
         ],
         "title": "OfferValue",
+        "type": "object"
+      },
+      "OnboardingIn": {
+        "additionalProperties": false,
+        "description": "Steps to add to the done list; steps already done stay done.",
+        "properties": {
+          "done": {
+            "items": {
+              "enum": [
+                "path",
+                "work_status",
+                "titles",
+                "places",
+                "jobs_and_pay",
+                "skills",
+                "matches"
+              ],
+              "type": "string"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "title": "Done",
+            "type": "array"
+          }
+        },
+        "required": [
+          "done"
+        ],
+        "title": "OnboardingIn",
+        "type": "object"
+      },
+      "OnboardingOut": {
+        "description": "The welcome steps this person has done, in the steps' order, so they can stop and come back.\nValues: path, work_status, titles, places, jobs_and_pay, skills, matches.",
+        "properties": {
+          "steps_done": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Steps Done",
+            "type": "array"
+          }
+        },
+        "required": [
+          "steps_done"
+        ],
+        "title": "OnboardingOut",
         "type": "object"
       },
       "OpenToYouOut": {
@@ -13511,6 +14067,72 @@
           "changes"
         ],
         "title": "PostingChangesOut",
+        "type": "object"
+      },
+      "PredictorsOut": {
+        "description": "What the person's own search looks like on the things linked to getting hired. They describe\nthe search; none of them proves it causes a hire. A channel mix share follows the small-number\nrule; the per-week lists are counts. days_since_last_interview is null with no interview in\nthe period; former-employer and referral shares wait for those channels to be recorded.",
+        "properties": {
+          "applications_per_week": {
+            "items": {
+              "$ref": "#/components/schemas/WeekCount"
+            },
+            "title": "Applications Per Week",
+            "type": "array"
+          },
+          "applied": {
+            "title": "Applied",
+            "type": "integer"
+          },
+          "channel_mix": {
+            "items": {
+              "$ref": "#/components/schemas/ChannelShare"
+            },
+            "title": "Channel Mix",
+            "type": "array"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "days_since_last_interview": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Days Since Last Interview"
+          },
+          "interviews_per_week": {
+            "items": {
+              "$ref": "#/components/schemas/WeekInterviews"
+            },
+            "title": "Interviews Per Week",
+            "type": "array"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "role_breadth": {
+            "description": "Distinct job titles among the applications sent",
+            "title": "Role Breadth",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "days",
+          "applied",
+          "interviews_per_week",
+          "applications_per_week",
+          "channel_mix",
+          "role_breadth",
+          "days_since_last_interview",
+          "note"
+        ],
+        "title": "PredictorsOut",
         "type": "object"
       },
       "Preferences-Input": {
@@ -15628,6 +16250,41 @@
         "title": "ReminderOut",
         "type": "object"
       },
+      "RepeatCheckOut": {
+        "description": "recent_ask_on: the newest ask of this person in the 30 days up to `on`; ask_again_on: the\nday that warning ends. Both null when the person has not been asked lately.",
+        "properties": {
+          "ask_again_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ask Again On"
+          },
+          "recent_ask_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recent Ask On"
+          }
+        },
+        "required": [
+          "recent_ask_on",
+          "ask_again_on"
+        ],
+        "title": "RepeatCheckOut",
+        "type": "object"
+      },
       "ReplyByDay": {
         "description": "Of the applications sent at least `day` days ago, how many had a reply within `day` days.",
         "properties": {
@@ -15827,6 +16484,42 @@
           "items"
         ],
         "title": "ResumeEngagementsOut",
+        "type": "object"
+      },
+      "ResumeGroup": {
+        "description": "Applications sent with one resume file, or \"not recorded\". key is the resume's id (two files\nmay share a name); label is the file name, with the day it was added when names clash.",
+        "properties": {
+          "applied": {
+            "title": "Applied",
+            "type": "integer"
+          },
+          "applied_to_interview": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "applied_to_positive": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "applied_to_reply": {
+            "$ref": "#/components/schemas/Rate"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "applied",
+          "applied_to_reply",
+          "applied_to_positive",
+          "applied_to_interview"
+        ],
+        "title": "ResumeGroup",
         "type": "object"
       },
       "ResumeLine": {
@@ -17228,6 +17921,87 @@
         "title": "RtrPatch",
         "type": "object"
       },
+      "RuleFileOut": {
+        "properties": {
+          "age_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age Days"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "last_checked": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the file carries no date",
+            "title": "Last Checked"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "fresh",
+              "stale",
+              "not_checked"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "last_checked",
+          "age_days",
+          "state"
+        ],
+        "title": "RuleFileOut",
+        "type": "object"
+      },
+      "RulesFreshnessOut": {
+        "properties": {
+          "banner": {
+            "description": "At least one file was last checked over 90 days ago",
+            "title": "Banner",
+            "type": "boolean"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/RuleFileOut"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "files",
+          "banner",
+          "note"
+        ],
+        "title": "RulesFreshnessOut",
+        "type": "object"
+      },
       "RunCounts": {
         "properties": {
           "failed": {
@@ -17772,6 +18546,83 @@
           }
         },
         "title": "SavedSearchPatch",
+        "type": "object"
+      },
+      "ScanHit": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "excerpts": {
+            "description": "Up to 3 short pieces of the text around the word",
+            "items": {
+              "type": "string"
+            },
+            "title": "Excerpts",
+            "type": "array"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "count",
+          "excerpts"
+        ],
+        "title": "ScanHit",
+        "type": "object"
+      },
+      "ScanIn": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "description": "Pasted contract text",
+            "maxLength": 60000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "ScanIn",
+        "type": "object"
+      },
+      "ScanOut": {
+        "properties": {
+          "ai_used": {
+            "const": false,
+            "description": "Fixed word lists only; no AI cost",
+            "title": "Ai Used",
+            "type": "boolean"
+          },
+          "hits": {
+            "items": {
+              "$ref": "#/components/schemas/ScanHit"
+            },
+            "title": "Hits",
+            "type": "array"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hits",
+          "note",
+          "ai_used"
+        ],
+        "title": "ScanOut",
         "type": "object"
       },
       "SearchFilters": {
@@ -18595,6 +19446,49 @@
         "title": "SourcesSummary",
         "type": "object"
       },
+      "SpeedBucket": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "key": {
+            "enum": [
+              "same_day",
+              "days_1_3",
+              "days_4_7",
+              "longer",
+              "no_reply"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only from 30 counted applications; else null",
+            "title": "Share"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "count",
+          "share"
+        ],
+        "title": "SpeedBucket",
+        "type": "object"
+      },
       "SponsorHistoryOut": {
         "description": "The employer's H-1B wage filings, newest fiscal year first. Information with its source\nand date; never a grade and never a promise.",
         "properties": {
@@ -18949,6 +19843,18 @@
           "version": {
             "title": "Version",
             "type": "integer"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "From the rule's warn_at days: the closest mark the date is inside",
+            "title": "Warning"
           }
         },
         "required": [
@@ -18987,6 +19893,46 @@
         "title": "StatusDateIn",
         "type": "object"
       },
+      "StatusDeadlineOffer": {
+        "description": "The person's shortest clock is shorter than a typical search: deadline mode is worth\noffering. Only an offer; the person decides.",
+        "properties": {
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "days_left": {
+            "title": "Days Left",
+            "type": "integer"
+          },
+          "label": {
+            "description": "The clock that is shortest",
+            "title": "Label",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "typical_days": {
+            "title": "Typical Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "days_left",
+          "typical_days",
+          "as_of",
+          "source",
+          "source_url"
+        ],
+        "title": "StatusDeadlineOffer",
+        "type": "object"
+      },
       "StatusOut": {
         "description": "Worked out on read from the person's own dates; nothing here is stored.",
         "properties": {
@@ -19004,6 +19950,17 @@
             "title": "Clocks",
             "type": "array"
           },
+          "deadline_offer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatusDeadlineOffer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when a clock ends before a typical search would"
+          },
           "h1b_grace": {
             "anyOf": [
               {
@@ -19018,6 +19975,22 @@
           "note": {
             "title": "Note",
             "type": "string"
+          },
+          "reporting": {
+            "description": "Only on STEM OPT: one per job that started lately",
+            "items": {
+              "$ref": "#/components/schemas/StatusReportingReminder"
+            },
+            "title": "Reporting",
+            "type": "array"
+          },
+          "rule_notices": {
+            "description": "Dated cards for rules not in force; they change no clock",
+            "items": {
+              "$ref": "#/components/schemas/StatusRuleNotice"
+            },
+            "title": "Rule Notices",
+            "type": "array"
           },
           "rules_may_have_changed": {
             "description": "The rules were checked over 90 days ago",
@@ -19042,6 +20015,113 @@
           "note"
         ],
         "title": "StatusOut",
+        "type": "object"
+      },
+      "StatusReportingReminder": {
+        "description": "A new job on STEM OPT starts a short window to tell the school's DSO. An estimate.",
+        "properties": {
+          "act": {
+            "title": "Act",
+            "type": "string"
+          },
+          "days_left": {
+            "description": "Below 0 once the window has passed",
+            "title": "Days Left",
+            "type": "integer"
+          },
+          "due_on": {
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_date",
+          "due_on",
+          "days_left",
+          "label",
+          "act",
+          "source",
+          "source_url"
+        ],
+        "title": "StatusReportingReminder",
+        "type": "object"
+      },
+      "StatusRuleNotice": {
+        "description": "A rule that would change a number but is not in force: an info card, never a number.",
+        "properties": {
+          "checked_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day a person read that page; null = not checked",
+            "title": "Checked On"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "published": {
+            "description": "When it was published or blocked",
+            "format": "date",
+            "title": "Published",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "proposed",
+              "final_not_in_force",
+              "court_blocked"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "published",
+          "note",
+          "source",
+          "source_url",
+          "checked_on"
+        ],
+        "title": "StatusRuleNotice",
         "type": "object"
       },
       "StoryCheckDifference": {
@@ -21600,6 +22680,38 @@
         "title": "VendorScreenCard",
         "type": "object"
       },
+      "VendorSpeed": {
+        "description": "How fast one vendor answers, by calendar days from sending to the first reply. Counts only\nunder 30 applications. still_waiting: no reply yet and under 30 days old (not counted in the\nbuckets). A reply with no known time is left out.",
+        "properties": {
+          "applications": {
+            "title": "Applications",
+            "type": "integer"
+          },
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/SpeedBucket"
+            },
+            "title": "Buckets",
+            "type": "array"
+          },
+          "still_waiting": {
+            "title": "Still Waiting",
+            "type": "integer"
+          },
+          "vendor": {
+            "title": "Vendor",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vendor",
+          "applications",
+          "buckets",
+          "still_waiting"
+        ],
+        "title": "VendorSpeed",
+        "type": "object"
+      },
       "VendorTrust": {
         "description": "Signs for and against a vendor from facts CareerOS already has. A warning, never a block:\nrisky = at least one warning; known = no warning and you have worked with them; else\nunknown.",
         "properties": {
@@ -22062,6 +23174,26 @@
         "title": "WeekCount",
         "type": "object"
       },
+      "WeekInterviews": {
+        "description": "Applications whose first interview step was in the week (Monday to Sunday, UTC).",
+        "properties": {
+          "interviews": {
+            "title": "Interviews",
+            "type": "integer"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "interviews"
+        ],
+        "title": "WeekInterviews",
+        "type": "object"
+      },
       "WeekOut": {
         "properties": {
           "applications_target": {
@@ -22308,6 +23440,53 @@
           "changes"
         ],
         "title": "WhatIfOut",
+        "type": "object"
+      },
+      "WithdrawalDraftOut": {
+        "properties": {
+          "application_id": {
+            "format": "uuid",
+            "title": "Application Id",
+            "type": "string"
+          },
+          "body": {
+            "description": "A draft to read and edit. CareerOS never sends it",
+            "title": "Body",
+            "type": "string"
+          },
+          "company": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Company"
+          },
+          "job_title": {
+            "title": "Job Title",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "application_id",
+          "job_title",
+          "company",
+          "stage",
+          "subject",
+          "body"
+        ],
+        "title": "WithdrawalDraftOut",
         "type": "object"
       },
       "WorkAuthorizationOut": {
@@ -23754,6 +24933,106 @@
           }
         },
         "summary": "Preview Import",
+        "tags": [
+          "applications"
+        ]
+      }
+    },
+    "/api/v1/applications/submitted": {
+      "post": {
+        "description": "The person's \"Yes, I submitted it\" after Apply (in Jobs or the browser extension): creates\nthe application as applied, or moves a saved one to applied, with today's date; a later stage\nstays. Marks the resume version they sent as sent (frozen). Nothing calls this without that\nclick. 404 for a job they cannot see or a named version that is not theirs for this job.\nAlso takes `Authorization: Bearer` with scope jobs:save (the browser extension).",
+        "operationId": "markApplicationSubmitted",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationSubmittedIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationSubmittedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mark Submitted",
         "tags": [
           "applications"
         ]
@@ -28794,6 +30073,125 @@
         ]
       }
     },
+    "/api/v1/contacts/{contact_id}/referral-check": {
+      "get": {
+        "description": "Warns before asking the same person twice in 30 days (on defaults to today). The ask is\nstill allowed; the user decides.",
+        "operationId": "checkReferralRepeat",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contact_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Contact Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "on",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "On"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepeatCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Check Referral Repeat",
+        "tags": [
+          "referrals"
+        ]
+      }
+    },
     "/api/v1/contacts/{contact_id}/referrals": {
       "post": {
         "description": "The user asked this contact for a referral to an application or a company. Nothing is\nsent: the user asks them in their own words.",
@@ -29035,6 +30433,96 @@
           }
         },
         "summary": "List Contracts",
+        "tags": [
+          "offers"
+        ]
+      }
+    },
+    "/api/v1/contracts/scan": {
+      "post": {
+        "description": "Finds risky words (pay-when-paid, net 60, non-solicit, non-compete, liquidated damages,\nright-to-hire fee, auto-renew, notice) in pasted text. Highlights only, not legal advice; fixed\nword lists, no AI; the text is not stored.",
+        "operationId": "scanContractText",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Scan Contract Text",
         "tags": [
           "offers"
         ]
@@ -33139,6 +34627,354 @@
         ]
       }
     },
+    "/api/v1/insights/compare": {
+      "get": {
+        "description": "Source A against source B (a board name such as greenhouse), or resume A against resume B (a\nfile name, or \"not recorded\"), on the reply rate. Only when each side has 20 applications; a\nwinner only at P(A better) of 0.9 or more.",
+        "operationId": "compareInsights",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "by",
+            "required": true,
+            "schema": {
+              "enum": [
+                "source",
+                "resume"
+              ],
+              "title": "By",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "a",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "A",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "b",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "B",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Period",
+              "default": 90
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CompareOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Compare Insights",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/api/v1/insights/metrics": {
+      "get": {
+        "description": "Positive response rate, screen rate, interviews per week and results by resume, for the\napplications you sent in the last 7, 30 or 90 days. Each number is defined in the metric\ndictionary and follows its small-number rule.",
+        "operationId": "getMetrics",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Period",
+              "default": 30
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Metrics",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/api/v1/insights/metrics/dictionary": {
+      "get": {
+        "description": "What every tracker number means: its plain definition, what is counted over what, the\nwindow and the small-number rule. The same words the code counts by.",
+        "operationId": "getMetricDictionary",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricDictionaryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Metric Dictionary",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/api/v1/insights/predictors": {
+      "get": {
+        "description": "What predicts hiring, for your own search: interviews and applications per week, your\nchannel mix, role breadth and days since your last interview. They describe your search and\nprove no cause.",
+        "operationId": "getPredictors",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Period",
+              "default": 90
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PredictorsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Predictors",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
     "/api/v1/insights/ranking": {
       "get": {
         "description": "How good the job lists are for you (CO-EVAL-03): of the jobs shown to you in a top 25 in\nthe last 30 days, the share you saved or applied to, weighted because lower places are seen\nless. Read only; \"not enough data yet\" below 100 shown jobs.",
@@ -34710,7 +36546,7 @@
     },
     "/api/v1/jobs/capture": {
       "post": {
-        "description": "Add a job you found on any page as a private job only your workspace sees.\nSend the page's url plus the posting fields the extension read (at least a title), or job text\nyou pasted. The url is never opened yet: a url with nothing else answers 501 not_built unless\nthe job is already known. Tracking parameters (utm_*, gclid, fbclid) and the #part are dropped\nfrom the url. 201 for a new private job; 200 when a public job has that page or apply link, or\nyour workspace captured it before (the earlier capture is kept as it was). 422\nurl_not_allowed for links that are not plain public http(s). Also takes `Authorization:\nBearer` with scope jobs:save (the browser extension), then no cookie and no X-CSRF-Token.\nThen call createApplication with the returned id to save it. At most 30 captures an hour per\nperson (429 rate_limited with Retry-After).",
+        "description": "Add a job you found on any page as a private job only your workspace sees.\nSend the page's url plus the posting fields the extension read (at least a title), or job\ntext you pasted. A url with nothing else is read once, on this click: a job on a known ATS\nboard comes from that board's list, any other page from its JobPosting data or its text. A\npage that is not a job, is blocked, behind a sign-in or gone answers 422 page_not_readable\n(paste the text instead). Nothing is read when the job is already known. Tracking parameters\n(utm_*, gclid, fbclid) and the #part are dropped from the url. 201 for a new private job; 200\nwhen a public job has that page or apply link, or your workspace captured it before (the\nearlier capture is kept as it was). 422 url_not_allowed for links that are not plain public\nhttp(s). Also takes `Authorization: Bearer` with scope jobs:save (the browser extension), then\nno cookie and no X-CSRF-Token. Then call createApplication with the returned id to save it. At\nmost 30 captures an hour per person (429 rate_limited with Retry-After).",
         "operationId": "captureJob",
         "requestBody": {
           "content": {
@@ -34800,16 +36636,6 @@
                 }
               }
             }
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorOut"
-                }
-              }
-            },
-            "description": "Not Implemented"
           }
         },
         "summary": "Capture Job",
@@ -35278,6 +37104,161 @@
             }
           },
           {
+            "description": "Only jobs that ask for at most this many years of experience. A job that does not say stays unless hide_unknown.",
+            "in": "query",
+            "name": "max_years",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 40,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only jobs that ask for at most this many years of experience. A job that does not say stays unless hide_unknown.",
+              "title": "Max Years"
+            }
+          },
+          {
+            "description": "Only jobs whose lowest asked degree is this or lower. A job that does not say stays unless hide_unknown.",
+            "in": "query",
+            "name": "max_education",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "high_school",
+                    "associate",
+                    "bachelor",
+                    "master",
+                    "doctorate"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only jobs whose lowest asked degree is this or lower. A job that does not say stays unless hide_unknown.",
+              "title": "Max Education"
+            }
+          },
+          {
+            "description": "Leave out jobs that require a security clearance (preferred stays)",
+            "in": "query",
+            "name": "no_clearance",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Leave out jobs that require a security clearance (preferred stays)",
+              "title": "No Clearance",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Who posted the job. unknown is a kind too; it stays unless hide_unknown.",
+            "in": "query",
+            "name": "company_kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "employer",
+                      "staffing_agency",
+                      "prime_vendor",
+                      "implementation_partner",
+                      "consulting",
+                      "unknown"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 6,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Who posted the job. unknown is a kind too; it stays unless hide_unknown.",
+              "title": "Company Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "city",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "pattern": "^[\\w .'\\u2019-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "City"
+            }
+          },
+          {
+            "description": "A US state: TX or Texas",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "pattern": "^[\\w .'\\u2019-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A US state: TX or Texas",
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "pattern": "^[\\w .'\\u2019-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Country"
+            }
+          },
+          {
+            "description": "Also hide jobs that do not say (years, degree, who posted, place) for the filters you chose; without it they stay.",
+            "in": "query",
+            "name": "hide_unknown",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Also hide jobs that do not say (years, degree, who posted, place) for the filters you chose; without it they stay.",
+              "title": "Hide Unknown",
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Hide jobs whose posting clearly refuses your work status (open_to_you not_open); needs a saved work status. It only filters within the newest 1,000 matches, so older jobs can still show, and JobSearchOut.hidden_not_open is a lower bound.",
             "in": "query",
             "name": "hide_not_open",
@@ -35735,6 +37716,161 @@
               "default": false,
               "description": "The posting says the employer is a non-profit or cap-exempt",
               "title": "Nonprofit",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Only jobs that ask for at most this many years of experience. A job that does not say stays unless hide_unknown.",
+            "in": "query",
+            "name": "max_years",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 40,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only jobs that ask for at most this many years of experience. A job that does not say stays unless hide_unknown.",
+              "title": "Max Years"
+            }
+          },
+          {
+            "description": "Only jobs whose lowest asked degree is this or lower. A job that does not say stays unless hide_unknown.",
+            "in": "query",
+            "name": "max_education",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "high_school",
+                    "associate",
+                    "bachelor",
+                    "master",
+                    "doctorate"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only jobs whose lowest asked degree is this or lower. A job that does not say stays unless hide_unknown.",
+              "title": "Max Education"
+            }
+          },
+          {
+            "description": "Leave out jobs that require a security clearance (preferred stays)",
+            "in": "query",
+            "name": "no_clearance",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Leave out jobs that require a security clearance (preferred stays)",
+              "title": "No Clearance",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Who posted the job. unknown is a kind too; it stays unless hide_unknown.",
+            "in": "query",
+            "name": "company_kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "employer",
+                      "staffing_agency",
+                      "prime_vendor",
+                      "implementation_partner",
+                      "consulting",
+                      "unknown"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 6,
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Who posted the job. unknown is a kind too; it stays unless hide_unknown.",
+              "title": "Company Kind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "city",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "pattern": "^[\\w .'\\u2019-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "City"
+            }
+          },
+          {
+            "description": "A US state: TX or Texas",
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "pattern": "^[\\w .'\\u2019-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A US state: TX or Texas",
+              "title": "State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 60,
+                  "pattern": "^[\\w .'\\u2019-]+$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Country"
+            }
+          },
+          {
+            "description": "Also hide jobs that do not say (years, degree, who posted, place) for the filters you chose; without it they stay.",
+            "in": "query",
+            "name": "hide_unknown",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Also hide jobs that do not say (years, degree, who posted, place) for the filters you chose; without it they stay.",
+              "title": "Hide Unknown",
               "type": "boolean"
             }
           },
@@ -39827,6 +41963,154 @@
         ]
       }
     },
+    "/api/v1/me/money-clock": {
+      "get": {
+        "description": "Your own runway estimate. Nothing is stored until you choose a range or numbers.",
+        "operationId": "getMoneyClock",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyClockOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Money Clock",
+        "tags": [
+          "money-clock"
+        ]
+      },
+      "put": {
+        "description": "A range, exact numbers (months of runway = savings / monthly spend), or off (clears them).",
+        "operationId": "putMoneyClock",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoneyClockIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoneyClockOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put Money Clock",
+        "tags": [
+          "money-clock"
+        ]
+      }
+    },
     "/api/v1/me/status": {
       "delete": {
         "description": "Delete every stored date at once.",
@@ -41815,6 +44099,108 @@
         ]
       }
     },
+    "/api/v1/offers/{offer_id}/after-accept": {
+      "get": {
+        "description": "What to offer once this offer is accepted: pausing autopilot (the person's own click on\npauseAutopilot) and a withdrawal note draft for each other open application. Changes and\nsends nothing. 404 when the offer is not yours or not accepted.",
+        "operationId": "getAfterAccept",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "offer_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Offer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AfterAcceptOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get After Accept",
+        "tags": [
+          "offers"
+        ]
+      }
+    },
     "/api/v1/offers/{offer_id}/counter-draft": {
       "get": {
         "description": "A draft reply asking for a higher number, from your floors and confirmed stories. Rules\nonly; it never mentions another offer; nothing is sent.",
@@ -41937,6 +44323,144 @@
         "summary": "Get Counter Draft",
         "tags": [
           "offers"
+        ]
+      }
+    },
+    "/api/v1/onboarding": {
+      "get": {
+        "description": "CO-UX-02: the welcome steps this person has done, so the welcome resumes where they left.",
+        "operationId": "getOnboarding",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Onboarding",
+        "tags": [
+          "identity"
+        ]
+      },
+      "patch": {
+        "description": "Adds steps to the done list; a step stays done. 422 validation_failed for an empty list or a\nstep name the welcome does not have.",
+        "operationId": "updateOnboarding",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnboardingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Update Onboarding",
+        "tags": [
+          "identity"
         ]
       }
     },
@@ -42492,6 +45016,107 @@
           }
         },
         "summary": "Create Profile",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/api/v1/profiles/default/fill-resume": {
+      "get": {
+        "description": "CO-APP-02: the file the browser extension attaches on a job form, read on the Fill click\nand never kept. 404 when no resume is uploaded. Cookie session, or Bearer fill:read.",
+        "operationId": "getFillResume",
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The person's newest resume file, as uploaded"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Fill Resume",
         "tags": [
           "profile"
         ]
@@ -47365,6 +49990,56 @@
         "summary": "Update Rtr",
         "tags": [
           "rtr"
+        ]
+      }
+    },
+    "/api/v1/rules/freshness": {
+      "get": {
+        "description": "When each rules file was last checked. A file with no date is \"not_checked\".",
+        "operationId": "getRulesFreshness",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RulesFreshnessOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Freshness",
+        "tags": [
+          "rules"
         ]
       }
     },

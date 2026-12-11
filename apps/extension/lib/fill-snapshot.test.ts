@@ -121,6 +121,48 @@ describe("filling on the user's click", () => {
     expect(mapCalls()).toHaveLength(1);
   });
 
+  const pdf = (bytes: Uint8Array, headers: Record<string, string>) =>
+    new Response(bytes as BodyInit, { headers });
+  const resumeCalls = () =>
+    server.api.calls.filter((c) => c.url === `${API}/api/v1/profiles/default/fill-resume`);
+
+  it("co_app_02_sends_the_resume_bytes_with_the_header_name_only_on_the_click", async () => {
+    await server.ask("sign-in");
+    await server.ask("auth-status");
+    expect(resumeCalls()).toEqual([]);
+    const bytes = Uint8Array.from([37, 80, 68, 70, 0, 255, 128]);
+    server.api.resumeAnswers.push(
+      pdf(bytes, {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": 'attachment; filename="ravi-kumar.pdf"',
+      }),
+    );
+    await expect(fill()).resolves.toEqual({ ok: true });
+    expect(resumeCalls()).toHaveLength(1);
+    expect(sendToFrame).toHaveBeenCalledWith(7, FRAME, {
+      type: "fill-page",
+      profile: MEERA,
+      resume: { name: "ravi-kumar.pdf", type: "application/pdf", base64: btoa("%PDF\0\xff\x80") },
+    });
+    expect(storageSet).not.toHaveBeenCalled();
+  });
+
+  it("co_app_02_fills_without_a_resume_on_404_sample_mode_and_files_over_10_mb", async () => {
+    await server.ask("sign-in");
+    await expect(fill()).resolves.toEqual({ ok: true });
+    expect(sendToFrame).toHaveBeenLastCalledWith(7, FRAME, { type: "fill-page", profile: MEERA });
+    server.api.resumeAnswers.push(new Response("boom", { status: 500 }));
+    await expect(fill()).resolves.toEqual({ ok: true });
+    expect(sendToFrame).toHaveBeenLastCalledWith(7, FRAME, { type: "fill-page", profile: MEERA });
+    server.api.resumeAnswers.push(pdf(new Uint8Array(10 * 1024 * 1024 + 1), {}));
+    await expect(fill()).resolves.toEqual({ ok: true });
+    expect(sendToFrame).toHaveBeenLastCalledWith(7, FRAME, { type: "fill-page", profile: MEERA });
+    const before = resumeCalls().length;
+    server.api.resumeAnswers.push(pdf(new Uint8Array(3), {}));
+    await fill({ tabId: 7 }, popup, MEERA);
+    expect(resumeCalls()).toHaveLength(before);
+  });
+
   it("fetches the snapshot only on the click and sends it to that one tab", async () => {
     await server.ask("sign-in");
     await server.ask("auth-status");

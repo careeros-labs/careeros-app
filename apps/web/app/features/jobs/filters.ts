@@ -7,6 +7,8 @@ export type JobFilters = Omit<SearchJobsParams, "limit" | "cursor">;
 // The same lengths the API accepts; longer text would only get a 422.
 const MAX_Q = 200;
 const MAX_LOCATION = 100;
+const MAX_PLACE_PART = 60;
+const MAX_YEARS = 40;
 const KEYS = [
   "q",
   "location",
@@ -18,6 +20,14 @@ const KEYS = [
   "min_rate",
   "min_rate_unit",
   "watched",
+  "max_years",
+  "max_education",
+  "no_clearance",
+  "company_kind",
+  "city",
+  "state",
+  "country",
+  "hide_unknown",
   ...([
     "sponsors_visa",
     "no_citizenship_required",
@@ -46,6 +56,24 @@ const LEVELS: Record<Level, string> = {
 };
 /** "Entry level": the levels a student or new graduate applies for. */
 export const ENTRY_LEVELS: Level[] = ["internship", "entry_level", "junior"];
+
+export type Education = NonNullable<JobFilters["max_education"]>;
+export const EDUCATION_LABELS: Record<Education, string> = {
+  high_school: "High school",
+  associate: "Associate",
+  bachelor: "Bachelor's",
+  master: "Master's",
+  doctorate: "Doctorate",
+};
+type CompanyKind = NonNullable<JobFilters["company_kind"]>[number];
+// "unknown" is not a choice: it is what the job does not say.
+export const COMPANY_KIND_LABELS: Record<Exclude<CompanyKind, "unknown">, string> = {
+  employer: "Employer",
+  staffing_agency: "Staffing agency",
+  prime_vendor: "Prime vendor",
+  implementation_partner: "Implementation partner",
+  consulting: "Consulting firm",
+};
 
 /** CO-SRCH-02 chips: each one is on or off; on is "true" in the URL. */
 export const CHIPS = {
@@ -88,6 +116,11 @@ export function rateText(rate: number | string, unit?: string): string {
   return `$${Number(rate).toLocaleString("en-US")}/${unit === "year" ? "yr" : "hr"}`;
 }
 
+function years(value: string | null): number | undefined {
+  const n = Number(value);
+  return value !== null && Number.isInteger(n) && n >= 0 && n <= MAX_YEARS ? n : undefined;
+}
+
 export function readFilters(url: URLSearchParams): JobFilters {
   const days = url.get("posted_within");
   const rate = Number(url.get("min_rate"));
@@ -104,6 +137,14 @@ export function readFilters(url: URLSearchParams): JobFilters {
     posted_within: Object.values(PostedWithin).find((d) => String(d) === days),
     watched: url.get("watched") === "true" || undefined,
     ...Object.fromEntries(CHIP_KEYS.map((key) => [key, url.get(key) === "true" || undefined])),
+    max_years: years(url.get("max_years")),
+    max_education: known(url, "max_education", EDUCATION_LABELS)?.[0],
+    no_clearance: url.get("no_clearance") === "true" || undefined,
+    company_kind: known(url, "company_kind", COMPANY_KIND_LABELS),
+    city: text(url, "city", MAX_PLACE_PART),
+    state: text(url, "state", MAX_PLACE_PART),
+    country: text(url, "country", MAX_PLACE_PART),
+    hide_unknown: url.get("hide_unknown") === "true" || undefined,
     sort: url.get("sort") === "quality" ? "quality" : undefined,
   };
 }
@@ -140,6 +181,9 @@ export function describeFilters(filters: JobFilters): string {
     ...(employment_type ?? []).map((t) => EMPLOYMENT_LABELS[t]),
     ...(workplace ?? []).map((w) => WORKPLACE_LABELS[w]),
     location,
+    filters.city,
+    filters.state,
+    filters.country,
     posted_within ? days : null,
     watched ? "Only watched" : null,
     ...CHIP_KEYS.filter((key) => filters[key]).map((key) => CHIPS[key]),

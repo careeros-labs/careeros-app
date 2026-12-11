@@ -48,7 +48,7 @@ from careeros_api.live import repo as live_events
 from careeros_api.mail import pages as alert_pages
 from careeros_api.mail import sync as mail_sync
 from careeros_api.notify.messages import render
-from careeros_api.platform import clock, crypto, legal_log, rules_release
+from careeros_api.platform import ai_budget, clock, crypto, legal_log, rules_release
 from careeros_api.platform.db import make_pool, scoped_tx
 from careeros_api.platform.mail import Email, Mailer, mailer_for
 from careeros_api.platform.rules_release import ReviewState
@@ -107,8 +107,18 @@ async def run_worker() -> None:
             model = AnthropicModel(settings.anthropic_api_key.get_secret_value())
         if model is not None:
             kek = crypto.load_kek(settings)
-            handlers[tailoring.TASK_KIND] = tailoring.make_run_tailoring(
-                app_pool, kek, model, settings
+            secret = settings.secret_key or settings.data_key
+            if secret is None:
+                raise RuntimeError("CAREEROS_DATA_KEY must be set.")
+            budgeted = ai_budget.BudgetedModel(
+                model,
+                app_pool,
+                secret.get_secret_value().encode(),
+                ai_budget.load_rules(),
+                settings.ai_provider,
+            )
+            handlers[tailoring.TASK_KIND] = ai_budget.with_user(
+                tailoring.make_run_tailoring(app_pool, kek, budgeted, settings)
             )
         try:
             await work(queue_pool, handlers)
@@ -409,6 +419,13 @@ def main() -> None:
         action="store_const",
         const="remoteok",
         help="Remote OK's remote jobs (https://remoteok.com/api[?tag=python]); never sent to AI",
+    )
+    own.add_argument(
+        "--dice",
+        dest="reader",
+        action="store_const",
+        const="dice",
+        help="one Dice search through its MCP (https://mcp.dice.com/mcp?q=python&types=CONTRACTS)",
     )
     many = commands.add_parser(
         "add-boards",

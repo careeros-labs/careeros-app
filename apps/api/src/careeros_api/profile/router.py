@@ -134,6 +134,43 @@ async def get_fill_snapshot(request: Request, response: Response, who: Filler) -
     return await service.fill_snapshot(request.app.state.pool, request.app.state.kek, who)
 
 
+@router.get(
+    "/profiles/default/fill-resume",
+    operation_id="getFillResume",
+    response_class=Response,
+    responses={
+        200: {
+            "description": "The person's newest resume file, as uploaded",
+            "content": {
+                "application/octet-stream": {"schema": {"type": "string", "format": "binary"}}
+            },
+        },
+    },
+)
+async def get_fill_resume(request: Request, who: Filler) -> Response:
+    """CO-APP-02: the file the browser extension attaches on a job form, read on the Fill click
+    and never kept. 404 when no resume is uploaded. Cookie session, or Bearer fill:read."""
+    name, content_type, content = await service.fill_resume(
+        request.app.state.pool, request.app.state.kek, who
+    )
+    return Response(
+        content,
+        media_type=content_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="{_header_name(name)}"',
+            "Cache-Control": "no-store",
+        },
+    )
+
+
+def _header_name(name: str) -> str:
+    """The upload's own name, safe in a header: quotes, backslashes, control and non-ASCII
+    characters become "_" (a name is the person's text)."""
+    safe = "".join(c if " " <= c < "\x7f" and c not in '"\\' else "_" for c in name)
+    # Nothing left but "_" and spaces: a name made of control characters only.
+    return safe if safe.strip("_ ") else "resume"
+
+
 @router.get("/profiles/{profile_id}/answers", operation_id="listAnswers")
 async def list_answers(
     profile_id: UUID, request: Request, response: Response, who: Reader

@@ -5,6 +5,7 @@ import { UserMenu } from "../features/auth/user-menu";
 import { WelcomeRedirect } from "../features/profile/welcome-redirect";
 import { PhoneTabBar, Sidebar } from "../shell/nav";
 import { CommandPalette } from "../shell/command-palette";
+import { ShortcutHelp } from "../shell/shortcut-help";
 import { createShortcuts } from "../shell/shortcuts";
 import { toggleSidebar } from "../shell/sidebar-state";
 import { ShellClock } from "../shell/shell-clock";
@@ -12,6 +13,7 @@ import { TopBar } from "../shell/top-bar";
 
 export default function Shell() {
   const palette = useRef<HTMLDialogElement>(null);
+  const help = useRef<HTMLDialogElement>(null);
   const navigate = useNavigate();
 
   // Listening to the whole document is an outside system, so an effect is the right place.
@@ -19,6 +21,7 @@ export default function Shell() {
     const onKeyDown = createShortcuts({
       openPalette: () => palette.current?.showModal(),
       foldSidebar: toggleSidebar,
+      openHelp: () => help.current?.showModal(),
       go: (path) => void navigate(path),
     });
     document.addEventListener("keydown", onKeyDown);
@@ -53,6 +56,7 @@ export default function Shell() {
       </div>
       <PhoneTabBar />
       <CommandPalette ref={palette} />
+      <ShortcutHelp ref={help} />
     </>
   );
 }
