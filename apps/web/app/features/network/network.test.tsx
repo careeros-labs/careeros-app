@@ -387,7 +387,8 @@ describe("Vendors", () => {
     expect(screen.getByLabelText("Address").textContent).toBe(
       `/network?vendor=${fake.vendors[0]?.id}`,
     );
-    expect(await screen.findByRole("heading", { level: 2, name: "Arjun Staffing" })).toBeTruthy();
+    const name = await screen.findByRole("heading", { level: 2, name: "Arjun Staffing" });
+    expect(name.querySelector("[aria-hidden]")?.textContent).toBe("AS"); // the company tile
     expect(screen.getByText("Replies the same day")).toBeTruthy();
     expect(await screen.findByRole("article", { name: "Senior Data Engineer" })).toBeTruthy();
   });
