@@ -50,6 +50,7 @@ from careeros_api.live.router import router as live_router
 from careeros_api.live.service import Hub
 from careeros_api.mail.router import router as mail_router
 from careeros_api.matching.eligibility import rules as eligibility_rules
+from careeros_api.memories.router import router as memories_router
 from careeros_api.network.router import router as vendors_router
 from careeros_api.notifications.router import router as notifications_router
 from careeros_api.notifications.router import settings_router as notification_settings_router
@@ -215,6 +216,7 @@ def create_app(
     app.include_router(followups_router, responses=errors.COUNTED)
     app.include_router(availability_router, responses=errors.COUNTED)
     app.include_router(journal_router, responses=errors.COUNTED)
+    app.include_router(memories_router, responses=errors.COUNTED)
     app.include_router(profile_router, responses=errors.COUNTED)
     app.include_router(tailor_router, responses=errors.COUNTED)
     app.include_router(usage_router, responses=errors.COUNTED)

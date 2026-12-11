@@ -78,6 +78,9 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         "reviewed_weeks": frozenset({"SELECT", "INSERT"}),
         # Saving replaces the whole set, so no UPDATE.
         "availability_windows": frozenset({"SELECT", "INSERT", "DELETE"}),
+        # UPDATE is a column grant on both: the words or the switch, never the owner or source.
+        "memories": frozenset({"SELECT", "INSERT", "DELETE"}),
+        "memory_settings": frozenset({"SELECT", "INSERT"}),
         # UPDATE is a column grant: the text and its time, never the owner or the date.
         "journal_entries": frozenset({"SELECT", "INSERT", "DELETE"}),
         # UPDATE is a column grant on both: the rules or the run's state, never its owner.

@@ -50,6 +50,7 @@ from careeros_api.journal import list_entries
 from careeros_api.live import publish
 from careeros_api.mail import revoke_grant
 from careeros_api.mail.export import export_mail
+from careeros_api.memories import export_memories
 from careeros_api.offers.export import export_money
 from careeros_api.plan import stored_plan
 from careeros_api.platform import crypto
@@ -147,6 +148,8 @@ EXPORTED = {
     "promises": "calls",
     "referral_asks": "referrals",
     "journal_entries": "journal",
+    "memories": "memories",
+    "memory_settings": "memories",
     "support_tickets": "support_tickets",
     "support_ticket_replies": "support_tickets",
     "question_confirmations": "fill.question_map",
@@ -265,6 +268,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "referrals": [r.model_dump(mode="json") for r in await every_referral(pool, kek, who)],
         "fill": {"question_map": await fill_map_rows(pool, who)},
         "journal": await _journal(pool, kek, who),
+        "memories": await export_memories(pool, who),
         "plan": await stored_plan(pool, who),
         "passed_jobs": passed,
         "tailoring": await export_tailoring(pool, kek, who),
