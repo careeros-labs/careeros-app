@@ -1909,6 +1909,43 @@
         "title": "AutonomyLevelsOut",
         "type": "object"
       },
+      "AutopilotEffortOut": {
+        "description": "NFR-12: the person's own active minutes in CareerOS, on their own days.",
+        "properties": {
+          "goal_minutes": {
+            "title": "Goal Minutes",
+            "type": "integer"
+          },
+          "long_days": {
+            "description": "Days of the last 7 with more than 20 minutes",
+            "title": "Long Days",
+            "type": "integer"
+          },
+          "suggest_fewer": {
+            "description": "5 or more long days: suggest fewer lanes and cards",
+            "title": "Suggest Fewer",
+            "type": "boolean"
+          },
+          "today_minutes": {
+            "title": "Today Minutes",
+            "type": "integer"
+          },
+          "week_minutes": {
+            "description": "Today and the 6 days before it",
+            "title": "Week Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "today_minutes",
+          "week_minutes",
+          "long_days",
+          "suggest_fewer",
+          "goal_minutes"
+        ],
+        "title": "AutopilotEffortOut",
+        "type": "object"
+      },
       "AutopilotEvidenceOut": {
         "properties": {
           "note": {
@@ -29786,6 +29823,179 @@
         "summary": "Get Auth Options",
         "tags": [
           "identity"
+        ]
+      }
+    },
+    "/api/v1/autopilot/effort": {
+      "get": {
+        "description": "The person's own active minutes today and this week (NFR-12: goal 10 a day).",
+        "operationId": "getAutopilotEffort",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutopilotEffortOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Effort",
+        "tags": [
+          "autopilot"
+        ]
+      }
+    },
+    "/api/v1/autopilot/effort/minute": {
+      "post": {
+        "description": "Counts this minute as active once; more pings in the same minute add nothing.",
+        "operationId": "recordActiveMinute",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Record Active Minute",
+        "tags": [
+          "autopilot"
         ]
       }
     },

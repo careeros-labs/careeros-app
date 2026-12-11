@@ -175,6 +175,16 @@ export function autopilotApi(start: { settings?: AutopilotSettingsOut; runs?: Ru
     },
   ];
   const handlers = [
+    http.get("/api/v1/autopilot/effort", () =>
+      HttpResponse.json({
+        today_minutes: 4,
+        week_minutes: 31,
+        long_days: 0,
+        suggest_fewer: false,
+        goal_minutes: 10,
+      }),
+    ),
+    http.post("/api/v1/autopilot/effort/minute", () => new HttpResponse(null, { status: 204 })),
     http.get("/api/v1/autopilot/levels", () => HttpResponse.json({ tasks: levels })),
     http.put("/api/v1/autopilot/levels/:task", async ({ request, params }) => {
       const { level } = (await request.json()) as AutonomyLevelIn;

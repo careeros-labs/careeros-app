@@ -194,6 +194,26 @@ describe("Jobs list", () => {
     await waitFor(() => expect(address()).toBe("/jobs?tax_terms=c2c"));
   });
 
+  it("a slow search never undoes the clicks made while it waited", async () => {
+    // The search waits for a typing pause; its timer fires change() from an old render. Clicks
+    // made in the meantime must stay in the address.
+    searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    await screen.findByText("About 3 jobs");
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search jobs" }), {
+      target: { value: "data" },
+    });
+    const quick = screen.getByRole("group", { name: "Quick filters" });
+    fireEvent.click(within(quick).getByRole("button", { name: "C2C" }));
+    await waitFor(() => expect(address()).toContain("tax_terms=c2c"));
+    fireEvent.click(within(quick).getByRole("button", { name: "W2" }));
+    await waitFor(() => expect(address()).toContain("tax_terms=c2c&tax_terms=w2"));
+
+    await waitFor(() => expect(address()).toContain("q=data"), { timeout: 2000 });
+    expect(address()).toBe("/jobs?q=data&tax_terms=c2c&tax_terms=w2");
+  });
+
   it("reads the filters back from the URL after a reload", async () => {
     searchReturns(searchPage(JOBS));
     openJobs("/jobs?q=python&tax_terms=w2&employment_type=contract&posted_within=7");
