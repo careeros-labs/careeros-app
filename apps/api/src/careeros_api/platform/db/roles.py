@@ -76,6 +76,8 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
         # UPDATE is a column grant on both: the rules or the run's state, never its owner.
         "autopilot_settings": frozenset({"SELECT", "INSERT"}),
         "autopilot_runs": frozenset({"SELECT", "INSERT"}),
+        # UPDATE is a column grant (not listed here): the level and its time, never the owner.
+        "autonomy_levels": frozenset({"SELECT", "INSERT"}),
         "profiles": frozenset({"SELECT", "INSERT"}),
         # DELETE only for the two work-status facts (a restrictive policy), on withdrawn consent.
         "profile_facts": frozenset({"SELECT", "INSERT", "DELETE"}),

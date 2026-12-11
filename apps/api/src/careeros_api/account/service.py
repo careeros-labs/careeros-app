@@ -29,6 +29,7 @@ from careeros_api.account.schemas import (
 )
 from careeros_api.activity import export_activity
 from careeros_api.applications import ListFilters, list_applications, list_views, timeline
+from careeros_api.autopilot import get_levels as autopilot_levels
 from careeros_api.autopilot import get_settings as autopilot_settings
 from careeros_api.autopilot import list_runs as autopilot_runs
 from careeros_api.availability import export_availability
@@ -118,6 +119,7 @@ EXPORTED = {
     "mail_suggestions": "mail.suggestions",
     "autopilot_settings": "autopilot.settings",
     "autopilot_runs": "autopilot.runs",
+    "autonomy_levels": "autopilot.levels",
     "passed_jobs": "passed_jobs",
     "tailor_runs": "tailoring.runs",
     "documents": "tailoring.documents",
@@ -234,6 +236,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "autopilot": {
             "settings": (await autopilot_settings(pool, who)).model_dump(mode="json"),
             "runs": await _autopilot_runs(pool, who),
+            "levels": (await autopilot_levels(pool, who)).model_dump(mode="json")["tasks"],
         },
         "saved_searches": [s.model_dump(mode="json") for s in await list_searches(pool, who)],
         "application_views": [v.model_dump(mode="json") for v in await list_views(pool, who)],

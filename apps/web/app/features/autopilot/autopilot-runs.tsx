@@ -17,6 +17,7 @@ import { Chip } from "../../components/chip";
 import { LoadError } from "../../lib/load-error";
 import { pauseUntilForSevenDays } from "../../lib/pause-until";
 import { RunRow } from "./run-row";
+import { AutonomyLevels } from "./autonomy-levels";
 import { SettingsForm } from "./settings-form";
 
 type State = RunOut["state"];
@@ -198,6 +199,7 @@ export function AutopilotRuns() {
         </h2>
         {form}
       </section>
+      <AutonomyLevels />
     </div>
   );
 }

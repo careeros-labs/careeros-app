@@ -5,6 +5,9 @@ from fastapi import APIRouter, Depends, Header, Query, Request, Response
 
 from careeros_api.autopilot import service
 from careeros_api.autopilot.schemas import (
+    AutonomyLevelIn,
+    AutonomyLevelOut,
+    AutonomyLevelsOut,
     AutopilotEvidenceOut,
     AutopilotSettingsIn,
     AutopilotSettingsOut,
@@ -141,3 +144,17 @@ async def evidence(request: Request, who: Reader) -> AutopilotEvidenceOut:
     edited or undone, clean runs in a row toward 30, and why the task would drop a level. Nothing
     here changes what autopilot may do: nothing moves above L1 until the owner decides."""
     return await service.evidence(request.app.state.pool, who)
+
+
+@router.get("/levels", operation_id="getAutonomyLevels")
+async def get_levels(request: Request, who: Reader) -> AutonomyLevelsOut:
+    """Each task's level (the default until the person sets one), default and fixed ceiling."""
+    return await service.get_levels(request.app.state.pool, who)
+
+
+@router.put("/levels/{task}", operation_id="setAutonomyLevel")
+async def set_level(
+    task: str, body: AutonomyLevelIn, request: Request, who: Writer
+) -> AutonomyLevelOut:
+    """Above the task's ceiling: 422 level_above_ceiling. Unknown task: 404."""
+    return await service.set_level(request.app.state.pool, who, task, body.level)
