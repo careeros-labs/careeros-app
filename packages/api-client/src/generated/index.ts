@@ -82,6 +82,8 @@ export * from "./api/tailor/tailor";
 
 export * from "./api/today/today";
 
+export * from "./api/usage/usage";
+
 export * from "./api/watches/watches";
 
 export * from "./api/weeks/weeks";
@@ -1657,6 +1659,10 @@ export * from "./model/unsubscribeFromAlertsParams";
 export * from "./model/usageItem";
 
 export * from "./model/usageItemPeriod";
+
+export * from "./model/usageLeftItem";
+
+export * from "./model/usageLeftOut";
 
 export * from "./model/usageOut";
 

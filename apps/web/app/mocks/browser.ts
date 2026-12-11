@@ -1695,6 +1695,16 @@ export const worker = setupWorker(
     });
   }),
   http.get("/api/v1/usage", () => HttpResponse.json(usage)),
+  http.get("/api/v1/usage/today", () => {
+    const resets_at = "2026-12-12T00:00:00Z";
+    return HttpResponse.json({
+      items: [
+        { key: "tailorings", label: "Tailorings", used: 2, limit: 5, resets_at },
+        { key: "auto_applies", label: "Auto-applies", used: 0, limit: 10, resets_at },
+        { key: "screening_answers", label: "Screening answers", used: 0, limit: 20, resets_at },
+      ],
+    });
+  }),
   http.patch("/api/v1/usage", async ({ request }) => {
     usage.ai_paused = ((await request.json()) as { ai_paused: boolean }).ai_paused;
     return HttpResponse.json(usage);
