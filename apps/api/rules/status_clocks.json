@@ -40,12 +40,13 @@
       ]
     }
   },
+  "warn_at_note": "warn_at days are CareerOS's own reminder schedule, not a legal deadline or a rule from any agency. The OPT and STEM OPT end dates and the EAD end date carry them; change them here with a new release.",
   "typical_search": {
     "days": 102,
     "as_of": "Q3 2026",
-    "source": "Huntr job search trends, Q3 2026: median search to a first offer is 102 days (a company claim, copied from the CareerOS book, not re-read)",
+    "source": "Huntr job search trends, Q3 2026: the median search to a first offer is 102 days (a company's own report)",
     "source_url": "https://huntr.co/research/job-search-trends-q3-2026",
-    "checked_on": "2026-12-09"
+    "checked_on": "2026-12-10"
   },
   "h1b_grace": {
     "source": "8 CFR 214.1(l)(2): up to 60 consecutive days or until the I-94 end date, whichever is shorter.",

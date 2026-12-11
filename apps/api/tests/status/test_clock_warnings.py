@@ -9,16 +9,21 @@ from tests.status.test_status_clocks import fresh_email, today
 from tests.support.client import signed_in_client
 
 URL = "/api/v1/me/status"
+REMINDER = "{} days or fewer left (a CareerOS reminder, not a legal deadline)."
 
 
 def test_co_usr_06_a_warning_starts_at_the_first_warn_at_day_and_names_the_closest_one() -> None:
     marks = [90, 60, 30]
     assert warning_for(91, marks) is None
-    assert warning_for(90, marks) == "90 days left. You are inside the 90-day mark."
-    assert warning_for(45, marks) == "45 days left. You are inside the 60-day mark."
-    assert warning_for(0, marks) == "Ends today. You are inside the 30-day mark."
+    assert warning_for(90, marks) == REMINDER.format(90)
+    assert warning_for(45, marks) == REMINDER.format(60)
+    assert warning_for(0, marks) == REMINDER.format(30)
     assert warning_for(-1, marks) is None  # the passed date has its own words
     assert warning_for(10, []) is None
+
+
+def test_co_usr_06_the_rules_file_says_the_warn_at_days_are_our_own_reminders() -> None:
+    assert "not a legal deadline" in rules()["warn_at_note"]
 
 
 def test_co_usr_06_every_shipped_date_clock_has_warn_at_days_from_the_rules_file() -> None:
@@ -46,6 +51,6 @@ def test_co_usr_06_the_status_answer_carries_the_warning_and_the_offer(world: Wo
         body = client.get(URL).json()
     assert calm["deadline_offer"] is None
     [clock] = body["clocks"]
-    assert clock["warning"] == "25 days left. You are inside the 30-day mark."
+    assert clock["warning"] == "30 days or fewer left (a CareerOS reminder, not a legal deadline)."
     assert body["deadline_offer"]["days_left"] == 25
     assert body["deadline_offer"]["typical_days"] == 102

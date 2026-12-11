@@ -60,8 +60,10 @@ def test_co_usr_02_an_unknown_state_or_verdict_is_refused() -> None:
 # A checked_on says a person read that page that day. Only pages someone actually opened may carry
 # a date; add a pair here only after reading the page.
 SIS = "https://studyinthestates.dhs.gov"
+COUNTER = f"{SIS}/sevis-help-hub/student-records/fm-student-employment/unemployment-counter"
 READ_ON = {
-    f"{SIS}/sevis-help-hub/student-records/fm-student-employment/unemployment-counter": "2026-12-10"
+    COUNTER: "2026-12-10",
+    "https://huntr.co/research/job-search-trends-q3-2026": "2026-12-10",
 }
 
 

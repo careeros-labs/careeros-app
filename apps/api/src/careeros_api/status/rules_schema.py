@@ -62,6 +62,7 @@ class StatusClocksFile(Strict):
     confirm_days: int = Field(gt=0)
     note: str = Text
     clocks: dict[str, ClockRule]
+    warn_at_note: str = Text
     typical_search: TypicalSearch
     h1b_grace: dict[str, str]
     unemployment: dict[str, object]

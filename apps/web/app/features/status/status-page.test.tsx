@@ -126,20 +126,31 @@ describe("Work permit dates", () => {
   });
 
   it("shows the warning on a clock and offers deadline mode when a clock is shorter than a search", async () => {
-    fake([{ ...ead, days_left: 25, warning: "25 days left. You are inside the 30-day mark." }], {
-      deadline_offer: {
-        label: "EAD ends",
-        days_left: 25,
-        typical_days: 102,
-        as_of: "Q3 2026",
-        source: "Huntr job search trends, Q3 2026",
-        source_url: "https://huntr.co/research/job-search-trends-q3-2026",
+    fake(
+      [
+        {
+          ...ead,
+          days_left: 25,
+          warning: "30 days or fewer left (a CareerOS reminder, not a legal deadline).",
+        },
+      ],
+      {
+        deadline_offer: {
+          label: "EAD ends",
+          days_left: 25,
+          typical_days: 102,
+          as_of: "Q3 2026",
+          source: "Huntr job search trends, Q3 2026",
+          source_url: "https://huntr.co/research/job-search-trends-q3-2026",
+        },
       },
-    });
+    );
     open();
 
     const card = await screen.findByRole("article", { name: "EAD ends" });
-    expect(card.textContent).toContain("25 days left. You are inside the 30-day mark.");
+    expect(card.textContent).toContain(
+      "30 days or fewer left (a CareerOS reminder, not a legal deadline).",
+    );
     const offer = screen.getByRole("region", { name: "Shorter than a typical search" });
     expect(offer.textContent).toContain("EAD ends in 25 days");
     expect(offer.textContent).toContain("a typical search takes about 102 days");
