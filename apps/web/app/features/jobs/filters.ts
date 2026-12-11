@@ -42,6 +42,8 @@ const KEYS = [
     "hide_staffing",
     "hide_ghost",
     "hide_applied",
+    "opt_cpt_ok",
+    "nonprofit",
   ] as const),
   "sort",
 ] as const satisfies readonly (keyof JobFilters)[];
@@ -90,6 +92,9 @@ export const CHIPS = {
   hide_staffing: "Hide staffing agencies",
   hide_ghost: "Hide likely ghost jobs",
   hide_applied: "Hide jobs I applied to",
+  // CO-SRCH-02: the posting's own words (audience.py), never who the person is.
+  opt_cpt_ok: "OPT/CPT welcome",
+  nonprofit: "Non-profit or cap-exempt",
 } as const;
 export type ChipKey = keyof typeof CHIPS;
 const CHIP_KEYS = Object.keys(CHIPS) as ChipKey[];

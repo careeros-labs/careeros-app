@@ -112,6 +112,14 @@ describe("job filters in the URL", () => {
 });
 
 describe("search chips (CO-SRCH-02)", () => {
+  it("reads, writes and names the OPT/CPT and non-profit chips", () => {
+    const filters: JobFilters = { opt_cpt_ok: true, nonprofit: true };
+    const url = writeFilters(filters, new URLSearchParams());
+    expect(url.toString()).toBe("opt_cpt_ok=true&nonprofit=true");
+    expect(readFilters(url)).toEqual(expect.objectContaining(filters));
+    expect(describeFilters(filters)).toBe("OPT/CPT welcome · Non-profit or cap-exempt");
+  });
+
   it("writes an on chip as true, leaves an off chip out, and reads them back", () => {
     const filters: JobFilters = { q: "data", sponsors_visa: true, hide_ghost: true };
     const url = writeFilters({ ...filters, hide_staffing: false }, new URLSearchParams());

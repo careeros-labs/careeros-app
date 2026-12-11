@@ -58,6 +58,16 @@ describe("Filter bar", () => {
     expect(onChange).toHaveBeenCalledWith({ hide_ghost: true });
   });
 
+  it("co_srch_02_opt_cpt_and_non_profit_are_job_terms_chips_and_pills", () => {
+    const onChange = bar({ nonprofit: true });
+    fireEvent.click(within(top()).getByRole("button", { name: "Filters (1)" }));
+    const more = screen.getByRole("region", { name: "More filters" });
+    fireEvent.click(within(more).getByRole("button", { name: "OPT/CPT welcome" }));
+    expect(onChange).toHaveBeenCalledWith({ opt_cpt_ok: true });
+    fireEvent.click(screen.getByRole("button", { name: /Remove Non-profit or cap-exempt/ }));
+    expect(onChange).toHaveBeenCalledWith({ nonprofit: undefined });
+  });
+
   it("f3_each_active_filter_shows_as_a_pill_that_removes_it", () => {
     const onChange = bar({ hide_staffing: true, employment_type: ["contract", "full_time"] });
     const pills = screen.getByRole("list", { name: "Active filters" });

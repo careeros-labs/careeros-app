@@ -34,7 +34,12 @@ const EMPLOYMENT_PILLS: EmploymentType[] = ["contract", "contract_to_hire", "ful
 // Remote is on the top row; the other places wait in Filters.
 const OTHER_PLACES: Workplace[] = ["hybrid", "onsite"];
 // CO-LEGAL-02: these read the JOB's own words, never who the person is.
-const TERM_CHIPS: ChipKey[] = ["sponsors_visa", "no_citizenship_required"];
+const TERM_CHIPS: ChipKey[] = [
+  "sponsors_visa",
+  "no_citizenship_required",
+  "opt_cpt_ok",
+  "nonprofit",
+];
 const HIDE_CHIPS: ChipKey[] = ["hide_staffing", "hide_ghost", "hide_applied"];
 const HIDE_WORDS: Record<string, string> = {
   hide_staffing: "Staffing agencies",
