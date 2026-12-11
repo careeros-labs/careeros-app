@@ -19221,6 +19221,168 @@
         "title": "ScanOut",
         "type": "object"
       },
+      "ScreeningAnswersIn": {
+        "properties": {
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/ScreeningQuestionIn"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Questions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "questions"
+        ],
+        "title": "ScreeningAnswersIn",
+        "type": "object"
+      },
+      "ScreeningAnswersOut": {
+        "properties": {
+          "ai": {
+            "description": "off: the local model is not switched on; used: it reworded a draft; not_used: it was on but nothing it wrote passed the checks",
+            "enum": [
+              "off",
+              "used",
+              "not_used"
+            ],
+            "title": "Ai",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScreeningDraftOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ai",
+          "items"
+        ],
+        "title": "ScreeningAnswersOut",
+        "type": "object"
+      },
+      "ScreeningDraftOut": {
+        "properties": {
+          "certainty": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sure",
+                  "fairly_sure",
+                  "estimate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "sure: your confirmed words; fairly_sure: an unconfirmed story; estimate: reworded by the local model",
+            "title": "Certainty"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/ScreeningEvidenceOut"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "kind": {
+            "description": "legal: answered by code only (H2); no_evidence: none of your stories fits",
+            "enum": [
+              "answer",
+              "legal",
+              "no_evidence"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "reworded": {
+            "default": false,
+            "title": "Reworded",
+            "type": "boolean"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The draft; null when there is none to give",
+            "title": "Text"
+          }
+        },
+        "required": [
+          "question",
+          "kind",
+          "text",
+          "certainty",
+          "evidence"
+        ],
+        "title": "ScreeningDraftOut",
+        "type": "object"
+      },
+      "ScreeningEvidenceOut": {
+        "properties": {
+          "id": {
+            "description": "The story the quote comes from",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "verified": {
+            "description": "You confirmed this story",
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "quote",
+          "verified"
+        ],
+        "title": "ScreeningEvidenceOut",
+        "type": "object"
+      },
+      "ScreeningQuestionIn": {
+        "properties": {
+          "max_chars": {
+            "default": 500,
+            "description": "The form field's length limit",
+            "maximum": 2000.0,
+            "minimum": 40.0,
+            "title": "Max Chars",
+            "type": "integer"
+          },
+          "question": {
+            "maxLength": 600,
+            "minLength": 3,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "ScreeningQuestionIn",
+        "type": "object"
+      },
       "SearchFilters": {
         "additionalProperties": false,
         "description": "The same filters as GET /jobs/search, so a saved search runs exactly like a typed one.",
@@ -27741,6 +27903,118 @@
         "summary": "Create Round",
         "tags": [
           "interviews"
+        ]
+      }
+    },
+    "/api/v1/applications/{application_id}/screening-answers": {
+      "post": {
+        "description": "CO-TLR-08: draft answers to the form's screening questions from your own stories, each with\nthe lines it quotes and Sure / Fairly sure / Estimate. Legal and work-status questions get\n\"legal: answered by code only\". With the local model on it may reword, never add a fact.\nNothing is stored or sent: you confirm or edit each draft.",
+        "operationId": "draftScreeningAnswers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScreeningAnswersIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningAnswersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Draft Screening Answers",
+        "tags": [
+          "applications"
         ]
       }
     },
