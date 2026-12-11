@@ -35,10 +35,10 @@ const reposted = makeJob({
 });
 
 describe("Job honesty facts", () => {
-  it("co_ing_08_shows_days_open_and_reposts_good_or_bad", () => {
-    expect(honestyLine(reposted)).toBe("Open 41 days · Reposted 3 times");
+  it("co_ing_08_shows_reposts_good_or_bad_and_leaves_days_open_to_the_posted_line", () => {
+    expect(honestyLine(reposted)).toBe("Reposted 3 times");
     expect(honestyLine(makeJob({ quality: quality("Open 3 days", "Not reposted") }))).toBe(
-      "Open 3 days · Not reposted",
+      "Not reposted",
     );
     expect(honestyLine(makeJob({ quality: null }))).toBe("");
   });
@@ -62,7 +62,9 @@ describe("Job honesty facts", () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    expect(screen.getAllByText("Open 41 days · Reposted 3 times")).toHaveLength(2);
+    expect(screen.getAllByText("Reposted 3 times")).toHaveLength(2);
+    // "Open 41 days" is the posted line's fact, so the card and row do not say it twice.
+    expect(document.body.textContent).not.toContain("Open 41 days");
     expect(document.body.textContent).not.toMatch(/sponsor/i);
   });
 
@@ -99,10 +101,12 @@ describe("Job honesty facts", () => {
 
   it("f3_mock_jobs_count_days_open_from_their_own_dates_like_the_api", () => {
     // One freshness truth: the fake data counts from posted_at, else first_seen_at.
-    expect(JOBS.map((j) => [j.activity.days_open, honestyLine(toCard(j))])).toEqual([
+    const daysPart = (j: (typeof JOBS)[number]) =>
+      j.quality?.parts.find((p) => p.code === "days_open")?.reason;
+    expect(JOBS.map((j) => [j.activity.days_open, daysPart(j)])).toEqual([
       [3, "Open 3 days"],
       [1, "Open 1 day"],
-      [20, ""], // closed, so the row does not say "Open"
+      [20, "Open 20 days"],
     ]);
   });
 

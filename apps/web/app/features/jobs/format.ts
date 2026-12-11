@@ -96,13 +96,23 @@ export function kindLabel(kind: CompanyOutKind): string | null {
   return KIND[kind];
 }
 
-/** "Open 41 days · Reposted 3 times": the two dated facts worth a glance, good ones too. A closed
- * job is not open, so it keeps only the reposts. */
-export function honestyLine(job: Pick<JobCard, "quality" | "closed">): string {
-  const glance = job.quality?.parts.filter(
-    (p) => (p.code === "days_open" && !job.closed) || p.code === "reposts",
-  );
+/** "Reposted 3 times": the dated fact worth a glance, good ("Not reposted") too. "Open N days" is
+ * the same fact as the "Posted N days ago" line every list shows, so it is said once, there. */
+export function honestyLine(job: Pick<JobCard, "quality">): string {
+  const glance = job.quality?.parts.filter((p) => p.code === "reposts");
   return (glance ?? []).map((p) => p.reason).join(" · ");
+}
+
+const BAD_NEWS_FIRST = { miss: 0, check: 1, match: 2 } as const;
+
+/** "On-site; you asked for remote. · The title matches. · and 1 more": why the job fits or not,
+ * the bad news first, short enough for a row or a phone card. */
+export function whyLine(reasons: { status: keyof typeof BAD_NEWS_FIRST; text: string }[]): string {
+  const texts = [...reasons]
+    .sort((a, b) => BAD_NEWS_FIRST[a.status] - BAD_NEWS_FIRST[b.status])
+    .map((r) => r.text);
+  const rest = texts.length - 2;
+  return [...texts.slice(0, 2), ...(rest > 0 ? [`and ${rest} more`] : [])].join(" · ");
 }
 
 const shortDay = new Intl.DateTimeFormat("en-US", {
