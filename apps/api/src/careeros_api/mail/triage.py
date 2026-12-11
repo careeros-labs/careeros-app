@@ -39,14 +39,16 @@ _NO = r"(?<!\bno )(?<!\bnever )(?<!\bwithout )(?<!\bzero )"
 _FEE = re.compile(
     _NO + r"\b(?:marketing|training|placement|registration|onboarding|processing|certification"
     r"|equipment|software|security)\s{1,3}(?:package|fees?|charges?|costs?|deposit)\b"
-    r"|\bpay\s{1,3}(?:an? |the )?(?:[a-z-]{1,20} ){0,3}(?:fee|deposit|package)\b"
+    r"|\bpay\s{1,3}(?:an? |the )(?:[a-z-]{1,20} ){0,3}(?:fee|deposit|package)\b"
+    r"|\bpay\s{1,3}(?:[a-z-]{1,20} ){0,3}fee\b"
     r"|\b\d{1,2}\s?% of (?:your |the )?(?:first )?(?:salary|pay|earnings|rate)\b|\bfee of \$",
     re.I,
 )
 _MONEY = re.compile(
     r"\bgift ?cards?\b|\b(?:bitcoin|crypto(?:currency)?|usdt|western union|money order)\b"
-    r"|\b(?:deposit|cash|mail(?:ed)?)\b[^.\n]{0,30}\bche(?:que|ck)s?\b"
-    r"|\bche(?:que|ck)s?\b[^.\n]{0,40}\b(?:deposit|cash)\b",
+    r"|\b(?:deposit|cash|mail(?:ed)?)\b(?:\s{1,3}(?:the|this|a|that|your|it|you)){0,2}"
+    r"\s{1,3}(?<!background )(?<!credit )che(?:que|ck)s?\b"
+    r"|(?<!background )(?<!credit )\bche(?:que|ck)s?\b[^.\n]{0,40}\b(?:deposit|cash)\b",
     re.I,
 )
 _CHAT = re.compile(
