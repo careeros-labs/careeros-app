@@ -106,12 +106,22 @@ class LinkExpiredError(AppError):
     message = "This sign-in link was already used or has expired. Ask for a new one."
 
 
+class ResumeRequiredError(AppError):
+    status = 409
+    code = "resume_required"
+    message = "Upload a resume with text first: jobs are matched to it."
+
+
 class NotConfiguredError(AppError):
     """This server was started without the settings this feature needs."""
 
     status = 503
     code = "not_configured"
     message = "This sign-in option is not set up on this server."
+
+
+class MatchNotConfiguredError(NotConfiguredError):
+    message = "Matching jobs to your resume is not set up on this server."
 
 
 class MailNotConfiguredError(NotConfiguredError):
@@ -402,6 +412,14 @@ class UpstreamUnavailableError(AppError):
     status = 502
     code = "upstream_unavailable"
     message = "Gmail did not answer. Try again in a minute."
+
+
+class UnknownTimeZoneError(AppError):
+    """The zone is a real name, but the database cannot use it (its list differs a little)."""
+
+    status = 422
+    code = "validation_failed"
+    message = "CareerOS cannot use this time zone. Pick another one."
 
 
 class PageNotReadableError(AppError):

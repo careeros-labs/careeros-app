@@ -390,6 +390,10 @@ export * from "./model/debriefPromise";
 
 export * from "./model/deletionOut";
 
+export * from "./model/digestSettingsIn";
+
+export * from "./model/digestSettingsOut";
+
 export * from "./model/disconnectMailParams";
 
 export * from "./model/dismissIn";
@@ -411,6 +415,10 @@ export * from "./model/downloadDocumentDocxLayout";
 export * from "./model/downloadDocumentDocxParams";
 
 export * from "./model/draftRtrHolder";
+
+export * from "./model/eeoPolicy";
+
+export * from "./model/eeoPolicySharePolicy";
 
 export * from "./model/emailStartIn";
 
@@ -846,6 +854,8 @@ export * from "./model/matchIn";
 
 export * from "./model/matchItem";
 
+export * from "./model/matchItemEeo";
+
 export * from "./model/matchItemReason";
 
 export * from "./model/matchItemStatus";
@@ -1177,6 +1187,10 @@ export * from "./model/reminderOutDaysBefore";
 export * from "./model/repeatCheckOut";
 
 export * from "./model/replyByDay";
+
+export * from "./model/replyFullOut";
+
+export * from "./model/replyFullSourceOut";
 
 export * from "./model/requisitionOut";
 
@@ -1545,6 +1559,8 @@ export * from "./model/todayApplication";
 export * from "./model/todayApplicationStage";
 
 export * from "./model/todayCounts";
+
+export * from "./model/todayDigestOut";
 
 export * from "./model/todayOut";
 

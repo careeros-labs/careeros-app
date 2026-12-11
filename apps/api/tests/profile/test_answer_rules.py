@@ -116,7 +116,6 @@ UNKNOWN = [
     "How many years of Python in production at 10x scale?",
     # Not in the answer bank at all.
     "Why do you want to work here?",
-    "Pronouns",
     "",
 ]
 

@@ -71,11 +71,38 @@ export const server = setupServer(
   http.get("/api/v1/profiles/:id/answers", () => HttpResponse.json({ items: [] })),
   // No interviews, follow-ups or job boards, unless a test says otherwise.
   http.get("/api/v1/interviews", () => HttpResponse.json({ items: [] })),
+  // A fake full reply to a vendor requirement (fictional).
+  http.post("/api/v1/mail/messages/:id/draft", () =>
+    HttpResponse.json({
+      text: "Hello,\n\nThank you for your email about this role. I am interested.\n\nBest regards,\nRavi",
+      used: [],
+      hints: [],
+      rtr_holders: [],
+      full: {
+        subject: "Re: Java Developer - Austin, TX",
+        text: "Hi {vendor_first},\nThanks for the Java Developer role in Austin, TX. I am interested.\nFit: Java (Wrote Java services); {fit_2}; {fit_3}.\nRate: $65/hr on C2C.\nAvailable: {date}.\nWork status: Green card holder (US permanent resident).\nResume attached.\nCould you share the end client and the contract length?",
+        placeholders: ["vendor_first", "fit_2", "fit_3", "date"],
+        sources: [
+          {
+            line: "Rate: $65/hr on C2C.",
+            source: "Your rate floor for this tax term (Profile)",
+            quote: "Tax term: C2C",
+          },
+        ],
+        gaps: ["Kafka"],
+      },
+    }),
+  ),
   http.get("/api/v1/follow-ups", () => HttpResponse.json({ items: [] })),
   http.get("/api/v1/rounds/:id/drafts", () => HttpResponse.json({})),
   http.get("/api/v1/follow-ups/settings", () =>
     HttpResponse.json({ follow_up_days: 7, ghost_days: 21 }),
   ),
+  // The daily digest is off and none was made, unless a test says otherwise.
+  http.get("/api/v1/today/digest/settings", () =>
+    HttpResponse.json({ on: false, time: "08:30", time_zone: null }),
+  ),
+  http.get("/api/v1/today/digest", () => HttpResponse.json(null)),
   http.get("/api/v1/sources/health", () => HttpResponse.json([])),
   http.get("/api/v1/availability", () =>
     HttpResponse.json({ time_zone: "UTC", weekly: [], dates: [] }),
@@ -260,6 +287,10 @@ export const server = setupServer(
   http.get("/api/v1/mail/status", () => HttpResponse.json(NO_MAILBOX)),
   // No pinned resume versions, unless a test says otherwise.
   http.get("/api/v1/jobs/:jobId/resume-pins", () => HttpResponse.json([])),
+  // EEO questions: "always decline" unless a test says otherwise (CO-ANS-05).
+  http.get("/api/v1/profiles/:profileId/eeo-policy", () =>
+    HttpResponse.json({ share_policy: "always_decline" }),
+  ),
   http.get("/api/v1/fill/question-map/sharing", () =>
     HttpResponse.json({
       share: true,
