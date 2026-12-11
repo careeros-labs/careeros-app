@@ -199,12 +199,11 @@ def test_the_migration_stops_on_an_existing_row_under_another_persons_parent(adm
     from psycopg import sql
     from psycopg.conninfo import make_conninfo
 
-    from tests.conftest import ADMIN_URL, API_DIR, TEST_DB
+    from tests.conftest import ADMIN_URL, API_DIR, TEST_DB, create_database
 
     db = f"{TEST_DB}_mig"
     cfg = Config(str(API_DIR / "alembic.ini"))
-    with psycopg.connect(ADMIN_URL, autocommit=True) as c:
-        c.execute(sql.SQL("CREATE DATABASE {} OWNER careeros_owner").format(sql.Identifier(db)))
+    create_database(db)
     try:
         import os
 
