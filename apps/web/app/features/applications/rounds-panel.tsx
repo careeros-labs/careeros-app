@@ -111,10 +111,10 @@ export function RoundsPanel({ application }: { application: ApplicationOut }) {
               <EditRound round={round} onDone={done} />
             ) : (
               <>
-                <RoundSummary round={round} job={application.job} />
+                <RoundSummary round={round} />
                 <RoundActions round={round} onEdit={() => setEditing(round.id)} />
                 <PrepPanel round={round} />
-                <AfterRound round={round} job={application.job} />
+                <AfterRound round={round} />
               </>
             )}
           </li>

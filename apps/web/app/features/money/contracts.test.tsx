@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { makeContract, moneyApi } from "../../mocks/money";
 import { renderScreens, server } from "../../mocks/test-server";
+import { daysLeftText } from "./contract-columns";
 import { ContractPage } from "./contract-page";
 import { MoneyPage } from "./money-page";
 
@@ -205,5 +206,17 @@ describe("Contracts", () => {
     expect(await within(terms).findByText(/1 of 11 checked/)).toBeTruthy();
     expect(within(terms).queryByRole("alert")).toBeNull();
     expect(fake.terms.get(bank.id)).toEqual({ renewal: "ask" });
+  });
+});
+
+describe("daysLeftText", () => {
+  it("counts whole days and says Over once the end passed or the contract ended", () => {
+    const ends = makeContract({ end_date: "2027-03-10" });
+    expect(daysLeftText(ends, "2027-03-01")).toBe("9 days");
+    expect(daysLeftText(ends, "2027-03-09")).toBe("1 day");
+    expect(daysLeftText(ends, "2027-03-10")).toBe("Ends today");
+    expect(daysLeftText(ends, "2027-03-11")).toBe("Over");
+    expect(daysLeftText(makeContract({ status: "ended" }), "2027-03-01")).toBe("Over");
+    expect(daysLeftText(makeContract({ end_date: null }), "2027-03-01")).toBeNull();
   });
 });

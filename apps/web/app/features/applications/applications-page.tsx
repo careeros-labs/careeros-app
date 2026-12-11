@@ -15,6 +15,7 @@ import { Chip } from "../../components/chip";
 import { NoAccess, isForbidden } from "../../lib/no-access";
 import { STAGE_LABELS } from "../../lib/stages";
 import { PageHeader } from "../../shell/page-header";
+import { useApplicationContracts } from "../money/contract-columns";
 import { placeById } from "../../shell/places";
 import { useWideScreen } from "../jobs/use-wide-screen";
 import { ApplicationDetail, NarrowList } from "./application-detail";
@@ -68,6 +69,7 @@ export function ApplicationsPage() {
   const interviews = settings.tab === "interviews";
   const tab: Tab = settings.tab === "closed" ? "closed" : "active";
   const view = readLayout(url);
+  const withContracts = url.get("contract") === "1";
   const wide = useWideScreen();
   const followUps = useListFollowUps({ query: { enabled: !interviews && view === "list" } });
   const [now] = useState(() => new Date());
@@ -107,6 +109,8 @@ export function ApplicationsPage() {
       const next = new URLSearchParams(current);
       if (value === fallback) next.delete(key);
       else next.set(key, value);
+      // Another tab shows other applications, so the open one closes.
+      if (key === "tab") next.delete("open");
       return next;
     });
   }
@@ -122,6 +126,11 @@ export function ApplicationsPage() {
     return query ? `?${query}` : "?";
   }
   const markFailed = useApplicationKeys(items, showMoved);
+  const showContracts = withContracts && view === "table" && !interviews;
+  const contracts = useApplicationContracts(
+    items.map((application) => application.id),
+    showContracts,
+  );
 
   if (me.data && !me.data.flags.tracker) {
     return (
@@ -212,6 +221,14 @@ export function ApplicationsPage() {
           >
             Board
           </Chip>
+          {view === "table" && (
+            <Chip
+              selected={withContracts}
+              onClick={() => choose("contract", withContracts ? "" : "1", "")}
+            >
+              Contract details
+            </Chip>
+          )}
         </fieldset>
         {wide && importLink}
       </div>
@@ -320,6 +337,7 @@ export function ApplicationsPage() {
           columns={settings.columns}
           selection={selection}
           onSelect={setSelection}
+          contracts={showContracts ? contracts : undefined}
         />
       )}
       {!interviews && !openId && pages.hasNextPage && (

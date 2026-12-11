@@ -27,7 +27,9 @@ test("the main pages fit a small screen and pass the accessibility check", async
   // The work-status step: skip it with "Prefer not to say".
   await page.getByRole("button", { name: /I look for contracts/ }).click();
   await expect(page.getByText("Step 2 of 7")).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "Your work status" })).toHaveValue("");
+  // CO-PRIV-06: the opt-in comes first; the question waits for a yes.
+  await expect(page.getByRole("checkbox", { name: /may keep my work status/ })).not.toBeChecked();
+  await expect(page.getByRole("combobox", { name: "Your work status" })).toHaveCount(0);
   await checkPage(page);
   await page.getByRole("link", { name: "Skip for now" }).click();
 
@@ -37,14 +39,13 @@ test("the main pages fit a small screen and pass the accessibility check", async
 
   await page.goto("/jobs");
   await page.getByRole("list", { name: "Jobs" }).getByRole("link").first().click();
-  // Below 1280 px a job opens as its own page.
-  await expect(page).toHaveURL(/\/jobs\/[0-9a-f-]+$/);
+  // On a phone or tablet the job fills the screen (?open=), with Back to the list.
+  await expect(page).toHaveURL(/\/jobs\?open=[0-9a-f-]+$/);
   await expect(page.getByRole("heading", { level: 2, name: "Senior Data Engineer" })).toBeVisible();
-  await expect(page).toHaveTitle("Job details · CareerOS");
   await checkPage(page);
   await page.getByRole("button", { name: "Save Senior Data Engineer" }).click();
   await expect(page.getByRole("link", { name: "Open in Applications" })).toBeVisible();
-  await page.getByRole("link", { name: "← All jobs" }).click();
+  await page.getByRole("link", { name: "Back to jobs" }).click();
   await expect(page).toHaveURL("/jobs");
   await checkPage(page);
 

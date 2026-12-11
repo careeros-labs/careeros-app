@@ -63,6 +63,10 @@ export interface JobDetail {
   sponsor_history?: SponsorHistoryOut | null;
   tax_terms: TaxTermsFact;
   title: string;
+  /** Set when the job's board is paused, so nobody checks it any more: when it was last seen open. Show 'Not checked since <date>: its board is paused'. It is not closed. */
+  unchecked_since?: string | null;
+  /** A board whose terms ask us to name it as the source (e.g. Remote OK); show it next to the posted line */
+  via?: string | null;
   /** Your watched companies and skills this job matches (search and job detail) */
   watching?: string[];
   work_authorization: WorkAuthorizationOut;

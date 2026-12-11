@@ -34,6 +34,8 @@ export const NO_MAILBOX: MailStatusOut = {
   needs_reconnect: false,
   paused: false,
   keep_mail: "until_deleted",
+  window_months: 24,
+  check_every_minutes: 15,
   older_mail: null,
   auto_move: false,
   rejections_to_confirm: 10,
@@ -48,6 +50,9 @@ export const NO_MAILBOX: MailStatusOut = {
 // No AI used yet, and AI is on.
 export const NO_AI_USE: UsageOut = {
   ai_paused: false,
+  ai_provider: "anthropic",
+  ai_label: "Claude",
+  ai_reachable: null,
   items: [
     { feature: "tailor", period: "day", used: 0, limit: 5, resets_at: "2026-12-10T00:00:00Z" },
     { feature: "tailor", period: "month", used: 0, limit: 100, resets_at: "2027-01-01T00:00:00Z" },
@@ -55,12 +60,17 @@ export const NO_AI_USE: UsageOut = {
 };
 export const server = setupServer(
   http.get("/api/v1/me", () => HttpResponse.json(ravi)),
+  http.get("/api/v1/onboarding", () => HttpResponse.json({ steps_done: [] })),
+  http.patch("/api/v1/onboarding", async ({ request }) =>
+    HttpResponse.json({ steps_done: ((await request.json()) as { done: string[] }).done }),
+  ),
   // No profile yet, unless a test says otherwise.
   http.get("/api/v1/profiles", () => HttpResponse.json([])),
   http.get("/api/v1/profiles/:id/answers", () => HttpResponse.json({ items: [] })),
   // No interviews, follow-ups or job boards, unless a test says otherwise.
   http.get("/api/v1/interviews", () => HttpResponse.json({ items: [] })),
   http.get("/api/v1/follow-ups", () => HttpResponse.json({ items: [] })),
+  http.get("/api/v1/rounds/:id/drafts", () => HttpResponse.json({})),
   http.get("/api/v1/follow-ups/settings", () =>
     HttpResponse.json({ follow_up_days: 7, ghost_days: 21 }),
   ),

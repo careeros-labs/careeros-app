@@ -65,6 +65,8 @@ from careeros_api.sources.schemas import (
 TASK_KIND = "ingest.board"
 READ_EVERY = {"hot": timedelta(minutes=15), "normal": timedelta(hours=8), "cold": timedelta(days=7)}
 CATCH_UP = timedelta(minutes=15)  # next read while a board still has new jobs left to read
+RECHECK_EMPTY_PAGES = timedelta(days=30)  # a careers-site page with no job is read again after
+FORGET_EMPTY_PAGES = timedelta(days=90)
 PAUSE_AFTER_FAILURES = 6
 MAX_WAIT = timedelta(hours=24)
 # One read of one board (Workday: 1 request a second, at most 120 a read).
@@ -154,6 +156,8 @@ async def add_boards(
                 raise ValueError("unknown tier")
             if status not in ("active", "paused"):
                 raise ValueError("unknown status")  # a paused board stays paused in a new install
+            if row.get("replaces") not in (None, "workday"):
+                raise ValueError("only a Workday board can be replaced")
             reader, slug = _pack_reader(row.get("reader"), url)
         except ValueError:
             skipped.append(url)
@@ -164,7 +168,15 @@ async def add_boards(
             added += await repo.add_new_board(
                 conn, company_id, name, canonical, host, row_tier, status
             )
+            if row.get("replaces") == "workday" and status == "active":
+                # #346: the starter list reads some companies from their careers site now; an
+                # install seeded before keeps their old Workday board, which would read them twice.
+                # Only a row that says so pauses anything: a company may have other Workday boards.
+                await repo.pause_replaced(conn, company_id, "workday", REPLACED_NOTE)
     return added, skipped
+
+
+REPLACED_NOTE = "Paused: replaced by the careers site (10 Dec)"
 
 
 def _pack_reader(name: object, url: str) -> tuple[Reader, str]:
@@ -286,14 +298,19 @@ def make_read_board(
             return
         reader, slug = reader_for_board(board.reader, board.url)
         known: frozenset[str] = frozenset()
+        skip: frozenset[str] = frozenset()
         if reader.paged is not None:
             async with scoped_tx(ingest_pool, user_id=None, workspace_id=None) as conn:
                 known = await jobs_repo.board_job_ids(
                     conn, board.id, reader.reread_textless, reader.known_open_only
                 )
+                if reader.name in careers_site.SITE_READERS:
+                    skip = await repo.pages_without_job(conn, board.id, now - RECHECK_EMPTY_PAGES)
         try:
             # No transaction is open while we wait on the network.
-            got, etag = await _read_once(http, resolver, spacing, board, (reader, slug), known, now)
+            got, etag = await _read_once(
+                http, resolver, spacing, board, (reader, slug), (known, skip), now
+            )
         except (BoardReadError, BadExtractionError, AppError, httpx2.TransportError) as exc:
             await _record_failure(ingest_pool, board, exc)
             return
@@ -313,12 +330,17 @@ def make_read_board(
             # separate last_full_read_at if that ever matters.
             expired = 0
             if got.complete:
-                expired = await jobs_repo.expire_missing(conn, board.id, board.last_ok_at)
+                before = board.last_ok_at and board.last_ok_at - reader.missing_grace
+                expired = await jobs_repo.expire_missing(conn, board.id, before)
             every = READ_EVERY[board.tier]
             await repo.record_ok(
                 conn, board.id, now, min(every, CATCH_UP) if got.waiting else every
             )
             await repo.keep_etag(conn, board.id, etag, now)
+            if reader.name in careers_site.SITE_READERS:
+                await repo.remember_pages_without_job(
+                    conn, board.id, got.no_job, now, now - FORGET_EMPTY_PAGES
+                )
         logger.info(
             "board.read",
             extra={
@@ -328,6 +350,7 @@ def make_read_board(
                 "seen": counts.seen + len(got.seen_ids),
                 "complete": got.complete,
                 "waiting": got.waiting,
+                "no_job": len(got.no_job),
                 "expired": expired,
             },
         )
@@ -341,16 +364,20 @@ async def _read_once(
     spacing: HostSpacing,
     board: repo.Board,
     reading: tuple[Reader, str],
-    known: frozenset[str],
+    stored: tuple[frozenset[str], frozenset[str]],
     now: datetime,
 ) -> tuple[BoardRead | None, str | None]:
-    """(the read, the ETag worth keeping); no read when a one-answer board did not change."""
+    """(the read, the ETag worth keeping); no read when a one-answer board did not change.
+    stored: (the board's stored job ids, careers-site pages to skip as they lately held no job)."""
     reader, slug = reading
-    fetch = fetcher(http, resolver, reader.max_bytes, spacing, reader.same_host)
-    if reader.name == careers_site.NAME:
+    known, skip = stored
+    fetch = fetcher(http, resolver, reader.max_bytes, spacing, reader.same_host, reader.accept)
+    if reader.name in careers_site.SITE_READERS:
         # Only a careers site says when a page changed (sitemap lastmod), so only it is told when
         # the board was last read well.
-        return await careers_site.read(fetch, slug, known, now, board.last_ok_at), None
+        page_text = reader.name == careers_site.TEXT_NAME
+        got = await careers_site.read(fetch, slug, known, now, board.last_ok_at, skip, page_text)
+        return got, None
     if reader.paged is not None:
         return await reader.paged(fetch, slug, known, now), None
     etag = board.etag if board.etag_at and now - board.etag_at < ETAG_FOR else None
@@ -397,6 +424,7 @@ def fetcher(
     max_bytes: int,
     spacing: HostSpacing,
     same_host: bool = False,
+    accept: str | None = None,
 ) -> Fetch:
     """One read's requests: each through safe_fetch, at most MAX_REQUESTS within READ_SECONDS."""
     sent = 0
@@ -417,6 +445,7 @@ def fetcher(
                 method=method,
                 json_body=body,
                 same_host=same_host,
+                accept=accept,
             )
         except OffSiteRedirectError as exc:
             raise BoardReadError("redirect_off_site") from exc

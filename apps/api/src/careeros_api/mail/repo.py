@@ -1,7 +1,7 @@
 """SQL for mail sync. Everything runs as careeros_app inside one person's workspace scope."""
 
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -19,6 +19,8 @@ from careeros_api.platform import crypto
 from careeros_api.platform.crypto import Kek
 
 MAIL_SOURCE = jobs_repo.MAIL_SOURCE
+# Alert jobs made from mail received longer ago than this start closed (read late, by a backfill).
+OLD_MAIL_JOB = timedelta(days=30)
 
 
 @dataclass(frozen=True)
@@ -99,25 +101,36 @@ async def progress(
     finished: bool,
     backfill: list[str],
     listed: int | None = None,
+    started: str | None = None,
 ) -> int:
     """Saves what is left to read: left = new mail from history (history_id moves once none of
     it is left), backfill = older mail. A run that Gmail stopped (finished=False) keeps
     last_sync_at as it was. listed: how many a new 12-month listing found; kept until no older
     mail is left, to show how far reading it has got. Returns the skip streak: +1 when the run
     left a mail out, 0 after a clean finished run, unchanged when it stopped without leaving any
-    out."""
+    out. started: the history id the run began with; when "Read older mail again" cleared it
+    meanwhile, the position fields are left as that press set them, so the next run lists the
+    window (the mail this run kept is still stored)."""
     cur = await conn.execute(
-        "UPDATE mail_accounts SET pending_ids = %(left)s, backfill_ids = %(backfill)s,"
-        " backfill_total = CASE WHEN cardinality(%(backfill)s::text[]) = 0 THEN NULL"
+        "UPDATE mail_accounts SET"
+        " pending_ids = CASE WHEN same THEN %(left)s ELSE pending_ids END,"
+        " backfill_ids = CASE WHEN same THEN %(backfill)s ELSE backfill_ids END,"
+        " backfill_total = CASE WHEN NOT same THEN backfill_total"
+        "  WHEN cardinality(%(backfill)s::text[]) = 0 THEN NULL"
         "  ELSE coalesce(%(listed)s::int, backfill_total) END,"
-        " pending_history_id = CASE WHEN %(done)s THEN NULL ELSE %(next)s END,"
-        " history_id = CASE WHEN %(done)s THEN %(next)s ELSE history_id END,"
+        " pending_history_id = CASE WHEN NOT same THEN pending_history_id"
+        "  WHEN %(done)s THEN NULL ELSE %(next)s END,"
+        " history_id = CASE WHEN same AND (%(done)s OR %(listed)s::int IS NOT NULL)"
+        "  THEN %(next)s ELSE history_id END,"
         " last_sync_at = CASE WHEN %(finished)s THEN now() ELSE last_sync_at END,"
         " last_run = %(run)s,"
         " skip_streak = CASE WHEN %(skipped)s > 0 THEN skip_streak + 1"
         "  WHEN %(finished)s THEN 0 ELSE skip_streak END"
+        " FROM (SELECT history_id IS NOT DISTINCT FROM %(started)s AS same"
+        "  FROM mail_accounts WHERE workspace_id = %(ws)s AND user_id = %(user)s FOR UPDATE) AS was"
         " WHERE workspace_id = %(ws)s AND user_id = %(user)s RETURNING skip_streak",
         {
+            "started": started,
             "left": left,
             "done": not left,
             "next": next_history_id or None,
@@ -385,6 +398,15 @@ async def _job(conn: AsyncConnection, who: Scope, job: MailJob) -> UUID:
     key = job.job.source_job_id
     found = await jobs_repo.captured_job(conn, who.workspace_id, key, MAIL_SOURCE)
     if found is not None:
+        if job.kind == "job_alert" and job.arrived_at >= datetime.now(UTC) - OLD_MAIL_JOB:
+            # Read oldest first, so an old alert may have closed this job by age (no page read:
+            # page_tries 0); a recent alert for the same link shows it is live, so reopen it.
+            await conn.execute(
+                "UPDATE jobs SET status = 'active', page_state = NULL, page_next_at = NULL"
+                " WHERE id = %s AND owner_workspace_id = %s AND source = %s"
+                " AND status = 'expired' AND page_state = 'gone' AND page_tries = 0",
+                (found, who.workspace_id, MAIL_SOURCE),
+            )
         return found
     facts = dict(job.facts)
     if job.company:
@@ -401,9 +423,13 @@ async def _job(conn: AsyncConnection, who: Scope, job: MailJob) -> UUID:
         raw["opening_keys"] = list(job.opening_keys)
     # The mail's own text stays sealed in mail_messages; the job keeps only the fields read from it.
     posting = replace(job.job, text=_summary(job), posted_at=job.arrived_at)
-    return await jobs_repo.add_private_job(
+    job_id = await jobs_repo.add_private_job(
         conn, who.workspace_id, who.user_id, posting, facts, raw, source=MAIL_SOURCE
     )
+    if job.kind == "job_alert" and job.arrived_at < datetime.now(UTC) - OLD_MAIL_JOB:
+        # A board listing from an old alert is stale: close it and never read its page.
+        await set_alert_page(conn, who.workspace_id, job_id, "gone", 0, None)
+    return job_id
 
 
 def _summary(job: MailJob) -> str:

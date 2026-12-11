@@ -228,6 +228,7 @@ async def test_co_fit_01_job_cards_show_fit_with_reasons_once_there_are_preferen
     # The seeded Lever job says "W2 or C2C." and pays up to $85/h, above both floors.
     assert by_fact["pay"]["status"] == "match"
     assert by_fact["employment_type"]["text"] == "Employment type: contract."
+    assert sum(part["points"] for part in java["fit"]["parts"]) == java["fit"]["score"]
 
 
 def hourly(amount: str, *terms: str) -> dict[str, Any]:

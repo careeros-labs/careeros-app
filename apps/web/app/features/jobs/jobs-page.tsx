@@ -16,7 +16,6 @@ import { CompareBar } from "./compare-picker";
 import { Excludes } from "./excludes";
 import { FilterBar } from "./filter-bar";
 import { type JobFilters, hasFilters, myFloor, readFilters, writeFilters } from "./filters";
-import { JobDetail } from "./job-detail";
 import { JobResults } from "./job-results";
 import { useSaveJob } from "./save-button";
 import { SaveSearch } from "./save-search";
@@ -51,8 +50,8 @@ export function JobsPage() {
   const asked = url.get("view");
   const view = asked === "cards" || asked === "table" ? asked : "list";
   const compact = url.get("density") === "compact";
-  const selected = url.get("job");
-  const split = view === "list" && wide;
+  // ?job= is the old address of a job beside the list; it opens the same way.
+  const openId = url.get("open") ?? url.get("job");
 
   // Merged into the newest URL, so a late debounced edit never undoes a newer click.
   const change = (changed: JobFilters) =>
@@ -65,6 +64,15 @@ export function JobsPage() {
     return next;
   }
 
+  // Another view closes the open job: the router hands click handlers the address of the last
+  // render, so a quick Esc then Cards would otherwise put ?open= back.
+  function chooseView(value: string | null) {
+    const next = withParam("view", value);
+    next.delete("open");
+    next.delete("job");
+    setUrl(next);
+  }
+
   // V flips cards and table (design v3); a phone has no table, so only on a wide screen.
   useEffect(() => {
     if (!wide) return;
@@ -75,6 +83,8 @@ export function JobsPage() {
       setUrl((current) => {
         const next = new URLSearchParams(current);
         next.set("view", current.get("view") === "table" ? "cards" : "table");
+        next.delete("open");
+        next.delete("job");
         return next;
       });
     };
@@ -82,11 +92,12 @@ export function JobsPage() {
     return () => window.removeEventListener("keydown", flip);
   }, [wide, setUrl]);
 
-  // Side by side the job opens next to the list; otherwise it is its own page with the same filters.
-  function jobHref(id: string): string {
-    if (split) return `?${withParam("job", id)}`;
-    const query = withParam("job", null).toString();
-    return `/jobs/${id}${query ? `?${query}` : ""}`;
+  // The owner's one detail pattern: ?open=<id> from every view, so Back closes it.
+  function jobHref(id: string | null): string {
+    const next = withParam("open", id);
+    next.delete("job");
+    const query = next.toString();
+    return query ? `?${query}` : "?";
   }
 
   if (me.data && !me.data.flags.jobs) {
@@ -95,39 +106,60 @@ export function JobsPage() {
 
   // Research/10: on a phone the first job starts high up, so these fold into one "More".
   const savedSearches = (
-    <Link to="/saved-searches" className="font-medium text-primary underline">
+    <Link
+      to="/saved-searches"
+      className="inline-flex min-h-11 items-center font-medium text-primary underline"
+    >
       Saved searches
     </Link>
   );
   const moreLinks = (
     <>
-      <Link to="/saved-searches#watchlist" className="text-small text-primary underline">
+      <Link
+        to="/saved-searches#watchlist"
+        className="inline-flex min-h-11 items-center text-small text-primary underline"
+      >
         Edit watchlist
       </Link>
-      <Link to="/jobs/passed" className="min-h-8 font-medium text-primary underline">
+      <Link
+        to="/jobs/passed"
+        className="inline-flex min-h-11 items-center font-medium text-primary underline"
+      >
         Passed jobs
       </Link>
-      <Link to="/jobs/before" className="min-h-8 font-medium text-primary underline">
+      <Link
+        to="/jobs/before"
+        className="inline-flex min-h-11 items-center font-medium text-primary underline"
+      >
         Before it is posted
       </Link>
-      <Link to="/jobs/paste" className="min-h-8 font-medium text-primary underline">
+      <Link
+        to="/jobs/paste"
+        className="inline-flex min-h-11 items-center font-medium text-primary underline"
+      >
         Paste a job post
       </Link>
     </>
   );
   const extras = (
     <>
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-        <SearchTips />
-        <Excludes />
-      </div>
       <div className="flex flex-wrap items-center gap-2">
+        {/* Owner's screenshot: the toolbar took ~400 px; how-to-search and hidden words fold into one. */}
+        <details className="text-small open:basis-full">
+          <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium text-primary">
+            Search options
+          </summary>
+          <div className="flex flex-col gap-2 pt-2">
+            <SearchTips />
+            <Excludes />
+          </div>
+        </details>
         <AddJob />
         {hasFilters(filters) && (
           <button
             type="button"
             onClick={() => setUrl(writeFilters({ sort: filters.sort }, url))}
-            className="min-h-8 font-medium text-primary underline"
+            className="inline-flex min-h-11 items-center font-medium text-primary underline"
           >
             Clear filters
           </button>
@@ -143,25 +175,13 @@ export function JobsPage() {
         {wide ? <MoreMenu>{moreLinks}</MoreMenu> : moreLinks}
         <fieldset className="ml-auto flex gap-1.5">
           <legend className="sr-only">View</legend>
-          <Chip
-            kind="choice"
-            selected={view === "list"}
-            onClick={() => setUrl(withParam("view", null))}
-          >
+          <Chip kind="choice" selected={view === "list"} onClick={() => chooseView(null)}>
             List
           </Chip>
-          <Chip
-            kind="choice"
-            selected={view === "cards"}
-            onClick={() => setUrl(withParam("view", "cards"))}
-          >
+          <Chip kind="choice" selected={view === "cards"} onClick={() => chooseView("cards")}>
             Cards
           </Chip>
-          <Chip
-            kind="choice"
-            selected={view === "table"}
-            onClick={() => setUrl(withParam("view", "table"))}
-          >
+          <Chip kind="choice" selected={view === "table"} onClick={() => chooseView("table")}>
             Table
           </Chip>
         </fieldset>
@@ -184,8 +204,8 @@ export function JobsPage() {
             </Chip>
           </fieldset>
         )}
+        <SaveSearch filters={filters} />
       </div>
-      <SaveSearch filters={filters} />
     </>
   );
 
@@ -196,7 +216,8 @@ export function JobsPage() {
         <PageHeader title={jobs.label} purpose={jobs.purpose} />
       </div>
       {wide && <p className="-mt-3 mb-4">{savedSearches}</p>}
-      <div className="flex flex-col gap-3 md:gap-2">
+      {/* A phone shows the open job full screen; the search waits behind Back. */}
+      <div hidden={Boolean(openId) && !wide} className="flex flex-col gap-3 md:gap-2">
         {/* Jobs v3: saved views as tabs with real counts; on a phone they stay in Saved searches. */}
         {wide && (
           <SavedViewTabs
@@ -226,14 +247,16 @@ export function JobsPage() {
         )}
         <CompareBar />
       </div>
-      <div className={`mt-2 grid gap-6 lg:mt-4 ${split ? "grid-cols-[420px_minmax(0,1fr)]" : ""}`}>
+      <div className="lg:mt-4">
         <JobResults
           filters={filters}
           onlyNew={onlyNew}
           newSince={visit.isPending ? undefined : (visit.data?.since ?? null)}
           // A wide table does not fit a phone (design v3): the same jobs as cards there.
           view={view === "table" && !wide ? "cards" : view}
-          selected={split ? selected : null}
+          openId={openId}
+          wide={wide}
+          focusRef={focusRef}
           jobHref={jobHref}
           onPick={() => (focusRef.current = true)}
           onShowBelow={() => change({ min_rate: undefined, min_rate_unit: undefined })}
@@ -249,20 +272,6 @@ export function JobsPage() {
             )
           }
         />
-        {split && (
-          <div className="sticky top-4 max-h-[calc(100dvh-2rem)] self-start overflow-y-auto rounded-card border border-line bg-surface p-6">
-            {selected ? (
-              <JobDetail
-                key={selected}
-                jobId={selected}
-                listHref={`?${withParam("job", null)}`}
-                focusRef={focusRef}
-              />
-            ) : (
-              <p className="text-muted">Pick a job to see its details here.</p>
-            )}
-          </div>
-        )}
       </div>
     </>
   );
@@ -272,7 +281,9 @@ export function JobsPage() {
 function MoreMenu({ children }: { children: ReactNode }) {
   return (
     <details className="relative">
-      <summary className="min-h-8 cursor-pointer font-medium text-primary">More ▾</summary>
+      <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium text-primary">
+        More ▾
+      </summary>
       <div className="absolute top-full left-0 z-10 mt-1 flex w-max flex-col gap-1 rounded-card border border-line bg-surface p-3 shadow-sm">
         {children}
       </div>
@@ -284,7 +295,9 @@ function MoreMenu({ children }: { children: ReactNode }) {
 function More({ children }: { children: ReactNode }) {
   return (
     <details className="open:basis-full">
-      <summary className="min-h-8 cursor-pointer font-medium text-primary">More</summary>
+      <summary className="inline-flex min-h-11 cursor-pointer items-center font-medium text-primary">
+        More
+      </summary>
       <div className="mt-2 flex flex-col gap-3">{children}</div>
     </details>
   );
