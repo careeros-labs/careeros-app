@@ -189,6 +189,24 @@ async def test_a_gzipped_file_is_readable(kind: str) -> None:
     assert fetched.body == b"\x1f\x8b..."
 
 
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "application/vnd.oracle.adf.resourcecollection+json",
+        "application/vnd.oracle.adf.resourceitem+json",
+    ],
+)
+async def test_oracle_recruiting_json_is_readable(kind: str) -> None:
+    # Seen 10 Dec: Oracle Recruiting Cloud's public job list answers with its own JSON types.
+    answer = httpx2.Response(200, content=b'{"items": []}', headers={"content-type": kind})
+    fetched = await safe_fetch(
+        FakeWeb({"/hcmRestApi/resources/latest/x": answer}).client(),
+        "https://jobs.example.com/hcmRestApi/resources/latest/x",
+        resolver=FakeDns({"jobs.example.com": [PUBLIC_IP]}),
+    )
+    assert fetched.body == b'{"items": []}'
+
+
 async def test_error_answers_come_back_with_their_status_and_retry_after() -> None:
     busy = httpx2.Response(429, text="<h1>slow down</h1>", headers={"retry-after": "120"})
     fetched = await safe_fetch(

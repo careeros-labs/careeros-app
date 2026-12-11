@@ -211,10 +211,21 @@ class FitReason(BaseModel):
     text: str
 
 
+class FitPartOut(BaseModel):
+    """One part's share of the score: points earned of its max. Points add up to the score and
+    maxes to 100; "cap" is the points a blocker took away (below 0, max 0)."""
+
+    name: Literal[FitFact, "cap"]
+    points: int
+    max: int
+    status: Literal["match", "miss", "check"]
+
+
 class FitOut(BaseModel):
     score: int
     label: Literal["excellent", "good", "fair", "low"]
     reasons: list[FitReason]
+    parts: list[FitPartOut] = []
 
 
 class OpenToYouOut(BaseModel):
@@ -327,6 +338,11 @@ class JobCard(BaseModel):
     first_seen_at: datetime
     # The last time a read saw the posting still open; None for rows built without it.
     last_checked_at: datetime | None = None
+    unchecked_since: datetime | None = Field(
+        default=None,
+        description="Set when the job's board is paused, so nobody checks it any more: when it was"
+        " last seen open. Show 'Not checked since <date>: its board is paused'. It is not closed.",
+    )
     fit: FitOut | None  # null when open_to_you is not_open: no score for a job you cannot take
     open_to_you: OpenToYouOut | None = None  # null when you have not saved a work status
     closed: bool

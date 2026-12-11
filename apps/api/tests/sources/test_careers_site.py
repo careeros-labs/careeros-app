@@ -13,14 +13,15 @@ import pytest
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.sources import service
+from careeros_api.sources.readers import CHOSEN_READERS, parse_board_url, reader_for_board
 from careeros_api.sources.readers import careers_site as site
-from careeros_api.sources.readers import parse_board_url, reader_for_board
 from careeros_api.sources.readers.common import (
     BadExtractionError,
     BoardReadError,
     ReadBudgetSpentError,
 )
 from careeros_api.sources.readers.sitemaps import MAX_UNPACKED
+from tests.sources.test_page_text import page as plain_job_page
 from tests.sources.test_read_board import resolver, task_for
 
 pytestmark = pytest.mark.anyio
@@ -276,15 +277,28 @@ async def test_c2_pages_left_for_the_next_read_say_so_so_it_comes_soon() -> None
     assert not got.waiting  # all of them fit in this read
 
 
-async def test_c2_a_site_whose_new_pages_hold_no_job_never_asks_to_come_soon() -> None:
-    # Pages without a posting are never stored, so they stay "new" on every read; hurrying
-    # back would only fetch the same empty pages again and again.
+async def test_c2_pages_without_a_job_are_named_and_skipped_on_the_next_read() -> None:
+    # Pages without a posting are never stored as jobs, so unless they are remembered they stay
+    # "new" and take the first places of every read, and the jobs behind them are never read.
     fake = simple_site(*range(site.MAX_NEW_PAGES + 5))
-    for n in range(site.MAX_NEW_PAGES + 5):
-        fake.pages[f"{ROOT}/jobs/{n}"] = b"<html><p>Our teams</p></html>"
+    empty = [f"{ROOT}/jobs/{n}" for n in range(site.MAX_NEW_PAGES)]
+    for page in empty:
+        fake.pages[page] = b"<html><p>Our teams</p></html>"
     got = await site.read(fake, ROOT, frozenset(), NOW)
-    assert got.postings == []
-    assert not got.waiting
+    assert (got.postings, sorted(got.no_job)) == ([], sorted(empty))
+    assert got.waiting  # this read learned something, so the next one comes soon
+    fake.asked.clear()
+    got = await site.read(fake, ROOT, frozenset(), NOW, skip=frozenset(empty))
+    assert len(got.postings) == 5
+    assert not set(empty) & set(fake.asked)
+    assert (got.no_job, got.waiting, got.complete) == ((), False, True)
+
+
+async def test_c2_a_job_page_that_is_gone_is_named_too() -> None:
+    fake = simple_site(1, 2)
+    fake.pages[f"{ROOT}/jobs/2"] = 404
+    got = await site.read(fake, ROOT, frozenset(), NOW)
+    assert got.no_job == (f"{ROOT}/jobs/2",)
 
 
 async def test_c2_a_spent_request_budget_ends_the_read_with_what_it_has() -> None:
@@ -418,6 +432,57 @@ async def test_c2_a_board_with_pages_left_is_read_again_in_15_minutes_until_caug
     assert wait_and_count() == (service.READ_EVERY["normal"], len(jobs))  # caught up
 
 
+async def test_c2_empty_pages_before_the_jobs_no_longer_hide_them_end_to_end(
+    ingest_pool: AsyncConnectionPool, admin_db: str
+) -> None:
+    # A sitemap that lists 20 category pages before 30 job pages: every job is read in 3 reads.
+    root = f"https://careers.example-bank-{uuid7().hex[-12:]}.com"
+    empty = [f"/jobs/team-{n}" for n in range(site.MAX_NEW_PAGES)]
+    paths = empty + [f"/jobs/{n}" for n in range(30)]
+    rows = "".join(f"<url><loc>{root}{path}</loc></url>" for path in paths)
+    asked: list[str] = []
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        path = request.url.raw_path.decode()
+        asked.append(path)
+        if path == "/robots.txt":
+            return httpx2.Response(200, text="User-agent: *\nAllow: /\n")
+        if path == "/sitemap.xml":
+            body = f"<urlset>{rows}</urlset>".encode()
+            return httpx2.Response(200, content=body, headers={"content-type": "application/xml"})
+        if path in empty:
+            return httpx2.Response(200, text="<html>Our teams</html>")
+        n = int(path.rsplit("/", 1)[1])
+        return httpx2.Response(200, content=job_page(n), headers={"content-type": "text/html"})
+
+    board_id = await service.add_board(ingest_pool, root, "Example Bank", "normal", "careers_site")
+    client = httpx2.AsyncClient(transport=httpx2.MockTransport(answer))
+    read = service.make_read_board(ingest_pool, client, resolver, pause=0)
+    for _ in range(3):
+        await read(task_for(board_id))
+
+    def stored() -> int:
+        with psycopg.connect(admin_db) as conn:
+            row = conn.execute(
+                "SELECT count(*) FROM jobs WHERE board_id = %s", (board_id,)
+            ).fetchone()
+        assert row is not None
+        return int(row[0])
+
+    assert stored() == 30
+    assert sum(path in empty for path in asked) == len(empty)  # each empty page asked once
+
+    # Long after, an empty page is asked again, in case it holds a job by then.
+    with psycopg.connect(admin_db, autocommit=True) as conn:
+        conn.execute(
+            "UPDATE board_pages_without_job SET checked_at = checked_at - %s WHERE board_id = %s",
+            (service.RECHECK_EMPTY_PAGES, board_id),
+        )
+    asked.clear()
+    await read(task_for(board_id))
+    assert sorted(path for path in asked if path in empty) == sorted(empty)
+
+
 async def test_c2_a_changed_page_is_read_again_and_its_job_updated_end_to_end(
     ingest_pool: AsyncConnectionPool, admin_db: str
 ) -> None:
@@ -477,3 +542,50 @@ async def test_c2_job_pages_listed_after_5000_other_rows_are_found() -> None:
     got = await site.read(fake, ROOT, frozenset(), NOW)
     assert [j.source_job_id for j in got.postings] == [f"{ROOT}/jobs/1", f"{ROOT}/jobs/2"]
     assert got.complete
+
+
+async def test_c2_a_page_text_board_reads_a_plain_job_page_a_plain_board_skips_it() -> None:
+    fake = simple_site(1, 2)
+    fake.pages[f"{ROOT}/jobs/2"] = plain_job_page()  # no JobPosting data block
+    as_text = await site.read(fake, ROOT, frozenset(), NOW, page_text=True)
+    assert [j.title for j in as_text.postings] == ["Data Engineer 1", "Data Engineer"]
+    assert as_text.postings[1].raw == {"read_from": "page_text"}
+    assert as_text.no_job == ()
+    plain = await site.read(fake, ROOT, frozenset(), NOW)
+    assert [j.title for j in plain.postings] == ["Data Engineer 1"]
+    assert plain.no_job == (f"{ROOT}/jobs/2",)
+
+
+def test_c2_a_page_text_board_is_chosen_never_guessed() -> None:
+    assert site.TEXT_NAME in CHOSEN_READERS
+    reader, slug = reader_for_board(site.TEXT_NAME, f"{ROOT}/careers")
+    assert (reader.name, slug) == (site.TEXT_NAME, ROOT)
+    with pytest.raises(ValueError, match="board link"):
+        parse_board_url(f"{ROOT}/jobs/1")  # a careers-site link alone names no reader
+
+
+async def test_c2_a_page_text_board_is_added_and_read_end_to_end(
+    ingest_pool: AsyncConnectionPool, admin_db: str
+) -> None:
+    root = f"https://careers.example-bank-{uuid7().hex[-12:]}.com"
+    plain = plain_job_page()
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        path = request.url.raw_path.decode()
+        if path == "/robots.txt":
+            return httpx2.Response(200, text="User-agent: *\nAllow: /\n")
+        if path == "/sitemap.xml":
+            body = f"<urlset><url><loc>{root}/jobs/r-1042</loc></url></urlset>".encode()
+            return httpx2.Response(200, content=body, headers={"content-type": "application/xml"})
+        return httpx2.Response(200, content=plain, headers={"content-type": "text/html"})
+
+    board_id = await service.add_board(ingest_pool, root, "Example Bank", "normal", site.TEXT_NAME)
+    client = httpx2.AsyncClient(transport=httpx2.MockTransport(answer))
+    await service.make_read_board(ingest_pool, client, resolver, pause=0)(task_for(board_id))
+    with psycopg.connect(admin_db) as conn:
+        reader = conn.execute("SELECT reader FROM boards WHERE id = %s", (board_id,)).fetchone()
+        jobs = conn.execute(
+            "SELECT source_job_id, title FROM jobs WHERE board_id = %s", (board_id,)
+        ).fetchall()
+    assert reader == (site.TEXT_NAME,)
+    assert jobs == [(f"{root}/jobs/r-1042", "Data Engineer")]

@@ -33,6 +33,7 @@ from careeros_api.jobs.schemas import (
     EmploymentType,
     ExportControlFact,
     FitOut,
+    FitPartOut,
     FitReason,
     FromMailOut,
     JobCaptureIn,
@@ -351,6 +352,7 @@ def job_card(
         posted_at=row["posted_at"],
         first_seen_at=row["first_seen_at"],
         last_checked_at=row.get("last_seen_at"),
+        unchecked_since=row.get("unchecked_since"),
         fit=None,
         closed=row["status"] != "active",
         my_application=mine,
@@ -391,6 +393,11 @@ def job_card(
         score=result.score,
         label=result.label,
         reasons=[FitReason(fact=p.name, status=p.status, text=p.reason) for p in result.parts],
+        parts=[
+            FitPartOut(name=p.name, points=p.points, max=p.max, status=p.status)
+            for p in result.parts
+        ]
+        + ([FitPartOut(name="cap", points=result.cap, max=0, status="miss")] if result.cap else []),
     )
     return card
 

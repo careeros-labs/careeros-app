@@ -22,6 +22,7 @@ from careeros_api.sources.readers.common import (
     Reader,
 )
 from careeros_api.sources.readers.jsonld import parse_job_postings
+from careeros_api.sources.readers.page_text import posting_from_text
 from careeros_api.sources.readers.sitemaps import (
     MAX_LOCATIONS,
     Robots,
@@ -32,6 +33,10 @@ from careeros_api.sources.readers.sitemaps import (
 )
 
 NAME = "careers_site"
+# The same site, where a page with no JobPosting data block may be read as plain text
+# (page_text.py). Chosen per board by an operator, after a dry run; never switched on by itself.
+TEXT_NAME = "careers_page_text"
+SITE_READERS = (NAME, TEXT_NAME)
 MAX_SITEMAPS = 5  # files per read, child sitemaps included
 MAX_NEW_PAGES = 20  # the rest wait for the next read
 MAX_REREADS = 5  # changed pages read again per read, after the new ones and within the same 20
@@ -75,8 +80,12 @@ async def read(
     known: frozenset[str],
     now: datetime,
     since: datetime | None = None,
+    skip: frozenset[str] = frozenset(),
+    page_text: bool = False,
 ) -> BoardRead:
-    """since: the board's last good read; a stored page changed after it is read again."""
+    """since: the board's last good read; a stored page changed after it is read again.
+    skip: pages that lately held no job; they are not read, so they cannot hide the jobs.
+    page_text: a page with no JobPosting data block may still be a job read as plain text."""
     robots = await _robots(fetch, root)
     if robots.delay() > MAX_CRAWL_DELAY:
         raise BoardReadError("crawl_delay")
@@ -84,10 +93,11 @@ async def read(
     if not pages:
         raise BadExtractionError("no job pages in the sitemaps")
     seen = tuple(page for page in pages if page in known)
-    new = [page for page in pages if page not in known]
+    new = [page for page in pages if page not in known and page not in skip]
     room = max(0, min(MAX_REREADS, MAX_NEW_PAGES - len(new)))
     again = _changed(seen, changed_at, since)[:room]
     postings: list[RawJob] = []
+    no_job: list[str] = []
     read_all = len(new) <= MAX_NEW_PAGES
     try:
         for page in new[:MAX_NEW_PAGES] + again:
@@ -95,17 +105,28 @@ async def read(
                 body = await fetch("GET", page, None)
             except BoardReadError as exc:
                 if exc.code in _SKIPPED:  # closed since the sitemap was written, or moved away
+                    if page not in known:
+                        no_job.append(page)
                     continue
                 raise
-            found = parse_job_postings(body, page, now)
-            if found:  # a page without a posting is a list or a closed job
-                postings.append(replace(found[0], source_job_id=page, url=page))
+            if job := _job_on(body, page, now, page_text):
+                postings.append(job)
+            elif page not in known:  # a list, a team page or a closed job
+                no_job.append(page)
     except ReadBudgetSpentError:
         read_all = False
-    # Only hurry back while new pages still give jobs: a page without one is never stored,
-    # so it stays "new" and would be fetched again on every quick read.
-    waiting = not read_all and bool(postings)
-    return BoardRead(postings, seen, complete=walked_all and read_all, waiting=waiting)
+    # Hurry back only while reads still learn something (a job, or a page to skip from now on).
+    waiting = not read_all and bool(postings or no_job)
+    return BoardRead(
+        postings, seen, complete=walked_all and read_all, waiting=waiting, no_job=tuple(no_job)
+    )
+
+
+def _job_on(body: bytes, page: str, now: datetime, page_text: bool) -> RawJob | None:
+    """The page's JobPosting data block, else (on a page-text board) the page read as text."""
+    if found := parse_job_postings(body, page, now):
+        return replace(found[0], source_job_id=page, url=page)
+    return posting_from_text(body, page) if page_text else None
 
 
 def _changed(
@@ -168,3 +189,4 @@ def _one_answer_is_not_enough(body: bytes, root: str) -> list[RawJob]:
 
 
 READER = Reader(NAME, "", lambda root: root, _one_answer_is_not_enough, paged=read, same_host=True)
+TEXT_READER = replace(READER, name=TEXT_NAME)

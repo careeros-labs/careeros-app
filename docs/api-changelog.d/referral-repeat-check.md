@@ -1,0 +1,1 @@
+- 2026-12-10 Referrals (additive): new `GET /api/v1/contacts/{contact_id}/referral-check?on=` (`checkReferralRepeat`; cookie) answers `recent_ask_on` and `ask_again_on` (both null) when the person was asked for a referral in the 30 days up to `on` (default today); a warning only, 404 for a contact that is not yours.

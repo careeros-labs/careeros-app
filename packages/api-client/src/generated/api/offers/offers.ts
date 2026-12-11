@@ -28,8 +28,16 @@ import type {
 } from '../../model/acceptIn';
 
 import type {
+  AfterAcceptOut
+} from '../../model/afterAcceptOut';
+
+import type {
   CompareOffersParams
 } from '../../model/compareOffersParams';
+
+import type {
+  ContractInsuranceOut
+} from '../../model/contractInsuranceOut';
 
 import type {
   ContractListOut
@@ -58,6 +66,26 @@ import type {
 import type {
   GetCounterDraftParams
 } from '../../model/getCounterDraftParams';
+
+import type {
+  InsurancePolicyIn
+} from '../../model/insurancePolicyIn';
+
+import type {
+  InsurancePolicyListOut
+} from '../../model/insurancePolicyListOut';
+
+import type {
+  InsurancePolicyOut
+} from '../../model/insurancePolicyOut';
+
+import type {
+  InsurancePolicyPatch
+} from '../../model/insurancePolicyPatch';
+
+import type {
+  InsuranceRequirementIn
+} from '../../model/insuranceRequirementIn';
 
 import type {
   InvoiceIn
@@ -98,6 +126,10 @@ import type {
 import type {
   ListTimesheetsParams
 } from '../../model/listTimesheetsParams';
+
+import type {
+  MoneyDueListOut
+} from '../../model/moneyDueListOut';
 
 import type {
   OfferCompareOut
@@ -225,6 +257,14 @@ export const getListContractsUrl = (params?: ListContractsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["application_id"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
 
     if (value !== undefined) {
       normalizedParams.append(key, value === null ? 'null' : String(value))
@@ -675,6 +715,273 @@ export const useExtendContract = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getExtendContractMutationOptions(options), queryClient);
+    }
+    export const getGetContractInsuranceUrl = (contractId: string,) => {
+
+
+
+
+  return `/api/v1/contracts/${contractId}/insurance`
+}
+
+/**
+ * Each insurance the contract requires, with your best matching policy and a status:
+ * missing, too_low (your cover is below the minimum), expired, expiring (30 days) or ok.
+ * @summary Get Contract Insurance
+ */
+export const getContractInsurance = async (contractId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ContractInsuranceOut> => {
+
+  return apiFetch<ContractInsuranceOut>(getGetContractInsuranceUrl(contractId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetContractInsuranceQueryKey = (contractId: string,) => {
+    return [
+    `/api/v1/contracts/${contractId}/insurance`
+    ] as const;
+    }
+
+
+export const getGetContractInsuranceQueryOptions = <TData = Awaited<ReturnType<typeof getContractInsurance>>, TError = ErrorOut>(contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractInsurance>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetContractInsuranceQueryKey(contractId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getContractInsurance>>> = ({ signal }) => getContractInsurance(contractId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: contractId !== null && contractId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getContractInsurance>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetContractInsuranceQueryResult = NonNullable<Awaited<ReturnType<typeof getContractInsurance>>>
+export type GetContractInsuranceQueryError = ErrorOut
+
+
+/**
+ * Each insurance the contract requires, with your best matching policy and a status:
+ * missing, too_low (your cover is below the minimum), expired, expiring (30 days) or ok.
+ * @summary Get Contract Insurance
+ */
+export function useGetContractInsurance<TData = Awaited<ReturnType<typeof getContractInsurance>>, TError = ErrorOut>(
+ contractId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractInsurance>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContractInsurance>>,
+          TError,
+          Awaited<ReturnType<typeof getContractInsurance>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Each insurance the contract requires, with your best matching policy and a status:
+ * missing, too_low (your cover is below the minimum), expired, expiring (30 days) or ok.
+ * @summary Get Contract Insurance
+ */
+export function useGetContractInsurance<TData = Awaited<ReturnType<typeof getContractInsurance>>, TError = ErrorOut>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractInsurance>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getContractInsurance>>,
+          TError,
+          Awaited<ReturnType<typeof getContractInsurance>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Each insurance the contract requires, with your best matching policy and a status:
+ * missing, too_low (your cover is below the minimum), expired, expiring (30 days) or ok.
+ * @summary Get Contract Insurance
+ */
+export function useGetContractInsurance<TData = Awaited<ReturnType<typeof getContractInsurance>>, TError = ErrorOut>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractInsurance>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Each insurance the contract requires, with your best matching policy and a status:
+ * missing, too_low (your cover is below the minimum), expired, expiring (30 days) or ok.
+ * @summary Get Contract Insurance
+ */
+export function useGetContractInsurance<TData = Awaited<ReturnType<typeof getContractInsurance>>, TError = ErrorOut>(
+ contractId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getContractInsurance>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetContractInsuranceQueryOptions(contractId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getAddContractInsuranceUrl = (contractId: string,) => {
+
+
+
+
+  return `/api/v1/contracts/${contractId}/insurance`
+}
+
+/**
+ * 409 conflict when the contract already requires this kind; change it by removing it.
+ * @summary Add Contract Insurance
+ */
+export const addContractInsurance = async (contractId: string,
+    insuranceRequirementIn: InsuranceRequirementIn, options?: Parameters<typeof apiFetch>[1]): Promise<ContractInsuranceOut> => {
+
+  return apiFetch<ContractInsuranceOut>(getAddContractInsuranceUrl(contractId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(insuranceRequirementIn)
+  }
+);}
+
+
+
+
+
+export const getAddContractInsuranceMutationKey = () => ['addContractInsurance'] as const;
+
+export const getAddContractInsuranceMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addContractInsurance>>, TError,AddContractInsuranceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addContractInsurance>>, TError,AddContractInsuranceMutationVariables, TContext> => {
+
+const mutationKey = getAddContractInsuranceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addContractInsurance>>, AddContractInsuranceMutationVariables> = (props) => {
+          const {contractId,data} = props ?? {};
+
+          return  addContractInsurance(contractId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddContractInsuranceMutationResult = NonNullable<Awaited<ReturnType<typeof addContractInsurance>>>
+    export type AddContractInsuranceMutationBody = InsuranceRequirementIn
+    export type AddContractInsuranceMutationError = ErrorOut
+    export type AddContractInsuranceMutationVariables = {contractId: string;data: InsuranceRequirementIn}
+
+    /**
+ * 409 conflict when the contract already requires this kind; change it by removing it.
+ * @summary Add Contract Insurance
+ */
+export const useAddContractInsurance = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addContractInsurance>>, TError,AddContractInsuranceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addContractInsurance>>,
+        TError,
+        AddContractInsuranceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddContractInsuranceMutationOptions(options), queryClient);
+    }
+    export const getRemoveContractInsuranceUrl = (contractId: string,
+    requirementId: string,) => {
+
+
+
+
+  return `/api/v1/contracts/${contractId}/insurance/${requirementId}`
+}
+
+/**
+ * @summary Remove Contract Insurance
+ */
+export const removeContractInsurance = async (contractId: string,
+    requirementId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getRemoveContractInsuranceUrl(contractId,requirementId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveContractInsuranceMutationKey = () => ['removeContractInsurance'] as const;
+
+export const getRemoveContractInsuranceMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeContractInsurance>>, TError,RemoveContractInsuranceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeContractInsurance>>, TError,RemoveContractInsuranceMutationVariables, TContext> => {
+
+const mutationKey = getRemoveContractInsuranceMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeContractInsurance>>, RemoveContractInsuranceMutationVariables> = (props) => {
+          const {contractId,requirementId} = props ?? {};
+
+          return  removeContractInsurance(contractId,requirementId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveContractInsuranceMutationResult = NonNullable<Awaited<ReturnType<typeof removeContractInsurance>>>
+
+    export type RemoveContractInsuranceMutationError = ErrorOut
+    export type RemoveContractInsuranceMutationVariables = {contractId: string;requirementId: string}
+
+    /** @summary Remove Contract Insurance */
+export const useRemoveContractInsurance = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeContractInsurance>>, TError,RemoveContractInsuranceMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeContractInsurance>>,
+        TError,
+        RemoveContractInsuranceMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRemoveContractInsuranceMutationOptions(options), queryClient);
     }
     export const getGetContractRunwayUrl = (contractId: string,) => {
 
@@ -1386,7 +1693,438 @@ export function useGetWarmContacts<TData = Awaited<ReturnType<typeof getWarmCont
 
 
 
-export const getListInvoicesUrl = (params?: ListInvoicesParams,) => {
+export const getListPoliciesUrl = () => {
+
+
+
+
+  return `/api/v1/insurance/policies`
+}
+
+/**
+ * @summary List Policies
+ */
+export const listPolicies = async ( options?: Parameters<typeof apiFetch>[1]): Promise<InsurancePolicyListOut> => {
+
+  return apiFetch<InsurancePolicyListOut>(getListPoliciesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPoliciesQueryKey = () => {
+    return [
+    `/api/v1/insurance/policies`
+    ] as const;
+    }
+
+
+export const getListPoliciesQueryOptions = <TData = Awaited<ReturnType<typeof listPolicies>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPolicies>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPoliciesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPolicies>>> = ({ signal }) => listPolicies({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPolicies>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListPoliciesQueryResult = NonNullable<Awaited<ReturnType<typeof listPolicies>>>
+export type ListPoliciesQueryError = ErrorOut
+
+
+/** @summary List Policies */
+export function useListPolicies<TData = Awaited<ReturnType<typeof listPolicies>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPolicies>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPolicies>>,
+          TError,
+          Awaited<ReturnType<typeof listPolicies>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Policies */
+export function useListPolicies<TData = Awaited<ReturnType<typeof listPolicies>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPolicies>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listPolicies>>,
+          TError,
+          Awaited<ReturnType<typeof listPolicies>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Policies */
+export function useListPolicies<TData = Awaited<ReturnType<typeof listPolicies>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPolicies>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Policies */
+export function useListPolicies<TData = Awaited<ReturnType<typeof listPolicies>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listPolicies>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListPoliciesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getCreatePolicyUrl = () => {
+
+
+
+
+  return `/api/v1/insurance/policies`
+}
+
+/**
+ * The policy number is stored sealed with your own key.
+ * @summary Create Policy
+ */
+export const createPolicy = async (insurancePolicyIn: InsurancePolicyIn, options?: Parameters<typeof apiFetch>[1]): Promise<InsurancePolicyOut> => {
+
+  return apiFetch<InsurancePolicyOut>(getCreatePolicyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(insurancePolicyIn)
+  }
+);}
+
+
+
+
+
+export const getCreatePolicyMutationKey = () => ['createPolicy'] as const;
+
+export const getCreatePolicyMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPolicy>>, TError,CreatePolicyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPolicy>>, TError,CreatePolicyMutationVariables, TContext> => {
+
+const mutationKey = getCreatePolicyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPolicy>>, CreatePolicyMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createPolicy(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePolicyMutationResult = NonNullable<Awaited<ReturnType<typeof createPolicy>>>
+    export type CreatePolicyMutationBody = InsurancePolicyIn
+    export type CreatePolicyMutationError = ErrorOut
+    export type CreatePolicyMutationVariables = {data: InsurancePolicyIn}
+
+    /**
+ * The policy number is stored sealed with your own key.
+ * @summary Create Policy
+ */
+export const useCreatePolicy = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPolicy>>, TError,CreatePolicyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createPolicy>>,
+        TError,
+        CreatePolicyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreatePolicyMutationOptions(options), queryClient);
+    }
+    export const getDeletePolicyUrl = (policyId: string,) => {
+
+
+
+
+  return `/api/v1/insurance/policies/${policyId}`
+}
+
+/**
+ * @summary Delete Policy
+ */
+export const deletePolicy = async (policyId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
+
+  return apiFetch<void>(getDeletePolicyUrl(policyId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeletePolicyMutationKey = () => ['deletePolicy'] as const;
+
+export const getDeletePolicyMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePolicy>>, TError,DeletePolicyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deletePolicy>>, TError,DeletePolicyMutationVariables, TContext> => {
+
+const mutationKey = getDeletePolicyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deletePolicy>>, DeletePolicyMutationVariables> = (props) => {
+          const {policyId} = props ?? {};
+
+          return  deletePolicy(policyId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeletePolicyMutationResult = NonNullable<Awaited<ReturnType<typeof deletePolicy>>>
+
+    export type DeletePolicyMutationError = ErrorOut
+    export type DeletePolicyMutationVariables = {policyId: string}
+
+    /** @summary Delete Policy */
+export const useDeletePolicy = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePolicy>>, TError,DeletePolicyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deletePolicy>>,
+        TError,
+        DeletePolicyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeletePolicyMutationOptions(options), queryClient);
+    }
+    export const getGetPolicyUrl = (policyId: string,) => {
+
+
+
+
+  return `/api/v1/insurance/policies/${policyId}`
+}
+
+/**
+ * The one answer with the whole policy number; lists show only the last 4.
+ * @summary Get Policy
+ */
+export const getPolicy = async (policyId: string, options?: Parameters<typeof apiFetch>[1]): Promise<InsurancePolicyOut> => {
+
+  return apiFetch<InsurancePolicyOut>(getGetPolicyUrl(policyId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPolicyQueryKey = (policyId: string,) => {
+    return [
+    `/api/v1/insurance/policies/${policyId}`
+    ] as const;
+    }
+
+
+export const getGetPolicyQueryOptions = <TData = Awaited<ReturnType<typeof getPolicy>>, TError = ErrorOut>(policyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPolicy>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPolicyQueryKey(policyId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPolicy>>> = ({ signal }) => getPolicy(policyId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: policyId !== null && policyId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPolicy>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetPolicyQueryResult = NonNullable<Awaited<ReturnType<typeof getPolicy>>>
+export type GetPolicyQueryError = ErrorOut
+
+
+/**
+ * The one answer with the whole policy number; lists show only the last 4.
+ * @summary Get Policy
+ */
+export function useGetPolicy<TData = Awaited<ReturnType<typeof getPolicy>>, TError = ErrorOut>(
+ policyId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPolicy>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPolicy>>,
+          TError,
+          Awaited<ReturnType<typeof getPolicy>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The one answer with the whole policy number; lists show only the last 4.
+ * @summary Get Policy
+ */
+export function useGetPolicy<TData = Awaited<ReturnType<typeof getPolicy>>, TError = ErrorOut>(
+ policyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPolicy>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPolicy>>,
+          TError,
+          Awaited<ReturnType<typeof getPolicy>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The one answer with the whole policy number; lists show only the last 4.
+ * @summary Get Policy
+ */
+export function useGetPolicy<TData = Awaited<ReturnType<typeof getPolicy>>, TError = ErrorOut>(
+ policyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPolicy>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The one answer with the whole policy number; lists show only the last 4.
+ * @summary Get Policy
+ */
+export function useGetPolicy<TData = Awaited<ReturnType<typeof getPolicy>>, TError = ErrorOut>(
+ policyId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getPolicy>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetPolicyQueryOptions(policyId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getUpdatePolicyUrl = (policyId: string,) => {
+
+
+
+
+  return `/api/v1/insurance/policies/${policyId}`
+}
+
+/**
+ * @summary Update Policy
+ */
+export const updatePolicy = async (policyId: string,
+    insurancePolicyPatch: InsurancePolicyPatch, options?: Parameters<typeof apiFetch>[1]): Promise<InsurancePolicyOut> => {
+
+  return apiFetch<InsurancePolicyOut>(getUpdatePolicyUrl(policyId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(insurancePolicyPatch)
+  }
+);}
+
+
+
+
+
+export const getUpdatePolicyMutationKey = () => ['updatePolicy'] as const;
+
+export const getUpdatePolicyMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePolicy>>, TError,UpdatePolicyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePolicy>>, TError,UpdatePolicyMutationVariables, TContext> => {
+
+const mutationKey = getUpdatePolicyMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePolicy>>, UpdatePolicyMutationVariables> = (props) => {
+          const {policyId,data} = props ?? {};
+
+          return  updatePolicy(policyId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdatePolicyMutationResult = NonNullable<Awaited<ReturnType<typeof updatePolicy>>>
+    export type UpdatePolicyMutationBody = InsurancePolicyPatch
+    export type UpdatePolicyMutationError = ErrorOut
+    export type UpdatePolicyMutationVariables = {policyId: string;data: InsurancePolicyPatch}
+
+    /** @summary Update Policy */
+export const useUpdatePolicy = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePolicy>>, TError,UpdatePolicyMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updatePolicy>>,
+        TError,
+        UpdatePolicyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdatePolicyMutationOptions(options), queryClient);
+    }
+    export const getListInvoicesUrl = (params?: ListInvoicesParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
@@ -2064,6 +2802,124 @@ export function useDraftInvoiceReminder<TData = Awaited<ReturnType<typeof draftI
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getDraftInvoiceReminderQueryOptions(invoiceId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getListMoneyDueUrl = () => {
+
+
+
+
+  return `/api/v1/money/due`
+}
+
+/**
+ * Insurance expiring within 30 days or expired, running contracts ending within 30 days,
+ * timesheets waiting too long, and invoices overdue or short paid; soonest first.
+ * @summary List Money Due
+ */
+export const listMoneyDue = async ( options?: Parameters<typeof apiFetch>[1]): Promise<MoneyDueListOut> => {
+
+  return apiFetch<MoneyDueListOut>(getListMoneyDueUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMoneyDueQueryKey = () => {
+    return [
+    `/api/v1/money/due`
+    ] as const;
+    }
+
+
+export const getListMoneyDueQueryOptions = <TData = Awaited<ReturnType<typeof listMoneyDue>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMoneyDue>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMoneyDueQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMoneyDue>>> = ({ signal }) => listMoneyDue({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMoneyDue>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListMoneyDueQueryResult = NonNullable<Awaited<ReturnType<typeof listMoneyDue>>>
+export type ListMoneyDueQueryError = ErrorOut
+
+
+/**
+ * Insurance expiring within 30 days or expired, running contracts ending within 30 days,
+ * timesheets waiting too long, and invoices overdue or short paid; soonest first.
+ * @summary List Money Due
+ */
+export function useListMoneyDue<TData = Awaited<ReturnType<typeof listMoneyDue>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMoneyDue>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMoneyDue>>,
+          TError,
+          Awaited<ReturnType<typeof listMoneyDue>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Insurance expiring within 30 days or expired, running contracts ending within 30 days,
+ * timesheets waiting too long, and invoices overdue or short paid; soonest first.
+ * @summary List Money Due
+ */
+export function useListMoneyDue<TData = Awaited<ReturnType<typeof listMoneyDue>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMoneyDue>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMoneyDue>>,
+          TError,
+          Awaited<ReturnType<typeof listMoneyDue>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Insurance expiring within 30 days or expired, running contracts ending within 30 days,
+ * timesheets waiting too long, and invoices overdue or short paid; soonest first.
+ * @summary List Money Due
+ */
+export function useListMoneyDue<TData = Awaited<ReturnType<typeof listMoneyDue>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMoneyDue>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Insurance expiring within 30 days or expired, running contracts ending within 30 days,
+ * timesheets waiting too long, and invoices overdue or short paid; soonest first.
+ * @summary List Money Due
+ */
+export function useListMoneyDue<TData = Awaited<ReturnType<typeof listMoneyDue>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMoneyDue>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListMoneyDueQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -2803,7 +3659,130 @@ export const useUndoAcceptOffer = <TError = ErrorOut,
       > => {
       return useMutation(getUndoAcceptOfferMutationOptions(options), queryClient);
     }
-    export const getGetCounterDraftUrl = (offerId: string,
+    export const getGetAfterAcceptUrl = (offerId: string,) => {
+
+
+
+
+  return `/api/v1/offers/${offerId}/after-accept`
+}
+
+/**
+ * What to offer once this offer is accepted: pausing autopilot (the person's own click on
+ * pauseAutopilot) and a withdrawal note draft for each other open application. Changes and
+ * sends nothing. 404 when the offer is not yours or not accepted.
+ * @summary Get After Accept
+ */
+export const getAfterAccept = async (offerId: string, options?: Parameters<typeof apiFetch>[1]): Promise<AfterAcceptOut> => {
+
+  return apiFetch<AfterAcceptOut>(getGetAfterAcceptUrl(offerId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAfterAcceptQueryKey = (offerId: string,) => {
+    return [
+    `/api/v1/offers/${offerId}/after-accept`
+    ] as const;
+    }
+
+
+export const getGetAfterAcceptQueryOptions = <TData = Awaited<ReturnType<typeof getAfterAccept>>, TError = ErrorOut>(offerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAfterAccept>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAfterAcceptQueryKey(offerId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAfterAccept>>> = ({ signal }) => getAfterAccept(offerId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: offerId !== null && offerId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAfterAccept>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAfterAcceptQueryResult = NonNullable<Awaited<ReturnType<typeof getAfterAccept>>>
+export type GetAfterAcceptQueryError = ErrorOut
+
+
+/**
+ * What to offer once this offer is accepted: pausing autopilot (the person's own click on
+ * pauseAutopilot) and a withdrawal note draft for each other open application. Changes and
+ * sends nothing. 404 when the offer is not yours or not accepted.
+ * @summary Get After Accept
+ */
+export function useGetAfterAccept<TData = Awaited<ReturnType<typeof getAfterAccept>>, TError = ErrorOut>(
+ offerId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAfterAccept>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAfterAccept>>,
+          TError,
+          Awaited<ReturnType<typeof getAfterAccept>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What to offer once this offer is accepted: pausing autopilot (the person's own click on
+ * pauseAutopilot) and a withdrawal note draft for each other open application. Changes and
+ * sends nothing. 404 when the offer is not yours or not accepted.
+ * @summary Get After Accept
+ */
+export function useGetAfterAccept<TData = Awaited<ReturnType<typeof getAfterAccept>>, TError = ErrorOut>(
+ offerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAfterAccept>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAfterAccept>>,
+          TError,
+          Awaited<ReturnType<typeof getAfterAccept>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What to offer once this offer is accepted: pausing autopilot (the person's own click on
+ * pauseAutopilot) and a withdrawal note draft for each other open application. Changes and
+ * sends nothing. 404 when the offer is not yours or not accepted.
+ * @summary Get After Accept
+ */
+export function useGetAfterAccept<TData = Awaited<ReturnType<typeof getAfterAccept>>, TError = ErrorOut>(
+ offerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAfterAccept>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * What to offer once this offer is accepted: pausing autopilot (the person's own click on
+ * pauseAutopilot) and a withdrawal note draft for each other open application. Changes and
+ * sends nothing. 404 when the offer is not yours or not accepted.
+ * @summary Get After Accept
+ */
+export function useGetAfterAccept<TData = Awaited<ReturnType<typeof getAfterAccept>>, TError = ErrorOut>(
+ offerId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAfterAccept>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAfterAcceptQueryOptions(offerId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetCounterDraftUrl = (offerId: string,
     params?: GetCounterDraftParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -3338,6 +4317,7 @@ export const useCreateTimesheet = <TError = ErrorOut,
 }
 
 /**
+ * If-Match (optional for now): an older version gives 409 conflict and deletes nothing.
  * @summary Delete Timesheet
  */
 export const deleteTimesheet = async (timesheetId: string, options?: Parameters<typeof apiFetch>[1]): Promise<void> => {
@@ -3389,7 +4369,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteTimesheetMutationError = ErrorOut
     export type DeleteTimesheetMutationVariables = {timesheetId: string}
 
-    /** @summary Delete Timesheet */
+    /**
+ * If-Match (optional for now): an older version gives 409 conflict and deletes nothing.
+ * @summary Delete Timesheet
+ */
 export const useDeleteTimesheet = <TError = ErrorOut,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteTimesheet>>, TError,DeleteTimesheetMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
  , queryClient?: QueryClient): UseMutationResult<

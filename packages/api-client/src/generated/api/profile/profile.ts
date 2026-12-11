@@ -1134,7 +1134,125 @@ export const useCreateProfile = <TError = ErrorOut,
       > => {
       return useMutation(getCreateProfileMutationOptions(options), queryClient);
     }
-    export const getGetFillSnapshotUrl = () => {
+    export const getGetFillResumeUrl = () => {
+
+
+
+
+  return `/api/v1/profiles/default/fill-resume`
+}
+
+/**
+ * CO-APP-02: the file the browser extension attaches on a job form, read on the Fill click
+ * and never kept. 404 when no resume is uploaded. Cookie session, or Bearer fill:read.
+ * @summary Get Fill Resume
+ */
+export const getFillResume = async ( options?: Parameters<typeof apiFetch>[1]): Promise<Blob> => {
+
+  return apiFetch<Blob>(getGetFillResumeUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFillResumeQueryKey = () => {
+    return [
+    `/api/v1/profiles/default/fill-resume`
+    ] as const;
+    }
+
+
+export const getGetFillResumeQueryOptions = <TData = Awaited<ReturnType<typeof getFillResume>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillResume>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFillResumeQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFillResume>>> = ({ signal }) => getFillResume({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFillResume>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFillResumeQueryResult = NonNullable<Awaited<ReturnType<typeof getFillResume>>>
+export type GetFillResumeQueryError = ErrorOut
+
+
+/**
+ * CO-APP-02: the file the browser extension attaches on a job form, read on the Fill click
+ * and never kept. 404 when no resume is uploaded. Cookie session, or Bearer fill:read.
+ * @summary Get Fill Resume
+ */
+export function useGetFillResume<TData = Awaited<ReturnType<typeof getFillResume>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillResume>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFillResume>>,
+          TError,
+          Awaited<ReturnType<typeof getFillResume>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-APP-02: the file the browser extension attaches on a job form, read on the Fill click
+ * and never kept. 404 when no resume is uploaded. Cookie session, or Bearer fill:read.
+ * @summary Get Fill Resume
+ */
+export function useGetFillResume<TData = Awaited<ReturnType<typeof getFillResume>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillResume>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFillResume>>,
+          TError,
+          Awaited<ReturnType<typeof getFillResume>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-APP-02: the file the browser extension attaches on a job form, read on the Fill click
+ * and never kept. 404 when no resume is uploaded. Cookie session, or Bearer fill:read.
+ * @summary Get Fill Resume
+ */
+export function useGetFillResume<TData = Awaited<ReturnType<typeof getFillResume>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillResume>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-APP-02: the file the browser extension attaches on a job form, read on the Fill click
+ * and never kept. 404 when no resume is uploaded. Cookie session, or Bearer fill:read.
+ * @summary Get Fill Resume
+ */
+export function useGetFillResume<TData = Awaited<ReturnType<typeof getFillResume>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillResume>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFillResumeQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getGetFillSnapshotUrl = () => {
 
 
 
@@ -1863,6 +1981,83 @@ export const usePutContact = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getPutContactMutationOptions(options), queryClient);
+    }
+    export const getMakeDefaultProfileUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/profiles/${profileId}/default`
+}
+
+/**
+ * CO-PROF-04: this profile becomes your one default (forms, matching and the extension use
+ * it); your earlier default stays as it is, only no longer the default. 404 for anyone else's.
+ * @summary Make Default Profile
+ */
+export const makeDefaultProfile = async (profileId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ProfileOut> => {
+
+  return apiFetch<ProfileOut>(getMakeDefaultProfileUrl(profileId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getMakeDefaultProfileMutationKey = () => ['makeDefaultProfile'] as const;
+
+export const getMakeDefaultProfileMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof makeDefaultProfile>>, TError,MakeDefaultProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof makeDefaultProfile>>, TError,MakeDefaultProfileMutationVariables, TContext> => {
+
+const mutationKey = getMakeDefaultProfileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof makeDefaultProfile>>, MakeDefaultProfileMutationVariables> = (props) => {
+          const {profileId} = props ?? {};
+
+          return  makeDefaultProfile(profileId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MakeDefaultProfileMutationResult = NonNullable<Awaited<ReturnType<typeof makeDefaultProfile>>>
+
+    export type MakeDefaultProfileMutationError = ErrorOut
+    export type MakeDefaultProfileMutationVariables = {profileId: string}
+
+    /**
+ * CO-PROF-04: this profile becomes your one default (forms, matching and the extension use
+ * it); your earlier default stays as it is, only no longer the default. 404 for anyone else's.
+ * @summary Make Default Profile
+ */
+export const useMakeDefaultProfile = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof makeDefaultProfile>>, TError,MakeDefaultProfileMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof makeDefaultProfile>>,
+        TError,
+        MakeDefaultProfileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getMakeDefaultProfileMutationOptions(options), queryClient);
     }
     export const getGetPreferencesUrl = (profileId: string,) => {
 

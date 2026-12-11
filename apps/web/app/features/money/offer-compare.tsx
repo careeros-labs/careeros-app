@@ -43,11 +43,12 @@ export function OfferCompare({ ids }: { ids: string[] }) {
             <th scope="col">Value a year (4 bench weeks)</th>
             <th scope="col">Range (0–8 bench weeks)</th>
             <th scope="col">Whole contract</th>
+            <th scope="col">Cash before first pay</th>
             <th scope="col">Watch out</th>
           </tr>
         </thead>
         <tbody>
-          {result.data.items.map(({ offer, values, contract_value, flags }) => {
+          {result.data.items.map(({ offer, values, contract_value, flags, cash_gap }) => {
             const [none, four, eight] = values;
             return (
               <tr key={offer.id}>
@@ -61,13 +62,17 @@ export function OfferCompare({ ids }: { ids: string[] }) {
                     : "–"}
                 </td>
                 <td>{contract_value ? dollarText(contract_value) : "No length given"}</td>
+                <td>{cash_gap ? dollarText(cash_gap) : "–"}</td>
                 <td>{flags.length ? flags.map((f) => FLAG_LABELS[f]).join(", ") : "None"}</td>
               </tr>
             );
           })}
         </tbody>
       </table>
-      <p className="text-small text-muted">{result.data.note}</p>
+      <p className="text-small text-muted">
+        {result.data.note} Cash before first pay is the money you carry while the first invoice is
+        not paid yet (about 20 days plus the net days of pay); it is not financial advice.
+      </p>
       {pair && (
         <div>
           <WaitOrTake buttonText="Take these 2 now or wait?" initial={pair} />
