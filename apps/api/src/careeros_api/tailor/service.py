@@ -63,6 +63,9 @@ TASK_KIND = "tailor"
 MAX_ATTEMPTS = 2
 ERRORS = {
     "ai_paused": "AI was paused before this run started, so nothing was changed.",
+    "ai_budget_full": "AI work is paused until 00:00 UTC (today's AI allowance is used up). Try"
+    " again after that.",
+    "ai_price_missing": "This AI model has no price on file, so it was not called.",
     "ai_output_invalid": "The AI answer could not be used, so nothing was changed. Try again.",
     "letter_too_long": "The letter came out longer than 250 words twice, so none was saved."
     " Try again.",

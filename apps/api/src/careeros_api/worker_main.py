@@ -47,7 +47,7 @@ from careeros_api.live import repo as live_events
 from careeros_api.mail import pages as alert_pages
 from careeros_api.mail import sync as mail_sync
 from careeros_api.notify.messages import render
-from careeros_api.platform import clock, crypto, legal_log, rules_release
+from careeros_api.platform import ai_budget, clock, crypto, legal_log, rules_release
 from careeros_api.platform.db import make_pool, scoped_tx
 from careeros_api.platform.mail import Email, Mailer, mailer_for
 from careeros_api.platform.rules_release import ReviewState
@@ -101,8 +101,18 @@ async def run_worker() -> None:
         if settings.anthropic_api_key is not None:
             model = AnthropicModel(settings.anthropic_api_key.get_secret_value())
             kek = crypto.load_kek(settings)
-            handlers[tailoring.TASK_KIND] = tailoring.make_run_tailoring(
-                app_pool, kek, model, settings
+            secret = settings.secret_key or settings.data_key
+            if secret is None:
+                raise RuntimeError("CAREEROS_DATA_KEY must be set.")
+            budgeted = ai_budget.BudgetedModel(
+                model,
+                app_pool,
+                secret.get_secret_value().encode(),
+                ai_budget.load_rules(),
+                "anthropic",
+            )
+            handlers[tailoring.TASK_KIND] = ai_budget.with_user(
+                tailoring.make_run_tailoring(app_pool, kek, budgeted, settings)
             )
         try:
             await work(queue_pool, handlers)

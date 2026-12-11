@@ -1,0 +1,9 @@
+{
+  "_about": "US dollars per million tokens, Anthropic first-party API, checked 9 Dec 2026 (book ai.md sections 1.3 and 5). A model that is not listed here is refused: no price, no call (CO-FIX-04). A free local model costs 0 and is counted by calls and seconds instead.",
+  "anthropic": {
+    "claude-haiku-4-5-20251001": {"input": 1.0, "output": 5.0},
+    "claude-haiku-5-5": {"input": 0.1, "output": 0.5},
+    "claude-sonnet-5-5": {"input": 2.0, "output": 10.0},
+    "claude-opus-5-5": {"input": 4.0, "output": 20.0}
+  }
+}

@@ -246,6 +246,7 @@ APP_FUNCTIONS: dict[str, str] = {
     "plaintext_owners": KEYS_ROLE,
     # Counters are shared by everyone and used before sign-in; the app never reads them.
     "rate_hit": LIMITS_ROLE,
+    "budget_take": LIMITS_ROLE,
     # CO-APP-14: question mappings 10 or more people confirmed; counts only, never an id.
     "question_map_shared": POOLED_ROLE,
     # Each checks admin_only() first: only a person with users.role = 'admin' gets through.
