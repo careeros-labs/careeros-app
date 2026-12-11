@@ -61,6 +61,10 @@ describe("Follow-ups on Applications", () => {
     expect(within(block).getByText(CALM_LINE)).toBeTruthy();
     expect(within(block).getByRole("link", { name: "Find the next good match" })).toBeTruthy();
     expect(sent).toHaveLength(0);
+    // The row below the panel never repeats the date: it points up and gives the stage fact.
+    const row = within(screen.getByRole("region", { name: "Applied" })).getByRole("listitem");
+    expect(row.textContent).toContain("Next: See Follow-ups above · Applied");
+    expect(row.textContent).not.toContain("No reply since");
 
     fireEvent.click(
       within(items[1]!).getByRole("button", { name: "Move to No reply: Data Analyst" }),

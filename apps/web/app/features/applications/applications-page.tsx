@@ -331,7 +331,12 @@ export function ApplicationsPage() {
       ) : view === "board" ? (
         <ApplicationsBoard {...views} stages={stagesIn(tab)} />
       ) : view === "list" ? (
-        <ApplicationsList {...views} followUps={followUps.data?.items ?? []} now={now} />
+        <ApplicationsList
+          {...views}
+          followUps={followUps.data?.items ?? []}
+          panelShown={!!followUpsPanel && (!wide || !openId)}
+          now={now}
+        />
       ) : (
         <ApplicationsTable
           {...views}

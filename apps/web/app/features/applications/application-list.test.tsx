@@ -64,6 +64,15 @@ describe("Next step", () => {
     });
   });
 
+  it("f3_a_row_under_the_follow_ups_panel_points_up_and_keeps_only_the_stage_fact", () => {
+    // Said once: the panel above has the action and the date; the row gives the stage date instead.
+    expect(nextStep(at("applied"), due("maybe_ghosted"), NOW, true)).toEqual({
+      step: "See Follow-ups above",
+      reason: "Applied Dec 8",
+    });
+    expect(nextStep(at("applied"), undefined, NOW, true).step).toBe("Wait for a reply");
+  });
+
   it("f3_closed_says_closed_and_the_reason_with_its_date", () => {
     expect(nextStep(at("rejected"), undefined, NOW)).toEqual({
       step: "Closed",
@@ -84,6 +93,7 @@ function list(items: ApplicationOut[], followUps: FollowUpOut[] = []) {
           items={items}
           openHref={(id) => `?open=${id}`}
           followUps={followUps}
+          panelShown={false}
           onMoved={() => {}}
           now={NOW}
         />
