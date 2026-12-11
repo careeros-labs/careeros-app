@@ -56,6 +56,60 @@
         "title": "ClockRule",
         "type": "object"
       },
+      "Reporting": {
+        "additionalProperties": false,
+        "properties": {
+          "act": {
+            "minLength": 1,
+            "title": "Act",
+            "type": "string"
+          },
+          "applies_to": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Applies To",
+            "type": "array"
+          },
+          "checked_on": {
+            "format": "date",
+            "title": "Checked On",
+            "type": "string"
+          },
+          "days": {
+            "exclusiveMinimum": 0,
+            "title": "Days",
+            "type": "integer"
+          },
+          "label": {
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          },
+          "source": {
+            "minLength": 1,
+            "title": "Source",
+            "type": "string"
+          },
+          "source_url": {
+            "pattern": "^https://",
+            "title": "Source Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "days",
+          "applies_to",
+          "label",
+          "act",
+          "source",
+          "source_url",
+          "checked_on"
+        ],
+        "title": "Reporting",
+        "type": "object"
+      },
       "Rule": {
         "additionalProperties": false,
         "properties": {
@@ -234,6 +288,9 @@
         "title": "Note",
         "type": "string"
       },
+      "reporting": {
+        "$ref": "#/$defs/Reporting"
+      },
       "review_days": {
         "exclusiveMinimum": 0,
         "title": "Review Days",
@@ -264,6 +321,7 @@
       "note",
       "clocks",
       "typical_search",
+      "reporting",
       "h1b_grace",
       "unemployment",
       "_rules_about",

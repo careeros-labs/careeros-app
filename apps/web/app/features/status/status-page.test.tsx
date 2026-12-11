@@ -151,6 +151,47 @@ describe("Work permit dates", () => {
     expect(screen.queryByRole("region", { name: "Shorter than a typical search" })).toBeNull();
   });
 
+  it("reminds a STEM OPT worker to tell the DSO about a new job within 10 days", async () => {
+    fake([], {
+      reporting: [
+        {
+          start_date: "2026-12-07",
+          due_on: "2026-12-17",
+          days_left: 7,
+          label: "Tell your DSO about this job",
+          act: "On STEM OPT your school's DSO must hear about a new employer within 10 days of the start date. Ask your DSO how to report it.",
+          source: "STEM OPT reporting duties (8 CFR 214.2(f)(10)(ii)(C))",
+          source_url: "https://www.ecfr.gov/current/title-8/section-214.2",
+        },
+      ],
+    });
+    open();
+
+    const card = await screen.findByRole("article", { name: "Tell your DSO about this job" });
+    expect(card.textContent).toContain("Job started 7 Dec 2026");
+    expect(card.textContent).toContain("7 days left (by 17 Dec 2026)");
+    expect(card.textContent).toContain("Ask your DSO how to report it.");
+  });
+
+  it("says plainly when the 10 days have passed", async () => {
+    fake([], {
+      reporting: [
+        {
+          start_date: "2026-11-20",
+          due_on: "2026-11-30",
+          days_left: -4,
+          label: "Tell your DSO about this job",
+          act: "Ask your DSO.",
+          source: "STEM OPT reporting duties",
+          source_url: "https://www.ecfr.gov/current/title-8/section-214.2",
+        },
+      ],
+    });
+    open();
+    const card = await screen.findByRole("article", { name: "Tell your DSO about this job" });
+    expect(card.textContent).toContain("The 10 days ended 30 Nov 2026. Tell your DSO now");
+  });
+
   it("shows the H-1B grace period in calm words with the estimate note", async () => {
     fake([], {
       h1b_grace: {

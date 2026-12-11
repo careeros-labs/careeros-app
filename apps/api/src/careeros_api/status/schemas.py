@@ -104,6 +104,18 @@ class StatusDeadlineOffer(BaseModel):
     source_url: str
 
 
+class StatusReportingReminder(BaseModel):
+    """A new job on STEM OPT starts a short window to tell the school's DSO. An estimate."""
+
+    start_date: date
+    due_on: date
+    days_left: int = Field(description="Below 0 once the window has passed")
+    label: str
+    act: str
+    source: str
+    source_url: str
+
+
 class StatusOut(BaseModel):
     """Worked out on read from the person's own dates; nothing here is stored."""
 
@@ -114,6 +126,9 @@ class StatusOut(BaseModel):
     unemployment: UnemploymentOut | None = None
     rule_notices: list[StatusRuleNotice] = Field(
         default_factory=list, description="Dated cards for rules not in force; they change no clock"
+    )
+    reporting: list[StatusReportingReminder] = Field(
+        default_factory=list, description="Only on STEM OPT: one per job that started lately"
     )
     deadline_offer: StatusDeadlineOffer | None = Field(
         default=None, description="Set when a clock ends before a typical search would"

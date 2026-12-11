@@ -17741,6 +17741,14 @@
             "title": "Note",
             "type": "string"
           },
+          "reporting": {
+            "description": "Only on STEM OPT: one per job that started lately",
+            "items": {
+              "$ref": "#/components/schemas/StatusReportingReminder"
+            },
+            "title": "Reporting",
+            "type": "array"
+          },
           "rule_notices": {
             "description": "Dated cards for rules not in force; they change no clock",
             "items": {
@@ -17772,6 +17780,53 @@
           "note"
         ],
         "title": "StatusOut",
+        "type": "object"
+      },
+      "StatusReportingReminder": {
+        "description": "A new job on STEM OPT starts a short window to tell the school's DSO. An estimate.",
+        "properties": {
+          "act": {
+            "title": "Act",
+            "type": "string"
+          },
+          "days_left": {
+            "description": "Below 0 once the window has passed",
+            "title": "Days Left",
+            "type": "integer"
+          },
+          "due_on": {
+            "format": "date",
+            "title": "Due On",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "source_url": {
+            "title": "Source Url",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_date",
+          "due_on",
+          "days_left",
+          "label",
+          "act",
+          "source",
+          "source_url"
+        ],
+        "title": "StatusReportingReminder",
         "type": "object"
       },
       "StatusRuleNotice": {

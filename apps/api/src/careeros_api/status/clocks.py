@@ -27,6 +27,7 @@ from careeros_api.status.schemas import (
     StatusDeadlineOffer,
     StatusKind,
     StatusOut,
+    StatusReportingReminder,
     StatusRuleNotice,
     UnemploymentIn,
     UnemploymentOut,
@@ -96,6 +97,39 @@ def deadline_offer(
         source=typical["source"],
         source_url=typical["source_url"],
     )
+
+
+def reporting_reminders(
+    starts: list[date], today: date, rule: dict[str, Any]
+) -> list[StatusReportingReminder]:
+    """A job that started in the last 30 days or starts in the next 14 has a window of
+    rule["days"] days from its start to tell the DSO; one past due stays for the month."""
+    out = []
+    for start in sorted(starts):
+        if not today - timedelta(days=30) <= start <= today + timedelta(days=14):
+            continue
+        due = start + timedelta(days=rule["days"])
+        out.append(
+            StatusReportingReminder(
+                start_date=start,
+                due_on=due,
+                days_left=(due - today).days,
+                label=rule["label"],
+                act=rule["act"],
+                source=rule["source"],
+                source_url=rule["source_url"],
+            )
+        )
+    return out
+
+
+async def _job_starts(conn: AsyncConnection, who: Principal) -> list[date]:
+    cur = await conn.execute(
+        "SELECT start_date FROM contracts WHERE workspace_id = %s AND user_id = %s"
+        " AND start_date IS NOT NULL",
+        (who.workspace_id, who.user_id),
+    )
+    return [row[0] for row in await cur.fetchall()]
 
 
 def rules_may_have_changed(checked: date, today: date) -> bool:
@@ -174,6 +208,12 @@ async def status(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> StatusO
         unemployment = await _unemployment(conn, kek, who, {c.kind: c.ends_on for c in clocks})
         prefs = await own_preferences(conn, kek, who)
         lawyer_checked = await reviewed(conn, RULES_FILE.name)
+        rule = rules()["reporting"]
+        starts = (
+            await _job_starts(conn, who)
+            if prefs and prefs.work_status in rule["applies_to"]
+            else []
+        )
     h1b = None
     if prefs and prefs.work_status == "h1b" and prefs.h1b_last_work_day:
         rule = rules()["h1b_grace"]
@@ -197,6 +237,7 @@ async def status(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> StatusO
         note=rules()["note"] if lawyer_checked else f"{rules()['note']} {NOT_REVIEWED}",
         unemployment=unemployment,
         rule_notices=rule_notices(rules()["rules"]),
+        reporting=reporting_reminders(starts, datetime.now(UTC).date(), rule),
         deadline_offer=deadline_offer(running, rules()["typical_search"]),
         h1b_grace=h1b,
     )

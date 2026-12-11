@@ -2,6 +2,7 @@ import {
   type H1bGraceOut,
   type StatusClock,
   type StatusDeadlineOffer,
+  type StatusReportingReminder,
   type StatusRuleNotice,
   getGetStatusClocksQueryKey,
   useDeleteStatusDates,
@@ -126,6 +127,39 @@ function DeadlineOffer({ offer }: { offer: StatusDeadlineOffer }) {
         </a>
       </p>
     </section>
+  );
+}
+
+/** STEM OPT: a new job starts a short window to tell the DSO. Calm words, an estimate. */
+function ReportingCard({ reminder }: { reminder: StatusReportingReminder }) {
+  const id = useId();
+  return (
+    <article
+      aria-labelledby={id}
+      className="flex flex-col gap-1 rounded-2xl border border-line p-4"
+    >
+      <h3 id={id} className="font-semibold">
+        {reminder.label}
+      </h3>
+      <p>Job started {dateText(reminder.start_date)}</p>
+      <p className="font-medium">
+        {reminder.days_left < 0
+          ? `The 10 days ended ${dateText(reminder.due_on)}. Tell your DSO now if you have not.`
+          : `${daysText(reminder.days_left)} (by ${dateText(reminder.due_on)})`}
+      </p>
+      <p>{reminder.act}</p>
+      <p className="text-small text-muted">
+        Source:{" "}
+        <a
+          href={reminder.source_url}
+          target="_blank"
+          rel="noreferrer noopener"
+          className="inline-flex min-h-11 items-center underline"
+        >
+          {reminder.source}
+        </a>
+      </p>
+    </article>
   );
 }
 
@@ -280,6 +314,9 @@ export function StatusPage() {
         </div>
         {data.deadline_offer && <DeadlineOffer offer={data.deadline_offer} />}
         {data.h1b_grace && <GraceCard grace={data.h1b_grace} />}
+        {data.reporting?.map((reminder) => (
+          <ReportingCard key={reminder.start_date} reminder={reminder} />
+        ))}
         {data.rule_notices?.map((notice) => (
           <RuleNoticeCard key={notice.id} notice={notice} />
         ))}

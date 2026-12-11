@@ -47,6 +47,17 @@
     "source_url": "https://huntr.co/research/job-search-trends-q3-2026",
     "checked_on": "2026-12-09"
   },
+  "reporting": {
+    "days": 10,
+    "applies_to": [
+      "stem_opt"
+    ],
+    "label": "Tell your DSO about this job",
+    "act": "On STEM OPT your school's DSO must hear about a new employer within 10 days of the start date. Ask your DSO how to report it.",
+    "source": "STEM OPT reporting duties (8 CFR 214.2(f)(10)(ii)(C)); your school's DSO decides what to report",
+    "source_url": "https://www.ecfr.gov/current/title-8/chapter-I/subchapter-B/part-214/section-214.2",
+    "checked_on": "2026-12-09"
+  },
   "h1b_grace": {
     "source": "8 CFR 214.1(l)(2): up to 60 consecutive days or until the I-94 end date, whichever is shorter.",
     "note": "This is an estimate, not legal advice. Ask an immigration lawyer about your own case."

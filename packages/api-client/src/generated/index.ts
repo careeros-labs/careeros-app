@@ -1260,6 +1260,8 @@ export * from "./model/statusDeadlineOffer";
 
 export * from "./model/statusOut";
 
+export * from "./model/statusReportingReminder";
+
 export * from "./model/statusRuleNotice";
 
 export * from "./model/statusRuleNoticeState";
