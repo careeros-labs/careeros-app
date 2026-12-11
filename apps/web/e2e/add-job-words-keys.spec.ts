@@ -11,10 +11,12 @@ test("Ravi pastes a job he found elsewhere and saves it", async ({ page }) => {
   const dialog = page.getByRole("dialog", { name: "Add a job" });
   await expect(dialog.getByLabel("Job link")).toBeFocused();
 
-  // A link alone cannot be read yet, so the dialog asks for the text.
-  await dialog.getByLabel("Job link").fill("https://jobs.example.com/lakeside/42");
+  // A link whose page cannot be read: the dialog asks for the text instead.
+  await dialog.getByLabel("Job link").fill("https://jobs.example.com/unreadable/42");
   await dialog.getByRole("button", { name: "Add job" }).click();
-  await expect(dialog.getByText("Paste the job text too.")).toBeVisible();
+  await expect(
+    dialog.getByText("We could not read that page. Paste the job text instead."),
+  ).toBeVisible();
 
   await dialog
     .getByLabel(/Job text/)

@@ -1,0 +1,1 @@
+- 2026-12-10 Status (no shape change): `needs_confirm` on a status date clock and on the OPT counter is now also true when the date was saved before a status rule last changed state (the newest `state_since` or `date` in rules/status_clocks.json), not only after 90 days.

@@ -12,7 +12,7 @@ infra/compose.yaml, tests/conftest.py).
 from alembic import op
 
 revision = "0187"
-down_revision = "0161"
+down_revision = "0188"
 
 SQL = """
 SET LOCAL lock_timeout = '5s';

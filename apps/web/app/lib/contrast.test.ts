@@ -32,6 +32,9 @@ const PAIRS: [string, string, number][] = [
   ["muted", "page", 4.5],
   ["muted", "surface", 4.5],
   ["muted", "soft", 4.5],
+  // Job rows and list links turn bg-soft on hover: their text must stay readable then too.
+  ["ink", "soft", 4.5],
+  ["primary", "soft", 4.5],
   ["button-primary-border", "surface", 3],
   ["button-primary-border", "page", 3],
   ["button-secondary-fg", "button-secondary-bg", 4.5],

@@ -2,6 +2,7 @@ from datetime import datetime, timedelta
 from uuid import UUID
 
 from psycopg import AsyncConnection
+from psycopg.types.json import Jsonb
 
 from careeros_api.identity.schemas import MeUpdateIn
 
@@ -246,3 +247,23 @@ async def jobs_visit_since(conn: AsyncConnection, user_id: UUID) -> datetime | N
     cur = await conn.execute("SELECT previous_feed_visit_at FROM users WHERE id = %s", (user_id,))
     row = await cur.fetchone()
     return row[0] if row else None
+
+
+async def onboarding_done(conn: AsyncConnection, user_id: UUID, lock: bool = False) -> list[str]:
+    """The saved welcome steps (users.settings -> onboarding -> done). lock: before a change, so two
+    saves at once never lose a step."""
+    query = "SELECT settings->'onboarding'->'done' FROM users WHERE id = %s"
+    cur = await conn.execute(query + (" FOR UPDATE" if lock else ""), (user_id,))
+    row = await cur.fetchone()
+    done = row[0] if row else None
+    return [step for step in done if isinstance(step, str)] if isinstance(done, list) else []
+
+
+async def set_onboarding_done(conn: AsyncConnection, user_id: UUID, done: list[str]) -> None:
+    # || keeps every other settings key (mail_auto_move, ...).
+    await conn.execute(
+        "UPDATE users SET settings = settings"
+        " || jsonb_build_object('onboarding', jsonb_build_object('done', %s::jsonb))"
+        " WHERE id = %s",
+        (Jsonb(done), user_id),
+    )

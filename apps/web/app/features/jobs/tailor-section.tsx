@@ -19,6 +19,8 @@ import { DocumentView, focusOnArrival } from "./tailor-document";
 
 const TASK_FAILED: Record<string, string> = {
   ai_output_invalid: "The AI answer could not be used, so nothing was changed.",
+  local_ai_invalid: "Local AI could not produce a valid answer, so nothing was changed.",
+  local_ai_unreachable: "The free model on this Mac did not answer. Is Ollama running?",
   upstream_unavailable: "The AI service did not answer. Try again in a few minutes.",
 };
 

@@ -1,12 +1,27 @@
-import { expect, test } from "@playwright/test";
+import { type Page, expect, test } from "@playwright/test";
 
 import { expectNoSeriousAccessibilityProblems } from "./axe";
 import { skipWelcome } from "./welcome";
 
-test.beforeEach(({ page }) => skipWelcome(page));
+// The offer-stage application of the fictional pipeline.
+const OFFER_APP = "0193b0a0-0000-7000-8000-00000000c010";
+
+test.beforeEach(async ({ page }) => {
+  await skipWelcome(page);
+  await page.addInitScript(() => localStorage.setItem("careeros.mock.pipeline", "1"));
+});
+
+async function openOfferTab(page: Page) {
+  await page.goto(`/applications?open=${OFFER_APP}`);
+  await page.getByRole("tab", { name: "Offer" }).click();
+}
+
+async function openContractTab(page: Page) {
+  await page.getByRole("tab", { name: "Contract" }).click();
+}
 
 test("Ravi adds two offers, compares them, accepts one and undoes it", async ({ page }) => {
-  await page.goto("/money");
+  await openOfferTab(page);
   for (const [client, rate] of [
     ["Example Bank", "85"],
     ["Example Shop", "95"],
@@ -38,7 +53,7 @@ test("Ravi adds two offers, compares them, accepts one and undoes it", async ({ 
 });
 
 test("Ravi accepts an offer, then checks the contract's terms and extends it", async ({ page }) => {
-  await page.goto("/money");
+  await openOfferTab(page);
   await page.getByRole("button", { name: "Add an offer" }).click();
   const form = page.getByRole("form", { name: "Add an offer" });
   await form.getByLabel("Vendor", { exact: true }).fill("Arjun Staffing");
@@ -50,9 +65,8 @@ test("Ravi accepts an offer, then checks the contract's terms and extends it", a
     .getByRole("button", { name: "Accept" })
     .click();
 
-  await page.getByRole("button", { name: "Contracts" }).click();
-  await page.getByRole("link", { name: "Open Example Insurer" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Example Insurer" })).toBeVisible();
+  await openContractTab(page);
+  await expect(page.getByRole("heading", { name: "Example Insurer" })).toBeVisible();
   const terms = page.getByRole("region", { name: "Contract terms" });
   await terms.getByLabel("pay when paid").selectOption("ask");
   await expect(terms.getByText("1 of 11 checked · 1 to ask")).toBeVisible();
@@ -82,7 +96,7 @@ test("Ravi accepts an offer, then checks the contract's terms and extends it", a
 });
 
 test("Ravi bills a contract and marks the invoice sent", async ({ page }) => {
-  await page.goto("/money");
+  await openOfferTab(page);
   await page.getByRole("button", { name: "Add an offer" }).click();
   const offer = page.getByRole("form", { name: "Add an offer" });
   await offer.getByLabel("Vendor", { exact: true }).fill("Arjun Staffing");
@@ -94,7 +108,7 @@ test("Ravi bills a contract and marks the invoice sent", async ({ page }) => {
     .getByRole("button", { name: "Accept" })
     .click();
 
-  await page.getByRole("button", { name: "Invoices" }).click();
+  await openContractTab(page);
   await page.getByRole("button", { name: "Add an invoice" }).click();
   const form = page.getByRole("form", { name: "Add an invoice" });
   await form.getByLabel("Contract").selectOption({ label: "Example Retailer" });
@@ -106,20 +120,18 @@ test("Ravi bills a contract and marks the invoice sent", async ({ page }) => {
   const invoice = page.getByRole("article", { name: "INV-100 · Example Retailer" });
   await invoice.getByRole("button", { name: "Mark sent" }).click();
   await expect(invoice.getByText("Open", { exact: true })).toBeVisible();
-  await expect(page.getByRole("table", { name: "Money by month" })).toBeVisible();
   await expectNoSeriousAccessibilityProblems(page);
 });
 
 test("Ravi fills in a rate on his profile, then copies his submit card", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/money?tab=card");
-  await page.getByRole("link", { name: "Fill in your profile" }).click();
+  await page.goto("/me");
   await page.getByRole("textbox", { name: "C2C lowest pay" }).fill("65");
   await page.getByRole("combobox", { name: "C2C pay per" }).selectOption("hour");
   await page.getByRole("button", { name: "Save preferences" }).click();
   await expect(page.getByText("Saved. Jobs now show how well they fit you.")).toBeVisible();
 
-  await page.goBack();
+  await page.getByText("Submit card for vendors").click();
   const card = page.getByRole("region", { name: "Your submit card" });
   await expect(card).not.toContainText("Rate");
   await page.getByRole("checkbox", { name: "Show a rate on this card" }).check();

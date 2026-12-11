@@ -8,7 +8,7 @@ EXT_API := WXT_API_BASE=https://api.careeros.example
 UV := env -u VIRTUAL_ENV uv --directory $(API)
 PG_PORT ?= 5433
 
-.PHONY: setup db model api web gen fit-accuracy fit-calibration mail-accuracy mail-accuracy-unseen mail-accuracy-gate fabrication check check-api check-web check-packages check-extension check-contract check-licenses audit report e2e e2e-extension migrate
+.PHONY: setup db model api web gen fit-accuracy fit-calibration mail-accuracy mail-accuracy-unseen mail-accuracy-gate fabrication local-ai-quality check check-api check-web check-packages check-extension check-contract check-licenses audit report e2e e2e-extension migrate
 
 setup:            ## install everything and turn on the git hooks in .githooks
 	$(UV) sync
@@ -54,6 +54,9 @@ mail-accuracy-gate: ## the gate: the same measure on a third blind set only; wri
 
 fabrication:      ## NFR-11: how many invented facts get past the code checks (tests/eval/test_fabrication.py is the gate)
 	$(UV) run python -m tests.eval.fabrication
+
+local-ai-quality: ## after installing a local model: tailor made-up resumes with it and print a pass rate (never part of check)
+	$(UV) run python -m tests.eval.local_model
 
 check: check-markers check-api check-web check-packages check-extension check-contract check-licenses   ## the gate: must pass before every commit
 
