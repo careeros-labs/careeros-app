@@ -36,3 +36,12 @@ class ApplyRunOut(BaseModel):
 
 class ApplyRunListOut(BaseModel):
     items: list[ApplyRunOut]
+
+
+class ApplyRunStartIn(BaseModel):
+    """Leave the body out, or send start_now: false, to start only in a lane with review off."""
+
+    model_config = ConfigDict(extra="forbid")
+    start_now: bool = Field(
+        default=False, description="The person's click: start even though the lane's review is on"
+    )

@@ -16,6 +16,9 @@ _SETTINGS = (
     "min_fit",
     "tax_terms",
     "pause_until",
+    "review_direct",
+    "review_vendor_submitted",
+    "review_auto_prepared",
 )
 _RUN = sql.SQL(
     "SELECT r.id, r.state, r.reason, r.skipped_from, r.reason_before_skip, r.version,"

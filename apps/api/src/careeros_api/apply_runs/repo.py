@@ -41,8 +41,11 @@ async def already_applied(conn: AsyncConnection, user_id: UUID, job_id: UUID) ->
     cur = await conn.execute(
         "SELECT a.id FROM applications a JOIN jobs j ON j.id = a.job_id"
         " JOIN jobs me ON me.id = %s"
+        " LEFT JOIN job_facts jf ON jf.job_id = j.id LEFT JOIN job_facts mf ON mf.job_id = me.id"
         " WHERE a.user_id = %s AND (a.job_id = me.id OR (j.company_id IS NOT NULL"
-        " AND j.company_id = me.company_id AND lower(j.title) = lower(me.title)))"
+        " AND j.company_id = me.company_id AND lower(j.title) = lower(me.title)"
+        " AND (jf.facts->'location'->'value')"
+        " IS NOT DISTINCT FROM (mf.facts->'location'->'value')))"
         " AND (a.stage NOT IN ('saved', 'rejected', 'withdrawn') OR a.applied_at IS NOT NULL"
         " OR EXISTS (SELECT 1 FROM apply_runs r WHERE r.application_id = a.id"
         " AND r.state = 'submitted'))"
@@ -51,6 +54,34 @@ async def already_applied(conn: AsyncConnection, user_id: UUID, job_id: UUID) ->
     )
     row = await cur.fetchone()
     return None if row is None else UUID(str(row[0]))
+
+
+async def lane_of(conn: AsyncConnection, user_id: UUID, application_id: UUID) -> str:
+    """The one lane this application sits in (CO-APP-08): vendor_submitted when a vendor sent it,
+    auto_prepared when autopilot prepared the job (not skipped), else direct."""
+    cur = await conn.execute(
+        "SELECT CASE WHEN a.stage = 'submitted_by_vendor' THEN 'vendor_submitted'"
+        " WHEN EXISTS (SELECT 1 FROM autopilot_runs r WHERE r.user_id = a.user_id"
+        " AND r.job_id = a.job_id AND r.state <> 'skipped') THEN 'auto_prepared'"
+        " ELSE 'direct' END FROM applications a WHERE a.id = %s AND a.user_id = %s",
+        (application_id, user_id),
+    )
+    row = await cur.fetchone()
+    return "direct" if row is None else str(row[0])
+
+
+async def review_on(conn: AsyncConnection, user_id: UUID, lane: str) -> bool:
+    """The lane's switch; on when the person never saved settings."""
+    if lane not in ("direct", "vendor_submitted", "auto_prepared"):
+        raise ValueError(lane)
+    cur = await conn.execute(
+        sql.SQL("SELECT {} FROM autopilot_settings WHERE user_id = %s").format(
+            sql.Identifier(f"review_{lane}")
+        ),
+        (user_id,),
+    )
+    row = await cur.fetchone()
+    return True if row is None else bool(row[0])
 
 
 async def by_key(

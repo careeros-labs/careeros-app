@@ -22,8 +22,28 @@ type Draft = Omit<AutopilotSettingsOut, "paused" | "pause_until" | "still_lookin
 
 // Only the fields this form edits: the API refuses fields it does not know, such as paused.
 function toDraft(s: AutopilotSettingsOut): Draft {
-  const { mode, daily_cap, company_cap, max_age_days, min_fit, tax_terms } = s;
-  return { mode, daily_cap, company_cap, max_age_days, min_fit, tax_terms };
+  const {
+    mode,
+    daily_cap,
+    company_cap,
+    max_age_days,
+    min_fit,
+    tax_terms,
+    review_direct,
+    review_vendor_submitted,
+    review_auto_prepared,
+  } = s;
+  return {
+    mode,
+    daily_cap,
+    company_cap,
+    max_age_days,
+    min_fit,
+    tax_terms,
+    review_direct,
+    review_vendor_submitted,
+    review_auto_prepared,
+  };
 }
 
 function NumberField(props: {
@@ -149,6 +169,29 @@ export function SettingsForm({ initial }: { initial: AutopilotSettingsOut }) {
               }
             />
           ))}
+        </div>
+      </fieldset>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-1 font-medium">Review before any run</legend>
+        <p className="text-small text-muted">
+          Ticked: a run in that lane starts only when you press Start a run.
+        </p>
+        <div className="flex flex-wrap gap-4">
+          <Checkbox
+            label="Jobs you found"
+            checked={draft.review_direct}
+            onChange={(on) => change({ review_direct: on })}
+          />
+          <Checkbox
+            label="Jobs a vendor sent"
+            checked={draft.review_vendor_submitted}
+            onChange={(on) => change({ review_vendor_submitted: on })}
+          />
+          <Checkbox
+            label="Jobs autopilot prepared"
+            checked={draft.review_auto_prepared}
+            onChange={(on) => change({ review_auto_prepared: on })}
+          />
         </div>
       </fieldset>
       <div className="flex flex-wrap items-center gap-3">

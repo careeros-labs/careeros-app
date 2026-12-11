@@ -13,6 +13,7 @@ from careeros_api.platform.errors import (
     AlreadyAppliedError,
     IdempotencyKeyReusedError,
     NotFoundError,
+    ReviewRequiredError,
     RunAlreadyOpenError,
     RunFinishedError,
 )
@@ -23,8 +24,12 @@ def _out(row: dict[str, Any]) -> ApplyRunOut:
     return ApplyRunOut(**row, reason=reason)
 
 
-async def start(
-    pool: AsyncConnectionPool, who: Principal, application_id: UUID, key: UUID | None = None
+async def start(  # noqa: C901 - one locked transaction, a guard per branch
+    pool: AsyncConnectionPool,
+    who: Principal,
+    application_id: UUID,
+    key: UUID | None = None,
+    start_now: bool = False,
 ) -> tuple[ApplyRunOut, bool]:
     """A new run for the application. No driver exists yet, so it goes straight to needs_person:
     nothing is filled or sent for the person. Returns the run and whether it is a replay: the same
@@ -49,6 +54,9 @@ async def start(
         earlier = await repo.already_applied(conn, who.user_id, job_id)
         if earlier is not None:
             raise AlreadyAppliedError(application_id=str(earlier))
+        lane = await repo.lane_of(conn, who.user_id, application_id)
+        if not start_now and await repo.review_on(conn, who.user_id, lane):
+            raise ReviewRequiredError(lane=lane)
         run_id = await repo.create(conn, who.workspace_id, who.user_id, application_id, job_id, key)
         await repo.move(conn, run_id, "needs_person")
         row = await repo.get(conn, who.user_id, run_id)
