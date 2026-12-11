@@ -81,6 +81,7 @@ from careeros_api.status.router import router as status_router
 from careeros_api.storycheck.router import router as story_check_router
 from careeros_api.support_tickets.router import router as support_router
 from careeros_api.tailor.router import router as tailor_router
+from careeros_api.tasks.router import router as tasks_router
 from careeros_api.today.router import router as today_router
 from careeros_api.watches.router import router as watches_router
 
@@ -197,6 +198,7 @@ def create_app(
     drop_query_strings()
     app.include_router(router)
     app.include_router(identity_router)
+    app.include_router(tasks_router)
     app.include_router(oauth_router)
     app.include_router(jobs_router, responses=errors.COUNTED)
     app.include_router(saved_searches_router)  # 429 per route: it also has the public unsubscribe

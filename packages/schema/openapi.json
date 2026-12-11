@@ -11387,6 +11387,20 @@
         "title": "MailSuggestionOut",
         "type": "object"
       },
+      "MailTaskOut": {
+        "properties": {
+          "task_id": {
+            "description": "Follow it with getQueuedTask; 404 once it has finished",
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id"
+        ],
+        "title": "MailTaskOut",
+        "type": "object"
+      },
       "MailUnderstoodOut": {
         "description": "What the vendor-mail reader read from a requirement, each fact with the mail's own words\n(quote). Read by rules, not AI; the mail stays untrusted text.",
         "properties": {
@@ -15501,6 +15515,50 @@
           "step"
         ],
         "title": "QuestionReviewIn",
+        "type": "object"
+      },
+      "QueuedTaskOut": {
+        "properties": {
+          "attempts": {
+            "title": "Attempts",
+            "type": "integer"
+          },
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "description": "The task_id a 202 answer gave",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "max_attempts": {
+            "title": "Max Attempts",
+            "type": "integer"
+          },
+          "state": {
+            "enum": [
+              "ready",
+              "running",
+              "dead"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "state",
+          "attempts",
+          "max_attempts",
+          "created_at"
+        ],
+        "title": "QueuedTaskOut",
         "type": "object"
       },
       "RankingQualityOut": {
@@ -40254,7 +40312,9 @@
           "202": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/MailTaskOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -41299,7 +41359,9 @@
           "202": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/MailTaskOut"
+                }
               }
             },
             "description": "Successful Response"
@@ -52370,6 +52432,69 @@
         "summary": "Add Reply",
         "tags": [
           "support"
+        ]
+      }
+    },
+    "/api/v1/tasks/queued/{task_id}": {
+      "get": {
+        "description": "A task that is waiting, running or has given up (dead). A finished task is removed from\nthe queue, so it answers 404 like a task of someone else. tailorResume and cover letters keep\ntheir own record: ask them with getTask.",
+        "operationId": "getQueuedTask",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueuedTaskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Queued Task",
+        "tags": [
+          "tasks"
         ]
       }
     },
