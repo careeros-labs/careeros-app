@@ -8,7 +8,7 @@ import {
   useListVendors,
 } from "@careeros/api-client";
 import { useId, useState } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import { SecondaryButton } from "../../components/button";
 import { DetailPane, SLIDE_IN, Tabs } from "../../components/detail-pane";
@@ -18,6 +18,7 @@ import { isProfileGap, kindLabel, payLine, shownFit } from "../jobs/format";
 import { placeLine } from "../jobs/job-facts";
 import { AddEventForm } from "./add-event-form";
 import { nextStep } from "./application-list";
+import { ContractPanel, OfferPanel, hasOfferTab, useApplicationContracts } from "./money-tabs";
 import { RoundsPanel } from "./rounds-panel";
 import { StageSelect } from "./stage-select";
 import { TimelinePanel } from "./timeline-panel";
@@ -247,9 +248,12 @@ function FollowUpDraft({ application }: { application: ApplicationOut }) {
 }
 
 function Sections({ application }: { application: ApplicationOut }) {
+  const contracts = useApplicationContracts(application.id);
+  const [url] = useSearchParams();
   return (
     <Tabs
       label="Application sections"
+      initial={url.get("section") ?? undefined}
       tabs={[
         {
           name: "Timeline",
@@ -263,6 +267,17 @@ function Sections({ application }: { application: ApplicationOut }) {
         { name: "Job", panel: <JobTab jobId={application.job.id} /> },
         { name: "Vendor", panel: <VendorTab jobId={application.job.id} /> },
         { name: "Notes", panel: <NotesTab applicationId={application.id} /> },
+        ...(hasOfferTab(application.stage)
+          ? [{ name: "Offer", panel: <OfferPanel applicationId={application.id} /> }]
+          : []),
+        ...(contracts.length
+          ? [
+              {
+                name: "Contract",
+                panel: <ContractPanel contractIds={contracts.map((c) => c.id)} />,
+              },
+            ]
+          : []),
       ]}
     />
   );

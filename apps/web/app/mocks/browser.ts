@@ -582,6 +582,35 @@ export const worker = setupWorker(
     saved.set(job.id, saved.get(job.id) ?? application);
     return HttpResponse.json(saved.get(job.id), { status: 201 });
   }),
+  // "Did you submit it?" Yes: a saved or new application becomes applied; a later stage stays.
+  http.post("/api/v1/applications/submitted", async ({ request }) => {
+    const { job_id } = (await request.json()) as { job_id: string };
+    const job = JOBS.find((j) => j.id === job_id);
+    if (!job)
+      return HttpResponse.json({ error: { code: "not_found", message: "" } }, { status: 404 });
+    const now = new Date().toISOString();
+    const before = saved.get(job.id);
+    const application =
+      before && before.stage !== "saved"
+        ? before
+        : makeApplication({
+            ...before,
+            id: before?.id ?? crypto.randomUUID(),
+            stage: "applied",
+            version: (before?.version ?? 0) + 1,
+            stage_changed_at: now,
+            applied_at: now,
+            created_at: before?.created_at ?? now,
+            job: {
+              id: job.id,
+              title: job.title,
+              company_name: job.company?.name ?? null,
+              workplace: job.workplace,
+            },
+          });
+    saved.set(job.id, application);
+    return HttpResponse.json({ application, resume_document_id: null });
+  }),
   http.get("/api/v1/applications", ({ request }) => {
     const params = new URL(request.url).searchParams;
     const stages = params.getAll("stage");
@@ -1688,8 +1717,10 @@ export const worker = setupWorker(
   }),
   ...rounds.handlers,
   ...networkApi().handlers,
-  // One contract to open, so its page can be checked without accepting an offer first.
-  ...moneyApi([], [makeContract()]).handlers,
+  // One contract on an application (the interview one in the pipeline demo), so its tab can be
+  // checked without accepting an offer first.
+  ...moneyApi([], [makeContract({ application_id: "0193b0a0-0000-7000-8000-00000000c009" })])
+    .handlers,
   ...people.handlers,
   ...calls.handlers,
   ...referrals.handlers,
