@@ -149,7 +149,15 @@ def search_filters(
 SearchFilters = Annotated[JobFilters, Depends(search_filters)]
 
 
-@router.get("/search", operation_id="searchJobs")
+@router.get(
+    "/search",
+    operation_id="searchJobs",
+    responses={
+        409: {"model": ErrorOut, "description": "sort=match without a resume: resume_required"},
+        501: {"model": ErrorOut, "description": "sort=match before it is built: not_built"},
+        503: {"model": ErrorOut, "description": "sort=match without the model: not_configured"},
+    },
+)
 async def search_jobs(
     request: Request,
     who: SignedIn,
@@ -166,7 +174,12 @@ async def search_jobs(
         Query(
             description="newest (the default): newest first. quality: best job quality first"
             " (JobCard.quality.score), then newest, among the newest"
-            f" {COUNT_CAP:,} jobs that match; a page link from one sort does not work in the other."
+            f" {COUNT_CAP:,} jobs that match. match: closest in meaning to your newest resume first"
+            " (compared by a model on CareerOS's own server; no resume text leaves it), then"
+            f" newest, among the same newest {COUNT_CAP:,}; jobs not compared yet come last,"
+            " newest first."
+            " match answers 409 resume_required without a resume, and 501 not_built for now."
+            " A page link from one sort does not work in another."
         ),
     ] = "newest",
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
