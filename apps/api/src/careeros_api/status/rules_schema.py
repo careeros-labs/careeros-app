@@ -9,7 +9,6 @@ from typing import Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 RuleState = Literal["in_force", "proposed", "final_not_in_force", "court_blocked", "expired"]
-Verdict = Literal["allowed", "check", "not_allowed"]
 Text = Field(min_length=1)
 
 
@@ -17,12 +16,15 @@ class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
 
-class Rule(Strict):
+class RuleHead(Strict):
+    """What every rule says, in either file: its legal state, its source and who it touches."""
+
     id: str = Text
     state: RuleState
-    sets: dict[str, int]
+    affects_status: list[str] = Field(
+        min_length=1, description="Work statuses this rule touches; a state change asks them again"
+    )
     source: str = Text
-    source_url: str = Field(pattern=r"^https://")
     checked_on: dt.date | None = Field(
         description="The day a person read the page; null = not checked"
     )
@@ -39,6 +41,11 @@ class Rule(Strict):
         if self.state != "in_force" and (self.date is None or not self.note):
             raise ValueError(f"rule {self.id} is {self.state}: it needs a date and a note")
         return self
+
+
+class Rule(RuleHead):
+    sets: dict[str, int]
+    source_url: str = Field(pattern=r"^https://")
 
 
 class ClockRule(Strict):
@@ -84,33 +91,59 @@ class StatusClocksFile(Strict):
     rules: list[Rule]
 
 
-class Source(Strict):
-    name: str = Text
-    url: str | None = Field(pattern=r"^https://", description="None for 'other': no single page")
+Answer = Literal["allowed", "conditional", "blocked"]
 
 
-class Cell(Strict):
-    verdict: Verdict
+class WorkRule(RuleHead):
+    """A rule about what a status may do. Only an in_force rule is read by matching."""
+
+    source_url: str | None = Field(
+        pattern=r"^https://", description="null only where no single page covers the status"
+    )
+
+
+class WorkTypeCell(Strict):
+    answer: Answer
     reason: str = Text
-    source: str = Text
+    rule: str = Field(min_length=1, description="The in_force rule this answer comes from")
+
+
+class StatusEntry(Strict):
+    code: str = Text
+    label: str = Text
+    work_types: dict[str, WorkTypeCell]
+    conditions: list[str] = Field(description="Condition codes behind a conditional answer")
+    needs_sponsorship: bool
+    clocks: list[str] = Field(description="Ids in status_clocks.json `clocks`")
+    duties: list[str] = Field(description="Sections of status_clocks.json: h1b_grace, reporting")
 
 
 class WorkStatusFile(Strict):
     about: str = Field(alias="_about")
+    schema_version: Literal["1.0"]
     jurisdiction: Literal["US"]
     checked: dt.date
-    sources: dict[str, Source]
-    statuses: dict[str, str]
     job_types: dict[str, str]
-    rules: dict[str, dict[str, Cell]]
-    needs_sponsorship: list[str]
+    statuses: list[StatusEntry]
     citizenship_ok: dict[str, list[str]]
+    rules: list[WorkRule]
 
     @model_validator(mode="after")
-    def every_status_has_every_job_type(self) -> Self:
+    def cells_follow_rules_in_force(self) -> Self:
+        by_id = {r.id: r for r in self.rules}
+        if len(by_id) != len(self.rules):
+            raise ValueError("a rule id is used twice")
         for status in self.statuses:
-            if set(self.rules.get(status, {})) != set(self.job_types):
-                raise ValueError(f"status {status} needs a rule for each job type")
+            if set(status.work_types) != set(self.job_types):
+                raise ValueError(f"status {status.code} needs an answer for each job type")
+            for kind, cell in status.work_types.items():
+                rule = by_id.get(cell.rule)
+                if rule is None:
+                    raise ValueError(f"{status.code}/{kind}: no rule {cell.rule}")
+                if rule.state != "in_force" or status.code not in rule.affects_status:
+                    raise ValueError(
+                        f"{status.code}/{kind}: rule {cell.rule} is not in force for it"
+                    )
         return self
 
 

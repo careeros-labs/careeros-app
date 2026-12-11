@@ -53,6 +53,7 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
                 "employer_lca_years",
                 "lca_loads",
                 "rules_release",
+                "job_vectors",
             )
         },
         # Private jobs only: row-level security limits inserts to the request's own workspace,
@@ -169,7 +170,15 @@ TABLE_GRANTS: dict[str, dict[str, frozenset[str]]] = {
     "careeros_ingest": {
         **{
             t: frozenset({"SELECT", "INSERT", "UPDATE"})
-            for t in ("companies", "boards", "jobs", "job_facts", "requisitions", "award_signals")
+            for t in (
+                "companies",
+                "boards",
+                "jobs",
+                "job_facts",
+                "requisitions",
+                "award_signals",
+                "job_vectors",
+            )
         },
         # Read and moved on only; its one row comes with the migration.
         "signal_sources": frozenset({"SELECT", "UPDATE"}),

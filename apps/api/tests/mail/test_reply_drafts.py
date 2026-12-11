@@ -234,7 +234,8 @@ async def test_e8_vendor_draft_leaves_the_rate_to_fill_and_hints_the_jobs_floor(
     assert hints == [{"field": "rate", "text": "Your C2C floor is $65 an hour"}]
     assert "Work status: [please fill: your work status]" in text  # never guessed
     assert "[please fill: your start date or notice period]" in text
-    assert "the end client, the rate and the full job description" in text
+    assert "Could you share the rate and the full job description?" in text
+    assert text.count("Who is the end client, and who is the prime vendor?") == 1
     assert "http" not in text
     assert gmail.calls == []  # a vendor requirement is read from its stored text
     assert stored(admin_db) == before  # nothing kept, nothing sent
@@ -376,3 +377,16 @@ def test_e8_a_title_or_client_with_a_link_address_or_order_is_left_out() -> None
         end_client="Example Bank",
     )
     assert "about the Data Engineer role with Example Bank." in reply_draft(good).text
+
+
+def test_co_rtr_03_short_vendor_draft_asks_the_chain_question_only_without_a_client() -> None:
+    chain = "Who is the end client, and who is the prime vendor?"
+    unknown = reply_draft(ReplyFacts(kind="vendor", interested=True, mail_text="", floors=()))
+    known = reply_draft(
+        ReplyFacts(
+            kind="vendor", interested=True, mail_text="", floors=(), end_client="Example Bank"
+        )
+    )
+    assert unknown.text.count(chain) == 1
+    assert chain not in known.text
+    assert "Could you share the rate and the full job description?" in known.text
