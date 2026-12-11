@@ -63,3 +63,22 @@ describe("Jobs opens on my contract jobs", () => {
     expect(asked.at(-1)?.has("tax_terms")).toBe(false);
   });
 });
+
+describe("Contract only / All toggle", () => {
+  it("switches between contract jobs and every job in one click", async () => {
+    saved({});
+    const asked = searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Contract only" }));
+    await waitFor(() =>
+      expect(asked.at(-1)?.getAll("employment_type")).toEqual(["contract", "contract_to_hire"]),
+    );
+    expect(screen.getByRole("button", { name: "Contract only" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    await waitFor(() => expect(asked.at(-1)?.has("employment_type")).toBe(false));
+  });
+});

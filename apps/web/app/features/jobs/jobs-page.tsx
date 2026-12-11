@@ -69,6 +69,8 @@ export function JobsPage() {
   // Until the saved choices are known, the list would flash every job first.
   const waiting =
     !hasFilters(readFilters(url)) && (profiles.isPending || (!!profile && preferences.isPending));
+  const types = filters.employment_type ?? [];
+  const contractOnly = types.length > 0 && types.every((t) => t.startsWith("contract"));
   const myLabel =
     (filters.employment_type ?? []).some((t) => t.startsWith("contract")) ||
     filters.tax_terms?.length
@@ -271,6 +273,24 @@ export function JobsPage() {
           value={filters.q ?? ""}
           onSearch={(q) => change({ q })}
         />
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Job types">
+          <Chip
+            kind="choice"
+            selected={contractOnly}
+            onClick={() =>
+              change({ employment_type: ["contract", "contract_to_hire"], tax_terms: undefined })
+            }
+          >
+            Contract only
+          </Chip>
+          <Chip
+            kind="choice"
+            selected={!hasFilters(filters)}
+            onClick={() => writeAll({ sort: filters.sort })}
+          >
+            All
+          </Chip>
+        </div>
         {mine && (
           <div className="flex flex-wrap items-center gap-2">
             <Chip selected onClick={() => writeAll({ sort: filters.sort })}>
