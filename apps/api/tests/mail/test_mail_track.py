@@ -25,6 +25,18 @@ def track_url(mail_id: str) -> str:
     return f"/api/v1/mail/messages/{mail_id}/track"
 
 
+def counts(admin_db: str, who: Person) -> tuple[Any, ...]:
+    """(applications, jobs) of the person's workspace; other tests leave rows, so compare."""
+    with psycopg.connect(admin_db) as conn:
+        row = conn.execute(
+            "SELECT (SELECT count(*) FROM applications WHERE workspace_id = %(w)s),"
+            " (SELECT count(*) FROM jobs WHERE owner_workspace_id = %(w)s)",
+            {"w": who.workspace_id},
+        ).fetchone()
+    assert row is not None
+    return row
+
+
 async def synced(app_pool: AsyncConnectionPool, fake: FakeGmail, who: Person, *mails: Any) -> None:
     for m in mails:
         fake.add(m)
@@ -80,36 +92,32 @@ async def test_co_mail_08_pressing_twice_makes_one_application(
     admin_db: str,
 ) -> None:
     await synced(app_pool, gmail, connected, NAMED)
+    before = counts(admin_db, connected)
     with signed_in_client("ravi@example.com") as client:
         [item] = inbox(client)
         first = client.post(track_url(item["id"])).json()
         second = client.post(track_url(item["id"])).json()
     assert second["outcome"] == "already_linked"
     assert second["application"]["id"] == first["application"]["id"]
-    with psycopg.connect(admin_db) as conn:
-        count = conn.execute(
-            "SELECT (SELECT count(*) FROM applications WHERE workspace_id = %(w)s),"
-            " (SELECT count(*) FROM jobs WHERE owner_workspace_id = %(w)s)",
-            {"w": connected.workspace_id},
-        ).fetchone()
-    assert count == (1, 1)
+    assert counts(admin_db, connected) == (before[0] + 1, before[1])
 
 
 async def test_co_mail_08_the_same_opening_from_another_vendor_links_the_first_application(
     app_pool: AsyncConnectionPool,
     connected: Person,  # noqa: F811
     gmail: FakeGmail,  # noqa: F811
+    admin_db: str,
 ) -> None:
     await synced(app_pool, gmail, connected, NAMED, COPY)
+    before = counts(admin_db, connected)
     with signed_in_client("ravi@example.com") as client:
         first, second = sorted(inbox(client), key=lambda m: m["received_at"])
         made = client.post(track_url(first["id"])).json()
         linked = client.post(track_url(second["id"])).json()
-        applications = client.get("/api/v1/applications").json()["items"]
     assert made["outcome"] == "tracked"
     assert linked["outcome"] == "same_opening"
     assert linked["application"]["id"] == made["application"]["id"]
-    assert len(applications) == 1
+    assert counts(admin_db, connected) == (before[0] + 1, before[1])
 
 
 async def test_co_mail_08_a_vendor_that_says_it_submitted_you_starts_at_submitted(
@@ -187,6 +195,7 @@ async def test_co_mail_08_undo_removes_only_what_the_click_made(
     admin_db: str,
 ) -> None:
     await synced(app_pool, gmail, connected, NAMED, COPY)
+    before = counts(admin_db, connected)
     with signed_in_client("ravi@example.com") as client:
         first, second = sorted(inbox(client), key=lambda m: m["received_at"])
         made = client.post(track_url(first["id"])).json()
@@ -202,11 +211,7 @@ async def test_co_mail_08_undo_removes_only_what_the_click_made(
         assert undo_made.json()["application"] is None
         gone = client.get(f"/api/v1/applications/{made['application']['id']}")
     assert gone.status_code == 404
-    with psycopg.connect(admin_db) as conn:
-        jobs = conn.execute(
-            "SELECT count(*) FROM jobs WHERE owner_workspace_id = %s", (connected.workspace_id,)
-        ).fetchone()
-    assert jobs == (2,)  # the jobs came from the mail sync, not from the click
+    assert counts(admin_db, connected) == before  # the jobs came from the sync, not the click
 
 
 async def test_co_mail_08_undo_keeps_an_application_that_has_moved_on(
