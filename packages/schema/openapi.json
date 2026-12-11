@@ -11523,6 +11523,18 @@
             "title": "Needs Reconfirm",
             "type": "boolean"
           },
+          "proof": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "\"Worked here before\" only: the confirmed resume entry behind a filled Yes, or \"Check: \u2026\" for work at the client through a vendor (the person chooses)",
+            "title": "Proof"
+          },
           "reason": {
             "anyOf": [
               {
