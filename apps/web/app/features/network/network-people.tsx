@@ -6,6 +6,8 @@ import {
 } from "@careeros/api-client";
 import { Link } from "react-router";
 
+import { LogoTile } from "../../components/logo-tile";
+
 import { ROLE_LABELS } from "../contacts/person-form";
 import { dateText } from "./words";
 
@@ -36,24 +38,30 @@ export function PeopleSection() {
       ) : (
         <ul className="flex flex-col gap-2">
           {shown.map((person) => (
-            <li key={person.id} className="rounded-2xl border border-line bg-surface p-3">
-              <Link
-                to={`/network/contacts/${person.id}`}
-                className="inline-flex min-h-11 items-center font-medium text-primary underline"
-              >
-                <bdi>{person.name}</bdi>
-              </Link>
-              <p className="text-small text-muted">
-                {[
-                  ROLE_LABELS[person.role],
-                  person.company,
-                  person.last_contacted_on
-                    ? `last contact ${dateText(person.last_contacted_on)}`
-                    : "no contact logged",
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
+            <li
+              key={person.id}
+              className="flex items-center gap-3 rounded-card border border-line bg-surface p-3"
+            >
+              {person.company && <LogoTile name={person.company} />}
+              <div className="min-w-0">
+                <Link
+                  to={`/network/contacts/${person.id}`}
+                  className="inline-flex min-h-11 items-center font-medium text-primary underline"
+                >
+                  <bdi>{person.name}</bdi>
+                </Link>
+                <p className="text-small text-muted">
+                  {[
+                    ROLE_LABELS[person.role],
+                    person.company,
+                    person.last_contacted_on
+                      ? `last contact ${dateText(person.last_contacted_on)}`
+                      : "no contact logged",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              </div>
             </li>
           ))}
         </ul>

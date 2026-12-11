@@ -3,10 +3,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 
+import { LogoTile } from "../../components/logo-tile";
 import { rememberJob } from "../../lib/recent-jobs";
 import { STAGE_LABELS } from "../../lib/stages";
 
-import { fitText, honestyLine, payLine, seenText, shownFit } from "./format";
+import { honestyLine, payLine, seenText, shownFit } from "./format";
+import { FitMark } from "./fit-mark";
 import { FromMailLine } from "./from-mail";
 import { RateEstimate } from "./rate-estimate";
 import { CompanyLine, StatusPills, TaxTags, WatchingChip, placeLine } from "./job-facts";
@@ -59,9 +61,9 @@ function Score({ job }: { job: JobCard }) {
   const fit = shownFit(job);
   if (fit) {
     return (
-      <span className="shrink-0 text-right text-small font-medium">
-        {fitText(fit)}
-        <span className="block font-normal text-muted">match, estimate</span>
+      <span className="flex shrink-0 flex-col items-end text-small">
+        <FitMark fit={fit} />
+        <span className="text-muted">match, estimate</span>
       </span>
     );
   }
@@ -69,17 +71,18 @@ function Score({ job }: { job: JobCard }) {
     // Plain words: the row is a link, so the hint's own link cannot sit in it.
     return <span className="shrink-0 text-small font-medium">Not open to you</span>;
   }
-  // A match needs saved job preferences; skills alone never produce one.
-  return <span className="shrink-0 text-small text-muted">Set preferences to see your match</span>;
+  // No match yet: the page says "Set your preferences" once above the list, not on every row.
+  return null;
 }
 
 export function JobRow({ job, href, selected, onPick, isNew, actions }: JobRowProps) {
   const [now] = useState(() => new Date());
   const prefetch = usePrefetchJob(job.id);
+  const company = job.company?.name ?? job.company_as_given.value;
   return (
     <div
       data-job-card
-      className={`rounded-2xl border md:rounded-xl ${
+      className={`rounded-card border ${
         selected ? "border-primary bg-primary-soft" : "border-line bg-surface hover:bg-soft"
       }`}
     >
@@ -92,8 +95,9 @@ export function JobRow({ job, href, selected, onPick, isNew, actions }: JobRowPr
         }}
         aria-current={selected ? "true" : undefined}
         // The score has its own column, so a long title never wraps around it.
-        className="grid grid-cols-[1fr_auto] gap-x-3 rounded-2xl p-4 md:rounded-xl md:px-3 md:py-2"
+        className="grid grid-cols-[auto_1fr_auto] gap-x-3 rounded-card p-4 md:px-3 md:py-2"
       >
+        {company ? <LogoTile name={company} /> : <span />}
         <span className="flex min-w-0 flex-col gap-1 md:gap-0.5">
           <bdi className="font-semibold">{job.title}</bdi>
           <span className="flex flex-wrap items-center gap-2 text-small text-muted">

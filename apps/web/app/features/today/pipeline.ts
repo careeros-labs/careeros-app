@@ -183,6 +183,16 @@ export type BriefAction = {
 const NEEDS_ANSWER = new Set(["recruiter_outreach", "info_request"]);
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+/** Recruiter mail that waits for an answer; needYou = the ones not tracked as an application yet. */
+export function mailCounts(mail: MailMessageOut[]): { total: number; needYou: number } {
+  const waiting = mail.filter((m) => NEEDS_ANSWER.has(m.category));
+  return { total: waiting.length, needYou: waiting.filter((m) => !m.application).length };
+}
+
+/** True when no stage has a card: the board shows one slim line instead of empty columns. */
+export const pipelineIsEmpty = (columns: Column[]): boolean =>
+  columns.every((c) => c.cards.length === 0);
+
 /** Up to 3 actions, most urgent first, each from a real list. Nothing here sends anything. */
 export function buildBrief(today: TodayOut, mail: MailMessageOut[]): BriefAction[] {
   const all: BriefAction[] = [];
@@ -204,13 +214,16 @@ export function buildBrief(today: TodayOut, mail: MailMessageOut[]): BriefAction
       button: "Open prep",
       to: "/applications?tab=interviews",
     });
-  const replies = mail.filter((m) => NEEDS_ANSWER.has(m.category)).length;
-  if (replies > 0)
+  const { total, needYou } = mailCounts(mail);
+  if (total > 0)
     all.push({
       id: "replies",
-      title: `Check ${plural(replies, "recruiter message", "recruiter messages")}`,
-      detail: "Recruiters wrote to you. Some may be answered already.",
-      button: "Open inbox",
+      title: `${plural(total, "recruiter message", "recruiter messages")}${needYou > 0 ? `, ${needYou} ${needYou === 1 ? "needs" : "need"} you` : ""}`,
+      detail:
+        needYou > 0
+          ? "Recruiters wrote to you. The ones that need you are not in your applications yet."
+          : "Recruiters wrote to you. Some may be answered already.",
+      button: "Open Inbox",
       to: "/inbox",
     });
   const follow = today.follow_ups_due[0];

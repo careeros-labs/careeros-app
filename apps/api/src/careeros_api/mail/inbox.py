@@ -12,7 +12,7 @@ it is returned as plain text only.
 
 import json
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid7
 
@@ -29,6 +29,7 @@ from careeros_api.applications import (
 )
 from careeros_api.identity import Principal, account_of
 from careeros_api.interviews import RoundIn, add_round
+from careeros_api.jobs.requisitions import end_client
 from careeros_api.jobs.schemas import TextFact
 from careeros_api.jobs.service import pay_out, tax_terms_fact
 from careeros_api.mail import repo, signals
@@ -41,6 +42,7 @@ from careeros_api.mail.reader import (
     access_token,
 )
 from careeros_api.mail.replies import ReplyFacts, reply_draft
+from careeros_api.mail.reply_full import full_draft
 from careeros_api.mail.repo import Scope
 from careeros_api.mail.schemas import (
     DraftRtrHolder,
@@ -78,6 +80,9 @@ from careeros_api.rtr import service as rtr_service
 from careeros_api.settings import Settings
 
 MAX_LINK_QUESTIONS = 3
+
+# Mail received longer ago than this never moves a stage on its own (it is only suggested).
+AUTO_MOVE_MAX_AGE = timedelta(days=7)
 
 
 @dataclass(frozen=True)
@@ -132,6 +137,9 @@ async def _move_on_its_own(
     # Any flag holds the move, a weak one too: a weak flag alone still allows a reply draft (the
     # person reads and sends it), but a stage moves by itself only for a clean sender.
     if found.sender_flags or found.mailing or not await repo.auto_move(conn, who.user_id):
+        return False
+    # Mail read late (a backfill, or after a long stop) only suggests: the stage may have moved on.
+    if kept.mail.message.date < datetime.now(UTC) - AUTO_MOVE_MAX_AGE:
         return False
     if found.category == "rejection" and (
         await repo.confirmed_rejections(conn, who) < signals.WARMUP_REJECTIONS
@@ -228,7 +236,10 @@ async def message(
         proposal, why = mailrules.propose_interview(mail)
         unclear = why[:200] if proposal is None else None
     return MailMessageDetailOut(
-        **out.model_dump(), body=mailrules.visible_text(mail), interview_unclear=unclear
+        **out.model_dump(),
+        body=(body := mailrules.visible_text(mail)),
+        interview_unclear=unclear,
+        end_client_unknown=out.kind == "vendor_requirement" and end_client(body[:20_000]) is None,
     )
 
 
@@ -258,9 +269,17 @@ async def draft(
         )
         _, name = await account_of(conn, who.user_id)
         holders = await _rtr_holders(conn, who, job)
-    found = reply_draft(replace(_reply_facts(row, mail, job, prefs, name), interested=interested))
+    facts = replace(_reply_facts(row, mail, job, prefs, name), interested=interested)
+    found = reply_draft(facts)
     hints = [MailDraftHint(field=h.field, text=h.text) for h in found.hints]
-    return MailDraftOut(text=found.text, used=found.used, hints=hints, rtr_holders=holders)
+    full = (
+        await full_draft(pool, kek, who, mail, prefs)
+        if interested and facts.kind == "vendor"
+        else None
+    )
+    return MailDraftOut(
+        text=found.text, used=found.used, hints=hints, rtr_holders=holders, full=full
+    )
 
 
 async def _rtr_holders(

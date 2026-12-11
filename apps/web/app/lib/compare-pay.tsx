@@ -164,7 +164,7 @@ function Assumptions({ result }: { result: RateConvertOut }) {
   );
 }
 
-export const box = "min-h-9 rounded-xl border border-line-strong bg-surface px-3";
+export const box = "min-h-11 rounded-xl border border-line-strong bg-surface px-3";
 
 /** "Compare pay": one amount in, what it is worth as C2C, 1099, W2 and salary for 0, 4 and 8 bench weeks. */
 export function ComparePay({ initial }: { initial?: { amount: string; from: From } }) {

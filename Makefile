@@ -8,7 +8,7 @@ EXT_API := WXT_API_BASE=https://api.careeros.example
 UV := env -u VIRTUAL_ENV uv --directory $(API)
 PG_PORT ?= 5433
 
-.PHONY: setup db api web gen fit-accuracy fit-calibration mail-accuracy mail-accuracy-unseen mail-accuracy-gate fabrication check check-api check-web check-packages check-extension check-contract check-licenses audit report e2e e2e-extension migrate
+.PHONY: setup db model api web gen fit-accuracy fit-calibration mail-accuracy mail-accuracy-unseen mail-accuracy-gate fabrication local-ai-quality check check-api check-web check-packages check-extension check-contract check-licenses audit report e2e e2e-extension migrate
 
 setup:            ## install everything and turn on the git hooks in .githooks
 	$(UV) sync
@@ -20,6 +20,9 @@ db:               ## create roles + the local dev database (Homebrew Postgres 18
 	createdb -p $(PG_PORT) -O careeros_owner careeros 2>/dev/null || true
 	psql -p $(PG_PORT) -d careeros -qc "create extension if not exists vector"
 	$(MAKE) migrate
+
+model:            ## fetch the pinned job-vector model into apps/api/.models (once; the worker then makes job vectors)
+	$(UV) run python -m careeros_api.worker_main fetch-model
 
 migrate:          ## apply database migrations (forward-only)
 	$(UV) run alembic upgrade head
@@ -51,6 +54,9 @@ mail-accuracy-gate: ## the gate: the same measure on a third blind set only; wri
 
 fabrication:      ## NFR-11: how many invented facts get past the code checks (tests/eval/test_fabrication.py is the gate)
 	$(UV) run python -m tests.eval.fabrication
+
+local-ai-quality: ## after installing a local model: tailor made-up resumes with it and print a pass rate (never part of check)
+	$(UV) run python -m tests.eval.local_model
 
 check: check-markers check-api check-web check-packages check-extension check-contract check-licenses   ## the gate: must pass before every commit
 
@@ -87,6 +93,10 @@ check-extension:  ## builds the extension first, so its tests check what would r
 check-contract:   ## fails if the contract or the generated client is out of date (never edit them by hand)
 	$(MAKE) gen
 	git diff --exit-code packages/schema/openapi.json packages/api-client/src/generated
+	@# git diff never lists new (untracked) files, and the split client adds one per tag and per model
+	@if [ -n "$$(git ls-files --others --exclude-standard -- packages/schema packages/api-client/src/generated)" ]; then \
+	  echo "new generated files are not added: git add them" >&2; \
+	  git ls-files --others --exclude-standard -- packages/schema packages/api-client/src/generated >&2; exit 1; fi
 
 e2e:              ## browser smoke test on mocks (first time: pnpm --dir apps/web exec playwright install chromium)
 	pnpm --dir $(WEB) e2e

@@ -202,7 +202,7 @@ function describedBy(input: HTMLElement) {
 }
 
 const CONSENT =
-  "I agree CareerOS stores my work status to check which jobs I can take. It is sensitive, and it is never sent to an AI.";
+  "Yes, CareerOS may keep my work status to answer forms truthfully and to show only jobs I can legally take.";
 
 describe("JSON Resume", () => {
   it("offers the profile as a JSON Resume download under Contact", async () => {
@@ -238,10 +238,10 @@ describe("Work status", () => {
     const sent = savedProfile();
     open();
 
-    fireEvent.change(await screen.findByRole("combobox", { name: "Your work status" }), {
+    fireEvent.click(await screen.findByRole("checkbox", { name: CONSENT }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Your work status" }), {
       target: { value: "green_card" },
     });
-    fireEvent.click(screen.getByRole("checkbox", { name: CONSENT }));
     save();
 
     expect(await screen.findByText("Saved. Jobs now show how well they fit you.")).toBeTruthy();
@@ -253,26 +253,40 @@ describe("Work status", () => {
     const sent = savedProfile();
     open();
 
-    const status = await screen.findByRole("combobox", { name: "Your work status" });
+    fireEvent.click(await screen.findByRole("checkbox", { name: CONSENT }));
+    const status = screen.getByRole("combobox", { name: "Your work status" });
     expect(screen.queryByLabelText("Your last day of work")).toBeNull();
     fireEvent.change(status, { target: { value: "h1b" } });
     fireEvent.change(screen.getByLabelText("Your last day of work"), {
       target: { value: "2026-12-01" },
     });
-    fireEvent.click(screen.getByRole("checkbox", { name: CONSENT }));
     save();
 
     expect(await screen.findByText("Saved. Jobs now show how well they fit you.")).toBeTruthy();
     expect(sent[0]).toMatchObject({ work_status: "h1b", h1b_last_work_day: "2026-12-01" });
   });
 
+  it("asks why first: the status question comes only after the opt-in (CO-PRIV-06)", async () => {
+    savedProfile();
+    open();
+    const consent = await screen.findByRole("checkbox", { name: CONSENT });
+    expect(screen.queryByRole("combobox", { name: "Your work status" })).toBeNull();
+    expect(screen.getByText(/never sent to an AI/)).toBeTruthy();
+    expect(screen.getByText(/asks you each time a form needs it/)).toBeTruthy();
+    fireEvent.click(consent);
+    expect(screen.getByRole("combobox", { name: "Your work status" })).toBeTruthy();
+  });
+
   it("asks for the consent in the browser before sending a status", async () => {
     const sent = savedProfile();
     open();
 
-    fireEvent.change(await screen.findByRole("combobox", { name: "Your work status" }), {
+    fireEvent.click(await screen.findByRole("checkbox", { name: CONSENT }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Your work status" }), {
       target: { value: "h1b" },
     });
+    // Taking the yes back after choosing keeps the status from being sent.
+    fireEvent.click(screen.getByRole("checkbox", { name: CONSENT }));
     save();
 
     const box = await screen.findByRole("checkbox", { name: CONSENT });
@@ -294,10 +308,10 @@ describe("Work status", () => {
       },
     });
     open();
-    fireEvent.change(await screen.findByRole("combobox", { name: "Your work status" }), {
+    fireEvent.click(await screen.findByRole("checkbox", { name: CONSENT }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Your work status" }), {
       target: { value: "opt" },
     });
-    fireEvent.click(screen.getByRole("checkbox", { name: CONSENT }));
 
     save();
 
@@ -328,7 +342,33 @@ describe("Work status", () => {
 
     expect(await screen.findByText(/history is deleted/)).toBeTruthy();
     expect(sent[0]).toMatchObject({ work_status: null, work_status_consent: false });
-    expect(status.value).toBe("");
-    expect(screen.queryByRole("checkbox", { name: CONSENT })).toBeNull();
+    // Back to the start: the opt-in is asked again before any new status.
+    expect(screen.queryByRole("combobox", { name: "Your work status" })).toBeNull();
+    expect((screen.getByRole("checkbox", { name: CONSENT }) as HTMLInputElement).checked).toBe(
+      false,
+    );
+  });
+});
+
+describe("On this page", () => {
+  it("lists the sections on the page and every link points at a heading that exists", async () => {
+    savedProfile();
+    open();
+    await screen.findByRole("heading", { name: "Pay" });
+    const nav = screen.getByRole("navigation", { name: "On this page" });
+    const links = within(nav).getAllByRole("link");
+    expect(links.map((a) => a.textContent)).toEqual([
+      "What you are looking for",
+      "Pay",
+      "Money clock",
+      "Contact",
+      "Answers",
+      "Resumes",
+      "Background check",
+    ]);
+    for (const a of links) {
+      const id = a.getAttribute("href")!.slice(1);
+      expect(document.getElementById(id)?.id).toBe(id);
+    }
   });
 });

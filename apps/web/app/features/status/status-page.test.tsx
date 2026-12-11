@@ -102,6 +102,109 @@ describe("Work permit dates", () => {
     expect(screen.queryByText(/rules may have changed/i)).toBeNull();
   });
 
+  it("shows a rule that is not in force as a dated info card, never as a number", async () => {
+    fake([], {
+      rule_notices: [
+        {
+          id: "h1b_grace_end_proposed",
+          state: "proposed",
+          published: "2026-09-11",
+          note: "DHS proposed ending this grace period; it is a proposal and not in force.",
+          source: "Federal Register 2026-18631",
+          source_url: "https://www.federalregister.gov/d/2026-18631",
+          checked_on: null,
+        },
+      ],
+    });
+    open();
+
+    const card = await screen.findByRole("article", { name: "Proposed rule, 11 Sept 2026" });
+    expect(card.textContent).toContain("not in force");
+    const link = within(card).getByRole("link", { name: "Federal Register 2026-18631" });
+    expect(link.getAttribute("href")).toBe("https://www.federalregister.gov/d/2026-18631");
+    expect(card.textContent).toContain("not checked by a person yet");
+  });
+
+  it("shows the warning on a clock and offers deadline mode when a clock is shorter than a search", async () => {
+    fake(
+      [
+        {
+          ...ead,
+          days_left: 25,
+          warning: "30 days or fewer left (a CareerOS reminder, not a legal deadline).",
+        },
+      ],
+      {
+        deadline_offer: {
+          label: "EAD ends",
+          days_left: 25,
+          typical_days: 102,
+          as_of: "Q3 2026",
+          source: "Huntr job search trends, Q3 2026",
+          source_url: "https://huntr.co/research/job-search-trends-q3-2026",
+        },
+      },
+    );
+    open();
+
+    const card = await screen.findByRole("article", { name: "EAD ends" });
+    expect(card.textContent).toContain(
+      "30 days or fewer left (a CareerOS reminder, not a legal deadline).",
+    );
+    const offer = screen.getByRole("region", { name: "Shorter than a typical search" });
+    expect(offer.textContent).toContain("EAD ends in 25 days");
+    expect(offer.textContent).toContain("a typical search takes about 102 days");
+    expect(offer.textContent).toContain("Q3 2026");
+  });
+
+  it("shows no deadline offer when no clock is short", async () => {
+    fake([ead]);
+    open();
+    await screen.findByRole("article", { name: "EAD ends" });
+    expect(screen.queryByRole("region", { name: "Shorter than a typical search" })).toBeNull();
+  });
+
+  it("reminds a STEM OPT worker to tell the DSO about a new job within 10 days", async () => {
+    fake([], {
+      reporting: [
+        {
+          start_date: "2026-12-07",
+          due_on: "2026-12-17",
+          days_left: 7,
+          label: "Tell your DSO about this job",
+          act: "Submit a new Form I-983 to your DSO within 10 days of starting this job.",
+          source: "StudyInTheStates, STEM OPT reporting requirements",
+          source_url: "https://studyinthestates.dhs.gov/students-stem-opt-reporting-requirements",
+        },
+      ],
+    });
+    open();
+
+    const card = await screen.findByRole("article", { name: "Tell your DSO about this job" });
+    expect(card.textContent).toContain("Job started 7 Dec 2026");
+    expect(card.textContent).toContain("7 days left (by 17 Dec 2026)");
+    expect(card.textContent).toContain("Submit a new Form I-983 to your DSO");
+  });
+
+  it("says plainly when the 10 days have passed", async () => {
+    fake([], {
+      reporting: [
+        {
+          start_date: "2026-11-20",
+          due_on: "2026-11-30",
+          days_left: -4,
+          label: "Tell your DSO about this job",
+          act: "Ask your DSO.",
+          source: "STEM OPT reporting duties",
+          source_url: "https://studyinthestates.dhs.gov/students-stem-opt-reporting-requirements",
+        },
+      ],
+    });
+    open();
+    const card = await screen.findByRole("article", { name: "Tell your DSO about this job" });
+    expect(card.textContent).toContain("The 10 days ended 30 Nov 2026. Tell your DSO now");
+  });
+
   it("shows the H-1B grace period in calm words with the estimate note", async () => {
     fake([], {
       h1b_grace: {
@@ -198,6 +301,32 @@ describe("Work permit dates", () => {
 
     await waitFor(() => expect(sent).toEqual([{ method: "DELETE", path: "", body: null }]));
     expect(await screen.findByText(/No dates stored/)).toBeTruthy();
+  });
+
+  it("asks again about the work status when a rule that touches it changed, and one tap confirms", async () => {
+    const confirmed: string[] = [];
+    fake([], { work_status_needs_confirm: true, work_status_rule_changed_on: "2026-09-11" });
+    server.use(
+      http.post("/api/v1/me/legal/confirm", () => {
+        confirmed.push("confirm");
+        return HttpResponse.json({ items: [] });
+      }),
+    );
+    open();
+
+    const card = await screen.findByRole("region", { name: "Is your work status still true?" });
+    expect(card.textContent).toContain(
+      "A rule that touches your work status changed on 11 Sept 2026",
+    );
+    fireEvent.click(within(card).getByRole("button", { name: "Still true" }));
+    await waitFor(() => expect(confirmed).toEqual(["confirm"]));
+  });
+
+  it("shows no work status question when nothing changed", async () => {
+    fake([]);
+    open();
+    await screen.findByText(/No dates stored/);
+    expect(screen.queryByRole("region", { name: "Is your work status still true?" })).toBeNull();
   });
 
   it("says when the rules may have changed", async () => {

@@ -112,7 +112,7 @@ export function AutopilotPill() {
           {waiting && !paused && (
             <p>
               It is waiting for you. Answer &ldquo;still looking?&rdquo; on{" "}
-              <Link to="/money?tab=card" onClick={close} className={link}>
+              <Link to="/me#submit-card" onClick={close} className={link}>
                 Your submit card
               </Link>{" "}
               and it carries on.

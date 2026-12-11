@@ -7,11 +7,10 @@ const STYLE: Record<Truth, string> = {
   unknown: "border-dotted border-line-strong text-muted",
 };
 
-/** "Sure" only for the person's own data; public facts are "Fairly sure"; estimates say so. */
-export function certaintyWord(kind: Truth, ownData = false, unsure = false): string {
+/** FACT words only (Sure / Fairly sure / estimate / not stated); action words are in fill-core. "Sure" only for the person's own data; public facts are "Fairly sure"; estimates say so. */
+export function certaintyWord(kind: Truth, ownData = false): string {
   if (kind === "estimate") return "estimate";
   if (kind === "unknown") return "not stated";
-  if (unsure) return "Check";
   return ownData ? "Sure" : "Fairly sure";
 }
 

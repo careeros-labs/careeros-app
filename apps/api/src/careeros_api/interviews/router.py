@@ -8,6 +8,7 @@ from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.interviews import service
 from careeros_api.interviews.prep import Minutes
 from careeros_api.interviews.schemas import (
+    AfterRoundOut,
     InterviewListOut,
     PrepOut,
     QuestionReviewIn,
@@ -82,6 +83,32 @@ async def get_prep(
     and your notes. Rules only. Empty with `hidden` while the round is on."""
     state = request.app.state
     return await service.prep_plan(state.pool, state.kek, who, round_id, minutes)
+
+
+@router.get("/rounds/{round_id}/drafts", operation_id="getAfterRoundDrafts")
+async def get_drafts(round_id: UUID, request: Request, who: Reader) -> AfterRoundOut:
+    """The thank-you (from the moment the round ends, for a week) and the follow-up (when due;
+    at most two) as drafts. Nothing is sent: you send them. Mark one sent in the debrief."""
+    state = request.app.state
+    return await service.after_round(state.pool, state.kek, who, round_id)
+
+
+@router.get(
+    "/rounds/{round_id}/calendar.ics",
+    operation_id="getRoundCalendarFile",
+    response_class=Response,
+    responses={200: {"content": {"text/calendar": {"schema": {"type": "string"}}}}},
+)
+async def get_calendar_file(round_id: UUID, request: Request, who: Reader) -> Response:
+    """The round as a calendar file (.ics) to add to any calendar. Holds the times, the job, who
+    you meet, the place and the link you entered; never your notes or debrief."""
+    state = request.app.state
+    text = await service.calendar_file(state.pool, state.kek, who, round_id)
+    return Response(
+        text,
+        media_type="text/calendar; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="interview.ics"'},
+    )
 
 
 @router.patch("/rounds/{round_id}", operation_id="updateInterviewRound")

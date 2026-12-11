@@ -75,9 +75,15 @@ export function Sidebar({ children }: { children?: ReactNode }) {
               <PlaceLink
                 id={id}
                 to={path}
-                className="group flex items-center gap-3 px-3 py-2.5 text-small md:gap-2 md:py-1.5"
+                className="group flex items-center gap-3 px-3 py-2 text-small md:gap-2 md:py-1"
               >
-                <Icon {...icon} />
+                {/* The place's own soft colour (app.css [data-place]); the word carries the meaning. */}
+                <span
+                  data-place={id}
+                  className="grid size-6.5 shrink-0 place-items-center rounded-lg bg-(--pb) text-(--pc)"
+                >
+                  <Icon size={16} aria-hidden />
+                </span>
                 <span className={collapsed ? collapsedLabel : undefined}>{label}</span>
               </PlaceLink>
             </li>
@@ -92,7 +98,7 @@ export function Sidebar({ children }: { children?: ReactNode }) {
 const MORE_PLACES = SEVEN_PLACES.filter((p) => !p.onPhoneTabBar);
 const tabClass = "flex min-h-12 flex-col items-center justify-center px-1 text-caption";
 
-// More is current on its own page and on every place it lists (Network, Money, Me, Settings).
+// More is current on its own page and on every place it lists (Network, Me, Settings).
 function MoreTab() {
   const { pathname } = useLocation();
   const active =

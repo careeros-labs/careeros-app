@@ -9,6 +9,7 @@ import { InterviewCard, asksForLink } from "./interview-card";
 import { MailWarnings } from "./mail-card";
 import { MailLink } from "./mail-link";
 import { ReplyDraft } from "./reply-draft";
+import { ReplyFull } from "./reply-full";
 import { shownTime } from "./inbox-words";
 
 // Most mail is read again from Gmail when opened, so Gmail's answer decides what can be shown.
@@ -53,6 +54,11 @@ export function MailView({
           <bdi>{mail.data.subject || "(no subject)"}</bdi>
         </h2>
         <MailWarnings mail={mail.data} />
+        {mail.data.end_client_unknown && (
+          <p role="note" className="text-small">
+            End client not named; ask before any RTR.
+          </p>
+        )}
         <InterviewCard mail={mail.data} />
         <pre
           aria-label="Mail text"
@@ -85,6 +91,7 @@ export function MailView({
         </p>
         {!asksForLink(mail.data) && <MailLink mail={mail.data} />}
         <ReplyDraft key={mail.data.id} mail={mail.data} />
+        <ReplyFull key={`full-${mail.data.id}`} mail={mail.data} />
       </>
     );
   }

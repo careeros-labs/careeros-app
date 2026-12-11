@@ -13,6 +13,8 @@ from careeros_api.applications.schemas import (
     ApplicationListOut,
     ApplicationOut,
     ApplicationStage,
+    ApplicationSubmittedIn,
+    ApplicationSubmittedOut,
     ApplicationUpdateIn,
     ApplicationViewIn,
     ApplicationViewOut,
@@ -59,6 +61,20 @@ async def create_application(
     application, created = await service.save_job(request.app.state.pool, who, body.job_id)
     response.status_code = 201 if created else 200
     return _with_etag(response, application)
+
+
+@router.post("/submitted", operation_id="markApplicationSubmitted")
+async def mark_submitted(
+    body: ApplicationSubmittedIn, request: Request, who: Saver
+) -> ApplicationSubmittedOut:
+    """The person's "Yes, I submitted it" after Apply (in Jobs or the browser extension): creates
+    the application as applied, or moves a saved one to applied, with today's date; a later stage
+    stays. Marks the resume version they sent as sent (frozen). Nothing calls this without that
+    click. 404 for a job they cannot see or a named version that is not theirs for this job.
+    Also takes `Authorization: Bearer` with scope jobs:save (the browser extension)."""
+    return await service.submitted(
+        request.app.state.pool, who, body.job_id, body.resume_document_id
+    )
 
 
 @router.delete("/{application_id}", operation_id="deleteApplication", status_code=204)

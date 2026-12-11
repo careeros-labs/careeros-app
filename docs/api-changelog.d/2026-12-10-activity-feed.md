@@ -1,0 +1,1 @@
+- 2026-12-10 Added `GET /api/v1/activity` (listActivity, limit): ActivityFeedOut {items: ActivityItemOut[]}, what CareerOS did on its own, newest first: kind stage_moved|run_prepared|run_skipped, at, text, job_id, job_title, company_name, application_id, event_id (undo it with undoMailMove), from_stage, proof (an app link), undo undo_move|cannot_undo|none. New operation only.

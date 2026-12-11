@@ -1,4 +1,10 @@
-import type { ChangeUpdateIn, DocumentOut, TaskOut } from "@careeros/api-client";
+import type {
+  ChangeUpdateIn,
+  DocumentOut,
+  KeywordCheckOut,
+  ParserViewOut,
+  TaskOut,
+} from "@careeros/api-client";
 import { HttpResponse, http } from "msw";
 
 import { makeResume } from "./profile";
@@ -66,6 +72,76 @@ export function makeDocument(overrides: Partial<DocumentOut> = {}): DocumentOut 
     ...overrides,
   };
 }
+
+// What a parser reads back from the draft's Word file: every field found, one column.
+export const PARSER_VIEW: ParserViewOut = {
+  readable: true,
+  parse_score: 96,
+  label: "Good",
+  lines: makeDocument().lines.map((line) => line.text),
+  fields: {
+    name: "Ravi Kumar",
+    email: "ravi@example.com",
+    phone: null,
+    links: [],
+    sections: ["Experience", "Skills"],
+    dates: 2,
+  },
+  columns: 1,
+  unreadable_lines: 0,
+  size_bytes: 14_200,
+  over_size_limit: false,
+};
+
+// The job's skills against the draft: two shown, one with proof to tailor in, one with none.
+export const KEYWORD_CHECK: KeywordCheckOut = {
+  label: "Fair · 2 of 3 must-haves shown",
+  coverage_score: 50,
+  must: { shown: 2, total: 3 },
+  listed: { shown: 0, total: 1 },
+  nice: { shown: 0, total: 0 },
+  items: [
+    {
+      name: "Python",
+      need: "must",
+      quote: "Python is required.",
+      status: "shown",
+      proof: "proven",
+      stories: 2,
+    },
+    {
+      name: "Spark",
+      need: "must",
+      quote: "Spark is required.",
+      status: "shown",
+      proof: "none",
+      stories: 0,
+    },
+    {
+      name: "Kafka",
+      need: "must",
+      quote: "Kafka is required.",
+      status: "missing_with_evidence",
+      proof: "proven",
+      stories: 2,
+    },
+    {
+      name: "SQL",
+      need: "listed",
+      quote: "Strong SQL.",
+      status: "missing",
+      proof: "none",
+      stories: 0,
+    },
+  ],
+  fixes: [
+    "Kafka: you have proof (2 stories). Tailor again to show it.",
+    "SQL: not in your resume or your stories. Add it only if it is true: tap I have this.",
+  ],
+  note:
+    "A keyword check of your own file, read by rules, not AI. An employer's system may read it" +
+    " differently; it is never a promise that a resume gets through.",
+};
 
 const STEPS = ["Reading the job", "Checking every change against your resume"];
 
@@ -160,6 +236,12 @@ export function tailorApi() {
       }),
     ),
     http.get("/api/v1/jobs/:jobId/resume-pins", () => HttpResponse.json([])),
+    http.get("/api/v1/documents/:id/parser-view", ({ params }) =>
+      documents.has(String(params.id)) ? HttpResponse.json(PARSER_VIEW) : error(404, "not_found"),
+    ),
+    http.post("/api/v1/documents/:id/keyword-check", ({ params }) =>
+      documents.has(String(params.id)) ? HttpResponse.json(KEYWORD_CHECK) : error(404, "not_found"),
+    ),
   ];
   return { handlers, documents };
 }

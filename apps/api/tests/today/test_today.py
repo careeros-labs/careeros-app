@@ -1,8 +1,9 @@
 """Today: follow-ups due, new strong matches and saved jobs waiting, for one workspace only."""
 
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from typing import Any
-from uuid import uuid7
+from uuid import UUID, uuid7
 
 import psycopg
 import pytest
@@ -12,9 +13,13 @@ from psycopg_pool import AsyncConnectionPool
 from careeros_api.jobs import repo
 from careeros_api.jobs.schemas import RawJob
 from careeros_api.main import create_app
+from careeros_api.platform.crypto import load_kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.mail import MemoryMailer
+from careeros_api.platform.worker.queue import Task
 from careeros_api.settings import Settings
+from careeros_api.today import digest
+from careeros_api.today.service import is_contract
 from tests.conftest import DATA_KEY, World, as_role
 from tests.support.client import signed_in_client
 
@@ -98,7 +103,7 @@ def wants_zebra_jobs(client: TestClient, marker: str, **more: Any) -> None:
     prefs = more | {
         "titles": [f"{marker} Keeper"],  # both words: other tests also post Zebra Keepers
         "skills": [marker],
-        "employment_types": ["contract"],
+        "employment_types": more.get("employment_types", ["contract"]),
         "tax_terms": ["c2c"],
         "workplace": "remote_only",
         "level_floor": "senior",
@@ -253,6 +258,43 @@ async def test_co_srch_04_new_strong_matches_of_the_last_day_best_first(
     assert body["counts"]["new_matches"] == 4
 
 
+async def test_a_contract_job_comes_before_a_full_time_one_for_someone_who_takes_contracts(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    """Contract-first: with a contract type in the preferences, a confirmed contract job leads
+    the strong matches even when a full-time job scores a little higher. Nothing is dropped."""
+    marker = f"zq{uuid7().hex[-10:]}"
+    ft = {"title": "Senior Zebra Keeper", "employment": "Full-time", "workplace": "remote"}
+    await post_jobs(
+        ingest_pool,
+        marker,
+        {"ft": (ft | {"text": "$90/hr"}, 1), "ctr": (ft | {"employment": "Contract"}, 5)},
+    )
+    with signed_in_client(fresh_email()) as client:
+        wants_zebra_jobs(client, marker, **KNOWN, employment_types=["full_time", "contract"])
+        found = client.get("/api/v1/jobs/search", params={"q": marker}).json()["items"]
+        body = client.get(TODAY).json()
+    score = {item["title"].split()[-1]: item["fit"]["score"] for item in found}
+    assert score["ft"] > score["ctr"]
+    assert [item["title"].split()[-1] for item in body["new_matches"]] == ["ctr", "ft"]
+
+
+async def test_full_time_stays_first_when_the_preferences_name_no_contract_type(
+    ingest_pool: AsyncConnectionPool, world: World
+) -> None:
+    marker = f"zq{uuid7().hex[-10:]}"
+    ft = {"title": "Senior Zebra Keeper", "employment": "Full-time", "workplace": "remote"}
+    await post_jobs(
+        ingest_pool,
+        marker,
+        {"ft": (ft | {"text": "$90/hr"}, 1), "ctr": (ft | {"employment": "Contract"}, 5)},
+    )
+    with signed_in_client(fresh_email()) as client:
+        wants_zebra_jobs(client, marker, **KNOWN, employment_types=["full_time"])
+        body = client.get(TODAY).json()
+    assert [item["title"].split()[-1] for item in body["new_matches"]][:1] == ["ft"]
+
+
 async def test_co_fit_02_few_preferences_mean_fewer_strong_matches_under_fit_4(
     ingest_pool: AsyncConnectionPool, world: World
 ) -> None:
@@ -286,6 +328,65 @@ async def test_s08_at_most_5_new_matches(
         f"e{n}" for n in range(5)
     ]
     assert body["counts"]["new_matches"] == 6
+
+
+async def test_co_eval_03_today_logs_the_matches_it_shows_with_positions(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str
+) -> None:
+    marker = f"zq{uuid7().hex[-10:]}"
+    await post_jobs(ingest_pool, marker, {f"e{n}": (EXCELLENT, n + 1) for n in range(6)})
+    with signed_in_client(fresh_email()) as client:
+        wants_zebra_jobs(client, marker)
+        user_id = client.get("/api/v1/me").json()["id"]
+        shown = [item["id"] for item in client.get(TODAY).json()["new_matches"]]
+    with psycopg.connect(admin_db) as conn:
+        rows = conn.execute(
+            "SELECT job_id::text, data FROM action_events"
+            " WHERE user_id = %s AND type = 'job.impression' ORDER BY id",
+            (user_id,),
+        ).fetchall()
+    assert len(shown) == 5  # the sixth match is counted, not shown, so not logged
+    assert rows == [(job, {"list": "today", "position": n + 1}) for n, job in enumerate(shown)]
+
+
+async def test_co_eval_03_the_daily_digest_logs_no_jobs_as_shown(
+    ingest_pool: AsyncConnectionPool, world: World, admin_db: str, app_pool: AsyncConnectionPool
+) -> None:
+    """The digest reads Today in the background: the person saw nothing, so no impressions."""
+    marker = f"zq{uuid7().hex[-10:]}"
+    await post_jobs(ingest_pool, marker, {f"e{n}": (EXCELLENT, n + 1) for n in range(3)})
+    with signed_in_client(fresh_email()) as client:
+        wants_zebra_jobs(client, marker)
+        me = client.get("/api/v1/me").json()
+        at = (datetime.now(UTC) - timedelta(minutes=5)).strftime("%H:%M")
+        put = client.put(
+            "/api/v1/today/digest/settings", json={"on": True, "time": at, "time_zone": "UTC"}
+        )
+        assert put.status_code == 200, put.text
+    task = Task(
+        id=1,
+        kind=digest.TASK_KIND,
+        key=f"today.digest:{me['id']}",
+        workspace_id=UUID(me["workspace_id"]),
+        user_id=UUID(me["id"]),
+        payload={},
+        attempts=1,
+        max_attempts=3,
+        lease_token=1,
+    )
+    kek = load_kek(Settings(data_key=DATA_KEY))
+    await digest.handlers(app_pool, kek)[digest.TASK_KIND](task)
+    with psycopg.connect(admin_db) as conn:
+        made = conn.execute(
+            "SELECT counts->'counts'->>'new_matches' FROM today_digests WHERE user_id = %s",
+            (me["id"],),
+        ).fetchone()
+        shown = conn.execute(
+            "SELECT count(*) FROM action_events WHERE user_id = %s AND type = 'job.impression'",
+            (me["id"],),
+        ).fetchone()
+    assert made == ("3",)  # the digest did see the 3 matches
+    assert shown == (0,)
 
 
 async def test_co_int_01_interviews_of_the_coming_week_soonest_first(
@@ -329,6 +430,7 @@ def test_g40_an_empty_account_gets_empty_lists(world: World) -> None:
         "interviews_soon": [],
         "debriefs_due": [],
         "reviews_due": [],
+        "round_nudges": [],
         "legal_reconfirm": None,
         "counts": {
             "follow_ups_due": 0,
@@ -427,3 +529,16 @@ async def test_co_trk_01_today_counts_applications_that_look_ghosted(
     assert ghosted == [silent]
     assert body["counts"]["maybe_ghosted"] == len(ghosted)
     assert silent not in [item["id"] for item in body["follow_ups_due"]]
+
+
+def test_a_w2_only_full_time_job_is_not_counted_as_contract() -> None:
+    # Full-time employees are paid on W-2 too, so W-2 alone must not move a job ahead.
+    def card(kinds: list[str], terms: list[str]) -> Any:
+        return SimpleNamespace(
+            employment_type=SimpleNamespace(value=kinds), tax_terms=SimpleNamespace(value=terms)
+        )
+
+    assert not is_contract(card(["full_time"], ["w2_only"]))
+    assert not is_contract(card([], ["w2"]))
+    assert is_contract(card(["contract"], ["w2"]))
+    assert is_contract(card([], ["c2c"]))

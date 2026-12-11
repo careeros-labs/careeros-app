@@ -2,8 +2,9 @@
 first"). A portfolio is only a list of company names: CareerOS never reads a VC's own job board.
 For each name it asks the public job-board APIs we already read whether a board answers under the
 name's likely slugs. Nothing is added here; an operator reviews the result and adds it with
-add-boards. A guess is never called a match: Greenhouse, Workable and SmartRecruiters give the
-board's company name, but a Lever or Ashby board answering to the slug is for a person to check.
+add-boards. A guess is never called a match: Greenhouse, Workable, SmartRecruiters and Breezy give
+the board's company name, but a Lever, Ashby or Gem board answering to the slug is for a person to
+check.
 Answers are untrusted data.
 """
 
@@ -18,7 +19,7 @@ from urllib.parse import quote
 import httpx2
 
 from careeros_api.platform.errors import AppError
-from careeros_api.sources.readers import board_url
+from careeros_api.sources.readers import board_url, breezy
 from careeros_api.sources.readers.common import BoardReadError, Fetch, ReadBudgetSpentError
 
 Match = Literal["same", "other", "unknown", "unchecked"]
@@ -43,7 +44,7 @@ class Found:
 @dataclass(frozen=True)
 class Site:
     reader: str
-    ask: Callable[[str], str]  # the API address for a slug
+    ask: Callable[[str], str | None]  # the API address for a slug; None: not a name it can have
     name: Callable[[object], str | None] | None  # the company name in its answer, if it has one
 
     def board(self, slug: str) -> str:
@@ -62,6 +63,20 @@ def _smartrecruiters_name(data: object) -> str | None:
     first = rows[0] if isinstance(rows, list) and rows else None
     company = first.get("company") if isinstance(first, dict) else None
     return _clean(company.get("name") if isinstance(company, dict) else None)
+
+
+def _breezy_name(data: object) -> str | None:
+    """The employer named on the first job. A board with no jobs names nobody."""
+    first = data[0] if isinstance(data, list) and data else None
+    company = first.get("company") if isinstance(first, dict) else None
+    return _clean(company.get("name") if isinstance(company, dict) else None)
+
+
+def _breezy_list(slug: str) -> str | None:
+    # The slug is the site's own host name, so it must be one. Unlike SmartRecruiters, Breezy
+    # answers a company it does not have with 404, not an empty list (checked live 10 Dec with
+    # zz-not-a-company-123 and zzqx-no-such-co-41), so an empty list is a real board with no jobs.
+    return f"https://{slug}.breezy.hr/json" if breezy.slug_for(f"{slug}.breezy.hr") else None
 
 
 def _clean(name: object) -> str | None:
@@ -100,9 +115,15 @@ SITES = (
         lambda slug: f"https://api.ashbyhq.com/posting-api/job-board/{quote(slug, safe='')}",
         None,
     ),
+    Site("breezy", _breezy_list, _breezy_name),
+    Site(
+        "gem",
+        lambda slug: f"https://api.gem.com/job_board/v0/{quote(slug, safe='')}/job_posts/",
+        None,
+    ),
 )
 _NAME_NEEDED = frozenset({"smartrecruiters"})  # answers every slug, so only a name shows a board
-_LISTS = {"lever": list, "ashby": dict}  # what a real board answer is, for sites without a name
+_LISTS = {"lever": list, "ashby": dict, "gem": list, "breezy": list}  # what a real answer is
 
 
 def slugs(company: str) -> list[str]:
@@ -139,8 +160,11 @@ async def find(fetch: Fetch, company: str, known: frozenset[str] = frozenset()) 
 
 
 async def _ask(fetch: Fetch, site: Site, slug: str, company: str) -> Found | None:
+    url = site.ask(slug)
+    if url is None:
+        return None
     try:
-        body = await fetch("GET", site.ask(slug), None)
+        body = await fetch("GET", url, None)
     except BoardReadError as exc:
         if exc.code == "http_404":
             return None
@@ -152,9 +176,10 @@ async def _ask(fetch: Fetch, site: Site, slug: str, company: str) -> Found | Non
         data = json.loads(body)
     except ValueError:
         return None
+    shape = _LISTS.get(site.reader)
+    if shape is not None and not isinstance(data, shape):
+        return None
     if site.name is None:
-        if not isinstance(data, _LISTS[site.reader]):
-            return None
         return Found(company, site.board(slug), site.reader, None, "unknown")
     name = site.name(data)
     if name is None and site.reader in _NAME_NEEDED:

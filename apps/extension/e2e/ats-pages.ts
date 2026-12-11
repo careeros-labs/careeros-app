@@ -8,6 +8,15 @@ const GUARD = `<script>
   }, true);
 </script>`;
 
+// A resume upload like real ATS pages: a script writes the chosen file's name next to the input.
+const RESUME_SCRIPT = `<script>
+  document.getElementById("resume").addEventListener("change", (e) => {
+    document.getElementById("resume-name").textContent = e.target.files[0]?.name ?? "";
+  });
+</script>`;
+const RESUME_FIELD = (label: string) =>
+  `<div class="resume-field"><label for="resume">${label}</label><input type="file" id="resume" name="resume"><span id="resume-name"></span></div>`;
+
 export type AtsCase = {
   name: string;
   url: string;
@@ -32,8 +41,10 @@ export const ATS_CASES: AtsCase[] = [
   <select id="auth"><option value="">Select...</option><option>Yes</option><option>No</option></select>
   <label for="co">Country</label>
   <select id="co"><option value="">Select...</option><option>United States of America</option></select>
+  ${RESUME_FIELD("Resume/CV")}
+  <button type="button" id="autofill" onclick="document.body.dataset.autofilled = 'yes'">Autofill with resume</button>
   <button type="submit">Submit application</button>
-</form>${GUARD}`,
+</form>${GUARD}${RESUME_SCRIPT}`,
     filled: { fn: "Ravi", em: "ravi@example.com" },
     untouched: ["#trap", "#auth", "#co"],
   },
@@ -66,9 +77,10 @@ export const ATS_CASES: AtsCase[] = [
     <li class="application-question"><label><div class="application-label">Gender</div>
       <select id="gender" name="eeo[gender]"><option value="">Select ...</option><option>Male</option><option>Female</option>
       <option>Decline to self-identify</option></select></label></li>
+    <li class="application-question">${RESUME_FIELD("Resume/CV")}</li>
   </ul>
   <button type="submit" class="postings-btn">Submit application</button>
-</form>${GUARD}`,
+</form>${GUARD}${RESUME_SCRIPT}`,
     filled: {
       name: "Ravi Kumar",
       email: "ravi@example.com",
@@ -98,10 +110,11 @@ export const ATS_CASES: AtsCase[] = [
     <label for="auth">Are you legally authorized to work in the United States?</label>
     <div><button type="button">Yes</button><button type="button">No</button></div>
     <input id="auth" name="auth" type="checkbox" hidden></div>
+  <div class="ashby-application-form-field-entry">${RESUME_FIELD("Resume")}</div>
   <div class="ashby-application-form-field-entry">
     <label><input id="consent" type="checkbox"> I agree to the privacy policy</label></div>
   <button type="submit" class="ashby-application-form-submit-button">Submit Application</button>
-</form>${GUARD}`,
+</form>${GUARD}${RESUME_SCRIPT}`,
     filled: {
       _systemfield_name: "Ravi Kumar",
       _systemfield_email: "ravi@example.com",
@@ -137,8 +150,9 @@ export const ATS_CASES: AtsCase[] = [
     <legend>Veteran Status</legend>
     <input type="radio" id="vet-1" name="veteran"><label for="vet-1">I am not a protected veteran</label>
     <input type="radio" id="vet-2" name="veteran"><label for="vet-2">I do not wish to self-identify</label></fieldset>
+  ${RESUME_FIELD("Resume/CV")}
   <button data-automation-id="bottom-navigation-next-button" type="button">Save and Continue</button>
-</div>${GUARD}`,
+</div>${GUARD}${RESUME_SCRIPT}`,
     filled: {
       "input-1": "Ravi",
       "input-2": "Kumar",

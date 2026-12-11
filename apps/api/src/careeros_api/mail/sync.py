@@ -7,9 +7,10 @@ at once while ids are left over. Paused mailboxes are skipped. A sync:
    mailbox "needs reconnect" and it is not synced again until the person connects it again;
 2. finds new mail: the history ids left over from the last run, else Gmail's history since the
    last sync. The first time (and when Gmail no longer has history that old) it takes Gmail's
-   current history id, then lists the last 12 months, received and sent, as older mail to read
-   (backfill ids, oldest first, with how many were listed, so Settings can show how far it has
-   got). Drafts are never listed;
+   current history id, then lists the last 24 months (setting mail_window_months), received and
+   sent, as older
+   mail to read (backfill ids, oldest first, with how many were listed, so Settings can show how
+   far it has got). Drafts are never listed;
 3. reads at most `cap` ids, new mail first, then older mail, oldest first, so new mail never
    waits for a year to be read and a year is read over many runs: the From,
    To and Subject lines first, the whole mail only when those look like job mail, or the sender
@@ -33,6 +34,7 @@ when CareerOS stored the mail, so mail a year old read today gets the whole time
 """
 
 import logging
+import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
@@ -42,6 +44,7 @@ import httpx2
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api import mailrules
+from careeros_api.identity import Principal
 from careeros_api.mail import inbox, repo, signals
 from careeros_api.mail.inbox import Kept
 from careeros_api.mail.reader import (
@@ -54,11 +57,13 @@ from careeros_api.mail.reader import (
     access_token,
 )
 from careeros_api.mail.repo import Scope
-from careeros_api.mailjobs import is_hotlist, jobs_from_mail, might_hold_jobs
+from careeros_api.mailjobs import Message, is_hotlist, jobs_from_mail, might_hold_jobs
+from careeros_api.mailjobs.message import body_text
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.worker import queue
 from careeros_api.platform.worker.queue import NewTask, Task
 from careeros_api.platform.worker.runner import task_tx
+from careeros_api.profile import service as profile_service
 from careeros_api.settings import Settings
 
 __all__ = [
@@ -76,6 +81,10 @@ TASK_KIND = "mail.sync"
 CHECK_KIND = "mail.check"
 CHECK_REST = timedelta(minutes=10)
 MAX_MESSAGES = 200
+HOTLIST_NAME = (
+    "Your name is on this vendor's hotlist. Vendors mass-mail hotlists to clients. "
+    "If you did not agree to this, ask the vendor to remove you."
+)
 MAX_SKIPPED_IDS = 50
 SKIP_ALERT_EVERY = 10
 
@@ -132,6 +141,7 @@ class Run:
     kept: list[Kept] = field(default_factory=list)
     threads: set[str] = field(default_factory=set)  # of job mail kept before or in this run
     senders: set[str] = field(default_factory=set)  # who sent the person job mail before
+    name: tuple[str, str] | None = None  # the person's first and last name, when both are known
     done: int = 0
     skipped: list[str] = field(default_factory=list)
     skip_errors: set[str] = field(default_factory=set)
@@ -174,9 +184,11 @@ def make_sync_mail(
             return
         try:
             gmail = Gmail(http, await access_token(settings, http, account.refresh_token), sleep)
-            new, next_history_id, backfill, listed = await _to_read(gmail, account)
+            new, next_history_id, backfill, listed = await _to_read(
+                gmail, account, settings.mail_window_months
+            )
             first = new[:cap]
-            run = await _read(gmail, app_pool, task, who, first + backfill[: cap - len(first)])
+            run = await _read(gmail, app_pool, kek, task, who, first + backfill[: cap - len(first)])
         except ReconnectNeededError:
             async with task_tx(app_pool, task) as conn:
                 await repo.needs_reconnect(
@@ -199,6 +211,7 @@ def make_sync_mail(
                 finished=finished,
                 backfill=backfill[run.done - new_done :],
                 listed=listed,
+                started=account.history_id,
             )
         _alert_on_repeated_skips(run, who, streak, settings.mail_skip_alert_runs)
         if run.stopped is not None:
@@ -266,30 +279,40 @@ def _alert_on_repeated_skips(run: Run, who: Scope, streak: int, threshold: int) 
 
 
 async def _to_read(
-    gmail: Gmail, account: repo.Account
+    gmail: Gmail, account: repo.Account, months: int
 ) -> tuple[list[str], str, list[str], int | None]:
     """New mail (history ids left over from the last run, or history since the last sync) and
-    the history id it leads to; older mail still to read; and how many a new 12-month listing
+    the history id it leads to; older mail still to read; and how many a new listing
     found (None when nothing was listed). A listing replaces older mail left from before."""
-    if account.pending_ids:
-        history_id = account.pending_history_id or account.history_id or ""
+    if account.pending_ids and account.history_id:
+        history_id = account.pending_history_id or account.history_id
         return account.pending_ids, history_id, account.backfill_ids, None
     found = await gmail.added_since(account.history_id) if account.history_id else None
     if found is not None:
         return *found, account.backfill_ids, None
     # Taken before listing, so mail that arrives meanwhile comes in through history next run.
     history_id = await gmail.history_id()
-    ids = await gmail.recent()
-    return [], history_id, ids, len(ids)
+    ids = await gmail.recent(months)
+    # Mail left waiting before a "Read older mail again" is read first, not behind the window.
+    waiting = set(account.pending_ids)
+    return account.pending_ids, history_id, [i for i in ids if i not in waiting], len(ids)
 
 
 async def _read(
-    gmail: Gmail, app_pool: AsyncConnectionPool, task: Task, who: Scope, ids: list[str]
+    gmail: Gmail,
+    app_pool: AsyncConnectionPool,
+    kek: Kek,
+    task: Task,
+    who: Scope,
+    ids: list[str],
 ) -> Run:
     async with task_tx(app_pool, task) as conn:
         seen = await repo.known(conn, who, ids)
         threads, senders = await repo.known_contacts(conn, who)
-    run = Run(threads=threads, senders=senders)
+    me = await profile_service.fill_snapshot(
+        app_pool, kek, Principal(who.user_id, who.workspace_id, b"")
+    )
+    run = Run(threads=threads, senders=senders, name=_name(me.first_name, me.last_name))
     for provider_id in ids:
         try:
             if provider_id not in seen:
@@ -324,7 +347,9 @@ async def _read_one(gmail: Gmail, provider_id: str, run: Run) -> None:
     found = signals.read(mail.rules)
     # A vendor's hotlist offers consultants, not a job, whatever words it uses.
     job_mail = bool(jobs) or (found.category != "unknown" and not is_hotlist(mail.message))
-    if not job_mail:
+    if not jobs and run.name and is_hotlist(mail.message) and _names_me(mail.message, run.name):
+        found = replace(found, category="unknown", reason=HOTLIST_NAME)
+    elif not job_mail:
         if mail.thread_id is None or mail.thread_id not in run.threads:
             return  # not job mail: never stored
         found = replace(found, category="unknown", reason=signals.THREAD_REPLY)
@@ -332,6 +357,20 @@ async def _read_one(gmail: Gmail, provider_id: str, run: Run) -> None:
     if mail.thread_id:
         run.threads.add(mail.thread_id)
     run.senders.add(mailrules.address_of(mail.message.sender)[1])
+
+
+def _name(first: str | None, last: str | None) -> tuple[str, str] | None:
+    """Both names, or None: a short or half name would match too much."""
+    first, last = (first or "").strip(), (last or "").strip()
+    return (first, last) if first and last and len(first) + len(last) >= 4 else None
+
+
+def _names_me(msg: Message, name: tuple[str, str]) -> bool:
+    """A hotlist that lists the person: "First Last" or "Last, First" as whole words, in the
+    subject or the first 20,000 characters of the body. The text is only searched, never obeyed."""
+    first, last = (re.escape(n) for n in name)
+    pattern = rf"(?<!\w)(?:{first}[\s|]+{last}|{last}\s*,\s*{first})(?!\w)"
+    return re.search(pattern, f"{msg.subject}\n{body_text(msg)}"[:20_000], re.I) is not None
 
 
 def _read_sent(mail: Fetched, run: Run) -> None:

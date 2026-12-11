@@ -334,6 +334,8 @@ def test_co_mail_01_status_when_not_connected(ravi: TestClient) -> None:
         "needs_reconnect": False,
         "paused": False,
         "keep_mail": "until_deleted",
+        "window_months": 24,
+        "check_every_minutes": 15,
         "older_mail": None,
         "auto_move": False,
         "rejections_to_confirm": 10,

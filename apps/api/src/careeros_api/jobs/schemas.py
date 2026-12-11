@@ -69,6 +69,9 @@ PayPeriod = Literal["hour", "day", "week", "month", "year", "unknown"]
 CompanyKind = Literal[
     "employer", "staffing_agency", "prime_vendor", "implementation_partner", "consulting", "unknown"
 ]
+JobEducation = Literal["high_school", "associate", "bachelor", "master", "doctorate"]
+# A city, state or country typed in a filter: letters, digits, spaces, dots, apostrophes, hyphens.
+PLACE_PART = r"^[\w .'\u2019-]+$"
 FactSource = Literal["source_field", "rules", "ai", "user"]
 Citizenship = Literal[
     "usc", "usc_gc", "us_person"
@@ -211,10 +214,21 @@ class FitReason(BaseModel):
     text: str
 
 
+class FitPartOut(BaseModel):
+    """One part's share of the score: points earned of its max. Points add up to the score and
+    maxes to 100; "cap" is the points a blocker took away (below 0, max 0)."""
+
+    name: Literal[FitFact, "cap"]
+    points: int
+    max: int
+    status: Literal["match", "miss", "check"]
+
+
 class FitOut(BaseModel):
     score: int
     label: Literal["excellent", "good", "fair", "low"]
     reasons: list[FitReason]
+    parts: list[FitPartOut] = []
 
 
 class OpenToYouOut(BaseModel):
@@ -318,10 +332,20 @@ class JobCard(BaseModel):
     level: LevelFact
     pay: PayOut | None
     end_client: TextFact
+    end_client_unknown: bool = Field(
+        False,
+        description="A staffing or vendor posting that names no end client: ask before any RTR"
+        " (CO-RTR-03). False for an employer's own posting",
+    )
     posted_at: datetime | None
     first_seen_at: datetime
     # The last time a read saw the posting still open; None for rows built without it.
     last_checked_at: datetime | None = None
+    unchecked_since: datetime | None = Field(
+        default=None,
+        description="Set when the job's board is paused, so nobody checks it any more: when it was"
+        " last seen open. Show 'Not checked since <date>: its board is paused'. It is not closed.",
+    )
     fit: FitOut | None  # null when open_to_you is not_open: no score for a job you cannot take
     open_to_you: OpenToYouOut | None = None  # null when you have not saved a work status
     closed: bool
@@ -332,9 +356,25 @@ class JobCard(BaseModel):
     passed: PassedOut | None = None  # only ever your own pass
     quality: JobQualityOut | None = None
     from_mail: FromMailOut | None = None  # None unless the job came from the person's mail
+    via: str | None = Field(
+        default=None,
+        description="A board whose terms ask us to name it as the source (e.g. Remote OK);"
+        " show it next to the posted line",
+    )
     watching: list[str] = Field(
         default=[],
         description="Your watched companies and skills this job matches (search and job detail)",
+    )
+    resume_closeness: float | None = Field(
+        default=None,
+        ge=-1,
+        le=1,
+        description="How close the job's text is in meaning to your newest resume: the cosine"
+        " similarity of the two vectors from the model on CareerOS's own server, to 3 decimals"
+        " (real jobs fall about 0.4 to 0.9). Only for ordering jobs against each other: not a"
+        " percentage, not a chance of an interview and not the fit score. Set only in"
+        " searchJobs with sort=match, for a job that has a vector; null everywhere else (other"
+        " sorts, job detail, Today) and until the match sort is built.",
     )
 
 

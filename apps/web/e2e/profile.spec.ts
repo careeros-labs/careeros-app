@@ -45,8 +45,8 @@ test("Ravi saves his work status and his contact details, each with its consent"
   page,
 }) => {
   await page.goto("/me");
+  await page.getByRole("checkbox", { name: /may keep my work status/ }).check();
   await page.getByRole("combobox", { name: "Your work status" }).selectOption("green_card");
-  await page.getByRole("checkbox", { name: /stores my work status/ }).check();
   await page.getByRole("button", { name: "Save preferences" }).click();
   await expect(page.getByText("Saved. Jobs now show how well they fit you.")).toBeVisible();
 

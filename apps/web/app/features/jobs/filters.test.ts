@@ -28,6 +28,33 @@ describe("job filters in the URL", () => {
     expect(readFilters(url)).toEqual(filters);
   });
 
+  it("srch01_keeps_the_new_filters_in_the_URL_and_off_saved_searches", () => {
+    const filters: JobFilters = {
+      max_years: 3,
+      max_education: "bachelor",
+      no_clearance: true,
+      company_kind: ["employer"],
+      city: "Austin",
+      state: "TX",
+      country: "US",
+      hide_unknown: true,
+    };
+    const url = writeFilters(filters, new URLSearchParams());
+    expect(readFilters(url)).toEqual(filters);
+    expect(
+      readFilters(new URLSearchParams("max_years=99&max_education=phd&company_kind=x")),
+    ).toEqual({});
+    expect(hasFilters({ hide_unknown: true })).toBe(true);
+    // A saved search has no such filters yet; the API refuses extra fields.
+    expect(savedFilters({ ...filters, q: "go" })).toEqual({
+      q: "go",
+      workplace: undefined,
+      employment_type: undefined,
+      tax_terms: undefined,
+      level: undefined,
+    });
+  });
+
   it("keeps the view and the open job when the filters change", () => {
     const url = writeFilters({ tax_terms: ["w2"] }, new URLSearchParams("view=cards&job=j1&q=old"));
     expect(url.toString()).toBe("view=cards&job=j1&tax_terms=w2");
