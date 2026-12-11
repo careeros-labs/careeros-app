@@ -25,6 +25,7 @@ from careeros_api.sources.readers.jsonld import parse_job_postings
 from careeros_api.sources.readers.page_text import posting_from_text
 from careeros_api.sources.readers.sitemaps import (
     MAX_LOCATIONS,
+    MAX_UNPACKED,
     Robots,
     parse_lastmods,
     parse_robots,
@@ -188,5 +189,13 @@ def _one_answer_is_not_enough(body: bytes, root: str) -> list[RawJob]:
     raise BadExtractionError("a careers site is read page by page")
 
 
-READER = Reader(NAME, "", lambda root: root, _one_answer_is_not_enough, paged=read, same_host=True)
+READER = Reader(
+    NAME,
+    "",
+    lambda root: root,
+    _one_answer_is_not_enough,
+    max_bytes=MAX_UNPACKED,  # a big sitemap (one real one is 5.7 MB) is read whole, not refused
+    paged=read,
+    same_host=True,
+)
 TEXT_READER = replace(READER, name=TEXT_NAME)

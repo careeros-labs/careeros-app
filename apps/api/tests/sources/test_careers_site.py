@@ -589,3 +589,34 @@ async def test_c2_a_page_text_board_is_added_and_read_end_to_end(
         ).fetchall()
     assert reader == (site.TEXT_NAME,)
     assert jobs == [(f"{root}/jobs/r-1042", "Data Engineer")]
+
+
+async def test_c2_a_sitemap_over_5_mb_is_read_end_to_end(
+    ingest_pool: AsyncConnectionPool, admin_db: str
+) -> None:
+    # A real careers sitemap (10 Dec) is 5.7 MB: 24,753 rows. Bigger than a page, still bounded.
+    root = f"https://careers.example-bank-{uuid7().hex[-12:]}.com"
+    pad = "".join(
+        f"<url><loc>{root}/category/healthcare-jobs/34088/{n}</loc>"
+        "<lastmod>2026-12-10T23:40:26.0908608Z</lastmod></url>"
+        for n in range(40_000)
+    )
+    rows = f"<urlset>{pad}<url><loc>{root}/jobs/1</loc></url></urlset>".encode()
+    assert len(rows) > 5_000_000
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        path = request.url.raw_path.decode()
+        if path == "/robots.txt":
+            return httpx2.Response(200, text="User-agent: *\nAllow: /\n")
+        if path == "/sitemap.xml":
+            return httpx2.Response(200, content=rows, headers={"content-type": "text/xml"})
+        return httpx2.Response(200, content=job_page(1), headers={"content-type": "text/html"})
+
+    board_id = await service.add_board(ingest_pool, root, "Example Bank", "normal", "careers_site")
+    client = httpx2.AsyncClient(transport=httpx2.MockTransport(answer))
+    await service.make_read_board(ingest_pool, client, resolver, pause=0)(task_for(board_id))
+    with psycopg.connect(admin_db) as conn:
+        board = conn.execute("SELECT last_error FROM boards WHERE id = %s", (board_id,)).fetchone()
+        jobs = conn.execute("SELECT title FROM jobs WHERE board_id = %s", (board_id,)).fetchall()
+    assert board == (None,)
+    assert jobs == [("Data Engineer 1",)]
