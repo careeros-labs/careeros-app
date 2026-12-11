@@ -60,8 +60,16 @@ import type {
 } from '../../model/getAutopilotApplyMetricsParams';
 
 import type {
+  HTTPValidationError
+} from '../../model/hTTPValidationError';
+
+import type {
   ListAutopilotRunsParams
 } from '../../model/listAutopilotRunsParams';
+
+import type {
+  MySwitchIn
+} from '../../model/mySwitchIn';
 
 import type {
   PauseIn
@@ -86,6 +94,14 @@ import type {
 import type {
   RunUpdateIn
 } from '../../model/runUpdateIn';
+
+import type {
+  SwitchOut
+} from '../../model/switchOut';
+
+import type {
+  TeamSwitchIn
+} from '../../model/teamSwitchIn';
 
 import { apiFetch } from '../../../fetcher';
 
@@ -129,7 +145,195 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
-export const getGetAutopilotEvidenceUrl = () => {
+export const getListKillSwitchesUrl = () => {
+
+
+
+
+  return `/api/v1/admin/kill-switches`
+}
+
+/**
+ * Team only. Every global and per-ATS switch that was ever set, paused or not.
+ * @summary List Kill Switches
+ */
+export const listKillSwitches = async ( options?: Parameters<typeof apiFetch>[1]): Promise<SwitchOut[]> => {
+
+  return apiFetch<SwitchOut[]>(getListKillSwitchesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListKillSwitchesQueryKey = () => {
+    return [
+    `/api/v1/admin/kill-switches`
+    ] as const;
+    }
+
+
+export const getListKillSwitchesQueryOptions = <TData = Awaited<ReturnType<typeof listKillSwitches>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKillSwitches>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListKillSwitchesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listKillSwitches>>> = ({ signal }) => listKillSwitches({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listKillSwitches>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListKillSwitchesQueryResult = NonNullable<Awaited<ReturnType<typeof listKillSwitches>>>
+export type ListKillSwitchesQueryError = ErrorOut
+
+
+/**
+ * Team only. Every global and per-ATS switch that was ever set, paused or not.
+ * @summary List Kill Switches
+ */
+export function useListKillSwitches<TData = Awaited<ReturnType<typeof listKillSwitches>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKillSwitches>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listKillSwitches>>,
+          TError,
+          Awaited<ReturnType<typeof listKillSwitches>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Team only. Every global and per-ATS switch that was ever set, paused or not.
+ * @summary List Kill Switches
+ */
+export function useListKillSwitches<TData = Awaited<ReturnType<typeof listKillSwitches>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKillSwitches>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listKillSwitches>>,
+          TError,
+          Awaited<ReturnType<typeof listKillSwitches>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Team only. Every global and per-ATS switch that was ever set, paused or not.
+ * @summary List Kill Switches
+ */
+export function useListKillSwitches<TData = Awaited<ReturnType<typeof listKillSwitches>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKillSwitches>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Team only. Every global and per-ATS switch that was ever set, paused or not.
+ * @summary List Kill Switches
+ */
+export function useListKillSwitches<TData = Awaited<ReturnType<typeof listKillSwitches>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listKillSwitches>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListKillSwitchesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getPutKillSwitchUrl = () => {
+
+
+
+
+  return `/api/v1/admin/kill-switches`
+}
+
+/**
+ * Team only. Pause or resume one scope by hand. Paused means nothing is submitted there.
+ * @summary Put Kill Switch
+ */
+export const putKillSwitch = async (teamSwitchIn: TeamSwitchIn, options?: Parameters<typeof apiFetch>[1]): Promise<SwitchOut> => {
+
+  return apiFetch<SwitchOut>(getPutKillSwitchUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(teamSwitchIn)
+  }
+);}
+
+
+
+
+
+export const getPutKillSwitchMutationKey = () => ['putKillSwitch'] as const;
+
+export const getPutKillSwitchMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putKillSwitch>>, TError,PutKillSwitchMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putKillSwitch>>, TError,PutKillSwitchMutationVariables, TContext> => {
+
+const mutationKey = getPutKillSwitchMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putKillSwitch>>, PutKillSwitchMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  putKillSwitch(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutKillSwitchMutationResult = NonNullable<Awaited<ReturnType<typeof putKillSwitch>>>
+    export type PutKillSwitchMutationBody = TeamSwitchIn
+    export type PutKillSwitchMutationError = ErrorOut | HTTPValidationError
+    export type PutKillSwitchMutationVariables = {data: TeamSwitchIn}
+
+    /**
+ * Team only. Pause or resume one scope by hand. Paused means nothing is submitted there.
+ * @summary Put Kill Switch
+ */
+export const usePutKillSwitch = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putKillSwitch>>, TError,PutKillSwitchMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putKillSwitch>>,
+        TError,
+        PutKillSwitchMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPutKillSwitchMutationOptions(options), queryClient);
+    }
+    export const getGetAutopilotEvidenceUrl = () => {
 
 
 
@@ -1340,4 +1544,79 @@ export const usePutAutopilotSettings = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getPutAutopilotSettingsMutationOptions(options), queryClient);
+    }
+    export const getPutMyAutopilotSwitchUrl = () => {
+
+
+
+
+  return `/api/v1/autopilot/switch`
+}
+
+/**
+ * Pause (or resume) your own autopilot with no end date; Prepare makes nothing while paused.
+ * @summary Put My Switch
+ */
+export const putMyAutopilotSwitch = async (mySwitchIn: MySwitchIn, options?: Parameters<typeof apiFetch>[1]): Promise<SwitchOut> => {
+
+  return apiFetch<SwitchOut>(getPutMyAutopilotSwitchUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(mySwitchIn)
+  }
+);}
+
+
+
+
+
+export const getPutMyAutopilotSwitchMutationKey = () => ['putMyAutopilotSwitch'] as const;
+
+export const getPutMyAutopilotSwitchMutationOptions = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putMyAutopilotSwitch>>, TError,PutMyAutopilotSwitchMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putMyAutopilotSwitch>>, TError,PutMyAutopilotSwitchMutationVariables, TContext> => {
+
+const mutationKey = getPutMyAutopilotSwitchMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putMyAutopilotSwitch>>, PutMyAutopilotSwitchMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  putMyAutopilotSwitch(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutMyAutopilotSwitchMutationResult = NonNullable<Awaited<ReturnType<typeof putMyAutopilotSwitch>>>
+    export type PutMyAutopilotSwitchMutationBody = MySwitchIn
+    export type PutMyAutopilotSwitchMutationError = ErrorOut | HTTPValidationError
+    export type PutMyAutopilotSwitchMutationVariables = {data: MySwitchIn}
+
+    /**
+ * Pause (or resume) your own autopilot with no end date; Prepare makes nothing while paused.
+ * @summary Put My Switch
+ */
+export const usePutMyAutopilotSwitch = <TError = ErrorOut | HTTPValidationError,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putMyAutopilotSwitch>>, TError,PutMyAutopilotSwitchMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putMyAutopilotSwitch>>,
+        TError,
+        PutMyAutopilotSwitchMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPutMyAutopilotSwitchMutationOptions(options), queryClient);
     }

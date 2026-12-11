@@ -19,7 +19,13 @@ from careeros_api.identity import Principal
 from careeros_api.platform.db import scoped_tx
 
 ActionType = Literal[
-    "job.save", "job.pass", "app.applied", "app.reply", "interview.scheduled", "autopilot.undo_skip"
+    "job.save",
+    "job.pass",
+    "app.applied",
+    "app.reply",
+    "interview.scheduled",
+    "autopilot.undo_skip",
+    "autopilot.kill_switch_trip",
 ]
 
 # A search reloaded all day must not fill the log: impressions stop for the day after this many.
