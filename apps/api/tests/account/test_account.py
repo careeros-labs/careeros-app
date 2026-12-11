@@ -69,6 +69,7 @@ PERSONAL = {
     "autonomy_levels": "user_id",
     "kill_switches": "user_id",
     "action_events": "user_id",
+    "active_minutes": "user_id",
     "support_tickets": "user_id",
     "support_ticket_replies": "user_id",
 }

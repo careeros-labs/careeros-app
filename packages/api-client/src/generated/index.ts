@@ -208,6 +208,8 @@ export * from "./model/autonomyLevelOut";
 
 export * from "./model/autonomyLevelsOut";
 
+export * from "./model/autopilotEffortOut";
+
 export * from "./model/autopilotEvidenceOut";
 
 export * from "./model/autopilotOfferOut";

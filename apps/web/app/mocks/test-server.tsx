@@ -63,6 +63,17 @@ export const NO_AI_USE: UsageOut = {
 export const server = setupServer(
   ...moneyClockApi().handlers,
   http.get("/api/v1/me", () => HttpResponse.json(ravi)),
+  // No time counted yet, unless a test says otherwise (NFR-12).
+  http.get("/api/v1/autopilot/effort", () =>
+    HttpResponse.json({
+      today_minutes: 0,
+      week_minutes: 0,
+      long_days: 0,
+      suggest_fewer: false,
+      goal_minutes: 10,
+    }),
+  ),
+  http.post("/api/v1/autopilot/effort/minute", () => new HttpResponse(null, { status: 204 })),
   // No "something different" job, unless a test says otherwise.
   // No weekly review yet, unless a test says otherwise.
   http.get("/api/v1/weeks/rhythm", () => HttpResponse.json(NO_RHYTHM)),

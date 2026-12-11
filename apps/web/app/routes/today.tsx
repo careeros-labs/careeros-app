@@ -1,6 +1,7 @@
 import { useGetDataCounts, useGetMailStatus } from "@careeros/api-client";
 import { Link } from "react-router";
 
+import { EffortLine } from "../features/autopilot/effort";
 import { ComingUp, useComingUpStatus } from "../features/applications/coming-up";
 import { useWaitingStatus } from "../features/applications/waiting-applications";
 import { TodayJobs, useTodayJobsStatus } from "../features/jobs/today-jobs";
@@ -103,6 +104,7 @@ export default function Today() {
               </span>
             </p>
           )}
+          <EffortLine />
         </div>
       </div>
     </>

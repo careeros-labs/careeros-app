@@ -33,6 +33,7 @@ from careeros_api.autopilot import get_levels as autopilot_levels
 from careeros_api.autopilot import get_settings as autopilot_settings
 from careeros_api.autopilot import list_runs as autopilot_runs
 from careeros_api.autopilot import my_switch
+from careeros_api.autopilot.effort import export_minutes
 from careeros_api.availability import export_availability
 from careeros_api.calls import every_call
 from careeros_api.channels.service import export_plans
@@ -137,6 +138,7 @@ EXPORTED = {
     "document_changes": "tailoring.documents",
     "resume_pins": "tailoring.pins",
     "action_events": "activity",
+    "active_minutes": "active_minutes",
     "plans": "plan",
     "application_views": "application_views",
     "watches": "watches",
@@ -283,6 +285,7 @@ async def build_export(pool: AsyncConnectionPool, kek: Kek, who: Principal, now:
         "events": await export_events(pool, who),
         "mail": await export_mail(pool, kek, who),
         "activity": await export_activity(pool, who),
+        "active_minutes": await export_minutes(pool, who),
     }
     return json.dumps(data, ensure_ascii=False, indent=2, default=_plain).encode()
 
