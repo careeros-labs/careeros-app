@@ -50382,6 +50382,118 @@
         ]
       }
     },
+    "/api/v1/rtr/{rtr_id}/proof": {
+      "get": {
+        "description": "The RTR as stored (vendor, client, rate, signed time, text, notes, status) as a text file to\nkeep or show in a dispute. Times are UTC. CareerOS cannot sign or notarise it. It does not hold\nthe vendor's email yet: an RTR has no link to a mail.",
+        "operationId": "getRtrProof",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rtr_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rtr Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "A plain-text copy of this RTR from the user's own records"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Rtr Proof",
+        "tags": [
+          "rtr"
+        ]
+      }
+    },
     "/api/v1/rules/freshness": {
       "get": {
         "description": "When each rules file was last checked. A file with no date is \"not_checked\".",
