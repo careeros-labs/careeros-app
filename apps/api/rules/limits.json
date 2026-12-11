@@ -3,5 +3,23 @@
   "ai_user_calls_per_day": 40,
   "ai_user_daily_usd": 1.0,
   "ai_global_daily_usd": 150.0,
-  "ai_local_user_seconds_per_day": 7200
+  "ai_local_user_seconds_per_day": 7200,
+  "usage_per_day": [
+    {
+      "key": "tailorings",
+      "label": "Tailorings",
+      "per_day": null
+    },
+    {
+      "key": "auto_applies",
+      "label": "Auto-applies",
+      "per_day": 10
+    },
+    {
+      "key": "screening_answers",
+      "label": "Screening answers",
+      "per_day": 20
+    }
+  ],
+  "_usage_per_day": "CO-ADM-02: free-service limits per person per day, shown in Settings (CO-UX-06). The day ends at the person's next local midnight (their saved time zone), else 00:00 UTC. per_day null = the number comes from the setting CAREEROS_LIMIT_TAILORINGS_PER_DAY (5). The 100 AI runs a month stay in the setting CAREEROS_LIMIT_AI_RUNS_PER_MONTH. Lifted when the person brings their own AI key (CO-AI-04, not built)."
 }

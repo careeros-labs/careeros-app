@@ -10,6 +10,8 @@ export * from "./api/applications/applications";
 
 export * from "./api/apply-runs/apply-runs";
 
+export * from "./api/assistant/assistant";
+
 export * from "./api/autopilot/autopilot";
 
 export * from "./api/availability/availability";
@@ -46,6 +48,8 @@ export * from "./api/money-clock/money-clock";
 
 export * from "./api/network/network";
 
+export * from "./api/notifications/notifications";
+
 export * from "./api/oauth/oauth";
 
 export * from "./api/offers/offers";
@@ -78,9 +82,15 @@ export * from "./api/system/system";
 
 export * from "./api/tailor/tailor";
 
+export * from "./api/tasks/tasks";
+
 export * from "./api/today/today";
 
+export * from "./api/usage/usage";
+
 export * from "./api/watches/watches";
+
+export * from "./api/weeks/weeks";
 
 export * from "./model/acceptIn";
 
@@ -182,6 +192,18 @@ export * from "./model/askedBefore";
 
 export * from "./model/askedBeforeRoundType";
 
+export * from "./model/assistantAskIn";
+
+export * from "./model/assistantAskOut";
+
+export * from "./model/assistantAskOutCertainty";
+
+export * from "./model/assistantDraft";
+
+export * from "./model/assistantToolUsed";
+
+export * from "./model/assistantToolUsedArgs";
+
 export * from "./model/assumptionOut";
 
 export * from "./model/assumptionOutLabel";
@@ -189,6 +211,14 @@ export * from "./model/assumptionOutLabel";
 export * from "./model/authOptionsOut";
 
 export * from "./model/authServerMetadata";
+
+export * from "./model/autonomyLevelIn";
+
+export * from "./model/autonomyLevelOut";
+
+export * from "./model/autonomyLevelsOut";
+
+export * from "./model/autopilotEvidenceOut";
 
 export * from "./model/autopilotOfferOut";
 
@@ -207,6 +237,8 @@ export * from "./model/autopilotSettingsOutMinFit";
 export * from "./model/autopilotSettingsOutMode";
 
 export * from "./model/autopilotSettingsOutTaxTermsItem";
+
+export * from "./model/autopilotTaskEvidenceOut";
 
 export * from "./model/availability";
 
@@ -666,6 +698,10 @@ export * from "./model/interviewOutRoundType";
 
 export * from "./model/interviewProposalOut";
 
+export * from "./model/interviewQuestion";
+
+export * from "./model/interviewQuestionSource";
+
 export * from "./model/invoiceIn";
 
 export * from "./model/invoiceListOut";
@@ -856,6 +892,8 @@ export * from "./model/mailSuggestionOutKind";
 
 export * from "./model/mailSuggestionOutProposedStage";
 
+export * from "./model/mailTaskOut";
+
 export * from "./model/mailUnderstoodOut";
 
 export * from "./model/markFindableParams";
@@ -919,6 +957,14 @@ export * from "./model/monthTotal";
 export * from "./model/myApplication";
 
 export * from "./model/myApplicationStage";
+
+export * from "./model/mySwitchIn";
+
+export * from "./model/notificationOut";
+
+export * from "./model/notificationSettings";
+
+export * from "./model/notificationsOut";
 
 export * from "./model/oAuthErrorOut";
 
@@ -1038,11 +1084,23 @@ export * from "./model/planOutShares";
 
 export * from "./model/postedWithin";
 
+export * from "./model/postingAiUseFact";
+
+export * from "./model/postingAiUseFactSource";
+
 export * from "./model/postingChangeOut";
 
 export * from "./model/postingChangeOutField";
 
 export * from "./model/postingChangesOut";
+
+export * from "./model/postingNoticesOut";
+
+export * from "./model/postingVacancyFact";
+
+export * from "./model/postingVacancyFactSource";
+
+export * from "./model/postingVacancyFactValue";
 
 export * from "./model/predictorsOut";
 
@@ -1129,6 +1187,12 @@ export * from "./model/questionMark";
 export * from "./model/questionReview";
 
 export * from "./model/questionReviewIn";
+
+export * from "./model/queuedTaskOut";
+
+export * from "./model/queuedTaskOutState";
+
+export * from "./model/quietHours";
 
 export * from "./model/rankingQualityOut";
 
@@ -1284,6 +1348,12 @@ export * from "./model/rtrCheckIn";
 
 export * from "./model/rtrCheckOut";
 
+export * from "./model/rtrFingerprintFact";
+
+export * from "./model/rtrFingerprintFactFact";
+
+export * from "./model/rtrFingerprintHit";
+
 export * from "./model/rtrIn";
 
 export * from "./model/rtrInTaxTerm";
@@ -1345,6 +1415,22 @@ export * from "./model/scanHit";
 export * from "./model/scanIn";
 
 export * from "./model/scanOut";
+
+export * from "./model/screeningAnswersIn";
+
+export * from "./model/screeningAnswersOut";
+
+export * from "./model/screeningAnswersOutAi";
+
+export * from "./model/screeningDraftOut";
+
+export * from "./model/screeningDraftOutCertainty";
+
+export * from "./model/screeningDraftOutKind";
+
+export * from "./model/screeningEvidenceOut";
+
+export * from "./model/screeningQuestionIn";
 
 export * from "./model/searchFilters";
 
@@ -1508,11 +1594,23 @@ export * from "./model/supportTicketOut";
 
 export * from "./model/supportTicketOutState";
 
+export * from "./model/switchOut";
+
+export * from "./model/switchOutScope";
+
 export * from "./model/systemHealth";
 
 export * from "./model/tailorIn";
 
 export * from "./model/tailorInStrength";
+
+export * from "./model/taskCheckIn";
+
+export * from "./model/taskCheckOut";
+
+export * from "./model/taskCheckOutVerdict";
+
+export * from "./model/taskCheckSignal";
 
 export * from "./model/taskError";
 
@@ -1529,6 +1627,10 @@ export * from "./model/taskStartedState";
 export * from "./model/taxTermsFact";
 
 export * from "./model/taxTermsFactSource";
+
+export * from "./model/teamSwitchIn";
+
+export * from "./model/teamSwitchInScope";
 
 export * from "./model/termOut";
 
@@ -1570,6 +1672,8 @@ export * from "./model/todayApplicationStage";
 
 export * from "./model/todayCounts";
 
+export * from "./model/todayDifferentSlot";
+
 export * from "./model/todayDigestOut";
 
 export * from "./model/todayOut";
@@ -1605,6 +1709,10 @@ export * from "./model/unsubscribeFromAlertsParams";
 export * from "./model/usageItem";
 
 export * from "./model/usageItemPeriod";
+
+export * from "./model/usageLeftItem";
+
+export * from "./model/usageLeftOut";
 
 export * from "./model/usageOut";
 
@@ -1697,6 +1805,12 @@ export * from "./model/weeklyPlanInDayMinutes";
 export * from "./model/weeklyPlanOut";
 
 export * from "./model/weeklyWindow";
+
+export * from "./model/weeksRhythmOut";
+
+export * from "./model/weeksRhythmWeek";
+
+export * from "./model/weeksRhythmWeekState";
 
 export * from "./model/whatIfChange";
 

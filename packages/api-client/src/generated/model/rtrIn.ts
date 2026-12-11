@@ -13,6 +13,8 @@ export interface RtrIn {
   /** Default: 90 days after signed_at */
   expires_on?: string | null;
   job_id?: string | null;
+  /** The vendor mail this RTR was logged from; its text joins the proof */
+  mail_message_id?: string | null;
   notes?: string | null;
   /** Log it although another vendor holds this opening (skips the 409) */
   override_reason?: string | null;

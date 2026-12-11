@@ -72,12 +72,21 @@ describe("Job detail", () => {
     expect(screen.getByRole("link", { name: "Greenhouse" }).getAttribute("href")).toBe(
       job.source.url,
     );
-    expect(screen.getByText(/Open 3 days/)).toBeTruthy();
+    // "Open N days" is the posted line's fact: said once, there.
+    expect(screen.getByText(/Posted \d+ days ago/)).toBeTruthy();
+    expect(screen.queryByText(/Open \d+ days/)).toBeNull();
   });
 
   it("shows the job's plain facts in one line, never the quality number or points", async () => {
+    // Days open and reposts are the header's facts, so Honesty does not repeat them.
     showJob({
       ...job,
+      requisition: {
+        id: "0193b0a0-0000-7000-8000-00000000b001",
+        copies: 1,
+        first_seen_at: "2026-09-23T08:00:00Z",
+        repost_count: 3,
+      },
       quality: {
         score: 35,
         parts: [
@@ -93,11 +102,10 @@ describe("Job detail", () => {
 
     const facts = await screen.findByRole("region", { name: "Job honesty" });
     // Warning signs are listed above with the posting's words, so they are not repeated here.
-    expect(facts.textContent).toBe(
-      "Open 75 days · Reposted 3 times · No pay given · Posted by the employer",
-    );
+    expect(facts.textContent).toBe("No pay given · Posted by the employer");
+    expect(screen.getAllByText(/Reposted 3 times/)).toHaveLength(1);
     expect(screen.queryByText(/35|\/100|-20|points/)).toBeNull();
-    expect(screen.getAllByText(/Open 75 days/)).toHaveLength(1);
+    expect(screen.queryByText(/Open 75 days/)).toBeNull();
   });
 
   it("never turns an apply_url that is not http(s) into a link", async () => {
@@ -246,14 +254,14 @@ describe("Why this job", () => {
     };
     showJob({ ...job, requisition });
     openJobs(`/jobs/${job.id}`);
-    expect(await screen.findByText(/Posted 3 times/)).toBeTruthy();
+    expect(await screen.findByText(/3 copies open/)).toBeTruthy();
   });
 
   it("says nothing about copies for a job posted once", async () => {
     showJob({ ...job, requisition: { id: "x", copies: 1, first_seen_at: "", repost_count: 0 } });
     openJobs(`/jobs/${job.id}`);
     expect(await screen.findByRole("heading", { name: job.title })).toBeTruthy();
-    expect(screen.queryByText(/Posted \d+ times/)).toBeNull();
+    expect(screen.queryByText(/copies open/)).toBeNull();
   });
 });
 

@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { AskedBefore } from './askedBefore';
+import type { InterviewQuestion } from './interviewQuestion';
 import type { PrepOutSayFor } from './prepOutSayFor';
 import type { PrepSkill } from './prepSkill';
 import type { PrepStar } from './prepStar';
@@ -21,6 +22,8 @@ export interface PrepOut {
   /** Questions asked at this company before, from your own debriefs, newest first */
   asked_before?: AskedBefore[];
   hidden: boolean;
+  /** At most 8: up to 5 from the skills the posting names, then questions from your own debriefs at this company */
+  likely_questions?: InterviewQuestion[];
   minutes: number;
   /** The round's notes, then your notes on this application, newest first */
   notes?: string[];

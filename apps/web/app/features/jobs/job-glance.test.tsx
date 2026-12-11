@@ -37,8 +37,33 @@ describe("Job page, F3.1", () => {
   it("f3_honesty_says_how_long_it_is_open_and_when_it_was_last_checked", async () => {
     await open(makeJob({ last_checked_at: hoursAgo(3) }));
     const honesty = screen.getByRole("region", { name: "Job honesty" });
-    expect(honesty.textContent).toContain("Open 3 days");
+    // "Open 3 days" is the posted line's fact ("Posted 3 days ago"), so it is said once, there.
+    expect(honesty.textContent).not.toContain("Open 3 days");
     expect(honesty.textContent).toContain("open, checked 3h ago");
+  });
+
+  it("f3_the_header_holds_the_dated_facts_once_earliest_copy_copies_and_reposts", async () => {
+    const requisition = {
+      id: "x",
+      copies: 2,
+      first_seen_at: "2026-11-12T08:00:00Z",
+      repost_count: 1,
+    };
+    const quality = {
+      score: 70,
+      parts: [
+        { code: "days_open", points: -5, reason: "Open 29 days" },
+        { code: "reposts", points: -10, reason: "Reposted once" },
+        { code: "pay", points: 0, reason: "Pay given" },
+      ],
+    } satisfies JobDetail["quality"];
+    await open(makeJob({ requisition, quality }));
+    const honesty = screen.getByRole("region", { name: "Job honesty" });
+    expect(honesty.textContent).not.toMatch(/Open \d+ days|eposted/);
+    const header = screen.getByText(/earliest copy/).closest("p")!;
+    expect(header.textContent).toContain("first seen Nov 12 (earliest copy)");
+    expect(header.textContent).toContain("2 copies open");
+    expect(screen.getAllByText(/Reposted once|Reposted \d+ times|Not reposted/)).toHaveLength(1);
   });
 
   it("f3_still_unknown_lists_what_the_posting_does_not_say", async () => {

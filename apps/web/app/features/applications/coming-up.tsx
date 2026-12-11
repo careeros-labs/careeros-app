@@ -151,9 +151,12 @@ export function ComingUp() {
         <AfterInterviews debriefs={debriefs} reviews={reviews} nudges={nudges} />
         {rounds.length === 0 ? (
           <p className="text-muted">No interviews in the next 7 days.</p>
+        ) : rounds.length === 1 ? (
+          <p className="text-muted">No other interviews in the next 7 days.</p>
         ) : (
           <ul className="flex flex-col gap-3">
-            {rounds.map((round) => (
+            {/* The first round is the Next interview card above, so it is not said twice. */}
+            {rounds.slice(1).map((round) => (
               <li key={round.id}>
                 <InterviewCard interview={round} />
               </li>

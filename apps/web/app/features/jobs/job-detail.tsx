@@ -8,7 +8,7 @@ import type { GlossaryWord } from "../../lib/glossary";
 import { SafeLink, safeHref } from "../../lib/safe-link";
 import { EMPLOYMENT_LABELS, TAX_TERM_LABELS, type TaxTerm } from "../../lib/job-labels";
 import { NoAccess, isForbidden } from "../../lib/no-access";
-import { earliestCopy, formatPay, seenText, shownFit } from "./format";
+import { earliestCopy, formatPay, repostsText, seenText, shownFit } from "./format";
 import {
   CompanyKindProof,
   CompanyLine,
@@ -27,6 +27,7 @@ import { KnowYourRights } from "./know-your-rights";
 import { LikelyFirstCopy } from "./likely-first-copy";
 import { HowWeEstimate, RateEstimate } from "./rate-estimate";
 import { PassButton } from "./pass-button";
+import { PostingNotices } from "./posting-notices";
 import { SameOpening } from "./same-opening";
 import { SaveButton } from "./save-button";
 import { Skeleton } from "./skeleton";
@@ -156,8 +157,10 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
           {earliestCopy(job) && <> · {earliestCopy(job)}</>}
           {/* copies counts every open posting of the same opening, this one included. */}
           {job.requisition && job.requisition.copies > 1 && (
-            <> · Posted {job.requisition.copies} times</>
+            <> · {job.requisition.copies} copies open</>
           )}
+          {/* "Reposted 3 times" / "Not reposted" lives here with the other dated facts, once. */}
+          {repostsText(job) && <> · {repostsText(job)}</>}
           <StatusPills job={job} />
         </p>
       </header>
@@ -186,6 +189,7 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
       <Glance job={job} />
       <Honesty job={job} now={now} />
       <ApplyAtSource source={job.apply_at_source} />
+      <PostingNotices notices={job.posting_notices} />
       {!job.closed && <TailorSection key={job.id} jobId={job.id} />}
       <WarningList flags={job.quality_flags} />
       <TrustScore jobId={job.id} />
@@ -214,7 +218,6 @@ export function JobDetail({ jobId, listHref, focusRef }: JobDetailProps) {
       </section>
       <p className="text-small text-muted">
         Source: <SafeLink href={job.source.url}>{job.source.name}</SafeLink>
-        {!job.quality && <> · Open {job.activity.days_open} days</>}
       </p>
     </article>
   );

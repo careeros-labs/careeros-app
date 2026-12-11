@@ -1598,3 +1598,23 @@ async def press_backfill_and_run(
 ) -> None:
     assert press("/api/v1/mail/backfill") == 202
     await run_sync(app_pool, gmail, who)
+
+
+async def test_co_api_02_sync_and_backfill_answer_with_a_task_only_its_owner_can_read(
+    connected: Person,
+) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        sync_id = client.post("/api/v1/mail/sync").json()["task_id"]
+        back = client.post("/api/v1/mail/backfill")
+        assert back.status_code == 202
+        assert back.json()["task_id"] == sync_id  # the waiting sync is joined, not doubled
+        got = client.get(f"/api/v1/tasks/queued/{sync_id}")
+        assert (got.status_code, got.json()["kind"], got.json()["state"]) == (
+            200,
+            "mail.sync",
+            "ready",
+        )
+    with signed_in_client("meera@example.com") as other:
+        assert other.get(f"/api/v1/tasks/queued/{sync_id}").status_code == 404
+        other.cookies.clear()
+        assert other.get(f"/api/v1/tasks/queued/{sync_id}").status_code == 401
