@@ -143,3 +143,9 @@ async def test_co_auto_16_prepare_makes_no_run_while_a_switch_blocks_it(
     assert by_all["message"].startswith("Paused: Submitting is paused for everyone")
     assert (by_me["stopped"], "you paused your autopilot" in by_me["message"]) == ("paused", True)
     assert len(open_again["items"]) == 1
+
+
+def test_co_auto_16_an_odd_source_name_becomes_a_safe_ats_key() -> None:
+    assert switches.ats_key("Greenhouse.io") == "greenhouse-io"
+    assert switches.ats_key("") == "other"
+    assert len(switches.ats_key("x" * 99)) == 60

@@ -2,6 +2,7 @@
 nothing here sends anything. `blocked` is asked right before a submit step; `record_attempt` is
 how a try's outcome (sent, captcha, 403, 429) reaches the rate check that trips an ATS."""
 
+import re
 from typing import Any, Literal
 from uuid import UUID
 
@@ -23,8 +24,14 @@ _ORDER = {"global": 0, "ats": 1, "user": 2}
 _SELECT = "SELECT scope, key, paused, reason, tripped_at, automatic FROM kill_switches"
 
 
+def ats_key(raw: str) -> str:
+    """A source name as the table's key (^[a-z0-9_-]{1,60}$): "Greenhouse.io" -> "greenhouse-io"."""
+    return re.sub(r"[^a-z0-9_-]", "-", raw.lower())[:60] or "other"
+
+
 async def blocked(conn: AsyncConnection, user_id: UUID, ats: str) -> str | None:
     """A plain sentence when this person may not submit to this ATS now, else None."""
+    ats = ats_key(ats) if ats else ""  # "" = no ATS yet: only global and personal switches
     cur = await conn.execute(
         _SELECT + " WHERE paused AND"
         " ((scope = 'global') OR (scope = 'ats' AND key = %s) OR (scope = 'user' AND key = %s))",
@@ -68,6 +75,7 @@ async def set_switch(
 async def record_attempt(conn: AsyncConnection, ats: str, outcome: Outcome) -> bool:
     """Counts one try. A blocked outcome that pushes the last hour's rate over 2% (at least
     MIN_TRIES tries) pauses that ATS for everyone and writes one activity row; True if it did."""
+    ats = ats_key(ats)
     await conn.execute("INSERT INTO submit_attempts (ats, outcome) VALUES (%s, %s)", (ats, outcome))
     if outcome == "sent":
         return False
