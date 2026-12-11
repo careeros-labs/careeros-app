@@ -25,8 +25,8 @@ from careeros_api.mail.schemas import (
     MailMessageOut,
     MailPauseIn,
     MailStatusOut,
-    MailTriageOverrideIn,
     MailTaskOut,
+    MailTriageOverrideIn,
 )
 from careeros_api.mail.signals import MailCategory
 from careeros_api.platform import limits
