@@ -2,6 +2,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
+import { makeApplication } from "../../mocks/applications";
 import { CONNECTED, makeMail } from "../../mocks/mail";
 import { renderScreens, server } from "../../mocks/test-server";
 import { InboxPage } from "./inbox-page";
@@ -74,5 +75,19 @@ describe("Mail verdict", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Report as fine" }));
     expect(await screen.findByRole("link", { name: "Track" })).toBeTruthy();
     expect(screen.getAllByText(/you said it is fine/).length).toBeGreaterThan(0);
+  });
+
+  it("hides the suggestion buttons on a scam-risk mail until it is reported as fine", async () => {
+    const application = makeApplication({ id: "app-s", stage: "applied", version: 1 });
+    opened({
+      ...scam,
+      suggestions: [
+        { id: "s1", kind: "stage", application, proposed_stage: "rejected", interview: null },
+      ],
+    });
+    await screen.findByLabelText("Mail text");
+    expect(screen.queryByRole("list", { name: "Suggestions" })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Report as fine" }));
+    expect(await screen.findByRole("list", { name: "Suggestions" })).toBeTruthy();
   });
 });
