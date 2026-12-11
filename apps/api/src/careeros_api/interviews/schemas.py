@@ -309,6 +309,34 @@ class VendorScreenCard(BaseModel):
     missing: list[str] = Field(description="Facts you have not saved yet; never guessed")
 
 
+class InterviewQuestion(BaseModel):
+    """CO-INT-01: a likely question and where it comes from. Never invented by CareerOS."""
+
+    text: str
+    reason: str = Field(description="Plain words on where the question comes from")
+    source: Literal["posting", "your_log"]
+
+
+class TaskCheckIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20000)]
+
+
+class TaskCheckSignal(BaseModel):
+    code: str
+    text: str = Field(description="Why it matters, in plain words")
+    quote: str = Field(description="The task's own words")
+
+
+class TaskCheckOut(BaseModel):
+    """CO-INT-10: a warning only; it never blocks. Nothing from the pasted text is stored."""
+
+    verdict: Literal["fine", "check", "careful"]
+    line: str
+    signals: list[TaskCheckSignal]
+
+
 class PrepOut(BaseModel):
     """A prep plan sized to the time the person has. While the round is on, `hidden` is true and
     the plan is empty: CareerOS gives no help during a real interview."""
@@ -339,4 +367,9 @@ class PrepOut(BaseModel):
     )
     vendor_card: VendorScreenCard | None = Field(
         default=None, description="Only for a vendor screen or prime screen round"
+    )
+    likely_questions: list[InterviewQuestion] = Field(
+        default=[],
+        description="At most 8: up to 5 from the skills the posting names, then questions from"
+        " your own debriefs at this company",
     )

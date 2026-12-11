@@ -8,10 +8,13 @@ yet. Saved jobs waiting: saved SAVED_DAYS or more ago and still only saved. Clos
 show: there is nothing left to do for them.
 """
 
-from datetime import UTC, datetime, timedelta
+import random
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
+from psycopg import AsyncConnection
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api import activity
@@ -24,11 +27,12 @@ from careeros_api.interviews.service import interviews
 from careeros_api.jobs.repo import fresh_jobs
 from careeros_api.jobs.schemas import JobCard
 from careeros_api.jobs.service import job_card
+from careeros_api.platform.clock import local_today, person_zone
 from careeros_api.platform.crypto import Kek
 from careeros_api.platform.db import scoped_tx
 from careeros_api.profile import default_preferences, legal_reconfirm
 from careeros_api.today import repo
-from careeros_api.today.schemas import TodayApplication, TodayCounts, TodayOut
+from careeros_api.today.schemas import TodayApplication, TodayCounts, TodayDifferentSlot, TodayOut
 
 SAVED_DAYS = 3
 MAX_ITEMS = 7  # the decision inbox shows at most 7 cards
@@ -62,17 +66,8 @@ async def today(
         )
         due = [item for item in everything_due if item.reason == "follow_up"]
         saved = await repo.waiting(conn, who.workspace_id, ("saved",), SAVED_DAYS, MAX_ITEMS)
-        prefs = await default_preferences(conn, kek, who.workspace_id)
         legal = await legal_reconfirm(conn, who.workspace_id)
-        rows: list[dict[str, Any]] = []
-        if prefs is not None:
-            words = [word for title in prefs.get("titles") or [] for word in title.split()]
-            since = datetime.now(UTC) - NEW_FOR
-            rows = await fresh_jobs(conn, who.workspace_id, since, words, CANDIDATES)
-        matches = strong_matches(
-            [job_card(row, None, prefs) for row in rows],
-            contract_first=bool(CONTRACT_TYPES & set((prefs or {}).get("employment_types") or ())),
-        )
+        _, _, matches = await _new_jobs(conn, kek, who)
         if matches and log_shown:
             await activity.jobs_shown(conn, "today", [card.id for card in matches[:MAX_MATCHES]])
     horizon = datetime.now(UTC) + SOON
@@ -113,6 +108,55 @@ async def today(
             reviews_due=len(reviews),
         ),
     )
+
+
+async def _new_jobs(
+    conn: AsyncConnection, kek: Kek, who: Principal
+) -> tuple[dict[str, Any] | None, list[JobCard], list[JobCard]]:
+    """The preferences, the last day's new cards, and the strong matches among them."""
+    prefs = await default_preferences(conn, kek, who.workspace_id)
+    rows: list[dict[str, Any]] = []
+    if prefs is not None:
+        words = [word for title in prefs.get("titles") or [] for word in title.split()]
+        since = datetime.now(UTC) - NEW_FOR
+        rows = await fresh_jobs(conn, who.workspace_id, since, words, CANDIDATES)
+    cards = [job_card(row, None, prefs) for row in rows]
+    matches = strong_matches(
+        cards,
+        contract_first=bool(CONTRACT_TYPES & set((prefs or {}).get("employment_types") or ())),
+    )
+    return prefs, cards, matches
+
+
+async def something_different(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal
+) -> TodayDifferentSlot | None:
+    """One new job that is not a strong match, at a random place in the shown list. The pick is
+    seeded by person and day, so a refresh does not move it. Logged as shown (CO-EVAL-04)."""
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        _, cards, matches = await _new_jobs(conn, kek, who)
+        strong = {card.id for card in matches}
+        others = sorted((card for card in cards if card.id not in strong), key=lambda c: str(c.id))
+        if not others:
+            return None
+        now = datetime.now(UTC)
+        zone = await person_zone(conn, who.user_id)
+        which, position = pick_different(
+            len(others), len(matches), who.user_id, local_today(zone, now)
+        )
+        slot = TodayDifferentSlot(job=others[which], position=position)
+        # One impression a day for the same job, however often the page asks.
+        await activity.different_shown(
+            conn, slot.job.id, slot.position, datetime.combine(local_today(zone, now), time(), zone)
+        )
+        return slot
+
+
+def pick_different(count: int, strong_count: int, user_id: UUID, day: date) -> tuple[int, int]:
+    """(which of `count` jobs, 1-based place). The same person on the same local day always gets
+    the same answer."""
+    rng = random.Random(f"{user_id}{day}")  # noqa: S311 (not a secret)
+    return rng.randrange(count), rng.randint(1, min(strong_count, MAX_MATCHES) + 1)
 
 
 def is_contract(card: JobCard) -> bool:

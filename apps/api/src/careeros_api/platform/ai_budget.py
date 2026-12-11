@@ -48,7 +48,7 @@ def load_rules() -> Rules:
     models = json.loads((RULES / "ai_models.json").read_text())["anthropic"]
     prices = {name: (p["input"], p["output"]) for name, p in models.items()}
     limits = json.loads((RULES / "limits.json").read_text())
-    return Rules(prices, {k: v for k, v in limits.items() if not k.startswith("_")})
+    return Rules(prices, {k: v for k, v in limits.items() if isinstance(v, int | float)})
 
 
 def _estimate_micro_usd(rules: Rules, call: Call) -> int:

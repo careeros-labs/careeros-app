@@ -7,11 +7,18 @@ import { LogoTile } from "../../components/logo-tile";
 import { rememberJob } from "../../lib/recent-jobs";
 import { STAGE_LABELS } from "../../lib/stages";
 
-import { honestyLine, payLine, seenText, shownFit } from "./format";
+import { honestyLine, isProfileGap, payLine, seenText, shownFit, whyLine } from "./format";
 import { FitMark } from "./fit-mark";
 import { FromMailLine } from "./from-mail";
 import { RateEstimate } from "./rate-estimate";
-import { CompanyLine, StatusPills, TaxTags, WatchingChip, placeLine } from "./job-facts";
+import {
+  CompanyLine,
+  ContractToHireChip,
+  StatusPills,
+  TaxTags,
+  WatchingChip,
+  placeLine,
+} from "./job-facts";
 import { WarningChips } from "./job-warnings";
 
 type JobRowProps = {
@@ -79,6 +86,9 @@ export function JobRow({ job, href, selected, onPick, isNew, actions }: JobRowPr
   const [now] = useState(() => new Date());
   const prefetch = usePrefetchJob(job.id);
   const company = job.company?.name ?? job.company_as_given.value;
+  // Why it fits, in words, as the lab's rows do; the score column keeps the number.
+  const reasons = shownFit(job)?.reasons.filter((r) => !isProfileGap(r)) ?? [];
+  const why = reasons.length > 0 ? whyLine(reasons) : "";
   return (
     <div
       data-job-card
@@ -99,15 +109,20 @@ export function JobRow({ job, href, selected, onPick, isNew, actions }: JobRowPr
       >
         {company ? <LogoTile name={company} /> : <span />}
         <span className="flex min-w-0 flex-col gap-1 md:gap-0.5">
+          <span className="flex flex-wrap items-center gap-2 text-small font-semibold">
+            <span>
+              {payLine(job.pay)}
+              <RateEstimate job={job} />
+            </span>
+            <ContractToHireChip type={job.employment_type} />
+          </span>
           <bdi className="font-semibold">{job.title}</bdi>
           <span className="flex flex-wrap items-center gap-2 text-small text-muted">
             <CompanyLine job={job} />
             <TaxTags terms={job.tax_terms} />
           </span>
-          <span className="text-small">
-            {[payLine(job.pay), placeLine(job)].filter(Boolean).join(" · ")}
-            <RateEstimate job={job} />
-          </span>
+          <span className="text-small">{placeLine(job)}</span>
+          {why && <span className="truncate text-small text-muted">{why}</span>}
           <span className="flex flex-wrap items-center gap-2 text-small text-muted">
             {seenText(job, now)}
             <StatusPills job={job} isNew={isNew} />

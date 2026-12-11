@@ -67,6 +67,14 @@ import type {
   RoundUpdateIn
 } from '../../model/roundUpdateIn';
 
+import type {
+  TaskCheckIn
+} from '../../model/taskCheckIn';
+
+import type {
+  TaskCheckOut
+} from '../../model/taskCheckOut';
+
 import { apiFetch } from '../../../fetcher';
 
 
@@ -1134,4 +1142,82 @@ export const useMarkQuestionReviewed = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getMarkQuestionReviewedMutationOptions(options), queryClient);
+    }
+    export const getCheckTakeHomeTaskUrl = (roundId: string,) => {
+
+
+
+
+  return `/api/v1/rounds/${roundId}/task-check`
+}
+
+/**
+ * Read a pasted take-home task for scam signs (fees, cheques, chat apps, passwords, downloads,
+ * free production work). A warning only, never a block. The text is not stored.
+ * @summary Check Task
+ */
+export const checkTakeHomeTask = async (roundId: string,
+    taskCheckIn: TaskCheckIn, options?: Parameters<typeof apiFetch>[1]): Promise<TaskCheckOut> => {
+
+  return apiFetch<TaskCheckOut>(getCheckTakeHomeTaskUrl(roundId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(taskCheckIn)
+  }
+);}
+
+
+
+
+
+export const getCheckTakeHomeTaskMutationKey = () => ['checkTakeHomeTask'] as const;
+
+export const getCheckTakeHomeTaskMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkTakeHomeTask>>, TError,CheckTakeHomeTaskMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkTakeHomeTask>>, TError,CheckTakeHomeTaskMutationVariables, TContext> => {
+
+const mutationKey = getCheckTakeHomeTaskMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkTakeHomeTask>>, CheckTakeHomeTaskMutationVariables> = (props) => {
+          const {roundId,data} = props ?? {};
+
+          return  checkTakeHomeTask(roundId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckTakeHomeTaskMutationResult = NonNullable<Awaited<ReturnType<typeof checkTakeHomeTask>>>
+    export type CheckTakeHomeTaskMutationBody = TaskCheckIn
+    export type CheckTakeHomeTaskMutationError = ErrorOut
+    export type CheckTakeHomeTaskMutationVariables = {roundId: string;data: TaskCheckIn}
+
+    /**
+ * Read a pasted take-home task for scam signs (fees, cheques, chat apps, passwords, downloads,
+ * free production work). A warning only, never a block. The text is not stored.
+ * @summary Check Task
+ */
+export const useCheckTakeHomeTask = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkTakeHomeTask>>, TError,CheckTakeHomeTaskMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof checkTakeHomeTask>>,
+        TError,
+        CheckTakeHomeTaskMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCheckTakeHomeTaskMutationOptions(options), queryClient);
     }

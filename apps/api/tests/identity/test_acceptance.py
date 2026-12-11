@@ -50,6 +50,26 @@ def test_co_priv_01_new_person_is_asked_and_blocked(newcomer: TestClient) -> Non
     assert blocked(newcomer.post("/api/v1/profiles", json={"name": "Data roles"}))
 
 
+def test_co_priv_01_the_welcome_cannot_start_before_the_18_plus_answer(
+    newcomer: TestClient, admin_db: str
+) -> None:
+    """The onboarding steps are refused until the sign-up answer is given and stored with a date."""
+    assert blocked(newcomer.get("/api/v1/onboarding"))
+    assert blocked(newcomer.patch("/api/v1/onboarding", json={"done": ["path"]}))
+    assert newcomer.post(ACCEPT, json=CURRENT).status_code == 204
+    done = newcomer.patch("/api/v1/onboarding", json={"done": ["path"]})
+    assert done.status_code == 200
+    assert done.json()["steps_done"] == ["path"]
+    me = newcomer.get("/api/v1/me").json()
+    with psycopg.connect(admin_db) as conn:
+        row = conn.execute(
+            "SELECT granted_at IS NOT NULL FROM consents"
+            " WHERE user_id = %s AND purpose = 'age_18_or_older'",
+            (me["id"],),
+        ).fetchone()
+    assert row == (True,)  # the date of the answer is stored
+
+
 def test_co_priv_01_every_route_but_me_accept_and_sign_out_is_blocked(
     newcomer: TestClient,
 ) -> None:

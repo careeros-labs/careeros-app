@@ -1371,6 +1371,121 @@
         "title": "AskedBefore",
         "type": "object"
       },
+      "AssistantAskIn": {
+        "properties": {
+          "question": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "AssistantAskIn",
+        "type": "object"
+      },
+      "AssistantAskOut": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "certainty": {
+            "anyOf": [
+              {
+                "enum": [
+                  "Sure",
+                  "Fairly sure",
+                  "Estimate",
+                  "Not stated"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How far to trust the facts in the answer, set by code from where they came from, never by the model. Sure: your own records. Fairly sure: public job posts. Estimate: no record was read. Not stated: the records had nothing. Empty for a draft or a refusal. These are fact words; action words (Safe to fill...) are never mixed in",
+            "title": "Certainty"
+          },
+          "drafts": {
+            "description": "Words only. Nothing was sent or saved: the person decides",
+            "items": {
+              "$ref": "#/components/schemas/AssistantDraft"
+            },
+            "title": "Drafts",
+            "type": "array"
+          },
+          "tools_used": {
+            "items": {
+              "$ref": "#/components/schemas/AssistantToolUsed"
+            },
+            "title": "Tools Used",
+            "type": "array"
+          }
+        },
+        "required": [
+          "answer",
+          "certainty",
+          "tools_used",
+          "drafts"
+        ],
+        "title": "AssistantAskOut",
+        "type": "object"
+      },
+      "AssistantDraft": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "kind": {
+            "description": "What the draft is, for example reply",
+            "title": "Kind",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "subject",
+          "body"
+        ],
+        "title": "AssistantDraft",
+        "type": "object"
+      },
+      "AssistantToolUsed": {
+        "properties": {
+          "args": {
+            "additionalProperties": true,
+            "description": "The checked arguments it ran with",
+            "title": "Args",
+            "type": "object"
+          },
+          "summary": {
+            "description": "What it looked at, in plain words",
+            "title": "Summary",
+            "type": "string"
+          },
+          "tool": {
+            "description": "Which tool ran, for example search_jobs",
+            "title": "Tool",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool",
+          "args",
+          "summary"
+        ],
+        "title": "AssistantToolUsed",
+        "type": "object"
+      },
       "AssumptionOut": {
         "properties": {
           "checked_on": {
@@ -1522,6 +1637,127 @@
           "dpop_signing_alg_values_supported"
         ],
         "title": "AuthServerMetadata",
+        "type": "object"
+      },
+      "AutonomyLevelIn": {
+        "additionalProperties": false,
+        "properties": {
+          "level": {
+            "description": "0 suggest, 1 prepare, 2 undo window, 3 tell, 4 silent",
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Level",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "level"
+        ],
+        "title": "AutonomyLevelIn",
+        "type": "object"
+      },
+      "AutonomyLevelOut": {
+        "properties": {
+          "allowed": {
+            "description": "The highest level the person may pick today; higher needs clean runs + a tap",
+            "title": "Allowed",
+            "type": "integer"
+          },
+          "ceiling": {
+            "description": "The highest level this task may ever have; fixed in code",
+            "title": "Ceiling",
+            "type": "integer"
+          },
+          "default": {
+            "title": "Default",
+            "type": "integer"
+          },
+          "dropped_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When this task last dropped a level by itself (CO-AUTO-04)",
+            "title": "Dropped At"
+          },
+          "dropped_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One line on why; cleared when the person sets a level",
+            "title": "Dropped Reason"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "level": {
+            "title": "Level",
+            "type": "integer"
+          },
+          "task": {
+            "title": "Task",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task",
+          "label",
+          "level",
+          "default",
+          "ceiling",
+          "allowed",
+          "dropped_at",
+          "dropped_reason"
+        ],
+        "title": "AutonomyLevelOut",
+        "type": "object"
+      },
+      "AutonomyLevelsOut": {
+        "properties": {
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/AutonomyLevelOut"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tasks"
+        ],
+        "title": "AutonomyLevelsOut",
+        "type": "object"
+      },
+      "AutopilotEvidenceOut": {
+        "properties": {
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/AutopilotTaskEvidenceOut"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tasks",
+          "note"
+        ],
+        "title": "AutopilotEvidenceOut",
         "type": "object"
       },
       "AutopilotOfferOut": {
@@ -1734,6 +1970,75 @@
           "still_looking_due"
         ],
         "title": "AutopilotSettingsOut",
+        "type": "object"
+      },
+      "AutopilotTaskEvidenceOut": {
+        "properties": {
+          "clean": {
+            "description": "Submitted, no skip of it undone, and none of its review answers saved between prepare and submit",
+            "title": "Clean",
+            "type": "integer"
+          },
+          "clean_in_a_row": {
+            "description": "Clean runs since the last edit or undo",
+            "title": "Clean In A Row",
+            "type": "integer"
+          },
+          "edited": {
+            "description": "Submitted after you saved one of its review answers",
+            "title": "Edited",
+            "type": "integer"
+          },
+          "needed": {
+            "description": "Clean runs in a row a promotion would need (CO-AUTO-03)",
+            "title": "Needed",
+            "type": "integer"
+          },
+          "submitted": {
+            "description": "Runs you marked submitted",
+            "title": "Submitted",
+            "type": "integer"
+          },
+          "task": {
+            "const": "apply",
+            "title": "Task",
+            "type": "string"
+          },
+          "text": {
+            "description": "e.g. \"12 of 30 clean in a row \u00b7 1 edited \u00b7 0 undone\"",
+            "title": "Text",
+            "type": "string"
+          },
+          "undone": {
+            "description": "Runs whose skip you undid",
+            "title": "Undone",
+            "type": "integer"
+          },
+          "would_drop": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the task would drop a level (CO-AUTO-04); shown only, never applied",
+            "title": "Would Drop"
+          }
+        },
+        "required": [
+          "task",
+          "submitted",
+          "clean",
+          "edited",
+          "undone",
+          "clean_in_a_row",
+          "needed",
+          "text",
+          "would_drop"
+        ],
+        "title": "AutopilotTaskEvidenceOut",
         "type": "object"
       },
       "Availability": {
@@ -8596,6 +8901,35 @@
         "title": "InterviewProposalOut",
         "type": "object"
       },
+      "InterviewQuestion": {
+        "description": "CO-INT-01: a likely question and where it comes from. Never invented by CareerOS.",
+        "properties": {
+          "reason": {
+            "description": "Plain words on where the question comes from",
+            "title": "Reason",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "posting",
+              "your_log"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "reason",
+          "source"
+        ],
+        "title": "InterviewQuestion",
+        "type": "object"
+      },
       "InvoiceIn": {
         "additionalProperties": false,
         "properties": {
@@ -9229,7 +9563,7 @@
                 "type": "null"
               }
             ],
-            "description": "How close the job's text is in meaning to your newest resume: the cosine similarity of the two vectors from the model on CareerOS's own server, to 3 decimals (real jobs fall about 0.4 to 0.9). Only for ordering jobs against each other: not a percentage, not a chance of an interview and not the fit score. Set only in searchJobs with sort=match, for a job that has a vector; null everywhere else (other sorts, job detail, Today) and until the match sort is built.",
+            "description": "How close the job's text is in meaning to your newest resume: the cosine similarity of the two vectors from the model on CareerOS's own server, to 3 decimals (real jobs fall about 0.4 to 0.9). Only for ordering jobs against each other: not a percentage, not a chance of an interview and not the fit score. Set only in searchJobs with sort=match, for a job that has a vector; null everywhere else (other sorts, job detail, Today).",
             "title": "Resume Closeness"
           },
           "tax_terms": {
@@ -9549,7 +9883,7 @@
                 "type": "null"
               }
             ],
-            "description": "How close the job's text is in meaning to your newest resume: the cosine similarity of the two vectors from the model on CareerOS's own server, to 3 decimals (real jobs fall about 0.4 to 0.9). Only for ordering jobs against each other: not a percentage, not a chance of an interview and not the fit score. Set only in searchJobs with sort=match, for a job that has a vector; null everywhere else (other sorts, job detail, Today) and until the match sort is built.",
+            "description": "How close the job's text is in meaning to your newest resume: the cosine similarity of the two vectors from the model on CareerOS's own server, to 3 decimals (real jobs fall about 0.4 to 0.9). Only for ordering jobs against each other: not a percentage, not a chance of an interview and not the fit score. Set only in searchJobs with sort=match, for a job that has a vector; null everywhere else (other sorts, job detail, Today).",
             "title": "Resume Closeness"
           },
           "same_opening": {
@@ -11494,6 +11828,18 @@
             "title": "Needs Reconfirm",
             "type": "boolean"
           },
+          "proof": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "\"Worked here before\" only: the confirmed resume entry behind a filled Yes, or \"Check: \u2026\" for work at the client through a vendor (the person chooses)",
+            "title": "Proof"
+          },
           "reason": {
             "anyOf": [
               {
@@ -12198,6 +12544,20 @@
           "stage"
         ],
         "title": "MyApplication",
+        "type": "object"
+      },
+      "MySwitchIn": {
+        "additionalProperties": false,
+        "properties": {
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "paused"
+        ],
+        "title": "MySwitchIn",
         "type": "object"
       },
       "NotificationOut": {
@@ -14889,6 +15249,15 @@
           "hidden": {
             "title": "Hidden",
             "type": "boolean"
+          },
+          "likely_questions": {
+            "default": [],
+            "description": "At most 8: up to 5 from the skills the posting names, then questions from your own debriefs at this company",
+            "items": {
+              "$ref": "#/components/schemas/InterviewQuestion"
+            },
+            "title": "Likely Questions",
+            "type": "array"
           },
           "minutes": {
             "title": "Minutes",
@@ -19209,6 +19578,168 @@
         "title": "ScanOut",
         "type": "object"
       },
+      "ScreeningAnswersIn": {
+        "properties": {
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/ScreeningQuestionIn"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Questions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "questions"
+        ],
+        "title": "ScreeningAnswersIn",
+        "type": "object"
+      },
+      "ScreeningAnswersOut": {
+        "properties": {
+          "ai": {
+            "description": "off: the local model is not switched on; used: it reworded a draft; not_used: it was on but nothing it wrote passed the checks",
+            "enum": [
+              "off",
+              "used",
+              "not_used"
+            ],
+            "title": "Ai",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ScreeningDraftOut"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ai",
+          "items"
+        ],
+        "title": "ScreeningAnswersOut",
+        "type": "object"
+      },
+      "ScreeningDraftOut": {
+        "properties": {
+          "certainty": {
+            "anyOf": [
+              {
+                "enum": [
+                  "sure",
+                  "fairly_sure",
+                  "estimate"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "sure: your confirmed words; fairly_sure: an unconfirmed story; estimate: reworded by the local model",
+            "title": "Certainty"
+          },
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/ScreeningEvidenceOut"
+            },
+            "title": "Evidence",
+            "type": "array"
+          },
+          "kind": {
+            "description": "legal: answered by code only (H2); no_evidence: none of your stories fits",
+            "enum": [
+              "answer",
+              "legal",
+              "no_evidence"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "reworded": {
+            "default": false,
+            "title": "Reworded",
+            "type": "boolean"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The draft; null when there is none to give",
+            "title": "Text"
+          }
+        },
+        "required": [
+          "question",
+          "kind",
+          "text",
+          "certainty",
+          "evidence"
+        ],
+        "title": "ScreeningDraftOut",
+        "type": "object"
+      },
+      "ScreeningEvidenceOut": {
+        "properties": {
+          "id": {
+            "description": "The story the quote comes from",
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "quote": {
+            "title": "Quote",
+            "type": "string"
+          },
+          "verified": {
+            "description": "You confirmed this story",
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "quote",
+          "verified"
+        ],
+        "title": "ScreeningEvidenceOut",
+        "type": "object"
+      },
+      "ScreeningQuestionIn": {
+        "properties": {
+          "max_chars": {
+            "default": 500,
+            "description": "The form field's length limit",
+            "maximum": 2000.0,
+            "minimum": 40.0,
+            "title": "Max Chars",
+            "type": "integer"
+          },
+          "question": {
+            "maxLength": 600,
+            "minLength": 3,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "ScreeningQuestionIn",
+        "type": "object"
+      },
       "SearchFilters": {
         "additionalProperties": false,
         "description": "The same filters as GET /jobs/search, so a saved search runs exactly like a typed one.",
@@ -21178,6 +21709,54 @@
         "title": "SupportTicketOut",
         "type": "object"
       },
+      "SwitchOut": {
+        "properties": {
+          "automatic": {
+            "description": "true: tripped by the rate check; false: by a person",
+            "title": "Automatic",
+            "type": "boolean"
+          },
+          "key": {
+            "description": "global, the ATS (e.g. greenhouse), or the person's id",
+            "title": "Key",
+            "type": "string"
+          },
+          "paused": {
+            "description": "true: nothing is submitted in this scope",
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "global",
+              "ats",
+              "user"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "tripped_at": {
+            "description": "When the switch last changed",
+            "format": "date-time",
+            "title": "Tripped At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "key",
+          "paused",
+          "reason",
+          "tripped_at",
+          "automatic"
+        ],
+        "title": "SwitchOut",
+        "type": "object"
+      },
       "SystemHealth": {
         "properties": {
           "oldest_waiting_at": {
@@ -21274,6 +21853,79 @@
           "resume_id"
         ],
         "title": "TailorIn",
+        "type": "object"
+      },
+      "TaskCheckIn": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "TaskCheckIn",
+        "type": "object"
+      },
+      "TaskCheckOut": {
+        "description": "CO-INT-10: a warning only; it never blocks. Nothing from the pasted text is stored.",
+        "properties": {
+          "line": {
+            "title": "Line",
+            "type": "string"
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/TaskCheckSignal"
+            },
+            "title": "Signals",
+            "type": "array"
+          },
+          "verdict": {
+            "enum": [
+              "fine",
+              "check",
+              "careful"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verdict",
+          "line",
+          "signals"
+        ],
+        "title": "TaskCheckOut",
+        "type": "object"
+      },
+      "TaskCheckSignal": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "quote": {
+            "description": "The task's own words",
+            "title": "Quote",
+            "type": "string"
+          },
+          "text": {
+            "description": "Why it matters, in plain words",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "text",
+          "quote"
+        ],
+        "title": "TaskCheckSignal",
         "type": "object"
       },
       "TaskError": {
@@ -21474,6 +22126,43 @@
           }
         },
         "title": "TaxTermsFact",
+        "type": "object"
+      },
+      "TeamSwitchIn": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "description": "\"global\" for the global switch, else the ATS, e.g. greenhouse",
+            "pattern": "^[a-z0-9_-]{1,60}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "paused": {
+            "title": "Paused",
+            "type": "boolean"
+          },
+          "reason": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Reason",
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "global",
+              "ats"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scope",
+          "key",
+          "paused",
+          "reason"
+        ],
+        "title": "TeamSwitchIn",
         "type": "object"
       },
       "TermOut": {
@@ -22147,6 +22836,26 @@
         "title": "TodayCounts",
         "type": "object"
       },
+      "TodayDifferentSlot": {
+        "description": "One new job that is not a strong fit, so CareerOS can learn whether a job's place in the\nlist changes what you do with it. Always shown marked 'something different' (CO-EVAL-04).",
+        "properties": {
+          "job": {
+            "$ref": "#/components/schemas/JobCard"
+          },
+          "position": {
+            "description": "Where to put it among new_matches (1 = top)",
+            "minimum": 1.0,
+            "title": "Position",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "job",
+          "position"
+        ],
+        "title": "TodayDifferentSlot",
+        "type": "object"
+      },
       "TodayDigestOut": {
         "description": "One day's digest: how many things wait for a decision, with the cost in the title (about\n45 seconds each, an estimate). Made once a day after the person's digest time.",
         "properties": {
@@ -22721,6 +23430,57 @@
           "resets_at"
         ],
         "title": "UsageItem",
+        "type": "object"
+      },
+      "UsageLeftItem": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "resets_at": {
+            "format": "date-time",
+            "title": "Resets At",
+            "type": "string"
+          },
+          "used": {
+            "title": "Used",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "used",
+          "limit",
+          "resets_at"
+        ],
+        "title": "UsageLeftItem",
+        "type": "object"
+      },
+      "UsageLeftOut": {
+        "description": "Counts and dates only: never credits, money or tokens.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UsageLeftItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "UsageLeftOut",
         "type": "object"
       },
       "UsageOut": {
@@ -24116,6 +24876,66 @@
         "title": "WeeklyWindow",
         "type": "object"
       },
+      "WeeksRhythmOut": {
+        "properties": {
+          "counted": {
+            "description": "Weeks that count: not paused, and not the open one",
+            "title": "Counted",
+            "type": "integer"
+          },
+          "reviewed": {
+            "title": "Reviewed",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "weeks": {
+            "description": "The last 4 weeks, oldest first",
+            "items": {
+              "$ref": "#/components/schemas/WeeksRhythmWeek"
+            },
+            "title": "Weeks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "weeks",
+          "reviewed",
+          "counted",
+          "text"
+        ],
+        "title": "WeeksRhythmOut",
+        "type": "object"
+      },
+      "WeeksRhythmWeek": {
+        "properties": {
+          "state": {
+            "description": "open: this week, not reviewed yet. before: earlier than the first review. Neither is counted.",
+            "enum": [
+              "reviewed",
+              "paused",
+              "missed",
+              "open",
+              "before"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "week_start": {
+            "format": "date",
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "week_start",
+          "state"
+        ],
+        "title": "WeeksRhythmWeek",
+        "type": "object"
+      },
       "WhatIfChange": {
         "properties": {
           "examples": {
@@ -24419,6 +25239,148 @@
         "summary": "System Health",
         "tags": [
           "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/kill-switches": {
+      "get": {
+        "description": "Team only. Every global and per-ATS switch that was ever set, paused or not.",
+        "operationId": "listKillSwitches",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SwitchOut"
+                  },
+                  "title": "Response Listkillswitches",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List Kill Switches",
+        "tags": [
+          "autopilot"
+        ]
+      },
+      "put": {
+        "description": "Team only. Pause or resume one scope by hand. Paused means nothing is submitted there.",
+        "operationId": "putKillSwitch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamSwitchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwitchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put Kill Switch",
+        "tags": [
+          "autopilot"
         ]
       }
     },
@@ -27579,6 +28541,118 @@
         ]
       }
     },
+    "/api/v1/applications/{application_id}/screening-answers": {
+      "post": {
+        "description": "CO-TLR-08: draft answers to the form's screening questions from your own stories, each with\nthe lines it quotes and Sure / Fairly sure / Estimate. Legal and work-status questions get\n\"legal: answered by code only\". With the local model on it may reword, never add a fact.\nNothing is stored or sent: you confirm or edit each draft.",
+        "operationId": "draftScreeningAnswers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Application Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScreeningAnswersIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScreeningAnswersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Draft Screening Answers",
+        "tags": [
+          "applications"
+        ]
+      }
+    },
     "/api/v1/applications/{application_id}/story-check": {
       "get": {
         "description": "Do the vendor's mail, the RTR, the offer and the contract say the same rate, tax term,\nend client, length and start? Only stated values; a warning, never a block.",
@@ -27915,6 +28989,106 @@
         ]
       }
     },
+    "/api/v1/assistant/ask": {
+      "post": {
+        "description": "Ask in plain words. The assistant picks from a fixed list of read tools and one draft tool,\nruns them on your own records, and shows which it used. It only reads and writes drafts: it\nnever sends mail, applies, or gives an RTR. Uses the free local model and counts toward the\ndaily AI allowance (429 when it is used up).",
+        "operationId": "askAssistant",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantAskIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantAskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Ask Assistant",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
     "/api/v1/auth/options": {
       "get": {
         "description": "No sign-in needed. google = true when this server has a Google client id and secret, so\nthe sign-in page can show the Google button.",
@@ -27954,6 +29128,297 @@
         "summary": "Get Auth Options",
         "tags": [
           "identity"
+        ]
+      }
+    },
+    "/api/v1/autopilot/evidence": {
+      "get": {
+        "description": "Read-only evidence for the apply task (CO-AUTO-03/04): runs you submitted, how many were\nclean (no skip of it undone, none of its review answers saved between prepare and submit),\nedited or undone, clean runs in a row toward 30, and why the task would drop a level. Nothing\nhere changes what autopilot may do: nothing moves above L1 until the owner decides.",
+        "operationId": "getAutopilotEvidence",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutopilotEvidenceOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Evidence",
+        "tags": [
+          "autopilot"
+        ]
+      }
+    },
+    "/api/v1/autopilot/levels": {
+      "get": {
+        "description": "Each task's level (the default until the person sets one), default and fixed ceiling.",
+        "operationId": "getAutonomyLevels",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutonomyLevelsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Levels",
+        "tags": [
+          "autopilot"
+        ]
+      }
+    },
+    "/api/v1/autopilot/levels/{task}": {
+      "put": {
+        "description": "Above the ceiling: 422 level_above_ceiling. Above `allowed` (no promotion yet, CO-AUTO-03):\n422 level_needs_evidence. Unknown task: 404.",
+        "operationId": "setAutonomyLevel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task",
+            "required": true,
+            "schema": {
+              "title": "Task",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutonomyLevelIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutonomyLevelOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set Level",
+        "tags": [
+          "autopilot"
         ]
       }
     },
@@ -28948,6 +30413,86 @@
           }
         },
         "summary": "Put Settings",
+        "tags": [
+          "autopilot"
+        ]
+      }
+    },
+    "/api/v1/autopilot/switch": {
+      "put": {
+        "description": "Pause (or resume) your own autopilot with no end date; Prepare makes nothing while paused.",
+        "operationId": "putMyAutopilotSwitch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MySwitchIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SwitchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put My Switch",
         "tags": [
           "autopilot"
         ]
@@ -45492,7 +47037,7 @@
         ]
       },
       "patch": {
-        "description": "Adds steps to the done list; a step stays done. 422 validation_failed for an empty list or a\nstep name the welcome does not have.",
+        "description": "Adds steps to the done list; a step stays done. 422 validation_failed for an empty list or a\nstep name the welcome does not have. Finishing the last step (matches) the first time saves the\ncontract starter pack of searches from the person's titles and places.",
         "operationId": "updateOnboarding",
         "requestBody": {
           "content": {
@@ -50576,6 +52121,118 @@
         ]
       }
     },
+    "/api/v1/rounds/{round_id}/task-check": {
+      "post": {
+        "description": "Read a pasted take-home task for scam signs (fees, cheques, chat apps, passwords, downloads,\nfree production work). A warning only, never a block. The text is not stored.",
+        "operationId": "checkTakeHomeTask",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "round_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Round Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskCheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Check Task",
+        "tags": [
+          "interviews"
+        ]
+      }
+    },
     "/api/v1/rtr": {
       "get": {
         "description": "Newest signed first. vendor and end_client match whole names, ignoring case and Inc/LLC.",
@@ -53717,6 +55374,64 @@
         ]
       }
     },
+    "/api/v1/today/something-different": {
+      "get": {
+        "description": "One new job that is not a strong fit, at a random place in the list, the same all day.\nnull when nothing else is new. A page that has the switch off simply never asks.",
+        "operationId": "getTodayDifferent",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/TodayDifferentSlot"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Gettodaydifferent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Today Different",
+        "tags": [
+          "today"
+        ]
+      }
+    },
     "/api/v1/usage": {
       "get": {
         "description": "AI runs today and this month against their limits, when each starts again, and whether\nAI is paused. Counts and dates only.",
@@ -53922,6 +55637,66 @@
         "summary": "Update Usage",
         "tags": [
           "tailor"
+        ]
+      }
+    },
+    "/api/v1/usage/today": {
+      "get": {
+        "description": "Each free daily limit with what was used today and when it starts again.",
+        "operationId": "getUsageLeftToday",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageLeftOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Usage Left Today",
+        "tags": [
+          "usage"
         ]
       }
     },
@@ -54175,6 +55950,200 @@
         "summary": "Delete Watch",
         "tags": [
           "watches"
+        ]
+      }
+    },
+    "/api/v1/weeks/rhythm": {
+      "get": {
+        "description": "The last 4 weeks: which the person reviewed. A paused week never counts against.",
+        "operationId": "getWeeksRhythm",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeksRhythmOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Rhythm",
+        "tags": [
+          "weeks"
+        ]
+      }
+    },
+    "/api/v1/weeks/{week_start}/paused": {
+      "post": {
+        "description": "A week the person chose to skip (a holiday, a break). It never counts against.",
+        "operationId": "markWeekPaused",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "week_start",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Week Start",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeksRhythmOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mark Paused",
+        "tags": [
+          "weeks"
+        ]
+      }
+    },
+    "/api/v1/weeks/{week_start}/reviewed": {
+      "post": {
+        "description": "The person opened the weekly review and pressed Done. week_start is that week's Monday.",
+        "operationId": "markWeekReviewed",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "week_start",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Week Start",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeeksRhythmOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mark Reviewed",
+        "tags": [
+          "weeks"
         ]
       }
     },

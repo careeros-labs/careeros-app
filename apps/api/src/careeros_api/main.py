@@ -17,7 +17,10 @@ from starlette.types import Scope
 from careeros_api.account.router import router as account_router
 from careeros_api.activity.router import router as activity_router
 from careeros_api.applications.router import router as applications_router
+from careeros_api.assistant import model as assistant_model
+from careeros_api.assistant.router import router as assistant_router
 from careeros_api.autopilot.router import router as autopilot_router
+from careeros_api.autopilot.switches_router import router as switches_router
 from careeros_api.availability.router import router as availability_router
 from careeros_api.bench.router import router as bench_router
 from careeros_api.bridge_work.router import router as bridge_work_router
@@ -84,7 +87,9 @@ from careeros_api.storycheck.router import router as story_check_router
 from careeros_api.support_tickets.router import router as support_router
 from careeros_api.tailor.router import router as tailor_router
 from careeros_api.today.router import router as today_router
+from careeros_api.usage.router import router as usage_router
 from careeros_api.watches.router import router as watches_router
+from careeros_api.weeks.router import router as weeks_router
 
 log = logging.getLogger(__name__)
 API_PREFIX = "/api/v1"
@@ -170,6 +175,9 @@ def create_app(
         await app.state.pool.open()
         await app.state.queue_pool.open()
         app.state.live = Hub()
+        app.state.assistant_model = assistant_model.build(
+            settings, app.state.pool, app.state.secret
+        )
         listener = asyncio.create_task(app.state.live.listen(settings.database_url))
         try:
             await crypto.check_kek(app.state.pool, app.state.kek)
@@ -209,14 +217,17 @@ def create_app(
     app.include_router(journal_router, responses=errors.COUNTED)
     app.include_router(profile_router, responses=errors.COUNTED)
     app.include_router(tailor_router, responses=errors.COUNTED)
+    app.include_router(usage_router, responses=errors.COUNTED)
     app.include_router(sources_router, responses=errors.COUNTED)
     app.include_router(admin_router, responses=errors.COUNTED)
     app.include_router(insights_router, responses=errors.COUNTED)
     app.include_router(today_router, responses=errors.COUNTED)
+    app.include_router(weeks_router, responses=errors.COUNTED)
     app.include_router(notifications_router, responses=errors.COUNTED)
     app.include_router(notification_settings_router, responses=errors.COUNTED)
     app.include_router(activity_router, responses=errors.COUNTED)
     app.include_router(autopilot_router, responses=errors.COUNTED)
+    app.include_router(switches_router, responses=errors.COUNTED)
     app.include_router(export_router, responses=errors.COUNTED)
     app.include_router(plan_router, responses=errors.COUNTED)
     app.include_router(contacts_router, responses=errors.COUNTED)
@@ -260,6 +271,7 @@ def create_app(
     app.include_router(linkedin_router, responses=errors.COUNTED)
     app.include_router(live_router, responses=errors.COUNTED)
     app.include_router(fill_map_router, responses=errors.COUNTED)
+    app.include_router(assistant_router, responses=errors.COUNTED)
     app.add_middleware(SecurityHeaders, env=settings.env, web_dir=settings.web_dir)
     if settings.web_dir is not None:
         mount_web(app, settings.web_dir)

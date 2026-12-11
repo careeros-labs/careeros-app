@@ -1,0 +1,1 @@
+- 2026-12-11 Jobs (B18, wording only): the `resume_closeness` description no longer says it stays null "until the match sort is built"; the sort is built and fills it.

@@ -58,7 +58,8 @@ describe("Jobs list", () => {
     expect(second).toContain("Found");
     // Unknown kind and unknown tax terms show nothing; the match only when there is one.
     expect(third).not.toContain("Unknown");
-    expect(third).not.toMatch(/C2C|W2|1099/);
+    // The why line may say "didn't say C2C or W2"; the tag list itself must be absent.
+    expect(within(rows()[2]!).queryByRole("list", { name: "Tax terms" })).toBeNull();
     expect(third).toContain("84 · Good");
     expect(first).not.toContain("Good");
     expect(within(rows()[2]!).getByText("Closed")).toBeTruthy();
@@ -230,6 +231,25 @@ describe("Jobs list", () => {
     await waitFor(() => expect(address()).toBe("/jobs?sort=quality"));
     fireEvent.click(within(sort).getByRole("button", { name: "Newest first" }));
     await waitFor(() => expect(address()).toBe("/jobs"));
+  });
+
+  it("Best fit first asks for sort=match and says why it cannot run", async () => {
+    const asked = searchReturns(searchPage(JOBS));
+    openJobs("/jobs");
+    await screen.findByText("About 3 jobs");
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    const sort = screen.getByRole("group", { name: "Sort" });
+    server.use(
+      http.get("/api/v1/jobs/search", () =>
+        HttpResponse.json({ error: { code: "resume_required", message: "" } }, { status: 409 }),
+      ),
+    );
+    fireEvent.click(within(sort).getByRole("button", { name: "Best fit first" }));
+    await waitFor(() => expect(address()).toBe("/jobs?sort=match"));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Best fit first needs a resume with text",
+    );
+    expect(asked.length).toBe(1);
   });
 
   it("says no jobs match, and Clear filters removes every filter", async () => {

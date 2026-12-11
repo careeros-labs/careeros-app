@@ -7,6 +7,7 @@ shortcut: one plain table, no monthly partitions and no 25-month clean-up yet; a
 the table reaches millions of rows.
 """
 
+from datetime import datetime
 from typing import Any, Literal
 from uuid import UUID
 
@@ -18,7 +19,15 @@ from psycopg_pool import AsyncConnectionPool
 from careeros_api.identity import Principal
 from careeros_api.platform.db import scoped_tx
 
-ActionType = Literal["job.save", "job.pass", "app.applied", "app.reply", "interview.scheduled"]
+ActionType = Literal[
+    "job.save",
+    "job.pass",
+    "app.applied",
+    "app.reply",
+    "interview.scheduled",
+    "autopilot.undo_skip",
+    "autopilot.kill_switch_trip",
+]
 
 # A search reloaded all day must not fill the log: impressions stop for the day after this many.
 IMPRESSIONS_PER_DAY = 2000
@@ -54,6 +63,23 @@ async def job_opened(conn: AsyncConnection, job_id: UUID) -> None:
         "  AND workspace_id = app_workspace_id() AND user_id = app_user_id()"
         "  AND job_id = %(job)s AND occurred_at > now() - interval '30 minutes')",
         {"job": job_id},
+    )
+
+
+async def different_shown(
+    conn: AsyncConnection, job_id: UUID, position: int, since: datetime
+) -> None:
+    """The 'something different' job shown at `position`; not logged again after `since` (the
+    start of the person's day) for the same job."""
+    await conn.execute(
+        "INSERT INTO action_events (workspace_id, user_id, type, job_id, data)"
+        " SELECT app_workspace_id(), app_user_id(), 'job.impression', %(job)s,"
+        "  jsonb_build_object('list', 'today_different', 'position', %(position)s::int)"
+        " WHERE NOT EXISTS (SELECT 1 FROM action_events WHERE type = 'job.impression'"
+        "  AND workspace_id = app_workspace_id() AND user_id = app_user_id()"
+        "  AND job_id = %(job)s AND data->>'list' = 'today_different'"
+        "  AND occurred_at >= %(since)s)",
+        {"job": job_id, "position": position, "since": since},
     )
 
 
