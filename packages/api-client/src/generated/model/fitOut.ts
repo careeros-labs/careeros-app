@@ -5,10 +5,12 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { FitOutLabel } from './fitOutLabel';
+import type { FitPartOut } from './fitPartOut';
 import type { FitReason } from './fitReason';
 
 export interface FitOut {
   label: FitOutLabel;
+  parts?: FitPartOut[];
   reasons: FitReason[];
   score: number;
 }

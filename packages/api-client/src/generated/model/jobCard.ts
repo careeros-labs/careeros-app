@@ -46,6 +46,8 @@ export interface JobCard {
   requisition?: RequisitionOut | null;
   tax_terms: TaxTermsFact;
   title: string;
+  /** A board whose terms ask us to name it as the source (e.g. Remote OK); show it next to the posted line */
+  via?: string | null;
   /** Your watched companies and skills this job matches (search and job detail) */
   watching?: string[];
   workplace: JobCardWorkplace;

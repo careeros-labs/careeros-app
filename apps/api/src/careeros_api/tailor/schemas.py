@@ -152,6 +152,64 @@ class AiPauseIn(BaseModel):
     ai_paused: bool
 
 
+class ParserViewFields(BaseModel):
+    name: str | None
+    email: str | None
+    phone: str | None
+    links: list[str]
+    sections: list[str]  # section headings, in order
+    dates: int  # years found
+
+
+class ParserViewOut(BaseModel):
+    """CO-ATS-03: what a parser reads back from the exported Word file. A parse check only: it
+    never says the resume passes an ATS."""
+
+    readable: bool
+    parse_score: int | None = Field(
+        description="0-100 for the fields and order that survived; null when it cannot be read"
+    )
+    label: str = Field(description="Good, Fair or Check; or why there is no score")
+    lines: list[str] = Field(description="The text read back, in reading order")
+    fields: ParserViewFields
+    columns: int
+    unreadable_lines: int = Field(description="Lines of the document not found in the read-back")
+    size_bytes: int
+    over_size_limit: bool = Field(description="Over 2.5 MB: Greenhouse cannot parse it")
+
+
+class KeywordItem(BaseModel):
+    name: str
+    need: Literal["must", "nice", "listed"]
+    quote: str = Field(description="The posting's own words it came from")
+    status: Literal["shown", "missing_with_evidence", "missing"] = Field(
+        description="shown: the document names it (synonyms count); missing_with_evidence: you"
+        " have proof, tailor again; missing: no proof, add it only if true (I have this)"
+    )
+    proof: Literal["proven", "mentioned", "none"] | None
+    stories: int
+
+
+class KeywordCount(BaseModel):
+    shown: int
+    total: int
+
+
+class KeywordCheckOut(BaseModel):
+    """CO-ATS-01/02: the job's skills against the document. Parts, label first; never a pass."""
+
+    label: str = Field(description='e.g. "Good · 7 of 9 must-haves shown"')
+    coverage_score: int | None = Field(
+        description="0-100: must and listed skills shown; null when the posting names none"
+    )
+    must: KeywordCount
+    listed: KeywordCount
+    nice: KeywordCount
+    items: list[KeywordItem]
+    fixes: list[str] = Field(description="What to do, one plain sentence per missing skill")
+    note: str
+
+
 class VendorResumeAddedLine(BaseModel):
     text: str = Field(description="The vendor's line as written, at most 300 characters")
     skills: list[str] = Field(description="Skills the line names")

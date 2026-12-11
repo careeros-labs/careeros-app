@@ -80,7 +80,7 @@ describe("Application detail (one pattern: the list slides narrow, the item fill
     expect(address()).toBe("/applications");
     cleanup();
     open(`/applications?open=${first.id}`);
-    fireEvent.click(within(await detail()).getByRole("link", { name: "Close the details" }));
+    fireEvent.click(within(await detail()).getByRole("link", { name: "Close" }));
     await waitFor(() => expect(address()).toBe("/applications"));
   });
 
@@ -204,6 +204,14 @@ describe("Application detail (one pattern: the list slides narrow, the item fill
     const notes = within(pane).getByRole("tabpanel", { name: "Notes" });
     expect(await within(notes).findByText("Asked about the rate.")).toBeTruthy();
     expect(within(notes).queryByText(/Applied/)).toBeNull();
+  });
+
+  it("another tab closes the open application", async () => {
+    serve();
+    open(`/applications?open=${first.id}`);
+    await detail();
+    fireEvent.click(screen.getByRole("button", { name: "Closed" }));
+    expect(address()).toBe("/applications?tab=closed");
   });
 
   it("fetches an application that is not on the loaded page", async () => {

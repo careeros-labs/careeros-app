@@ -7,8 +7,10 @@
 import type { AskedBefore } from './askedBefore';
 import type { PrepOutSayFor } from './prepOutSayFor';
 import type { PrepSkill } from './prepSkill';
+import type { PrepStar } from './prepStar';
 import type { PrepStep } from './prepStep';
 import type { PrepStory } from './prepStory';
+import type { VendorScreenCard } from './vendorScreenCard';
 
 /**
  * A prep plan sized to the time the person has. While the round is on, `hidden` is true and
@@ -26,7 +28,11 @@ export interface PrepOut {
   say_for?: PrepOutSayFor;
   /** Your skills the job names, the unproven ones first */
   skills?: PrepSkill[];
+  /** Per skill the job names: the confirmed story in STAR parts, or a gap */
+  star?: PrepStar[];
   steps: PrepStep[];
   /** Case studies to say out loud */
   stories?: PrepStory[];
+  /** Only for a vendor screen or prime screen round */
+  vendor_card?: VendorScreenCard | null;
 }
