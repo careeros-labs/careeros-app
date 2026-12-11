@@ -1550,6 +1550,9 @@ export const worker = setupWorker(
       last_sync_at: null,
       needs_reconnect: false,
       paused: false,
+      keep_mail: "until_deleted",
+      older_mail: null,
+      auto_move: false,
       still_looking_due: false,
       window_months: 24,
       check_every_minutes: 15,
@@ -1567,6 +1570,16 @@ export const worker = setupWorker(
           }
         : { messages: 0, jobs: 0, by_category: [] },
       unknown_share: null,
+      // Fictional test-mail results, so Settings → Mail can show how sure the rules are.
+      accuracy: {
+        mails: 240,
+        categories: [
+          { category: "confirmation", mails: 60, caught: 57, wrong: 2, moves_on_its_own: true },
+          { category: "interview", mails: 50, caught: 46, wrong: 1, moves_on_its_own: true },
+          { category: "offer", mails: 30, caught: 26, wrong: 1, moves_on_its_own: false },
+          { category: "rejection", mails: 60, caught: 58, wrong: 1, moves_on_its_own: true },
+        ],
+      },
     }),
   ),
   http.post("/api/v1/mail/backfill", () => new HttpResponse(null, { status: 202 })),
