@@ -71,12 +71,11 @@ def rule_notices(entries: list[dict[str, Any]]) -> list[StatusRuleNotice]:
 
 
 def warning_for(days_left: int, warn_at: list[int]) -> str | None:
-    """Inside the closest mark of the rule's warn_at days, none once the date has passed."""
+    """Our own reminder, once inside the closest warn_at mark; none after the date has passed."""
     marks = [m for m in warn_at if days_left <= m]
     if days_left < 0 or not marks:
         return None
-    left = "Ends today" if days_left == 0 else f"{days_left} days left"
-    return f"{left}. You are inside the {min(marks)}-day mark."
+    return f"{min(marks)} days or fewer left (a CareerOS reminder, not a legal deadline)."
 
 
 def deadline_offer(

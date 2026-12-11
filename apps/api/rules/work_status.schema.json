@@ -60,9 +60,17 @@
         "additionalProperties": false,
         "properties": {
           "checked_on": {
-            "format": "date",
-            "title": "Checked On",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day a person read the page; null = not checked",
+            "title": "Checked On"
           },
           "date": {
             "anyOf": [
@@ -253,6 +261,11 @@
         "additionalProperties": true,
         "title": "Unemployment",
         "type": "object"
+      },
+      "warn_at_note": {
+        "minLength": 1,
+        "title": "Warn At Note",
+        "type": "string"
       }
     },
     "required": [
@@ -263,6 +276,7 @@
       "confirm_days",
       "note",
       "clocks",
+      "warn_at_note",
       "typical_search",
       "h1b_grace",
       "unemployment",
