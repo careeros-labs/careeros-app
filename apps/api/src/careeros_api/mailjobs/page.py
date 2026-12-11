@@ -8,8 +8,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from careeros_api.jobs.schemas import SHORT_FIELD, CapturedPostingIn
-from careeros_api.jobs.text import MAX_TEXT, html_to_text, safe_text
-from careeros_api.mailjobs.message import drop_style_script
+from careeros_api.jobs.text import MAX_TEXT, drop_style_script, html_to_text, safe_text
 
 _LD_OPEN = re.compile(r"<script\b[^<>]*application/ld\+json[^<>]*>", re.IGNORECASE)
 _LD_CLOSE = re.compile(r"</script\s*>", re.IGNORECASE)

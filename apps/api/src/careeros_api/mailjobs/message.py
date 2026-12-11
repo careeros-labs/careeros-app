@@ -8,7 +8,7 @@ from email.utils import parseaddr
 from typing import Any, Literal
 
 from careeros_api.jobs.schemas import RawJob
-from careeros_api.jobs.text import MAX_TEXT, html_to_text, safe_text
+from careeros_api.jobs.text import MAX_TEXT, drop_style_script, html_to_text, safe_text
 
 
 @dataclass(frozen=True)
@@ -43,7 +43,6 @@ class MailJob:
 
 # A requirement mail is a few thousand characters; the fact rules read all of what is kept.
 MAX_MAIL_TEXT = 50_000
-_STYLE_OPEN = re.compile(r"<(style|script)\b", re.IGNORECASE)
 _CELL_END = re.compile(r"</t[dh]\s*>", re.IGNORECASE)
 
 
@@ -68,21 +67,3 @@ def body_text(msg: Message) -> str:
         return safe_text(msg.text[:MAX_MAIL_TEXT])
     page = _CELL_END.sub(" | ", drop_style_script(msg.html[:MAX_TEXT]))
     return safe_text(html_to_text(page)[:MAX_MAIL_TEXT])
-
-
-def drop_style_script(text: str) -> str:
-    """Remove closed <style> and <script> blocks in linear time: once one kind has no closing tag
-    left, its later openers are skipped instead of searched to the end again.
-    Ported from the old CareerOS careeros/inbox/intake.py."""
-    out, pos, unclosed = [], 0, set()
-    for start in _STYLE_OPEN.finditer(text):
-        kind = start[1].casefold()
-        if start.start() < pos or kind in unclosed:
-            continue
-        end = re.compile(rf"</{kind}\s*>", re.IGNORECASE).search(text, start.end())
-        if not end:
-            unclosed.add(kind)
-            continue
-        out.append(text[pos : start.start()] + " ")
-        pos = end.end()
-    return "".join(out) + text[pos:]

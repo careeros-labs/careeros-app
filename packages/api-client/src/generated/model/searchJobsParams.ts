@@ -11,7 +11,7 @@ import type { SearchJobsSort } from './searchJobsSort';
 export type SearchJobsParams = {
   /** last_visit: only jobs first seen after you last looked at the jobs list before this visit (the `since` of visitJobs); none on a first visit. */
   since?: 'last_visit' | null;
-  /** newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match; a page link from one sort does not work in the other. */
+  /** newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match. match: closest in meaning to your newest resume first (compared by a model on CareerOS's own server; no resume text leaves it), then newest, among the same newest 1,000; jobs not compared yet come last, newest first. match answers 409 resume_required without a resume, and 501 not_built for now. A page link from one sort does not work in another. */
   sort?: SearchJobsSort;
   /**
    * @minimum 1

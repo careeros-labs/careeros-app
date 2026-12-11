@@ -5,6 +5,7 @@ python -m careeros_api.worker_main scheduler   # queue all of that when due; one
 python -m careeros_api.worker_main relay       # number new live events, wake the API; one leader
 python -m careeros_api.worker_main add-board https://jobs.lever.co/example --company "Example"
 python -m careeros_api.worker_main add-board https://careers.example.com --company X --careers-site
+python -m careeros_api.worker_main add-board https://careers.example.com --company X --page-text
 python -m careeros_api.worker_main add-board https://careers.example.com/feed --company X --feed
 python -m careeros_api.worker_main add-board https://jobs.example.com --company X --bullhorn
 python -m careeros_api.worker_main add-boards infra/seed/boards.json   # a list of {company, url}
@@ -61,7 +62,8 @@ from careeros_api.sources import portfolio, service
 from careeros_api.sponsors.load import load_file as load_lca
 from careeros_api.support_tickets import team as support
 from careeros_api.tailor import service as tailoring
-from careeros_api.tailor.ai import AnthropicModel
+from careeros_api.tailor.ai import AnthropicModel, Model
+from careeros_api.tailor.local_ai import LocalModel
 
 SCHEDULER_EVERY = timedelta(seconds=10)
 LEADER_LEASE = timedelta(seconds=30)
@@ -101,8 +103,12 @@ async def run_worker() -> None:
             alert_pages.TASK_KIND: alert_pages.make_read_alert_pages(app_pool),
             award_reading.TASK_KIND: award_reading.make_read_awards(ingest_pool),
         }
-        if settings.anthropic_api_key is not None:
+        model: Model | None = None
+        if settings.ai_provider == "local":
+            model = LocalModel(settings.local_ai_url, settings.local_ai_model)
+        elif settings.anthropic_api_key is not None:
             model = AnthropicModel(settings.anthropic_api_key.get_secret_value())
+        if model is not None:
             kek = crypto.load_kek(settings)
             handlers[tailoring.TASK_KIND] = tailoring.make_run_tailoring(
                 app_pool, kek, model, settings
@@ -379,6 +385,13 @@ def main() -> None:
         action="store_const",
         const="careers_site",
         help="the company's own https site, by its sitemaps",
+    )
+    own.add_argument(
+        "--page-text",
+        dest="reader",
+        action="store_const",
+        const="careers_page_text",
+        help="the company's own https site, where job pages without job data are read as text",
     )
     own.add_argument(
         "--feed",

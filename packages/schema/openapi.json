@@ -974,6 +974,142 @@
         "title": "ApplyAtSourceOut",
         "type": "object"
       },
+      "ApplyMetricsOut": {
+        "properties": {
+          "auto_submits": {
+            "title": "Auto Submits",
+            "type": "string"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "not_counted": {
+            "description": "What these numbers do not include yet",
+            "items": {
+              "type": "string"
+            },
+            "title": "Not Counted",
+            "type": "array"
+          },
+          "rows": {
+            "description": "Newest day first, then by source",
+            "items": {
+              "$ref": "#/components/schemas/ApplyMetricsRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "rows",
+          "auto_submits",
+          "not_counted"
+        ],
+        "title": "ApplyMetricsOut",
+        "type": "object"
+      },
+      "ApplyMetricsRow": {
+        "properties": {
+          "confirmation_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "confirmed / submitted, from 10 submitted",
+            "title": "Confirmation Rate"
+          },
+          "confirmed": {
+            "description": "Submitted, with a confirmation mail or a confirmation you pasted",
+            "title": "Confirmed",
+            "type": "integer"
+          },
+          "confirmed_text": {
+            "description": "e.g. \"2 of 3 confirmed\"",
+            "title": "Confirmed Text",
+            "type": "string"
+          },
+          "day": {
+            "description": "By the day it was prepared (UTC), not the day you applied",
+            "format": "date",
+            "title": "Day",
+            "type": "string"
+          },
+          "needs_you": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Runs that needed you, by reason",
+            "propertyNames": {
+              "enum": [
+                "ready",
+                "no_apply_link",
+                "legal_question",
+                "possible_scam",
+                "hidden_company",
+                "unknown"
+              ]
+            },
+            "title": "Needs You",
+            "type": "object"
+          },
+          "prepared": {
+            "title": "Prepared",
+            "type": "integer"
+          },
+          "skipped_for_safety": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "propertyNames": {
+              "enum": [
+                "ready",
+                "no_apply_link",
+                "legal_question",
+                "possible_scam",
+                "hidden_company",
+                "unknown"
+              ]
+            },
+            "title": "Skipped For Safety",
+            "type": "object"
+          },
+          "source": {
+            "description": "Where the job came from: the ATS or board, e.g. lever",
+            "title": "Source",
+            "type": "string"
+          },
+          "submitted": {
+            "description": "Marked submitted by you",
+            "title": "Submitted",
+            "type": "integer"
+          },
+          "unknown_reason": {
+            "description": "Runs from before reasons were kept",
+            "title": "Unknown Reason",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "day",
+          "source",
+          "prepared",
+          "submitted",
+          "confirmed",
+          "confirmed_text",
+          "confirmation_rate",
+          "needs_you",
+          "skipped_for_safety",
+          "unknown_reason"
+        ],
+        "title": "ApplyMetricsRow",
+        "type": "object"
+      },
       "AskedBefore": {
         "description": "CO-INT-05: one question from the person's own debrief of an earlier round there.",
         "properties": {
@@ -8665,6 +8801,19 @@
             "title": "Title",
             "type": "string"
           },
+          "unchecked_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the job's board is paused, so nobody checks it any more: when it was last seen open. Show 'Not checked since <date>: its board is paused'. It is not closed.",
+            "title": "Unchecked Since"
+          },
           "via": {
             "anyOf": [
               {
@@ -8983,6 +9132,19 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "unchecked_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set when the job's board is paused, so nobody checks it any more: when it was last seen open. Show 'Not checked since <date>: its board is paused'. It is not closed.",
+            "title": "Unchecked Since"
           },
           "via": {
             "anyOf": [
@@ -20745,9 +20907,32 @@
       "UsageOut": {
         "description": "Counts and dates only: never credits, money or tokens.",
         "properties": {
+          "ai_label": {
+            "title": "Ai Label",
+            "type": "string"
+          },
           "ai_paused": {
             "title": "Ai Paused",
             "type": "boolean"
+          },
+          "ai_provider": {
+            "enum": [
+              "anthropic",
+              "local"
+            ],
+            "title": "Ai Provider",
+            "type": "string"
+          },
+          "ai_reachable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Reachable"
           },
           "items": {
             "items": {
@@ -20759,6 +20944,9 @@
         },
         "required": [
           "ai_paused",
+          "ai_provider",
+          "ai_label",
+          "ai_reachable",
           "items"
         ],
         "title": "UsageOut",
@@ -25674,6 +25862,110 @@
         "summary": "Get Auth Options",
         "tags": [
           "identity"
+        ]
+      }
+    },
+    "/api/v1/autopilot/metrics": {
+      "get": {
+        "description": "Your supervised runs of the last `days` days, by the day each was prepared (UTC) and job\nsource: prepared, needed you (by reason), skipped for your safety (by reason), marked\nsubmitted, and confirmed (a confirmation mail or one you pasted). Counts carry their\ndenominator; confirmation_rate only from 10 submitted. There are no automatic submits yet, so\nnothing compares them.",
+        "operationId": "getAutopilotApplyMetrics",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 90,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplyMetricsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Apply Metrics",
+        "tags": [
+          "autopilot"
         ]
       }
     },
@@ -34651,16 +34943,17 @@
             }
           },
           {
-            "description": "newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match; a page link from one sort does not work in the other.",
+            "description": "newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match. match: closest in meaning to your newest resume first (compared by a model on CareerOS's own server; no resume text leaves it), then newest, among the same newest 1,000; jobs not compared yet come last, newest first. match answers 409 resume_required without a resume, and 501 not_built for now. A page link from one sort does not work in another.",
             "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
               "default": "newest",
-              "description": "newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match; a page link from one sort does not work in the other.",
+              "description": "newest (the default): newest first. quality: best job quality first (JobCard.quality.score), then newest, among the newest 1,000 jobs that match. match: closest in meaning to your newest resume first (compared by a model on CareerOS's own server; no resume text leaves it), then newest, among the same newest 1,000; jobs not compared yet come last, newest first. match answers 409 resume_required without a resume, and 501 not_built for now. A page link from one sort does not work in another.",
               "enum": [
                 "newest",
-                "quality"
+                "quality",
+                "match"
               ],
               "title": "Sort",
               "type": "string"
@@ -35067,6 +35360,16 @@
             },
             "description": "Not Found"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "sort=match without a resume: resume_required"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -35094,6 +35397,26 @@
                 }
               }
             }
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "sort=match before it is built: not_built"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "sort=match without the model: not_configured"
           }
         },
         "summary": "Search Jobs",
@@ -43090,6 +43413,118 @@
           }
         },
         "summary": "Put Contact",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/api/v1/profiles/{profile_id}/default": {
+      "post": {
+        "description": "CO-PROF-04: this profile becomes your one default (forms, matching and the extension use\nit); your earlier default stays as it is, only no longer the default. 404 for anyone else's.",
+        "operationId": "makeDefaultProfile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "profile_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Profile Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Make Default Profile",
         "tags": [
           "profile"
         ]

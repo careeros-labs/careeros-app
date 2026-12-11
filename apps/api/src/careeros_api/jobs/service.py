@@ -92,6 +92,8 @@ async def search(
 ) -> JobSearchOut:
     """Every page is logged as shown (impressions with their positions in the whole list); a
     page link from before the cursor kept the count has no position and is not logged."""
+    if sort == "match":
+        raise NotBuiltError
     read = read_ranked_cursor if sort == "quality" else read_cursor
     after = read(cursor) if cursor else None
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
@@ -352,6 +354,7 @@ def job_card(
         posted_at=row["posted_at"],
         first_seen_at=row["first_seen_at"],
         last_checked_at=row.get("last_seen_at"),
+        unchecked_since=row.get("unchecked_since"),
         fit=None,
         closed=row["status"] != "active",
         my_application=mine,
