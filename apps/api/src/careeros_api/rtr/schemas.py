@@ -32,6 +32,11 @@ class RtrIn(RtrCheckIn):
     tax_term: RtrTaxTerm | None = None
     signed_at: datetime | None = Field(default=None, description="Default: now")
     expires_on: date | None = Field(default=None, description="Default: 90 days after signed_at")
+    rtr_text: Annotated[str | None, Field(max_length=20000), NoSensitive] = None
+    mail_message_id: UUID | None = Field(
+        default=None,
+        description="The vendor mail this RTR was logged from; its text joins the proof",
+    )
     blanket: bool = Field(default=False, description="The vendor asked for every job at a client")
     notes: Annotated[str | None, Field(max_length=2000), NoSensitive] = None
     override_reason: Annotated[
@@ -58,6 +63,7 @@ class RtrOut(BaseModel):
     client_unknown: bool
     title: str
     job_id: UUID | None
+    mail_message_id: UUID | None
     rate_per_hour: Decimal | None
     tax_term: RtrTaxTerm | None
     signed_at: datetime
