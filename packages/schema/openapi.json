@@ -10656,6 +10656,17 @@
       "MailDraftOut": {
         "description": "A reply to copy; CareerOS never sends it and does not keep it. Plain text.",
         "properties": {
+          "full": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReplyFullOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The whole reply to copy, for a vendor requirement the person is interested in; null for other mail"
+          },
           "hints": {
             "description": "Shown next to the draft to help fill a gap, e.g. the rate floor for the job's tax term; the draft never states the floor",
             "items": {
@@ -16715,6 +16726,85 @@
           "rate"
         ],
         "title": "ReplyByDay",
+        "type": "object"
+      },
+      "ReplyFullOut": {
+        "description": "The whole reply to a vendor requirement. Every fact in it comes from the mail or from what\nthe person confirmed; any other fact is a {placeholder} the person fills before copying.",
+        "properties": {
+          "gaps": {
+            "description": "Skills the mail names that the person has no confirmed story for; never claimed in the draft",
+            "items": {
+              "type": "string"
+            },
+            "title": "Gaps",
+            "type": "array"
+          },
+          "placeholders": {
+            "description": "Names of the {placeholders} still in subject and text, in order",
+            "items": {
+              "type": "string"
+            },
+            "title": "Placeholders",
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/ReplyFullSourceOut"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "subject": {
+            "description": "Quotes the vendor's own title and city",
+            "title": "Subject",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject",
+          "text",
+          "placeholders",
+          "sources",
+          "gaps"
+        ],
+        "title": "ReplyFullOut",
+        "type": "object"
+      },
+      "ReplyFullSourceOut": {
+        "properties": {
+          "line": {
+            "description": "A line of the draft, exactly as it reads there",
+            "title": "Line",
+            "type": "string"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The mail's own words for it, when it has them",
+            "title": "Quote"
+          },
+          "source": {
+            "description": "Where it comes from: the mail, or a field the person saved",
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line",
+          "source",
+          "quote"
+        ],
+        "title": "ReplyFullSourceOut",
         "type": "object"
       },
       "RequisitionOut": {

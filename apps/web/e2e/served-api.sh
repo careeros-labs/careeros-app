@@ -20,6 +20,8 @@ PGOPTIONS="-c client_min_messages=warning" psql "$admin" -q -v ON_ERROR_STOP=1 \
 psql "$admin" -q -v ON_ERROR_STOP=1 -c "CREATE DATABASE $db OWNER careeros_owner"
 trap 'psql "$admin" -q -c "DROP DATABASE IF EXISTS $db WITH (FORCE)"' EXIT
 trap 'exit 143' INT TERM
+# pgvector is not a trusted extension: only a superuser can add it, so not the migrations.
+psql "$admin" -q -v ON_ERROR_STOP=1 -c "\\connect $db" -c "CREATE EXTENSION IF NOT EXISTS vector"
 
 CAREEROS_MIGRATE_DATABASE_URL=$(as_role careeros_migrator) $uv run alembic upgrade head
 
