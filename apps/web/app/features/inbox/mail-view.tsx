@@ -21,16 +21,18 @@ const CANNOT_OPEN: Record<string, string> = {
   upstream_unavailable: "Gmail did not answer. Try again in a minute.",
 };
 
-/** The mail's own words as paragraphs; the quoted older mail and the signature wait behind one click. */
+/** The mail's own words as paragraphs; the quoted older mail and the signature wait behind one click,
+ * unless the own words are under three lines ("Please see below"): then the quoted part is the mail. */
 function MailText({ body }: { body: string }) {
   const { main, rest } = mailParts(body);
+  const short = main.join("\n").split("\n").length < 3;
   return (
     <div aria-label="Mail text" className="flex flex-col gap-3 whitespace-pre-wrap break-words">
       {main.map((paragraph, i) => (
         <p key={i}>{paragraph}</p>
       ))}
       {rest && (
-        <details className="text-small">
+        <details className="text-small" open={short}>
           <summary className="inline-flex min-h-11 cursor-pointer items-center text-muted underline md:min-h-8">
             Show the full mail
           </summary>
