@@ -4,7 +4,12 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header, Request, Response
 
 from careeros_api.apply_runs import service
-from careeros_api.apply_runs.schemas import ApplyRunListOut, ApplyRunOut, ApplyRunSubmittedIn
+from careeros_api.apply_runs.schemas import (
+    ApplyRunListOut,
+    ApplyRunOut,
+    ApplyRunStartIn,
+    ApplyRunSubmittedIn,
+)
 from careeros_api.identity import Principal, signed_in, signed_in_write
 from careeros_api.platform.errors import ErrorOut
 
@@ -29,16 +34,20 @@ async def start_run(
     response: Response,
     who: Writer,
     idempotency_key: Annotated[UUID | None, Header(alias="Idempotency-Key")] = None,
+    body: ApplyRunStartIn | None = None,
 ) -> ApplyRunOut:
     """Starts a run for this application: the record of one apply attempt. Nothing is filled or
     sent for you yet: the run waits in needs_person ("the browser helper fills the form; you
     press Submit") until you say you submitted it or cancel. 409 run_already_open while another
-    run of this application is open; 409 already_applied (details.application_id) when the person
+    run of this application is open; 409 review_required (details.lane) when this application's
+    lane (direct, vendor_submitted or auto_prepared) has "review before any run" on in the
+    autopilot settings (the default) and the body does not say start_now: true; 409
+    already_applied (details.application_id) when the person
     already applied to this job or the same posting. Optional Idempotency-Key (a UUID): the same key
     again within 24 hours gives the first run, 202 and Idempotent-Replayed: true; the same key for
     another application is 422 idempotency_key_reused. 404 for anyone else's application."""
     out, replayed = await service.start(
-        request.app.state.pool, who, application_id, idempotency_key
+        request.app.state.pool, who, application_id, idempotency_key, bool(body and body.start_now)
     )
     if replayed:
         response.headers["Idempotent-Replayed"] = "true"

@@ -40,12 +40,16 @@ describe("Autopilot runs", () => {
 
     fireEvent.click(await screen.findByRole("radio", { name: /^Careful/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: "C2C" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Jobs a vendor sent" }));
     fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
     expect(await screen.findByText("Settings saved.")).toBeTruthy();
     expect(sent("/api/v1/autopilot/settings")[0]?.body).toMatchObject({
       mode: "careful",
       daily_cap: 5,
       tax_terms: ["c2c"],
+      review_direct: true,
+      review_vendor_submitted: false,
+      review_auto_prepared: true,
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Prepare today's list" }));

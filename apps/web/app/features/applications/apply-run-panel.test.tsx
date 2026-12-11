@@ -43,7 +43,8 @@ describe("Apply run on an application", () => {
     let started = 0;
     const panel = await openPanel([]);
     server.use(
-      http.post("/api/v1/applications/:id/runs", () => {
+      http.post("/api/v1/applications/:id/runs", async ({ request }) => {
+        expect(await request.json()).toEqual({ start_now: true });
         started += 1;
         return HttpResponse.json(makeRun(), { status: 202 });
       }),

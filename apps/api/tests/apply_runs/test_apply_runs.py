@@ -13,6 +13,7 @@ from tests.support.client import signed_in_client
 from tests.support.jobs import seed
 
 pytestmark = pytest.mark.anyio
+NOW = {"start_now": True}  # CO-APP-08: the lane switches are on by default
 
 
 def test_co_app_03_legal_moves_are_the_listed_ones() -> None:
@@ -44,11 +45,11 @@ async def test_co_app_13_a_run_waits_for_the_person_and_sends_nothing(
     marker = await seed(ingest_pool)
     with signed_in_client("ravi@example.com") as client:
         app = application(client, marker)
-        made = client.post(f"/api/v1/applications/{app['id']}/runs")
+        made = client.post(f"/api/v1/applications/{app['id']}/runs", json=NOW)
         assert made.status_code == 202, made.text
         run = made.json()
         read = client.get(f"/api/v1/runs/{run['id']}").json()
-        again = client.post(f"/api/v1/applications/{app['id']}/runs")
+        again = client.post(f"/api/v1/applications/{app['id']}/runs", json=NOW)
         stage = client.get(f"/api/v1/applications/{app['id']}").json()["stage"]
         listed = client.get(f"/api/v1/applications/{app['id']}/runs").json()["items"]
     assert run["state"] == "needs_person"
@@ -68,7 +69,7 @@ async def test_co_app_10_the_person_says_submitted_and_the_proof_is_kept(
     marker = await seed(ingest_pool)
     with signed_in_client("ravi@example.com") as client:
         app = application(client, marker)
-        run = client.post(f"/api/v1/applications/{app['id']}/runs").json()
+        run = client.post(f"/api/v1/applications/{app['id']}/runs", json=NOW).json()
         done = client.post(
             f"/api/v1/runs/{run['id']}/submitted",
             json={
@@ -80,7 +81,7 @@ async def test_co_app_10_the_person_says_submitted_and_the_proof_is_kept(
         after = client.get(f"/api/v1/applications/{app['id']}").json()
         twice = client.post(f"/api/v1/runs/{run['id']}/submitted", json={})
         cancel = client.post(f"/api/v1/runs/{run['id']}/cancel")
-        next_run = client.post(f"/api/v1/applications/{app['id']}/runs")
+        next_run = client.post(f"/api/v1/applications/{app['id']}/runs", json=NOW)
     body = done.json()
     assert body["state"] == "submitted"
     assert body["finished_at"] is not None
@@ -100,7 +101,7 @@ async def test_co_app_10_proof_may_be_empty_but_a_link_must_be_web(
     marker = await seed(ingest_pool)
     with signed_in_client("ravi@example.com") as client:
         app = application(client, marker)
-        run = client.post(f"/api/v1/applications/{app['id']}/runs").json()
+        run = client.post(f"/api/v1/applications/{app['id']}/runs", json=NOW).json()
         bad = client.post(f"/api/v1/runs/{run['id']}/submitted", json={"proof_url": "javascript:x"})
         ok = client.post(f"/api/v1/runs/{run['id']}/submitted", json={})
     assert bad.status_code == 422
@@ -114,10 +115,10 @@ async def test_co_app_13_cancel_ends_the_run_and_leaves_the_stage(
     marker = await seed(ingest_pool)
     with signed_in_client("ravi@example.com") as client:
         app = application(client, marker)
-        run = client.post(f"/api/v1/applications/{app['id']}/runs").json()
+        run = client.post(f"/api/v1/applications/{app['id']}/runs", json=NOW).json()
         cancelled = client.post(f"/api/v1/runs/{run['id']}/cancel")
         stage = client.get(f"/api/v1/applications/{app['id']}").json()["stage"]
-        again = client.post(f"/api/v1/applications/{app['id']}/runs")
+        again = client.post(f"/api/v1/applications/{app['id']}/runs", json=NOW)
     assert cancelled.json()["state"] == "cancelled"
     assert cancelled.json()["finished_at"]
     assert stage == "saved"
@@ -130,20 +131,23 @@ async def test_h7_runs_are_private_and_need_sign_in(
     marker = await seed(ingest_pool)
     with signed_in_client("ravi@example.com") as ravi:
         app = application(ravi, marker)
-        run = ravi.post(f"/api/v1/applications/{app['id']}/runs").json()
+        run = ravi.post(f"/api/v1/applications/{app['id']}/runs", json=NOW).json()
     with signed_in_client("meera@example.com") as meera:
         seen = [
             meera.get(f"/api/v1/runs/{run['id']}").status_code,
             meera.post(f"/api/v1/runs/{run['id']}/cancel").status_code,
             meera.post(f"/api/v1/runs/{run['id']}/submitted", json={}).status_code,
-            meera.post(f"/api/v1/applications/{app['id']}/runs").status_code,
+            meera.post(f"/api/v1/applications/{app['id']}/runs", json=NOW).status_code,
             meera.get(f"/api/v1/applications/{app['id']}/runs").status_code,
         ]
     assert seen == [404, 404, 404, 404, 404]
     with signed_in_client("ravi@example.com") as anon:
         anon.cookies.clear()
         assert anon.get(f"/api/v1/runs/{run['id']}").status_code == 401
-        assert anon.post(f"/api/v1/applications/{app['id']}/runs").status_code in (401, 403)
+        assert anon.post(f"/api/v1/applications/{app['id']}/runs", json=NOW).status_code in (
+            401,
+            403,
+        )
     with psycopg.connect(admin_db) as conn:
         row = conn.execute("SELECT state FROM apply_runs WHERE id = %s", (run["id"],)).fetchone()
     assert row == ("needs_person",)  # Meera's tries changed nothing
@@ -155,7 +159,7 @@ async def test_co_app_13_a_saved_job_with_a_run_is_not_unsaved_silently(
     marker = await seed(ingest_pool)
     with signed_in_client("ravi@example.com") as client:
         app = application(client, marker)
-        client.post(f"/api/v1/applications/{app['id']}/runs")
+        client.post(f"/api/v1/applications/{app['id']}/runs", json=NOW)
         gone = client.delete(f"/api/v1/applications/{app['id']}")
     assert gone.status_code == 409
 
@@ -166,11 +170,11 @@ async def test_co_app_13_a_cancelled_run_does_not_block_unsave_but_a_submitted_o
     marker = await seed(ingest_pool)
     with signed_in_client("ravi@example.com") as client:
         app = application(client, marker)
-        run = client.post(f"/api/v1/applications/{app['id']}/runs").json()
+        run = client.post(f"/api/v1/applications/{app['id']}/runs", json=NOW).json()
         client.post(f"/api/v1/runs/{run['id']}/cancel")
         gone = client.delete(f"/api/v1/applications/{app['id']}")
         again = application(client, marker)
-        second = client.post(f"/api/v1/applications/{again['id']}/runs").json()
+        second = client.post(f"/api/v1/applications/{again['id']}/runs", json=NOW).json()
         client.post(f"/api/v1/runs/{second['id']}/submitted", json={})
         with psycopg.connect(admin_db, autocommit=True) as conn:
             conn.execute("UPDATE applications SET stage = 'saved' WHERE id = %s", (again["id"],))

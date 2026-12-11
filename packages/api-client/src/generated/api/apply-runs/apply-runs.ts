@@ -32,6 +32,10 @@ import type {
 } from '../../model/applyRunOut';
 
 import type {
+  ApplyRunStartIn
+} from '../../model/applyRunStartIn';
+
+import type {
   ApplyRunSubmittedIn
 } from '../../model/applyRunSubmittedIn';
 
@@ -210,20 +214,24 @@ export const getStartApplyRunUrl = (applicationId: string,) => {
  * Starts a run for this application: the record of one apply attempt. Nothing is filled or
  * sent for you yet: the run waits in needs_person ("the browser helper fills the form; you
  * press Submit") until you say you submitted it or cancel. 409 run_already_open while another
- * run of this application is open; 409 already_applied (details.application_id) when the person
+ * run of this application is open; 409 review_required (details.lane) when this application's
+ * lane (direct, vendor_submitted or auto_prepared) has "review before any run" on in the
+ * autopilot settings (the default) and the body does not say start_now: true; 409
+ * already_applied (details.application_id) when the person
  * already applied to this job or the same posting. Optional Idempotency-Key (a UUID): the same key
  * again within 24 hours gives the first run, 202 and Idempotent-Replayed: true; the same key for
  * another application is 422 idempotency_key_reused. 404 for anyone else's application.
  * @summary Start Run
  */
-export const startApplyRun = async (applicationId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ApplyRunOut> => {
+export const startApplyRun = async (applicationId: string,
+    applyRunStartInNull?: ApplyRunStartIn | null, options?: Parameters<typeof apiFetch>[1]): Promise<ApplyRunOut> => {
 
   return apiFetch<ApplyRunOut>(getStartApplyRunUrl(applicationId),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(applyRunStartInNull)
   }
 );}
 
@@ -248,9 +256,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
       const mutationFn: MutationFunction<Awaited<ReturnType<typeof startApplyRun>>, StartApplyRunMutationVariables> = (props) => {
-          const {applicationId} = props ?? {};
+          const {applicationId,data} = props ?? {};
 
-          return  startApplyRun(applicationId,requestOptions)
+          return  startApplyRun(applicationId,data,requestOptions)
         }
 
 
@@ -261,15 +269,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type StartApplyRunMutationResult = NonNullable<Awaited<ReturnType<typeof startApplyRun>>>
-
+    export type StartApplyRunMutationBody = ApplyRunStartIn | null | undefined
     export type StartApplyRunMutationError = ErrorOut | HTTPValidationError
-    export type StartApplyRunMutationVariables = {applicationId: string}
+    export type StartApplyRunMutationVariables = {applicationId: string;data?: ApplyRunStartIn | null}
 
     /**
  * Starts a run for this application: the record of one apply attempt. Nothing is filled or
  * sent for you yet: the run waits in needs_person ("the browser helper fills the form; you
  * press Submit") until you say you submitted it or cancel. 409 run_already_open while another
- * run of this application is open; 409 already_applied (details.application_id) when the person
+ * run of this application is open; 409 review_required (details.lane) when this application's
+ * lane (direct, vendor_submitted or auto_prepared) has "review before any run" on in the
+ * autopilot settings (the default) and the body does not say start_now: true; 409
+ * already_applied (details.application_id) when the person
  * already applied to this job or the same posting. Optional Idempotency-Key (a UUID): the same key
  * again within 24 hours gives the first run, 202 and Idempotent-Replayed: true; the same key for
  * another application is 422 idempotency_key_reused. 404 for anyone else's application.
