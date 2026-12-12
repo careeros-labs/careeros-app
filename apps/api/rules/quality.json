@@ -1,0 +1,74 @@
+{
+ "_about": "CO-ING-06: warning signs in a posting, each a named, versioned rule with its evidence text (reason). jobs/quality.py loads this file; patterns are case-insensitive regular expressions read one sentence at a time. skip: an exception in the match's ';' clause. needs_contact: the sentence must also ask you to get in touch. needs_word: a word every match contains (a fast first pass). Change a rule: raise its version. high: a scam sign. check: a fact to look at, never a reason to hide the job.",
+ "rules": [
+  {
+   "code": "asks_fee",
+   "version": 1,
+   "level": "high",
+   "reason": "Asks you to pay a fee to get or start the job. Real employers do not charge you.",
+   "pattern": "\\b(?:training|application|registration|processing|onboarding|enrol+ment|certification|starter kit|background[- ]check|admin|marketing|placement)\\s+(?:fees?|costs?|charges?|deposits?)\\b|\\b(?:you\\s+(?:(?!(?:never|not|no|don.?t|won.?t)\\b)\\w+\\s+){0,3}?(?:pay|give|share|transfer)|we\\s+(?:will\\s+)?(?:deduct|take|keep|charge\\s+you))\\b[^.]{0,30}?\\b\\d{1,2}\\s?%\\s+of\\s+(?:your\\s+)?(?:first\\s+|monthly\\s+|annual\\s+)?(?:(?:month|year)'?s?\\s+)?(?:salary|pay|wages|earnings|income)\\b(?![^.]{0,30}\\btax(?:es)?\\b)|\\bpay (?:a |the |an )?(?:small |one[- ]time |refundable )?(?:fee|deposit)\\b|\\bfee of \\$|\\b(?:visa|sponsorship|h-?1b|uscis|immigration|green card|petition|filing|attorney|legal)\\s+(?:filing |processing |petition )?(?:fees?|costs?|charges?)\\b",
+   "skip": "\\b(?:paid|covered) by (?:the |our )?(?:hiring company|company|employer|client|us)\\b|\\b(?:we|company|employers?|clients?)\\b(?:(?!\\byou\\b)[^.]){0,20}\\b(?:pays?|covers?)\\b(?:(?!\\byou\\b)[^.]){0,40}\\b(?:fees?|costs?|charges?)\\b"
+  },
+  {
+   "code": "equipment_cheque",
+   "version": 1,
+   "level": "high",
+   "reason": "Talks about a cheque for equipment, or buying equipment from their vendor. This is a common fake-cheque trick.",
+   "pattern": "(?:cheques?|(?:a|the|your|company|cashier.?s|certified|business|paper) checks?|money orders?)[^.]{0,60}\\b(?:equipment|laptop|computer|supplies|software|office|vendor)\\b|\\b(?:deposit|cash)\\b[^.]{0,30}(?:cheques?|(?:a|the|your|company|cashier.?s|certified|business|paper) checks?|money orders?)|\\b(?:purchase|buy)\\b[^.]{0,60}\\bfrom (?:our|the|an?) (?:approved|designated|preferred|certified) vendor|\\byou (?:will |must |need to |are required to )(?:buy|purchase)\\b[^.]{0,60}\\b(?:equipment|laptop|computer|software|supplies)\\b"
+  },
+  {
+   "code": "chat_app",
+   "version": 1,
+   "level": "high",
+   "reason": "Asks you to move the talk to a chat app (Telegram, WhatsApp, Signal and similar). Real recruiters use company email or calls.",
+   "pattern": "t-?e-?l-?e-?g-?r-?a-?m|w-?h-?a-?t-?s\\s?-?a-?p-?p|signal (?:app|messenger)|via signal|on signal|wickr|google hangouts|kik messenger|t\\.me/|wa\\.me/|chat\\.whatsapp\\.com",
+   "needs_contact": true
+  },
+  {
+   "code": "text_interview",
+   "version": 1,
+   "level": "high",
+   "reason": "The interview happens by text chat only. Real interviews use a call or video.",
+   "pattern": "\\b(?:interview|screening)s?\\b[^.]{0,40}\\b(?:via|by|over|through|on)\\s+(?:microsoft\\s+|google\\s+)?(?:teams\\s+|skype\\s+)?(?:text|chat|instant messag\\w*)\\b|\\btext[- ]?(?:based|only) interview|\\b(?:teams|skype|google) chat (?:interview|only)\\b"
+  },
+  {
+   "code": "asks_ssn_or_bank",
+   "version": 1,
+   "level": "high",
+   "reason": "Asks for your SSN or bank details before any offer. Share these only after a real written offer.",
+   "pattern": "\\b(?:full )?(?:s\\.?\\s?s\\.?\\s?n\\b\\.?|soc(?:ial|\\.)? sec(?:urity|\\.)?(?: number)?|bank (?:account|details|info\\w*)|routing number|credit card|debit card)\\b",
+   "skip": "\\bafter (an? |the |your )?(job )?offer|\\bupon hire|\\bafter (you are )?hired|\\bfirst day|\\bonboarding|\\bI-?9\\b|\\boffer letter"
+  },
+  {
+   "code": "high_pay_easy_work",
+   "version": 1,
+   "level": "high",
+   "reason": "Very high pay for simple work, with no interview or experience needed.",
+   "min_hourly": 35,
+   "min_weekly": 1500
+  },
+  {
+   "code": "crypto_or_gift_cards",
+   "version": 1,
+   "level": "high",
+   "reason": "Talks about pay or purchases in crypto or gift cards. Real employers pay by normal payroll.",
+   "pattern": "\\b(?:paid|pay|payment|salary|salaries|wages?|compensation|reimburs\\w*)\\b[^.]{0,60}\\b(?:bitcoin|btc|crypto\\w*|usdt|tether|gift ?cards?)\\b|\\b(?:buy|purchase)\\b[^.]{0,40}\\bgift ?cards?\\b",
+   "needs_word": "\\b(?:bitcoin|btc|crypto\\w*|usdt|tether|gift ?cards?)\\b"
+  },
+  {
+   "code": "early_id_request",
+   "version": 1,
+   "level": "check",
+   "reason": "Asks for an ID document (licence, passport or visa copy, or last 4 of SSN) early. Vendors sometimes ask this; share only after you confirm who they are.",
+   "pattern": "\\blast (?:4|four)(?: digits)?(?: of)?(?: your)? (?:ssn|social)|\\b(?:dl|driver.?s? licen[cs]e|driving licen[cs]e|passport|visa|photo id|id)\\s*(?:copy|scan|photo|front and back)\\b|\\b(?:copy|scan|photo) of (?:your )?(?:dl|driver.?s? licen[cs]e|passport|visa|photo id|id)\\b",
+   "skip": "\\bafter (an? |the |your )?(job )?offer|\\bupon hire|\\bafter (you are )?hired|\\bfirst day|\\bonboarding|\\bI-?9\\b|\\boffer letter"
+  },
+  {
+   "code": "ghost_evergreen",
+   "version": 1,
+   "level": "check",
+   "reason": "The posting uses always-open wording. It may collect resumes for future openings rather than fill one now; check that a real opening exists.",
+   "pattern_from": "org_signals.json evergreen_phrases"
+  }
+ ]
+}
