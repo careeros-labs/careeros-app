@@ -198,6 +198,25 @@ class MailUnderstoodOut(BaseModel):
     end_client: TextFact | None = Field(description="The client the mail names, if any")
 
 
+class MailTriageReason(BaseModel):
+    code: str
+    text: str = Field(description="One fixed sentence written by CareerOS")
+    quote: str = Field(description="The mail's own words that show it: untrusted plain text")
+
+
+class MailTriage(BaseModel):
+    """A verdict on a vendor or recruiter mail, by rules, with every reason and its quote."""
+
+    verdict: Literal["requirement", "recruiter note", "spam", "scam risk", "unsure"]
+    reasons: list[MailTriageReason]
+    overridden: bool = Field(description="The person reported this mail as fine")
+
+
+class MailTriageOverrideIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    fine: bool = Field(description="True: report the mail as fine; false: take it back")
+
+
 class MailMessageOut(BaseModel):
     """One kept job mail. Subject and sender are the mail's own words: plain text."""
 
@@ -228,6 +247,11 @@ class MailMessageOut(BaseModel):
         default=None,
         description="A vendor requirement only: its tax terms, pay and client as the reader"
         " saw them",
+    )
+    triage: MailTriage | None = Field(
+        default=None,
+        description="The verdict on this mail with its reasons; null for mail kept before"
+        " verdicts existed",
     )
     screener: MailScreenerOut = Field(
         description='The "Work with them? Yes / No / Later" card for a vendor you do not know yet'

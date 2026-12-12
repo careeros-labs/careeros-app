@@ -268,7 +268,7 @@ function Mailbox({
       <div className="grid items-start gap-6 md:grid-cols-[minmax(20rem,25rem)_minmax(0,1fr)]">
         {/* The list stays put while the open mail scrolls with the page; a long list scrolls inside. */}
         <div
-          className={`rounded-card bg-surface p-2 shadow-sm md:sticky md:top-2 md:max-h-[calc(100dvh-1rem)] md:overflow-y-auto ${open ? "max-md:hidden" : ""}`}
+          className={`min-w-0 rounded-card bg-surface p-2 shadow-sm md:sticky md:top-2 md:max-h-[calc(100dvh-1rem)] md:overflow-y-auto ${open ? "max-md:hidden" : ""}`}
         >
           {list}
         </div>

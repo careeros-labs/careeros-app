@@ -187,6 +187,26 @@ const DEMO_MAIL: MailMessageOut[] = [
     kind: null,
     reason: "Says the application was received.",
   }),
+  {
+    ...demoMail("0a4", {
+      from_address: "hr@quick-placements.example",
+      subject: "Data Engineer, start this week",
+      category: "recruiter_outreach",
+      kind: null,
+      reason: "A recruiter reaches out about a role.",
+    }),
+    triage: {
+      verdict: "scam risk",
+      overridden: false,
+      reasons: [
+        {
+          code: "pay_to_work",
+          text: "Asks you to pay a fee to get work.",
+          quote: "you must pay a one-time marketing package of $4,500 first",
+        },
+      ],
+    },
+  },
 ];
 let fillSharing = true;
 let eeoPolicy = "always_decline";
@@ -1840,6 +1860,18 @@ export const worker = setupWorker(
       );
     }
     return HttpResponse.json({ ...mail, body: `Hi Ravi,\n\n${mail.subject}.\n\nThanks, Sam` });
+  }),
+  http.put("/api/v1/mail/messages/:id/triage-override", async ({ params, request }) => {
+    const { fine } = (await request.json()) as { fine: boolean };
+    const mail = DEMO_MAIL.find((m) => m.id === params.id);
+    if (!mail?.triage) {
+      return HttpResponse.json(
+        { error: { code: "not_found", message: "No such mail." } },
+        { status: 404 },
+      );
+    }
+    mail.triage = { ...mail.triage, overridden: fine };
+    return HttpResponse.json(mail);
   }),
   http.get("/api/v1/sources/health", () => HttpResponse.json(boards)),
   http.post("/api/v1/admin/sources", async ({ request }) => {

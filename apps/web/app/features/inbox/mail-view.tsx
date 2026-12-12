@@ -12,6 +12,7 @@ import { ReplyDraft } from "./reply-draft";
 import { ReplyFull } from "./reply-full";
 import { ScreenerCard } from "./screener-card";
 import { mailParts, shownTime } from "./inbox-words";
+import { TriageLine, TriageOverride, TriageWhy, isFlagged } from "./triage-line";
 
 // Most mail is read again from Gmail when opened, so Gmail's answer decides what can be shown.
 const CANNOT_OPEN: Record<string, string> = {
@@ -78,6 +79,8 @@ export function MailView({
         <h2 className="text-h2 font-semibold">
           <bdi>{mail.data.subject || "(no subject)"}</bdi>
         </h2>
+        <TriageLine mail={mail.data} />
+        <TriageWhy mail={mail.data} />
         <MailWarnings mail={mail.data} />
         <ScreenerCard mail={mail.data} />
         {mail.data.end_client_unknown && (
@@ -89,7 +92,7 @@ export function MailView({
         <InterviewCard mail={mail.data} />
         <MailText body={mail.data.body} />
         <div className="flex flex-wrap gap-2">
-          {mail.data.application ? (
+          {isFlagged(mail.data) ? null : mail.data.application ? (
             <Link
               to="/applications"
               className="btn-main inline-flex min-h-11 items-center justify-center rounded-full px-4 font-medium md:min-h-9"
@@ -111,8 +114,13 @@ export function MailView({
           stays here and you send it from Gmail.
         </p>
         {!asksForLink(mail.data) && <MailLink mail={mail.data} />}
-        <ReplyDraft key={mail.data.id} mail={mail.data} />
-        <ReplyFull key={`full-${mail.data.id}`} mail={mail.data} />
+        <TriageOverride mail={mail.data} />
+        {!isFlagged(mail.data) && (
+          <>
+            <ReplyDraft key={mail.data.id} mail={mail.data} />
+            <ReplyFull key={`full-${mail.data.id}`} mail={mail.data} />
+          </>
+        )}
       </>
     );
   }

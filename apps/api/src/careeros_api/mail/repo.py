@@ -11,6 +11,7 @@ from psycopg.types.json import Jsonb
 
 from careeros_api import mailrules
 from careeros_api.jobs import repo as jobs_repo
+from careeros_api.mail import triage
 from careeros_api.mail.reader import Fetched
 from careeros_api.mail.signals import Candidate, Signals
 from careeros_api.mailjobs import MailJob
@@ -229,8 +230,8 @@ async def keep(
     cur = await conn.execute(
         "INSERT INTO mail_messages (id, workspace_id, user_id, provider_id, thread_id,"
         " from_address, subject, received_at, kind, snippet_enc, body_enc, category, reason,"
-        " sender_flags, document_item, application_id, direction)"
-        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
+        " sender_flags, document_item, application_id, direction, triage)"
+        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
         " ON CONFLICT (workspace_id, user_id, provider_id) DO NOTHING RETURNING id",
         (
             row_id,
@@ -250,6 +251,7 @@ async def keep(
             signals.document_item,
             application_id,
             "sent" if mail.sent else "received",
+            Jsonb(triage.stored(mail.rules)),
         ),
     )
     if await cur.fetchone() is None:
@@ -456,7 +458,7 @@ def _seal(dek: bytes, text: str, who: Scope, row_id: UUID, column: str) -> bytes
 # last_contact_at: the newest kept mail either way with the same address.
 _MAIL = (
     "SELECT id, received_at, from_address, subject, coalesce(category, 'unknown') AS category,"
-    " reason, kind, sender_flags, document_item, application_id, direction,"
+    " reason, kind, sender_flags, document_item, application_id, direction, triage, triage_fine,"
     " (SELECT max(c.received_at) FROM mail_messages c"
     "  WHERE c.workspace_id = mail_messages.workspace_id AND c.user_id = mail_messages.user_id"
     "  AND c.from_address = mail_messages.from_address) AS last_contact_at,"
@@ -606,6 +608,14 @@ async def move(conn: AsyncConnection, who: Scope, event_id: UUID) -> dict[str, A
             {"ws": who.workspace_id, "user": who.user_id, "event": event_id},
         )
         return await cur.fetchone()
+
+
+async def set_fine(conn: AsyncConnection, who: Scope, mail_id: UUID, fine: bool) -> None:
+    await conn.execute(
+        "UPDATE mail_messages SET triage_fine = %s"
+        " WHERE workspace_id = %s AND user_id = %s AND id = %s",
+        (fine, who.workspace_id, who.user_id, mail_id),
+    )
 
 
 async def link(

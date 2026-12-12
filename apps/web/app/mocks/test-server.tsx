@@ -315,6 +315,10 @@ export const server = setupServer(
   // No account deletion waiting.
   http.get("/api/v1/me/deletion", () => HttpResponse.json(null)),
   http.get("/api/v1/mail/status", () => HttpResponse.json(NO_MAILBOX)),
+  // No mail has a verdict to change, unless a test says otherwise.
+  http.put("/api/v1/mail/messages/:id/triage-override", () =>
+    HttpResponse.json({ error: { code: "not_found", message: "No such mail." } }, { status: 404 }),
+  ),
   // No pinned resume versions, unless a test says otherwise.
   http.get("/api/v1/jobs/:jobId/resume-pins", () => HttpResponse.json([])),
   // EEO questions: "always decline" unless a test says otherwise (CO-ANS-05).
