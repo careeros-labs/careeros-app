@@ -10,7 +10,13 @@ import {
   problem,
   silentFrame,
 } from "./fake-api";
-import { confirmReply, FILL_MESSAGES, fillReply, profileFromSnapshot } from "./fill-snapshot";
+import {
+  confirmReply,
+  FILL_MESSAGES,
+  fillReply,
+  profileFromSnapshot,
+  switchesReply,
+} from "./fill-snapshot";
 import type { FrameTarget } from "./fill-frames";
 import { seenByUser } from "./visibility";
 
@@ -66,7 +72,9 @@ describe("filling on the user's click", () => {
       ...(sample ? { sample: { profile: sample, label: "Sample data" } } : {}),
     });
   const mapCalls = () =>
-    server.api.calls.filter((c) => c.url.startsWith(`${API}/api/v1/fill/question-map`));
+    server.api.calls.filter(
+      (c) => c.url.startsWith(`${API}/api/v1/fill/question-map`) && !c.url.includes("/switches"),
+    );
   const snapshotCalls = () =>
     server.api.calls.filter((c) => c.url === `${API}/api/v1/profiles/default/fill-snapshot`);
 
@@ -119,6 +127,52 @@ describe("filling on the user's click", () => {
     findFrame.mockResolvedValue(LEVER_FRAME);
     await fill({ tabId: 7 }, popup, MEERA);
     expect(mapCalls()).toHaveLength(1);
+  });
+
+  const switchCalls = () =>
+    server.api.calls.filter((c) => c.url === `${API}/api/v1/fill/question-map/switches`);
+
+  it("co_prof_07_sends_the_person_s_switches_with_the_profile_and_fills_nothing_without_them", async () => {
+    await server.ask("sign-in");
+    server.api.switches = { phone: "ask", linkedin: "never", password: "never" };
+    await expect(fill()).resolves.toEqual({ ok: true });
+    expect(switchCalls()).toHaveLength(1);
+    expect(sendToFrame).toHaveBeenLastCalledWith(7, FRAME, {
+      type: "fill-page",
+      profile: MEERA,
+      switches: { phone: "ask", linkedin: "never" },
+    });
+    server.api.switchesAnswers.push(problem(500, "internal"));
+    await expect(fill()).resolves.toEqual({
+      ok: false,
+      error: "Your fill settings could not be read. Please try again.",
+    });
+    expect(sendToFrame).toHaveBeenCalledTimes(1);
+    // Sample data in development builds: no API, so no switches either.
+    await fill({ tabId: 7 }, popup, MEERA);
+    expect(switchCalls()).toHaveLength(2);
+    expect(storageSet).not.toHaveBeenCalled();
+  });
+
+  it("co_prof_07_the_popup_reads_and_saves_the_switches_through_the_worker_only_known_ones", async () => {
+    const reply = (message: object, sender: object = popup) =>
+      switchesReply(message, sender, EXTENSION_URL, server.auth);
+    await expect(reply({ type: "fill-switches" })).resolves.toEqual({ ok: false });
+    await server.ask("sign-in");
+    await expect(reply({ type: "fill-switches" })).resolves.toEqual({ ok: true, switches: {} });
+    await expect(
+      reply({ type: "fill-switches", switches: { email: "ask", password: "never", city: "x" } }),
+    ).resolves.toEqual({ ok: true, switches: { email: "ask" } });
+    expect(server.api.switches).toEqual({ email: "ask" });
+    await expect(reply({ type: "fill-switches" })).resolves.toEqual({
+      ok: true,
+      switches: { email: "ask" },
+    });
+    // Not our page, or another message: no answer at all.
+    await expect(
+      reply({ type: "fill-switches" }, { id: "x", url: "https://evil.example/" }),
+    ).resolves.toBeUndefined();
+    await expect(reply({ type: "fill-page" })).resolves.toBeUndefined();
   });
 
   const pdf = (bytes: Uint8Array, headers: Record<string, string>) =>

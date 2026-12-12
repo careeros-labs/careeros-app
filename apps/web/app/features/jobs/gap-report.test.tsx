@@ -49,9 +49,9 @@ describe("Gap report, CO-EVAL-06", () => {
         must("Python", "mentioned"),
       ],
     });
-    // One home per count: proven + still missing + only mentioned = the must-haves you can prove.
+    // One home per count: proven + no proof yet + only mentioned = the must-haves you can prove.
     expect(section.textContent).toContain(
-      "1 of 4 must-haves you can prove are proven · 2 still missing · 1 mentioned on your resume, not proven yet · 1 more must-have to check yourself",
+      "1 of 4 must-haves you can prove are proven · 2 with no proof yet · 1 mentioned on your resume, not proven yet · 1 more must-have to check yourself",
     );
   });
 

@@ -30,6 +30,12 @@ describe("field switches (CO-PROF-07)", () => {
       reason: "Always ask me: your setting",
     });
     expect(phone).toMatchObject({ key: "phone", value: null, reason: "Never fill: your setting" });
+    expect(phone?.choices).toBeUndefined();
+  });
+
+  it("co_prof_07_always_ask_keeps_the_answer_as_one_choice_to_click", () => {
+    const [, email] = applySwitches(planFill(fields, ravi), { email: "ask" });
+    expect(email).toMatchObject({ value: null, confidence: "Unknown", choices: [ravi.email] });
   });
 
   it("can never make a blocked field fillable", () => {

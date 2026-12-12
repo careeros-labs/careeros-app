@@ -44,6 +44,14 @@ import type {
 } from '../../model/fillMapSharingOut';
 
 import type {
+  FillSwitchesIn
+} from '../../model/fillSwitchesIn';
+
+import type {
+  FillSwitchesOut
+} from '../../model/fillSwitchesOut';
+
+import type {
   GetFillQuestionMapParams
 } from '../../model/getFillQuestionMapParams';
 
@@ -480,4 +488,192 @@ export const useSetFillSharing = <TError = HTTPValidationError | ErrorOut,
         TContext
       > => {
       return useMutation(getSetFillSharingMutationOptions(options), queryClient);
+    }
+    export const getGetFillSwitchesUrl = () => {
+
+
+
+
+  return `/api/v1/fill/question-map/switches`
+}
+
+/**
+ * CO-PROF-07: per profile field, fill / ask / never. The extension reads it before filling.
+ * @summary Get Switches
+ */
+export const getFillSwitches = async ( options?: Parameters<typeof apiFetch>[1]): Promise<FillSwitchesOut> => {
+
+  return apiFetch<FillSwitchesOut>(getGetFillSwitchesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFillSwitchesQueryKey = () => {
+    return [
+    `/api/v1/fill/question-map/switches`
+    ] as const;
+    }
+
+
+export const getGetFillSwitchesQueryOptions = <TData = Awaited<ReturnType<typeof getFillSwitches>>, TError = ErrorOut>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillSwitches>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFillSwitchesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFillSwitches>>> = ({ signal }) => getFillSwitches({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFillSwitches>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetFillSwitchesQueryResult = NonNullable<Awaited<ReturnType<typeof getFillSwitches>>>
+export type GetFillSwitchesQueryError = ErrorOut
+
+
+/**
+ * CO-PROF-07: per profile field, fill / ask / never. The extension reads it before filling.
+ * @summary Get Switches
+ */
+export function useGetFillSwitches<TData = Awaited<ReturnType<typeof getFillSwitches>>, TError = ErrorOut>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillSwitches>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFillSwitches>>,
+          TError,
+          Awaited<ReturnType<typeof getFillSwitches>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-PROF-07: per profile field, fill / ask / never. The extension reads it before filling.
+ * @summary Get Switches
+ */
+export function useGetFillSwitches<TData = Awaited<ReturnType<typeof getFillSwitches>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillSwitches>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getFillSwitches>>,
+          TError,
+          Awaited<ReturnType<typeof getFillSwitches>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-PROF-07: per profile field, fill / ask / never. The extension reads it before filling.
+ * @summary Get Switches
+ */
+export function useGetFillSwitches<TData = Awaited<ReturnType<typeof getFillSwitches>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillSwitches>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * CO-PROF-07: per profile field, fill / ask / never. The extension reads it before filling.
+ * @summary Get Switches
+ */
+export function useGetFillSwitches<TData = Awaited<ReturnType<typeof getFillSwitches>>, TError = ErrorOut>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getFillSwitches>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetFillSwitchesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getSetFillSwitchesUrl = () => {
+
+
+
+
+  return `/api/v1/fill/question-map/switches`
+}
+
+/**
+ * Set from web Settings or the extension's Fill settings: one list, two places to change it.
+ * @summary Set Switches
+ */
+export const setFillSwitches = async (fillSwitchesIn: FillSwitchesIn, options?: Parameters<typeof apiFetch>[1]): Promise<FillSwitchesOut> => {
+
+  return apiFetch<FillSwitchesOut>(getSetFillSwitchesUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(fillSwitchesIn)
+  }
+);}
+
+
+
+
+
+export const getSetFillSwitchesMutationKey = () => ['setFillSwitches'] as const;
+
+export const getSetFillSwitchesMutationOptions = <TError = HTTPValidationError | ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setFillSwitches>>, TError,SetFillSwitchesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setFillSwitches>>, TError,SetFillSwitchesMutationVariables, TContext> => {
+
+const mutationKey = getSetFillSwitchesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setFillSwitches>>, SetFillSwitchesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  setFillSwitches(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetFillSwitchesMutationResult = NonNullable<Awaited<ReturnType<typeof setFillSwitches>>>
+    export type SetFillSwitchesMutationBody = FillSwitchesIn
+    export type SetFillSwitchesMutationError = HTTPValidationError | ErrorOut
+    export type SetFillSwitchesMutationVariables = {data: FillSwitchesIn}
+
+    /**
+ * Set from web Settings or the extension's Fill settings: one list, two places to change it.
+ * @summary Set Switches
+ */
+export const useSetFillSwitches = <TError = HTTPValidationError | ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setFillSwitches>>, TError,SetFillSwitchesMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setFillSwitches>>,
+        TError,
+        SetFillSwitchesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSetFillSwitchesMutationOptions(options), queryClient);
     }

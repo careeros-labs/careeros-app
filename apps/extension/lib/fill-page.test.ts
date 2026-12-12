@@ -119,6 +119,18 @@ describe("showPanel", () => {
     expect(root.textContent).toContain("not your profile. Don't submit.");
   });
 
+  it("co_prof_07_always_ask_shows_a_decision_card_that_fills_on_click", async () => {
+    const plan = planPage(document, SAMPLE_PROFILE, { email: "ask" });
+    const root = showPanel(document, plan, SAMPLE_PROFILE);
+    expect(root.textContent).toContain("Always ask me: your setting. You must answer this.");
+    const pick = [...root.querySelectorAll("button")].find(
+      (b) => b.textContent === SAMPLE_PROFILE.email,
+    );
+    expect(byId<HTMLInputElement>("em").value).toBe("");
+    pick?.click();
+    await vi.waitFor(() => expect(byId<HTMLInputElement>("em").value).toBe(SAMPLE_PROFILE.email));
+  });
+
   it("tells what to do per word and lets the person pick when several answers fit", async () => {
     document.body.innerHTML = `<label for="pay">Desired pay</label><select id="pay">
       <option>Select</option><option>${PAY} (weekly)</option><option>${PAY} (monthly)</option></select>`;

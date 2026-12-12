@@ -3,18 +3,7 @@ import { PROFILE_LABELS } from "@careeros/fill-core";
 import { describe, expect, it, vi } from "vitest";
 import { loadSwitches, parseSwitches, saveSwitches, showSettings } from "./fill-settings";
 
-function fakeStore() {
-  const data: Record<string, unknown> = {};
-  return {
-    data,
-    get: async (key: string) => ({ [key]: data[key] }),
-    set: async (items: Record<string, unknown>) => {
-      Object.assign(data, items);
-    },
-  };
-}
-
-describe("field switches in storage", () => {
+describe("field switches through the worker", () => {
   it("keeps only known profile fields and known choices", () => {
     expect(
       parseSwitches({
@@ -29,10 +18,18 @@ describe("field switches in storage", () => {
     expect(parseSwitches(undefined)).toEqual({});
   });
 
-  it("saves and loads the switches", async () => {
-    const store = fakeStore();
-    await saveSwitches(store, { email: "never" });
-    await expect(loadSwitches(store)).resolves.toEqual({ email: "never" });
+  it("co_prof_07_loads_and_saves_the_switches_through_one_worker_message", async () => {
+    const send = vi.fn<(message: object) => Promise<unknown>>();
+    send.mockResolvedValueOnce({ ok: true, switches: { email: "never", password: "never" } });
+    await expect(loadSwitches(send)).resolves.toEqual({ email: "never" });
+    expect(send).toHaveBeenCalledWith({ type: "fill-switches" });
+    send.mockResolvedValueOnce({ ok: true, switches: { email: "ask" } });
+    await expect(saveSwitches(send, { email: "ask" })).resolves.toBe(true);
+    expect(send).toHaveBeenLastCalledWith({ type: "fill-switches", switches: { email: "ask" } });
+    send.mockResolvedValueOnce({ ok: false });
+    await expect(saveSwitches(send, { email: "ask" })).resolves.toBe(false);
+    send.mockResolvedValueOnce(undefined);
+    await expect(loadSwitches(send)).rejects.toThrow("no switches");
   });
 });
 

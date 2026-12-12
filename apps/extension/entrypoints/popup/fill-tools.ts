@@ -24,10 +24,16 @@ export function showFillTools(box: HTMLElement, status: HTMLElement): void {
     label.textContent = SAMPLE_LABEL;
     box.prepend(label);
   }
-  loadSwitches(browser.storage.local).then(
+  // The switches live on the API (also under Settings in CareerOS), so both places show one list.
+  const send = (message: object) => browser.runtime.sendMessage(message);
+  loadSwitches(send).then(
     (switches) =>
-      showSettings(settings, switches, (next) => void saveSwitches(browser.storage.local, next)),
-    () => (settings.textContent = "Fill settings could not be loaded."),
+      showSettings(settings, switches, (next) => {
+        void saveSwitches(send, next).then((saved) => {
+          status.textContent = saved ? "Fill setting saved." : "Could not save that. Try again.";
+        });
+      }),
+    () => (settings.textContent = "Fill settings could not be loaded. Sign in and try again."),
   );
 }
 

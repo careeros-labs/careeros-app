@@ -89,12 +89,14 @@ const SWITCH_REASONS = { ask: "Always ask me: your setting", never: "Never fill:
 
 /**
  * Applies the user's switches. A switch can only take an answer away, never add one, so a field
- * the safety rules blocked (it has no profile key) stays blocked.
+ * the safety rules blocked (it has no profile key) stays blocked. "Always ask me" keeps the known
+ * answer as the one choice to click, so the person decides per field (CO-PROF-07).
  */
 export function applySwitches(steps: FillStep[], switches: FieldSwitches): FillStep[] {
   return steps.map((step) => {
     const choice = step.key ? switches[step.key] : undefined;
     if (!choice || choice === "fill") return step;
-    return { ...step, value: null, confidence: "Unknown", reason: SWITCH_REASONS[choice] };
+    const choices = choice === "ask" ? (step.value ? [step.value] : step.choices) : undefined;
+    return { ...step, value: null, confidence: "Unknown", reason: SWITCH_REASONS[choice], choices };
   });
 }

@@ -85,3 +85,27 @@ class FillMapSharingIn(BaseModel):
 class FillMapSharingOut(BaseModel):
     share: bool = Field(description="On unless the person turned it off")
     disclosure: str = Field(description="Shown next to the switch, word for word")
+
+
+FillSwitch = Literal["fill", "ask", "never"]
+
+
+class FillSwitchesIn(BaseModel):
+    """CO-PROF-07: the person's choice per fill profile field. Fields not named mean "fill"."""
+
+    model_config = ConfigDict(extra="forbid")
+    switches: dict[str, FillSwitch] = Field(max_length=len(PROFILE_KEYS))
+
+    @field_validator("switches")
+    @classmethod
+    def only_profile_keys(cls, switches: dict[str, FillSwitch]) -> dict[str, FillSwitch]:
+        unknown = sorted(set(switches) - PROFILE_KEYS)
+        if unknown:
+            raise ValueError(f"not a fill profile field: {', '.join(unknown)}")
+        return switches
+
+
+class FillSwitchesOut(BaseModel):
+    switches: dict[str, FillSwitch] = Field(
+        description="Per profile field: fill, ask (decide on the page) or never. Missing = fill"
+    )

@@ -5,18 +5,14 @@ import {
   type FieldSwitches,
 } from "@careeros/fill-core";
 
-// Only the user's choices are stored here, never page data.
-const STORAGE_KEY = "fieldSwitches";
 const CHOICES: Record<FieldSwitch, string> = {
   fill: "Fill automatically",
   ask: "Always ask me",
   never: "Never fill",
 };
 
-type Store = {
-  get(key: string): Promise<Record<string, unknown>>;
-  set(items: Record<string, unknown>): Promise<void>;
-};
+/** browser.runtime.sendMessage: the worker keeps the switches on the API, never in Chrome storage. */
+type Send = (message: object) => Promise<unknown>;
 
 const isChoice = (value: unknown): value is FieldSwitch =>
   typeof value === "string" && Object.hasOwn(CHOICES, value);
@@ -31,12 +27,17 @@ export function parseSwitches(raw: unknown): FieldSwitches {
   return switches;
 }
 
-export async function loadSwitches(store: Store): Promise<FieldSwitches> {
-  return parseSwitches((await store.get(STORAGE_KEY))[STORAGE_KEY]);
+export async function loadSwitches(send: Send): Promise<FieldSwitches> {
+  const answer = await send({ type: "fill-switches" });
+  if (typeof answer !== "object" || answer === null || !("switches" in answer))
+    throw new Error("no switches");
+  return parseSwitches(answer.switches);
 }
 
-export async function saveSwitches(store: Store, switches: FieldSwitches): Promise<void> {
-  await store.set({ [STORAGE_KEY]: switches });
+/** True when the API saved them. */
+export async function saveSwitches(send: Send, switches: FieldSwitches): Promise<boolean> {
+  const answer = await send({ type: "fill-switches", switches });
+  return typeof answer === "object" && answer !== null && "ok" in answer && answer.ok === true;
 }
 
 /** One labelled choice per profile field. Blocked fields (passwords, legal) are not profile fields. */

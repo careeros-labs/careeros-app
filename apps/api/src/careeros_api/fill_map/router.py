@@ -9,6 +9,8 @@ from careeros_api.fill_map.schemas import (
     FillMapOut,
     FillMapSharingIn,
     FillMapSharingOut,
+    FillSwitchesIn,
+    FillSwitchesOut,
 )
 from careeros_api.identity import Principal
 from careeros_api.identity.router import (
@@ -50,3 +52,15 @@ async def confirm_question(body: FillMapConfirmIn, request: Request, who: Filler
     """This form question takes this answer key; yours replaces any earlier one."""
     await service.confirm(request.app.state.pool, who, body)
     return Response(status_code=204)
+
+
+@router.get("/switches", operation_id="getFillSwitches")
+async def get_switches(request: Request, who: Filler) -> FillSwitchesOut:
+    """CO-PROF-07: per profile field, fill / ask / never. The extension reads it before filling."""
+    return await service.switches(request.app.state.pool, who)
+
+
+@router.put("/switches", operation_id="setFillSwitches")
+async def set_switches(body: FillSwitchesIn, request: Request, who: FillerPost) -> FillSwitchesOut:
+    """Set from web Settings or the extension's Fill settings: one list, two places to change it."""
+    return await service.set_switches(request.app.state.pool, who, body.switches)

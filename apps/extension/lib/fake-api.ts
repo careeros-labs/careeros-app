@@ -39,6 +39,8 @@ export function fakeApi() {
     captureAnswers: [] as Response[],
     snapshotAnswers: [] as Response[],
     questionMapAnswers: [] as Response[],
+    switchesAnswers: [] as Response[],
+    switches: {} as Record<string, string>,
     // Forced answers for the next resume downloads; with none the person has no resume (404).
     resumeAnswers: [] as Response[],
     confirmAnswers: [] as Response[],
@@ -153,6 +155,14 @@ export function fakeApi() {
         const forced = api.resumeAnswers.shift();
         if (forced) return forced;
         return new Response(null, { status: signedIn ? 404 : 401 });
+      }
+      if (path === "/api/v1/fill/question-map/switches") {
+        const forced = api.switchesAnswers.shift();
+        if (forced) return forced;
+        if (!signedIn) return new Response(null, { status: 401 });
+        if (method === "PUT")
+          api.switches = fieldsOf(json).get("switches") as Record<string, string>;
+        return Response.json({ switches: api.switches });
       }
       if (path === "/api/v1/fill/question-map" && method === "PUT") {
         const forced = api.confirmAnswers.shift();
