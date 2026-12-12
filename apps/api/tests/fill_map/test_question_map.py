@@ -264,3 +264,23 @@ def test_co_app_14_an_odd_setting_value_never_breaks_the_map(admin_db: str) -> N
             ('{"share_fill_keys": "maybe"}', people[0]),
         )
     assert path in shared_paths()  # on unless exactly false; and no error for anyone
+
+
+SWITCHES = "/api/v1/fill/question-map/switches"
+
+
+def test_co_prof_07_fill_switches_default_to_fill_and_are_saved_per_person() -> None:
+    with signed_in_client(email()) as client:
+        first = client.get(SWITCHES).json()
+        saved = client.put(SWITCHES, json={"switches": {"phone": "ask", "linkedin": "never"}})
+        after = client.get(SWITCHES).json()
+        answer = client.put(SWITCHES, json={"switches": {"phone": "ravi@example.com"}})
+        unknown = client.put(SWITCHES, json={"switches": {"password": "never"}})
+    with signed_in_client(email()) as other:
+        theirs = other.get(SWITCHES).json()
+    assert first == {"switches": {}}
+    assert saved.status_code == 200, saved.text
+    assert after == {"switches": {"phone": "ask", "linkedin": "never"}}
+    assert answer.status_code == 422
+    assert unknown.status_code == 422
+    assert theirs == {"switches": {}}

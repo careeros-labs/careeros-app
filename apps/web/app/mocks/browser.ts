@@ -209,6 +209,7 @@ const DEMO_MAIL: MailMessageOut[] = [
   },
 ];
 let fillSharing = true;
+let fillSwitches: Record<string, string> = { phone: "ask" };
 let eeoPolicy = "always_decline";
 // Signed in until Sign out; a reload signs in again.
 let signedIn = true;
@@ -1755,6 +1756,14 @@ export const worker = setupWorker(
       disclosure:
         "Help others fill forms: share which saved-answer KEY fits a form question (never your answers; counted only when 10+ people agree)",
     });
+  }),
+  // Fill switches (CO-PROF-07): per field, fill / ask / never (kept in this page only).
+  http.get("/api/v1/fill/question-map/switches", () =>
+    HttpResponse.json({ switches: fillSwitches }),
+  ),
+  http.put("/api/v1/fill/question-map/switches", async ({ request }) => {
+    fillSwitches = ((await request.json()) as { switches: Record<string, string> }).switches;
+    return HttpResponse.json({ switches: fillSwitches });
   }),
   http.get("/api/v1/usage", () => HttpResponse.json(usage)),
   http.get("/api/v1/usage/today", () => {

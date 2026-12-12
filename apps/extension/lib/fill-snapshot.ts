@@ -9,9 +9,11 @@ import {
   type Ats,
   type ProfileKey,
   type ProfileSnapshot,
+  type FieldSwitches,
 } from "@careeros/fill-core";
 import { isAtsUrl } from "./ats-hosts";
 import { fieldsOf, isOwnPage, MESSAGES, SignInError, type Auth, type Sender } from "./auth";
+import { parseSwitches } from "./fill-settings";
 import type { FrameTarget } from "./fill-frames";
 
 export const FILL_MESSAGES = {
@@ -22,6 +24,7 @@ export const FILL_MESSAGES = {
     "Open a job application on Greenhouse, Lever, Ashby, Workable or Workday, then try again. Or copy your answers and paste them yourself:",
   failed: "Your profile could not be loaded. Please try again.",
   hidden: "The form on this page is hidden, so CareerOS won't fill it.",
+  switches: "Your fill settings could not be read. Please try again.",
   chooseForm:
     "This page has more than one application form. Click into the one to fill, then click Fill again.",
 };
@@ -114,6 +117,8 @@ export type FillMessage = {
   /** Your own confirmations ("Sure") and other people's ("Check"). */
   questions?: Questions;
   shared?: Questions;
+  /** Your fill / ask / never choice per field (CO-PROF-07), from the API. */
+  switches?: FieldSwitches;
 };
 export type FillReply = { ok: boolean; error?: string; profile?: ProfileSnapshot };
 export type FillDeps = {
@@ -148,6 +153,19 @@ async function loadQuestions(
     // The map only helps: without it the form still fills from the rules.
   }
   return { yours: [], shared: [] };
+}
+
+const SWITCHES_URL = "/api/v1/fill/question-map/switches";
+
+/** The person's switches, or null when the API did not answer: then nothing is filled. */
+async function loadSwitches(auth: Auth): Promise<FieldSwitches | null> {
+  try {
+    const response = await auth.apiFetch(SWITCHES_URL);
+    if (!response.ok) return null;
+    return parseSwitches(fieldsOf(await response.json()).get("switches"));
+  } catch {
+    return null;
+  }
 }
 
 /** The person's newest resume, or nothing: a missing, failed or too big file never stops the fill. */
@@ -200,6 +218,9 @@ export async function fillReply(
   if (!frame) return { ok: false, error: FILL_MESSAGES.notAts, profile };
   const { yours, shared } =
     frame.ats && !deps.sample ? await loadQuestions(auth, frame.ats) : { yours: [], shared: [] };
+  // A "never fill" the person set must hold, so without the switches nothing is filled.
+  const switches = deps.sample ? {} : await loadSwitches(auth);
+  if (!switches) return { ok: false, error: FILL_MESSAGES.switches };
   const resume = deps.sample ? undefined : await loadResume(auth);
   try {
     const answer = await deps.sendToFrame(tabId, frame, {
@@ -209,6 +230,7 @@ export async function fillReply(
       ...(label ? { label } : {}),
       ...(yours.length ? { questions: yours } : {}),
       ...(shared.length ? { shared } : {}),
+      ...(Object.keys(switches).length ? { switches } : {}),
     });
     // The frame checks again as the profile arrives, and drops it when it is hidden.
     if (fieldsOf(answer).get("hidden") === true) return { ok: false, error: FILL_MESSAGES.hidden };
@@ -223,6 +245,31 @@ export async function fillReply(
  * script in an ATS frame may ask; the ATS comes from the browser-given address, and only a key is
  * sent, never an answer.
  */
+/**
+ * Answers "fill-switches" from our own pages (the popup's Fill settings): with `switches`, saves
+ * them on the API; without, reads them. Only known fields and choices ever reach the API.
+ */
+export async function switchesReply(
+  message: unknown,
+  sender: Sender,
+  extensionUrl: string,
+  auth: Auth,
+): Promise<{ ok: boolean; switches?: FieldSwitches } | undefined> {
+  const fields = fieldsOf(message);
+  if (!isOwnPage(sender, extensionUrl) || fields.get("type") !== "fill-switches") return undefined;
+  try {
+    if (!(await auth.isSignedIn())) return { ok: false };
+    if (!fields.has("switches")) {
+      const switches = await loadSwitches(auth);
+      return switches ? { ok: true, switches } : { ok: false };
+    }
+    const switches = parseSwitches(fields.get("switches"));
+    return { ok: (await auth.apiFetch(SWITCHES_URL, { switches }, "PUT")).ok, switches };
+  } catch {
+    return { ok: false };
+  }
+}
+
 export async function confirmReply(
   message: unknown,
   sender: { id?: string; url?: string },

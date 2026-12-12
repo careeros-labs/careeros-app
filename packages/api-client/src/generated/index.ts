@@ -560,6 +560,14 @@ export * from "./model/fillMapSharingOut";
 
 export * from "./model/fillSnapshot";
 
+export * from "./model/fillSwitchesIn";
+
+export * from "./model/fillSwitchesInSwitches";
+
+export * from "./model/fillSwitchesOut";
+
+export * from "./model/fillSwitchesOutSwitches";
+
 export * from "./model/findableIn";
 
 export * from "./model/findableInAction";

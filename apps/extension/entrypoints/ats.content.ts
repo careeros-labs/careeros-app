@@ -3,7 +3,6 @@ import { browser } from "wxt/browser";
 import { defineContentScript } from "wxt/utils/define-content-script";
 import { ATS_HOSTS } from "../lib/ats-hosts";
 import { planPage } from "../lib/fill-page";
-import { loadSwitches } from "../lib/fill-settings";
 import type { FillMessage } from "../lib/fill-snapshot";
 import { showPanel } from "../lib/panel";
 import { frameIsShown } from "../lib/visibility";
@@ -48,8 +47,7 @@ const isType = (message: unknown, type: string) =>
 // Checked again here: the page could have hidden or covered this frame since the worker asked.
 async function fill(request: FillMessage) {
   if (!(await frameIsShown(document))) return { hidden: true };
-  const switches = await loadSwitches(browser.storage.local);
-  const plan = planPage(document, request.profile, switches, document.URL, {
+  const plan = planPage(document, request.profile, request.switches ?? {}, document.URL, {
     confirmed: new Map(request.questions),
     shared: new Map(request.shared),
   });
@@ -81,7 +79,8 @@ async function fill(request: FillMessage) {
 function fillRequest(message: unknown): FillMessage | null {
   if (typeof message !== "object" || message === null) return null;
   // Only our own worker gets here (checked by the caller), so the shape is the one it sends.
-  const { type, profile, label, questions, shared, resume } = message as Partial<FillMessage>;
+  const { type, profile, label, questions, shared, resume, switches } =
+    message as Partial<FillMessage>;
   if (type !== "fill-page" || typeof profile !== "object" || profile === null) return null;
-  return { type, profile, label, questions, shared, resume };
+  return { type, profile, label, questions, shared, resume, switches };
 }

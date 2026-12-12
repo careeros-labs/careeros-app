@@ -7479,6 +7479,52 @@
         "title": "FillSnapshot",
         "type": "object"
       },
+      "FillSwitchesIn": {
+        "additionalProperties": false,
+        "description": "CO-PROF-07: the person's choice per fill profile field. Fields not named mean \"fill\".",
+        "properties": {
+          "switches": {
+            "additionalProperties": {
+              "enum": [
+                "fill",
+                "ask",
+                "never"
+              ],
+              "type": "string"
+            },
+            "maxProperties": 17,
+            "title": "Switches",
+            "type": "object"
+          }
+        },
+        "required": [
+          "switches"
+        ],
+        "title": "FillSwitchesIn",
+        "type": "object"
+      },
+      "FillSwitchesOut": {
+        "properties": {
+          "switches": {
+            "additionalProperties": {
+              "enum": [
+                "fill",
+                "ask",
+                "never"
+              ],
+              "type": "string"
+            },
+            "description": "Per profile field: fill, ask (decide on the page) or never. Missing = fill",
+            "title": "Switches",
+            "type": "object"
+          }
+        },
+        "required": [
+          "switches"
+        ],
+        "title": "FillSwitchesOut",
+        "type": "object"
+      },
       "FindableIn": {
         "properties": {
           "action": {
@@ -37721,6 +37767,104 @@
           }
         },
         "summary": "Set Sharing",
+        "tags": [
+          "fill"
+        ]
+      }
+    },
+    "/api/v1/fill/question-map/switches": {
+      "get": {
+        "description": "CO-PROF-07: per profile field, fill / ask / never. The extension reads it before filling.",
+        "operationId": "getFillSwitches",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FillSwitchesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get Switches",
+        "tags": [
+          "fill"
+        ]
+      },
+      "put": {
+        "description": "Set from web Settings or the extension's Fill settings: one list, two places to change it.",
+        "operationId": "setFillSwitches",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FillSwitchesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FillSwitchesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Too many requests (rate_limited)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait first",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Set Switches",
         "tags": [
           "fill"
         ]

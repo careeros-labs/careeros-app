@@ -5,6 +5,7 @@ from collections import defaultdict
 from typing import Any
 
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 from psycopg_pool import AsyncConnectionPool
 
 from careeros_api.fill_map.schemas import (
@@ -13,6 +14,8 @@ from careeros_api.fill_map.schemas import (
     FillMapItem,
     FillMapOut,
     FillMapSharingOut,
+    FillSwitch,
+    FillSwitchesOut,
 )
 from careeros_api.identity import Principal
 from careeros_api.insights.pooled import MIN_PEOPLE
@@ -107,3 +110,25 @@ async def set_sharing(pool: AsyncConnectionPool, who: Principal, share: bool) ->
             (share, who.user_id),
         )
     return FillMapSharingOut(share=share, disclosure=DISCLOSURE)
+
+
+async def switches(pool: AsyncConnectionPool, who: Principal) -> FillSwitchesOut:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        row = await (
+            await conn.execute(
+                "SELECT settings->'fill_switches' FROM users WHERE id = %s", (who.user_id,)
+            )
+        ).fetchone()
+    return FillSwitchesOut(switches=row[0] if row and row[0] else {})
+
+
+async def set_switches(
+    pool: AsyncConnectionPool, who: Principal, switches: dict[str, FillSwitch]
+) -> FillSwitchesOut:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        await conn.execute(
+            "UPDATE users SET settings = settings || jsonb_build_object('fill_switches', %s::jsonb)"
+            " WHERE id = %s",
+            (Jsonb(switches), who.user_id),
+        )
+    return FillSwitchesOut(switches=switches)

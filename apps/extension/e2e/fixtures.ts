@@ -34,6 +34,7 @@ const s256 = (verifier: string) => createHash("sha256").update(verifier).digest(
  * from then on every refresh and API call needs a new proof by it.
  */
 function fakeApi() {
+  let switches: Record<string, string> = {};
   const seen = {
     paths: [] as string[],
     issued: [] as string[],
@@ -151,6 +152,11 @@ function fakeApi() {
         return { status: 200, json: { items: [] } };
       if (url.pathname === "/api/v1/fill/question-map" && method === "PUT")
         return { status: 204, body: "" };
+      // Fill switches (CO-PROF-07): one list for the popup and web Settings.
+      if (url.pathname === "/api/v1/fill/question-map/switches") {
+        if (method === "PUT") switches = JSON.parse(body).switches;
+        return { status: 200, json: { switches } };
+      }
       if (url.pathname === "/api/v1/jobs/capture" && method === "POST") {
         seen.captured.push(JSON.parse(body));
         seen.captureHeaders.push({ authorization: auth, dpop: proof });

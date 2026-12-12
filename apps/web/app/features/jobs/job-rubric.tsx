@@ -139,7 +139,7 @@ function GapActions({ priority }: { priority: JobPriority }) {
   );
 }
 
-/** "6 of 9 must-haves you can prove are proven · 2 still missing · 1 mentioned on your resume, not
+/** "6 of 9 must-haves you can prove are proven · 2 with no proof yet · 1 mentioned on your resume, not
  * proven yet · 1 more must-have to check yourself" (CO-ROLE-05): each number counts exactly what it
  * names, and proven + missing + mentioned are the must-haves you can prove. Then the way to the
  * tailored resume. */
@@ -158,7 +158,7 @@ function GapSummary({ priorities }: { priorities: JobPriority[] }) {
         ? "must-have you can prove is proven"
         : "must-haves you can prove are proven"
     }`,
-    missing > 0 && `${missing} still missing`,
+    missing > 0 && `${missing} with no proof yet`,
     mentioned > 0 && `${mentioned} mentioned on your resume, not proven yet`,
     check > 0 && `${check} more must-have${check === 1 ? "" : "s"} to check yourself`,
   ];
