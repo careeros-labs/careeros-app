@@ -139,23 +139,32 @@ function GapActions({ priority }: { priority: JobPriority }) {
   );
 }
 
-/** "6 of 9 must-haves you can prove are proven · 1 more must-have to check yourself": each
- * number counts exactly what it names. Then the way to the tailored resume. */
+/** "6 of 9 must-haves you can prove are proven · 2 still missing · 1 mentioned on your resume, not
+ * proven yet · 1 more must-have to check yourself" (CO-ROLE-05): each number counts exactly what it
+ * names, and proven + missing + mentioned are the must-haves you can prove. Then the way to the
+ * tailored resume. */
 function GapSummary({ priorities }: { priorities: JobPriority[] }) {
   const musts = priorities.filter((p) => p.need === "must" && p.proof !== null);
-  const proven = musts.filter((p) => p.proof === "proven").length;
+  const count = (proof: JobPriority["proof"]) => musts.filter((p) => p.proof === proof).length;
+  const proven = count("proven");
+  const missing = count("none");
+  const mentioned = count("mentioned");
   // Work status and years: stories cannot prove them, so they are counted apart, musts only.
   const check = priorities.filter((p) => p.need === "must" && p.proof === null).length;
   if (priorities.length === 0) return null;
+  const parts = [
+    `${proven} of ${musts.length} ${
+      musts.length === 1
+        ? "must-have you can prove is proven"
+        : "must-haves you can prove are proven"
+    }`,
+    missing > 0 && `${missing} still missing`,
+    mentioned > 0 && `${mentioned} mentioned on your resume, not proven yet`,
+    check > 0 && `${check} more must-have${check === 1 ? "" : "s"} to check yourself`,
+  ];
   return (
     <div className="flex flex-wrap items-center gap-x-4">
-      <p className="text-small">
-        {proven} of {musts.length}{" "}
-        {musts.length === 1
-          ? "must-have you can prove is proven"
-          : "must-haves you can prove are proven"}
-        {check > 0 && ` · ${check} more must-have${check === 1 ? "" : "s"} to check yourself`}
-      </p>
+      <p className="text-small">{parts.filter(Boolean).join(" · ")}</p>
       <a href="#tailor-heading" className={action}>
         Tailor resume for this job
       </a>
