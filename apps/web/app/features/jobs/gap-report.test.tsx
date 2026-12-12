@@ -29,6 +29,32 @@ describe("Gap report, CO-EVAL-06", () => {
     );
   });
 
+  it("co_role_05_says_how_many_must_haves_are_still_missing_or_only_mentioned", async () => {
+    const must = (name: string, proof: "proven" | "mentioned" | "none", stories = 0) => ({
+      kind: "skill",
+      name,
+      need: "must",
+      quote: `${name} required.`,
+      why: null,
+      proof,
+      stories,
+    });
+    const section = await report({
+      ...JOB_RUBRIC,
+      priorities: [
+        ...JOB_RUBRIC.priorities.filter((p) => p.name === "No visa sponsorship"),
+        must("Kafka", "proven", 2),
+        must("Airflow", "none"),
+        must("Terraform", "none"),
+        must("Python", "mentioned"),
+      ],
+    });
+    // One home per count: proven + still missing + only mentioned = the must-haves you can prove.
+    expect(section.textContent).toContain(
+      "1 of 4 must-haves you can prove are proven · 2 still missing · 1 mentioned on your resume, not proven yet · 1 more must-have to check yourself",
+    );
+  });
+
   it("f3_a_nice_to_have_you_cannot_prove_is_not_counted_as_a_must_have_to_check", async () => {
     const years = {
       kind: "years",
