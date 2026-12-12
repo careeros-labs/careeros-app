@@ -10,8 +10,9 @@ the body would go somewhere we did not choose.
 import ipaddress
 import re
 import socket
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
+from functools import cache
 from typing import Any
 
 import anyio
@@ -33,6 +34,10 @@ _HOST = re.compile(r"[a-z0-9.-]+")
 # NAT64 (RFC 6052) carries an IPv4 address in its last 32 bits; the local-use range is never public.
 _NAT64 = ipaddress.ip_network("64:ff9b::/96")
 _NAT64_LOCAL = ipaddress.ip_network("64:ff9b:1::/48")
+# A network may use its own NAT64 prefix; ipv4only.arpa answers with these two addresses inside it.
+_IPV4ONLY_ARPA = frozenset(
+    {int(ipaddress.IPv4Address("192.0.0.170")), int(ipaddress.IPv4Address("192.0.0.171"))}
+)
 # The XML types: sitemaps and job feeds. Read as text by patterns only, never by an XML parser.
 READABLE_TYPES = (
     "text/",
@@ -80,14 +85,35 @@ async def resolve(host: str, port: int) -> list[str]:
     return sorted({str(info[4][0]) for info in infos})
 
 
-def is_public(address: str) -> bool:
+def nat64_prefixes(addresses: Iterable[str]) -> frozenset[ipaddress.IPv6Network]:
+    """The network's own NAT64 prefixes, from the IPv6 answers for ipv4only.arpa (RFC 7050).
+    shortcut: only /96 prefixes (IPv4 in the last 32 bits); add RFC 6052's other lengths if seen."""
+    found = set()
+    for address in addresses:
+        ip = ipaddress.ip_address(address.split("%", 1)[0])
+        if isinstance(ip, ipaddress.IPv6Address) and int(ip) & 0xFFFFFFFF in _IPV4ONLY_ARPA:
+            found.add(ipaddress.IPv6Network((int(ip) >> 32 << 32, 96)))
+    return frozenset(found)
+
+
+@cache
+def local_nat64() -> frozenset[ipaddress.IPv6Network]:
+    """Asked once per process; no answer (no NAT64, no IPv6) means no extra prefix."""
+    try:
+        infos = socket.getaddrinfo("ipv4only.arpa", None, socket.AF_INET6, socket.SOCK_STREAM)
+    except OSError:
+        return frozenset()
+    return nat64_prefixes(str(info[4][0]) for info in infos)
+
+
+def is_public(address: str, nat64: frozenset[ipaddress.IPv6Network] = frozenset()) -> bool:
     ip: ipaddress.IPv4Address | ipaddress.IPv6Address = ipaddress.ip_address(
         address.split("%", 1)[0]
     )
     if isinstance(ip, ipaddress.IPv6Address):
         if ip in _NAT64_LOCAL:
             return False
-        if ip in _NAT64:
+        if ip in _NAT64 or any(ip in prefix for prefix in nat64):
             ip = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
         elif ip.ipv4_mapped:
             ip = ip.ipv4_mapped
@@ -271,7 +297,8 @@ async def _pinned_request(
 ) -> httpx2.Request:
     port = _check_shape(url)
     addresses = await resolver(url.host, port)
-    if not addresses or not all(is_public(a) for a in addresses):
+    nat64 = await anyio.to_thread.run_sync(local_nat64)
+    if not addresses or not all(is_public(a, nat64) for a in addresses):
         raise UrlNotAllowedError(reason="not a public address")
     host_header = url.host if url.port is None else f"{url.host}:{url.port}"
     return client.build_request(
