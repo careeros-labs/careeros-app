@@ -60,6 +60,7 @@ from careeros_api.settings import get_settings
 from careeros_api.signals import reading as award_reading
 from careeros_api.sources import portfolio, service
 from careeros_api.sponsors.load import load_file as load_lca
+from careeros_api.support_tickets import service as support_service
 from careeros_api.support_tickets import team as support
 from careeros_api.tailor import service as tailoring
 from careeros_api.tailor.ai import AnthropicModel, Model
@@ -176,6 +177,7 @@ async def run_scheduler() -> None:
                     # Its own transaction, so a problem here never undoes the queue sweep.
                     async with queue_pool.connection() as conn:
                         await legal_log.sweep(conn)
+                    await support_service.forget_old_contacts(queue_pool)
             except (psycopg.Error, OSError) as exc:  # e.g. the database restarts; keep going
                 logger.warning("scheduler.loop_error", extra={"error": type(exc).__name__})
             await asyncio.sleep(SCHEDULER_EVERY.total_seconds())

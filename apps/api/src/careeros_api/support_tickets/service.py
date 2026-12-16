@@ -148,3 +148,11 @@ async def add_barrier_report(pool: AsyncConnectionPool, body: BarrierReportIn) -
             "INSERT INTO barrier_reports (text, page, contact_email) VALUES (%s, %s, %s)",
             (body.text, body.page, body.contact_email),
         )
+
+
+async def forget_old_contacts(queue_pool: AsyncConnectionPool) -> int:
+    """Empties barrier reporters' emails older than 90 days, up to 1000 a call; returns how many."""
+    async with queue_pool.connection() as conn:
+        cur = await conn.execute("SELECT barrier_contacts_forget()")
+        row = await cur.fetchone()
+    return int(row[0]) if row else 0
