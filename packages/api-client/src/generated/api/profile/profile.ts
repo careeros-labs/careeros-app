@@ -52,6 +52,10 @@ import type {
 } from '../../model/benchCardOut';
 
 import type {
+  BodyImportProfileFacts
+} from '../../model/bodyImportProfileFacts';
+
+import type {
   BodyUploadResume
 } from '../../model/bodyUploadResume';
 
@@ -102,6 +106,14 @@ import type {
 import type {
   PreferencesOutput
 } from '../../model/preferencesOutput';
+
+import type {
+  ProfileImportResultOut
+} from '../../model/profileImportResultOut';
+
+import type {
+  ProfileImportsOut
+} from '../../model/profileImportsOut';
 
 import type {
   ProfileIn
@@ -2240,6 +2252,271 @@ export const usePutEeoPolicy = <TError = ErrorOut,
         TContext
       > => {
       return useMutation(getPutEeoPolicyMutationOptions(options), queryClient);
+    }
+    export const getListProfileImportsUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/profiles/${profileId}/imports`
+}
+
+/**
+ * @summary List Profile Imports
+ */
+export const listProfileImports = async (profileId: string, options?: Parameters<typeof apiFetch>[1]): Promise<ProfileImportsOut> => {
+
+  return apiFetch<ProfileImportsOut>(getListProfileImportsUrl(profileId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListProfileImportsQueryKey = (profileId: string,) => {
+    return [
+    `/api/v1/profiles/${profileId}/imports`
+    ] as const;
+    }
+
+
+export const getListProfileImportsQueryOptions = <TData = Awaited<ReturnType<typeof listProfileImports>>, TError = ErrorOut>(profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProfileImports>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListProfileImportsQueryKey(profileId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listProfileImports>>> = ({ signal }) => listProfileImports(profileId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: profileId !== null && profileId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listProfileImports>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListProfileImportsQueryResult = NonNullable<Awaited<ReturnType<typeof listProfileImports>>>
+export type ListProfileImportsQueryError = ErrorOut
+
+
+/** @summary List Profile Imports */
+export function useListProfileImports<TData = Awaited<ReturnType<typeof listProfileImports>>, TError = ErrorOut>(
+ profileId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProfileImports>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listProfileImports>>,
+          TError,
+          Awaited<ReturnType<typeof listProfileImports>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Profile Imports */
+export function useListProfileImports<TData = Awaited<ReturnType<typeof listProfileImports>>, TError = ErrorOut>(
+ profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProfileImports>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listProfileImports>>,
+          TError,
+          Awaited<ReturnType<typeof listProfileImports>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Profile Imports */
+export function useListProfileImports<TData = Awaited<ReturnType<typeof listProfileImports>>, TError = ErrorOut>(
+ profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProfileImports>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List Profile Imports */
+export function useListProfileImports<TData = Awaited<ReturnType<typeof listProfileImports>>, TError = ErrorOut>(
+ profileId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listProfileImports>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListProfileImportsQueryOptions(profileId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getImportProfileFactsUrl = (profileId: string,) => {
+
+
+
+
+  return `/api/v1/profiles/${profileId}/imports`
+}
+
+/**
+ * A LinkedIn data-export .zip (Positions, Education, Skills, Certifications) or a JSON Resume
+ * .json file (also Reactive Resume's export), read through one mapping into unverified profile
+ * facts, sealed with your key. Nothing is used until you confirm an item. An item holding a
+ * private number (SSN, account...) is skipped; each list keeps its first 50 items. 415 for
+ * other files, 413 over 50 MB.
+ * @summary Import Profile Facts
+ */
+export const importProfileFacts = async (profileId: string,
+    bodyImportProfileFacts: BodyImportProfileFacts, options?: Parameters<typeof apiFetch>[1]): Promise<ProfileImportResultOut> => {
+    const formData = new FormData();
+formData.append(`file`, bodyImportProfileFacts.file);
+
+  return apiFetch<ProfileImportResultOut>(getImportProfileFactsUrl(profileId),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+
+
+export const getImportProfileFactsMutationKey = () => ['importProfileFacts'] as const;
+
+export const getImportProfileFactsMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importProfileFacts>>, TError,ImportProfileFactsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importProfileFacts>>, TError,ImportProfileFactsMutationVariables, TContext> => {
+
+const mutationKey = getImportProfileFactsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importProfileFacts>>, ImportProfileFactsMutationVariables> = (props) => {
+          const {profileId,data} = props ?? {};
+
+          return  importProfileFacts(profileId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportProfileFactsMutationResult = NonNullable<Awaited<ReturnType<typeof importProfileFacts>>>
+    export type ImportProfileFactsMutationBody = BodyImportProfileFacts
+    export type ImportProfileFactsMutationError = ErrorOut
+    export type ImportProfileFactsMutationVariables = {profileId: string;data: BodyImportProfileFacts}
+
+    /**
+ * A LinkedIn data-export .zip (Positions, Education, Skills, Certifications) or a JSON Resume
+ * .json file (also Reactive Resume's export), read through one mapping into unverified profile
+ * facts, sealed with your key. Nothing is used until you confirm an item. An item holding a
+ * private number (SSN, account...) is skipped; each list keeps its first 50 items. 415 for
+ * other files, 413 over 50 MB.
+ * @summary Import Profile Facts
+ */
+export const useImportProfileFacts = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importProfileFacts>>, TError,ImportProfileFactsMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importProfileFacts>>,
+        TError,
+        ImportProfileFactsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getImportProfileFactsMutationOptions(options), queryClient);
+    }
+    export const getConfirmProfileImportUrl = (profileId: string,
+    kind: 'work' | 'education' | 'skills' | 'certifications',
+    index: number,) => {
+
+
+
+
+  return `/api/v1/profiles/${profileId}/imports/${kind}/${index}/confirm`
+}
+
+/**
+ * You checked this imported item: it becomes verified and may feed tailoring and export.
+ * @summary Confirm Profile Import
+ */
+export const confirmProfileImport = async (profileId: string,
+    kind: 'work' | 'education' | 'skills' | 'certifications',
+    index: number, options?: Parameters<typeof apiFetch>[1]): Promise<ProfileImportsOut> => {
+
+  return apiFetch<ProfileImportsOut>(getConfirmProfileImportUrl(profileId,kind,index),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getConfirmProfileImportMutationKey = () => ['confirmProfileImport'] as const;
+
+export const getConfirmProfileImportMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmProfileImport>>, TError,ConfirmProfileImportMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmProfileImport>>, TError,ConfirmProfileImportMutationVariables, TContext> => {
+
+const mutationKey = getConfirmProfileImportMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmProfileImport>>, ConfirmProfileImportMutationVariables> = (props) => {
+          const {profileId,kind,index} = props ?? {};
+
+          return  confirmProfileImport(profileId,kind,index,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmProfileImportMutationResult = NonNullable<Awaited<ReturnType<typeof confirmProfileImport>>>
+
+    export type ConfirmProfileImportMutationError = ErrorOut
+    export type ConfirmProfileImportMutationVariables = {profileId: string;kind: 'work' | 'education' | 'skills' | 'certifications';index: number}
+
+    /**
+ * You checked this imported item: it becomes verified and may feed tailoring and export.
+ * @summary Confirm Profile Import
+ */
+export const useConfirmProfileImport = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmProfileImport>>, TError,ConfirmProfileImportMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmProfileImport>>,
+        TError,
+        ConfirmProfileImportMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConfirmProfileImportMutationOptions(options), queryClient);
     }
     export const getGetPreferencesUrl = (profileId: string,) => {
 

@@ -270,6 +270,8 @@ export * from "./model/bodyCheckVendorResume";
 
 export * from "./model/bodyImportLinkedin";
 
+export * from "./model/bodyImportProfileFacts";
+
 export * from "./model/bodyPreviewApplicationImport";
 
 export * from "./model/bodyPreviewLinkedinImport";
@@ -665,6 +667,22 @@ export * from "./model/importResultOut";
 export * from "./model/importRowOut";
 
 export * from "./model/importRowOutStatus";
+
+export * from "./model/importedCertification";
+
+export * from "./model/importedCertificationStatus";
+
+export * from "./model/importedEducation";
+
+export * from "./model/importedEducationStatus";
+
+export * from "./model/importedSkill";
+
+export * from "./model/importedSkillStatus";
+
+export * from "./model/importedWork";
+
+export * from "./model/importedWorkStatus";
 
 export * from "./model/insightsOut";
 
@@ -1169,6 +1187,10 @@ export * from "./model/prepStory";
 export * from "./model/prepareOut";
 
 export * from "./model/prepareOutStopped";
+
+export * from "./model/profileImportResultOut";
+
+export * from "./model/profileImportsOut";
 
 export * from "./model/profileIn";
 
