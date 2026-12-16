@@ -11,12 +11,14 @@ never used."""
 import json
 import re
 from functools import cache
+from pathlib import Path
 from typing import NamedTuple
 
 from careeros_api.jobs.friction import friction
 from careeros_api.jobs.poster import RULES_FILE
 from careeros_api.jobs.text import MAX_TEXT, any_phrase
 
+QUALITY_FILE = Path(__file__).resolve().parents[3] / "rules" / "quality.json"
 QUOTE = 120
 WINDOW = 300  # characters read each side of a match for an exception, so long text stays fast
 # Cyrillic and Greek look-alike letters -> Latin, so "Telegram" with a Cyrillic a still matches.
@@ -37,15 +39,6 @@ _LAST4 = re.compile(r"\blast (?:4|four)(?: digits)?(?: of)?(?: your)?\s*$", re.I
 _AFTER_OFFER = re.compile(
     r"\bafter (an? |the |your )?(job )?offer|\bupon hire|\bafter (you are )?hired|\bfirst day"
     r"|\bonboarding|\bI-?9\b|\boffer letter",
-    re.I,
-)
-_CHEQUE = (
-    r"(?:cheques?|(?:a|the|your|company|cashier.?s|certified|business|paper) checks?"
-    r"|money orders?)"
-)
-_CHAT_APP = re.compile(
-    r"t-?e-?l-?e-?g-?r-?a-?m|w-?h-?a-?t-?s\s?-?a-?p-?p|signal (?:app|messenger)|via signal"
-    r"|on signal|wickr|google hangouts|kik messenger|t\.me/|wa\.me/|chat\.whatsapp\.com",
     re.I,
 )
 _CONTACT = re.compile(
@@ -107,9 +100,6 @@ _PAY = re.compile(
 )
 
 
-_CRYPTO_WORD = r"\b(?:bitcoin|btc|crypto\w*|usdt|tether|gift ?cards?)\b"
-
-
 class _Signal(NamedTuple):
     code: str
     level: str
@@ -120,122 +110,7 @@ class _Signal(NamedTuple):
     # A word every match contains: a text without it is skipped in one quick pass, so a text full
     # of near misses ("paid paid paid …") never tries the slower pattern at each one.
     needs_word: re.Pattern[str] | None = None
-
-
-_FEE = _Signal(
-    "asks_fee",
-    "high",
-    "Asks you to pay a fee to get or start the job. Real employers do not charge you.",
-    re.compile(
-        r"\b(?:training|application|registration|processing|onboarding|enrol+ment|certification"
-        r"|starter kit|background[- ]check|admin|marketing|placement)\s+(?:fees?|costs?|charges?"
-        r"|deposits?)\b"
-        # A share of your pay to the recruiter (CO-TRUST-03): "you pay us 10% of your salary".
-        # Only when you are the payer: "we pay 10% of your salary into your 401(k)" is a benefit.
-        # A "never", "not" or "won't" between you and pay ends it: "you will never pay us 10%".
-        r"|\b(?:you\s+(?:(?!(?:never|not|no|don.?t|won.?t)\b)\w+\s+){0,3}?"
-        r"(?:pay|give|share|transfer)"
-        r"|we\s+(?:will\s+)?(?:deduct|take|keep|charge\s+you))\b[^.]{0,30}?\b\d{1,2}\s?%\s+of\s+"
-        r"(?:your\s+)?(?:first\s+|monthly\s+|annual\s+)?(?:(?:month|year)'?s?\s+)?"
-        r"(?:salary|pay|wages|earnings|income)\b(?![^.]{0,30}\btax(?:es)?\b)"  # not a tax note
-        r"|\bpay (?:a |the |an )?(?:small |one[- ]time |refundable )?(?:fee|deposit)\b"
-        r"|\bfee of \$"
-        r"|\b(?:visa|sponsorship|h-?1b|uscis|immigration|green card|petition|filing|attorney"
-        r"|legal)\s+(?:filing |processing |petition )?(?:fees?|costs?|charges?)\b",
-        re.I,
-    ),
-    # Skip only when the employer pays the fee (a visa word alone does not hide "pay a fee of
-    # $200 for visa sponsorship").
-    re.compile(
-        r"\b(?:paid|covered) by (?:the |our )?(?:hiring company|company|employer|client|us)\b"
-        r"|\b(?:we|company|employers?|clients?)\b(?:(?!\byou\b)[^.]){0,20}\b(?:pays?|covers?)\b"
-        r"(?:(?!\byou\b)[^.]){0,40}\b(?:fees?|costs?|charges?)\b",
-        re.I,
-    ),
-)
-_SIGNALS = (
-    _FEE,
-    _Signal(
-        "equipment_cheque",
-        "high",
-        "Talks about a cheque for equipment, or buying equipment from their vendor. This is a"
-        " common fake-cheque trick.",
-        re.compile(
-            _CHEQUE + r"[^.]{0,60}\b(?:equipment|laptop|computer|supplies|software|office|vendor)\b"
-            r"|\b(?:deposit|cash)\b[^.]{0,30}" + _CHEQUE + r"|\b(?:purchase|buy)\b[^.]{0,60}"
-            r"\bfrom (?:our|the|an?) (?:approved|designated|preferred|certified) vendor"
-            r"|\byou (?:will |must |need to |are required to )(?:buy|purchase)\b[^.]{0,60}"
-            r"\b(?:equipment|laptop|computer|software|supplies)\b",
-            re.I,
-        ),
-    ),
-    _Signal(
-        "chat_app",
-        "high",
-        "Asks you to move the talk to a chat app (Telegram, WhatsApp, Signal and similar). Real"
-        " recruiters use company email or calls.",
-        _CHAT_APP,
-        needs_contact=True,
-    ),
-    _Signal(
-        "text_interview",
-        "high",
-        "The interview happens by text chat only. Real interviews use a call or video.",
-        re.compile(
-            r"\b(?:interview|screening)s?\b[^.]{0,40}\b(?:via|by|over|through|on)\s+"
-            r"(?:microsoft\s+|google\s+)?(?:teams\s+|skype\s+)?"
-            r"(?:text|chat|instant messag\w*)\b|\btext[- ]?(?:based|only) interview"
-            r"|\b(?:teams|skype|google) chat (?:interview|only)\b",
-            re.I,
-        ),
-    ),
-    _Signal(
-        "asks_ssn_or_bank",
-        "high",
-        "Asks for your SSN or bank details before any offer. Share these only after a real"
-        " written offer.",
-        re.compile(
-            r"\b(?:full )?(?:s\.?\s?s\.?\s?n\b\.?|soc(?:ial|\.)? sec(?:urity|\.)?(?: number)?"
-            r"|bank (?:account|details|info\w*)|routing number|credit card|debit card)\b",
-            re.I,
-        ),
-        _AFTER_OFFER,
-    ),
-    _Signal(
-        "high_pay_easy_work",
-        "high",
-        "Very high pay for simple work, with no interview or experience needed.",
-        None,
-    ),
-    _Signal(
-        "crypto_or_gift_cards",
-        "high",
-        "Talks about pay or purchases in crypto or gift cards. Real employers pay by normal"
-        " payroll.",
-        re.compile(
-            r"\b(?:paid|pay|payment|salary|salaries|wages?|compensation|reimburs\w*)\b[^.]{0,60}"
-            + _CRYPTO_WORD
-            + r"|\b(?:buy|purchase)\b[^.]{0,40}\bgift ?cards?\b",
-            re.I,
-        ),
-        needs_word=re.compile(_CRYPTO_WORD, re.I),
-    ),
-    _Signal(
-        "early_id_request",
-        "check",
-        "Asks for an ID document (licence, passport or visa copy, or last 4 of SSN) early."
-        " Vendors sometimes ask this; share only after you confirm who they are.",
-        re.compile(
-            r"\blast (?:4|four)(?: digits)?(?: of)?(?: your)? (?:ssn|social)"
-            r"|\b(?:dl|driver.?s? licen[cs]e|driving licen[cs]e|passport|visa|photo id|id)"
-            r"\s*(?:copy|scan|photo|front and back)\b"
-            r"|\b(?:copy|scan|photo) of (?:your )?"
-            r"(?:dl|driver.?s? licen[cs]e|passport|visa|photo id|id)\b",
-            re.I,
-        ),
-        _AFTER_OFFER,
-    ),
-)
+    pay_limits: tuple[int, int] = (0, 0)  # the pay rule: least hourly and weekly pay that counts
 
 
 def quality_flags(
@@ -271,14 +146,14 @@ def quality_flags(
 
 def _find(signal: _Signal, text: str, sentences: list[str], url: str) -> str | None:
     if signal.pattern is None:
-        return _high_pay(text, sentences)
+        return _high_pay(text, sentences, *signal.pay_limits)
     if signal.needs_word is not None and not signal.needs_word.search(text):
         return None
     for s in sentences:
         m = next((m for m in signal.pattern.finditer(s) if _counts(s, m, signal.skip)), None)
         if m and (not signal.needs_contact or _CONTACT.search(s)):
             return _quote(s, m.start(), m.end())
-    if signal.pattern is _CHAT_APP and _CHAT_APP.search(url):  # the apply link opens a chat app
+    if signal.code == "chat_app" and signal.pattern.search(url):  # the apply link opens a chat app
         return url[:QUOTE]
     return None
 
@@ -312,13 +187,15 @@ def _counts(s: str, m: re.Match[str], skip: re.Pattern[str] | None) -> bool:
     return not skip.search(clause)
 
 
-def _high_pay(text: str, sentences: list[str]) -> str | None:
+def _high_pay(text: str, sentences: list[str], hourly_min: int, weekly_min: int) -> str | None:
     if not (_ENTRY_ROLE.search(text) and _EASY.search(text)):
         return None
     for s in sentences:
         for m in _PAY.finditer(s):
             hourly, weekly = m[1], m[2]
-            if (hourly and int(hourly) >= 35) or (weekly and int(weekly.replace(",", "")) >= 1500):
+            if (hourly and int(hourly) >= hourly_min) or (
+                weekly and int(weekly.replace(",", "")) >= weekly_min
+            ):
                 return _quote(s, m.start(), m.end())
     return None
 
@@ -362,13 +239,25 @@ def evergreen_pattern() -> re.Pattern[str]:
     return any_phrase(json.loads(RULES_FILE.read_text())["evergreen_phrases"])
 
 
-@cache
+@cache  # the shipped file only, so one copy per process is safe
 def _signals() -> tuple[_Signal, ...]:
-    evergreen = _Signal(
-        "ghost_evergreen",
-        "check",
-        "The posting uses always-open wording. It may collect resumes for future openings"
-        " rather than fill one now; check that a real opening exists.",
-        evergreen_pattern(),
-    )
-    return (*_SIGNALS, evergreen)
+    """The rules of rules/quality.json (CO-ING-06), in file order."""
+    found = []
+    for r in json.loads(QUALITY_FILE.read_text())["rules"]:
+        if r["code"] == "ghost_evergreen":
+            pattern: re.Pattern[str] | None = evergreen_pattern()
+        else:
+            pattern = re.compile(r["pattern"], re.I) if "pattern" in r else None
+        found.append(
+            _Signal(
+                r["code"],
+                r["level"],
+                r["reason"],
+                pattern,
+                re.compile(r["skip"], re.I) if "skip" in r else None,
+                r.get("needs_contact", False),
+                re.compile(r["needs_word"], re.I) if "needs_word" in r else None,
+                (r.get("min_hourly", 0), r.get("min_weekly", 0)),
+            )
+        )
+    return tuple(found)
