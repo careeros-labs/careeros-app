@@ -50,6 +50,7 @@ describe("JSON Resume", () => {
         { key: "notice_period", answer: "Two weeks", legal: false, ...answer, ...stamp },
         { key: "authorized_to_work", answer: true, legal: true, ...answer, ...stamp },
         { key: "desired_rate", answer: "$70/h C2C", legal: false, ...answer, ...stamp },
+        { key: "q_payrange", answer: "$140k-$160k", legal: false, ...answer, ...stamp },
       ],
       engagements: [
         {

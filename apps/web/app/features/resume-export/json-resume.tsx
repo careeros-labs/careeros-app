@@ -64,8 +64,10 @@ export function toJsonResume(
     }),
   );
   const careeros = filled({
+    // Only the bank's own keys: a learned q_ answer is tied to one exact question and can hold pay
+    // the rules did not recognise ("What pay range are you looking for?").
     answers: (extras.answers ?? [])
-      .filter((a) => !a.legal && !PAY_KEYS.has(a.key))
+      .filter((a) => !a.legal && !PAY_KEYS.has(a.key) && !a.key.startsWith("q_"))
       .map((a) => ({ key: a.key, answer: a.answer })),
     // Only what the person confirmed: the draft read from the resume is not theirs yet.
     engagements: (extras.engagements ?? [])
