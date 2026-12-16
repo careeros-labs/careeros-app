@@ -144,6 +144,10 @@ def test_co_prof_08_json_resume_file_uses_the_same_mapping(world: World) -> None
         odd = client.post(
             imports_url(profile_id), files={"file": ("notes.txt", b"hello", "text/plain")}
         )
+        again = client.post(
+            imports_url(profile_id),
+            files={"file": ("resume.json", json.dumps(resume).encode(), "application/json")},
+        )
         missing = client.post(imports_url(profile_id, "/skills/9/confirm"))
     assert done.status_code == 200, done.text
     body = done.json()
@@ -161,6 +165,41 @@ def test_co_prof_08_json_resume_file_uses_the_same_mapping(world: World) -> None
     assert body["certifications"][0]["issuer"] == "CNCF"
     assert odd.status_code == 415
     assert missing.status_code == 404
+    assert again.json()["skills"] == [{"name": "Python", "status": "unverified"}]
+
+
+def test_co_prof_08_a_confirmed_item_stays_confirmed_when_the_file_comes_again(
+    world: World,
+) -> None:
+    resume = {"skills": [{"name": "Python"}, {"name": "SQL"}]}
+    file = {"file": ("resume.json", json.dumps(resume).encode(), "application/json")}
+    with person("ravi.again@example.com") as client:
+        profile_id = new_profile(client)
+        client.post(imports_url(profile_id), files=file)
+        client.post(imports_url(profile_id, "/skills/0/confirm"))
+        again = client.post(imports_url(profile_id), files=file)
+    assert [s["status"] for s in again.json()["skills"]] == ["verified", "unverified"]
+
+
+def test_co_prof_08_unreadable_files_are_refused_not_a_crash(world: World) -> None:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("Skills.csv", "Name\n" + "Python\n" * 200)
+    raw = bytearray(buffer.getvalue())
+    start = raw.index(b"Skills.csv") + len(b"Skills.csv")
+    raw[start + 2 : start + 12] = b"\xff" * 10  # the deflate stream is damaged
+    cases = {
+        "list_is_a_number.json": json.dumps({"work": 5}).encode(),
+        "nested.json": b"[" * 100_000 + b"]" * 100_000,
+        "damaged.zip": bytes(raw),
+    }
+    with person("ravi.odd@example.com") as client:
+        profile_id = new_profile(client)
+        codes = {
+            name: client.post(imports_url(profile_id), files={"file": (name, body)}).status_code
+            for name, body in cases.items()
+        }
+    assert codes == {"list_is_a_number.json": 200, "nested.json": 415, "damaged.zip": 415}
 
 
 def test_co_prof_08_lists_are_capped_at_fifty_items(world: World) -> None:

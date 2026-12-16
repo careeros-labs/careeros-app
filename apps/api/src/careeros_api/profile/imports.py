@@ -14,6 +14,7 @@ import csv
 import io
 import json
 import zipfile
+import zlib
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -150,14 +151,14 @@ def read_file(name: str, data: bytes) -> dict[Kind, list[dict[str, Any]]]:
     if ending == "json":
         try:
             resume = json.loads(data)
-        except ValueError as err:
+        except (ValueError, RecursionError) as err:  # a deeply nested file is not a resume
             raise UnsupportedMediaTypeError from err
         if not isinstance(resume, dict):
             raise UnsupportedMediaTypeError
         return {
             kind: [
                 {field: _text(item.get(key)) for field, (_, key) in fields.items()}
-                for item in resume.get(section) or []
+                for item in _list(resume.get(section))
                 if isinstance(item, dict)
             ]
             for kind, (_, section, fields) in MAPPING.items()
@@ -197,9 +198,14 @@ def _linkedin(data: bytes) -> dict[Kind, list[dict[str, Any]]]:
         zipfile.BadZipFile,
         RuntimeError,
         NotImplementedError,
-    ) as err:
+        zlib.error,
+    ) as err:  # a damaged, encrypted or oddly packed archive is not readable
         raise UnsupportedMediaTypeError from err
     return out
+
+
+def _list(value: Any) -> list[Any]:
+    return value if isinstance(value, list) else []
 
 
 def _text(value: Any) -> str | None:
@@ -237,6 +243,19 @@ async def import_file(
         owner = await repo.profile_owner(conn, who.workspace_id, profile_id)
         if owner is None:
             raise NotFoundError
+        before = _values(
+            await _open_facts(conn, kek, who.workspace_id, profile_id, owner, PREFIX), PREFIX
+        )
+        # An item the person already confirmed stays confirmed when the same file comes again.
+        for kind, items in kept.items():
+            verified = [
+                {k: v for k, v in old.items() if k != "status"}
+                for old in before.get(kind) or []
+                if old.get("status") == "verified"
+            ]
+            for item in items:
+                if {k: v for k, v in item.items() if k != "status"} in verified:
+                    item["status"] = "verified"
         await _write_facts(conn, kek, who, (profile_id, owner), PREFIX, kept, SEALED)
         facts = await _open_facts(conn, kek, who.workspace_id, profile_id, owner, PREFIX)
     return ProfileImportResultOut.model_validate(_values(facts, PREFIX) | {"skipped": skipped})
