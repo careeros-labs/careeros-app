@@ -93,17 +93,30 @@ def nat64_prefixes(addresses: Iterable[str]) -> frozenset[ipaddress.IPv6Network]
         ip = ipaddress.ip_address(address.split("%", 1)[0])
         if isinstance(ip, ipaddress.IPv6Address) and int(ip) & 0xFFFFFFFF in _IPV4ONLY_ARPA:
             found.add(ipaddress.IPv6Network((int(ip) >> 32 << 32, 96)))
-    return frozenset(found)
+    # A wrong or forged answer must not turn a private range (fd00::, fe80::) into "public".
+    return frozenset(
+        p for p in found if p.network_address.is_global and p.network_address not in _NAT64_LOCAL
+    )
 
 
 @cache
 def local_nat64() -> frozenset[ipaddress.IPv6Network]:
-    """Asked once per process; no answer (no NAT64, no IPv6) means no extra prefix."""
+    """Asked once per process; no answer (no NAT64, no IPv6) means no extra prefix.
+    shortcut: kept for the process life, so a Mac that changes Wi-Fi keeps the old prefix (a
+    restart learns the new one); a server's network does not change."""
     try:
         infos = socket.getaddrinfo("ipv4only.arpa", None, socket.AF_INET6, socket.SOCK_STREAM)
     except OSError:
         return frozenset()
     return nat64_prefixes(str(info[4][0]) for info in infos)
+
+
+def _is_ip(host: str) -> bool:
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return True
 
 
 def is_public(address: str, nat64: frozenset[ipaddress.IPv6Network] = frozenset()) -> bool:
@@ -298,6 +311,9 @@ async def _pinned_request(
     port = _check_shape(url)
     addresses = await resolver(url.host, port)
     nat64 = await anyio.to_thread.run_sync(local_nat64)
+    if _is_ip(url.host) and addresses != [str(ipaddress.ip_address(url.host))]:
+        # An IP written in the link must resolve to itself: an unknown NAT64 prefix could hide it.
+        raise UrlNotAllowedError(reason="not a public address")
     if not addresses or not all(is_public(a, nat64) for a in addresses):
         raise UrlNotAllowedError(reason="not a public address")
     host_header = url.host if url.port is None else f"{url.host}:{url.port}"

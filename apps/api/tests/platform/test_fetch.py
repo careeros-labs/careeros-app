@@ -114,6 +114,16 @@ async def test_a_name_that_points_inside_is_refused() -> None:
         await safe_fetch(FakeWeb({}).client(), "https://sneaky.example.com/", resolver=dns)
 
 
+async def test_security_an_ip_in_the_link_must_resolve_to_itself() -> None:
+    """An unknown NAT64 prefix (not learned from ipv4only.arpa) must not make 10.0.0.5 public."""
+    web = FakeWeb({})
+    dns = FakeDns({"10.0.0.5": ["2607:7700:0:27:0:2:a00:5"], PUBLIC_IP: ["64:ff9b::808:808"]})
+    for url in ("http://10.0.0.5/", f"http://{PUBLIC_IP}/"):
+        with pytest.raises(UrlNotAllowedError):
+            await safe_fetch(web.client(), url, resolver=dns)
+    assert web.seen == []
+
+
 async def test_a_redirect_to_an_internal_address_is_refused() -> None:
     web = FakeWeb({"/go": redirect("http://127.0.0.1/admin")})
     dns = FakeDns({"jobs.example.com": [PUBLIC_IP], "127.0.0.1": ["127.0.0.1"]})
@@ -191,6 +201,8 @@ def test_the_networks_own_nat64_prefix_is_learned_from_ipv4only_arpa() -> None:
     answers = ["2607:7700:0:27:0:2:c000:aa", "2607:7700:0:27:0:2:c000:ab", "2001:db8::1"]
     assert nat64_prefixes(answers) == OWN_NAT64
     assert nat64_prefixes([]) == frozenset()
+    # A private or link-local "prefix" is never learned: it would make fd00::808:808 public.
+    assert nat64_prefixes(["fd00::c000:aa", "fe80::c000:ab", "64:ff9b:1::c000:aa"]) == frozenset()
 
 
 @pytest.mark.parametrize(
