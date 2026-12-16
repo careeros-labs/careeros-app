@@ -1126,6 +1126,8 @@ export * from "./model/predictorsOut";
 
 export * from "./model/preferencesInput";
 
+export * from "./model/preferencesInputCompanyTypesItem";
+
 export * from "./model/preferencesInputEmploymentTypesItem";
 
 export * from "./model/preferencesInputLevelCeiling";
@@ -1139,6 +1141,8 @@ export * from "./model/preferencesInputWorkStatus";
 export * from "./model/preferencesInputWorkplace";
 
 export * from "./model/preferencesOutput";
+
+export * from "./model/preferencesOutputCompanyTypesItem";
 
 export * from "./model/preferencesOutputEmploymentTypesItem";
 

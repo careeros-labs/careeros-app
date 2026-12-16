@@ -38,6 +38,10 @@ class ProfileOut(BaseModel):
 
 # One floor per way of being paid: a C2C rate and a W2 rate are not comparable.
 FloorTaxTerm = Literal["c2c", "w2", "1099", "full_time"]
+# The job's company kinds a person may prefer ("unknown" is what a posting does not say).
+PreferredCompanyKind = Literal[
+    "employer", "staffing_agency", "prime_vendor", "implementation_partner", "consulting"
+]
 
 
 class RateFloor(BaseModel):
@@ -71,6 +75,10 @@ class Preferences(BaseModel):
     tax_terms: Annotated[list[TaxTerm], Field(max_length=6)] = []
     rate_floors: Annotated[list[RateFloor], Field(max_length=4)] = []
     skills: Annotated[list[Short], Field(max_length=MAX_SKILLS)] = []
+    # CO-PROF-05: industries in the person's own words (jobs carry none yet, CO-ING-07); company
+    # types use the job's company kind, so a saved choice can be matched to a posting.
+    industries: Annotated[list[Short], Field(max_length=20)] = []
+    company_types: Annotated[list[PreferredCompanyKind], Field(max_length=5)] = []
     # The person's own US work status (their word, never guessed); None = not set.
     # Immigration status is sensitive: stored only with the person's explicit OK, sent in the same
     # request, and never sent to an AI step.

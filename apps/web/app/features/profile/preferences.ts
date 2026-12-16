@@ -28,6 +28,8 @@ export const EMPTY_PREFERENCES: PreferencesOutput = {
   tax_terms: [],
   rate_floors: [],
   skills: [],
+  industries: [],
+  company_types: [],
 };
 
 export function toDraft({ rate_floors = [], ...rest }: PreferencesOutput): Draft {

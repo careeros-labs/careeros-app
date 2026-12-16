@@ -22,6 +22,8 @@ export const PREFERENCES: PreferencesOutput = {
   tax_terms: ["c2c"],
   rate_floors: [{ tax_term: "c2c", amount: "65", currency: "USD", period: "hour" }],
   skills: ["Python", "Spark"],
+  industries: ["Banking"],
+  company_types: ["employer"],
 };
 
 export const CONTACT: ContactDetails = {
