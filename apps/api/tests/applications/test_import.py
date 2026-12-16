@@ -293,6 +293,18 @@ async def test_co_prof_06_the_whole_linkedin_archive_is_read_applications_and_sa
     assert other.status_code == 415
 
 
+async def test_co_prof_06_a_damaged_linkedin_archive_is_refused_not_a_crash(world: World) -> None:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_STORED) as archive:
+        archive.writestr("Jobs/Job Applications.csv", LINKEDIN_HEAD + "\nx,y,z,w,v,u,t,s")
+    damaged = buffer.getvalue().replace(
+        b"\nx,y,z", b"\nQ,y,z"
+    )  # the stored bytes no longer match the CRC
+    with signed_in_client("ravi@example.com") as client:
+        response = client.post(PREVIEW, files={"file": ("export.zip", damaged, "application/zip")})
+    assert response.status_code == 415
+
+
 async def test_co_trk_01_preview_says_when_dates_were_read_month_first(world: World) -> None:
     with signed_in_client("ravi@example.com") as client:
         slashes = preview(client, "Title,Company,Applied\nRole,Example Bank,11/3/2026\n")

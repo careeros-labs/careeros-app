@@ -6,6 +6,7 @@ Ported from careeros careeros/applications/excel_import.py (preview first, heade
 import csv
 import io
 import zipfile
+import zlib
 from collections.abc import Iterable, Iterator, Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from hashlib import sha256
@@ -239,7 +240,8 @@ def read_rows(name: str, data: bytes) -> list[tuple[int, list[Any]]]:
                 out.append((line, list(cells)))
             if len(out) > IMPORT_MAX_ROWS + 1:
                 raise PayloadTooLargeError(limit=IMPORT_MAX_ROWS)
-    except csv.Error as err:
+    # The zip errors: a damaged, encrypted or oddly packed LinkedIn archive is not readable.
+    except (csv.Error, zipfile.BadZipFile, RuntimeError, NotImplementedError, zlib.error) as err:
         raise UnsupportedMediaTypeError from err
     return out
 
