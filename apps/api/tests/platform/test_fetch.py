@@ -1,5 +1,6 @@
 """safe_fetch refuses every way of reaching our own network, and pins the address it checked."""
 
+import ipaddress
 import os
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
@@ -19,6 +20,7 @@ from careeros_api.platform.net.fetch import (
     _read_capped,
     is_public,
     make_client,
+    nat64_prefixes,
     resolve,
     safe_fetch,
     site_link,
@@ -112,6 +114,16 @@ async def test_a_name_that_points_inside_is_refused() -> None:
         await safe_fetch(FakeWeb({}).client(), "https://sneaky.example.com/", resolver=dns)
 
 
+async def test_security_an_ip_in_the_link_must_resolve_to_itself() -> None:
+    """An unknown NAT64 prefix (not learned from ipv4only.arpa) must not make 10.0.0.5 public."""
+    web = FakeWeb({})
+    dns = FakeDns({"10.0.0.5": ["2607:7700:0:27:0:2:a00:5"], PUBLIC_IP: ["64:ff9b::808:808"]})
+    for url in ("http://10.0.0.5/", f"http://{PUBLIC_IP}/"):
+        with pytest.raises(UrlNotAllowedError):
+            await safe_fetch(web.client(), url, resolver=dns)
+    assert web.seen == []
+
+
 async def test_a_redirect_to_an_internal_address_is_refused() -> None:
     web = FakeWeb({"/go": redirect("http://127.0.0.1/admin")})
     dns = FakeDns({"jobs.example.com": [PUBLIC_IP], "127.0.0.1": ["127.0.0.1"]})
@@ -172,10 +184,40 @@ async def test_large_bodies_and_unreadable_types_are_refused() -> None:
         ("224.0.0.1", False),
         ("fe80::1%en0", False),
         ("fc00::1", False),
+        ("64:ff9b::0a00:0005", False),  # NAT64 wrapping 10.0.0.5
+        ("64:ff9b::6440:1", False),  # NAT64 wrapping 100.64.0.1
+        ("64:ff9b::808:808", True),  # NAT64 wrapping 8.8.8.8
     ],
 )
 def test_is_public(address: str, public: bool) -> None:
     assert is_public(address) is public
+
+
+# A network's own NAT64 prefix, as ipv4only.arpa (RFC 7050) shows it on a NAT64 Wi-Fi.
+OWN_NAT64 = frozenset({ipaddress.IPv6Network("2607:7700:0:27:0:2::/96")})
+
+
+def test_the_networks_own_nat64_prefix_is_learned_from_ipv4only_arpa() -> None:
+    answers = ["2607:7700:0:27:0:2:c000:aa", "2607:7700:0:27:0:2:c000:ab", "2001:db8::1"]
+    assert nat64_prefixes(answers) == OWN_NAT64
+    assert nat64_prefixes([]) == frozenset()
+    # A private or link-local "prefix" is never learned: it would make fd00::808:808 public.
+    assert nat64_prefixes(["fd00::c000:aa", "fe80::c000:ab", "64:ff9b:1::c000:aa"]) == frozenset()
+
+
+@pytest.mark.parametrize(
+    ("address", "public"),
+    [
+        ("2607:7700:0:27:0:2:a00:5", False),  # 10.0.0.5 wrapped by the network's own NAT64
+        ("2607:7700:0:27:0:2:6440:1", False),  # 100.64.0.1
+        ("2607:7700:0:27:0:2:808:808", True),  # 8.8.8.8
+        ("2606:4700::1111", True),  # normal IPv6 is judged as before
+    ],
+)
+def test_security_an_address_under_the_networks_nat64_is_judged_by_the_ipv4_inside(
+    address: str, public: bool
+) -> None:
+    assert is_public(address, OWN_NAT64) is public
 
 
 @pytest.mark.parametrize("kind", ["application/gzip", "application/x-gzip"])
