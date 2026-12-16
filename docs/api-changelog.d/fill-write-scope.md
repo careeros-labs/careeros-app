@@ -1,0 +1,1 @@
+- 2026-12-15 `PUT /api/v1/profiles/{id}/answers/{key}` (putAnswer) also takes `Authorization: Bearer` with the new extension scope fill:write (the extension, on the person's "Save this answer?" click). Same limits and refusals as the cookie path. No other route takes fill:write. Docstring change only.

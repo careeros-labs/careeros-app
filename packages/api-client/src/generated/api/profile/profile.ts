@@ -1733,7 +1733,8 @@ export const useDeleteAnswer = <TError = ErrorOut,
  * relocate (yes_no); years_with_<skill> (number, e.g. years_with_python, years_with_c_plus_plus);
  * security_clearance, eeo_gender, eeo_race, eeo_hispanic, eeo_veteran, eeo_protected_veteran,
  * eeo_disability, notice_period, start_date, salary_expectation, desired_rate (text). Any other
- * key is 422. Cookie + CSRF only.
+ * key is 422. Cookie + CSRF, or `Authorization: Bearer` with scope fill:write (the extension, on
+ * the person's "Save this answer?" click); the same limits and refusals either way.
  * @summary Put Answer
  */
 export const putAnswer = async (profileId: string,
@@ -1793,7 +1794,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * relocate (yes_no); years_with_<skill> (number, e.g. years_with_python, years_with_c_plus_plus);
  * security_clearance, eeo_gender, eeo_race, eeo_hispanic, eeo_veteran, eeo_protected_veteran,
  * eeo_disability, notice_period, start_date, salary_expectation, desired_rate (text). Any other
- * key is 422. Cookie + CSRF only.
+ * key is 422. Cookie + CSRF, or `Authorization: Bearer` with scope fill:write (the extension, on
+ * the person's "Save this answer?" click); the same limits and refusals either way.
  * @summary Put Answer
  */
 export const usePutAnswer = <TError = ErrorOut,

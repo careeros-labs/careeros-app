@@ -28,6 +28,7 @@ CLIENT_ID = "careeros-extension"
 SCOPES = {
     "jobs:save": "Save job pages you are looking at to your CareerOS tracker.",
     "fill:read": "Read your profile and answers to fill application forms. You still click Submit.",
+    "fill:write": "Save an answer you typed into a form, only when you click Save this answer.",
     "runs:needs_you": "See applications that need you, so you can finish them in this browser.",
 }
 CODE_TTL = timedelta(seconds=60)

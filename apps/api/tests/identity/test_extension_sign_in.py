@@ -181,7 +181,12 @@ def test_co_ai_01_metadata_describes_the_authorization_server(world: World) -> N
     assert meta["grant_types_supported"] == ["authorization_code", "refresh_token"]
     assert meta["code_challenge_methods_supported"] == ["S256"]
     assert meta["token_endpoint_auth_methods_supported"] == ["none"]
-    assert set(meta["scopes_supported"]) == {"jobs:save", "fill:read", "runs:needs_you"}
+    assert set(meta["scopes_supported"]) == {
+        "jobs:save",
+        "fill:read",
+        "fill:write",
+        "runs:needs_you",
+    }
 
 
 def test_co_ai_01_wrong_verifier_is_invalid_grant(world: World) -> None:

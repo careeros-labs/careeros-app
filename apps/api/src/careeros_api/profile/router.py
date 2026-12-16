@@ -59,6 +59,8 @@ Writer = Annotated[Principal, Depends(signed_in_write)]
 Filler = Annotated[Principal, Depends(signed_in_or_token("fill:read"))]
 # POST: cookie + CSRF, or the extension's fill:read token.
 FillerPost = Annotated[Principal, Depends(signed_in_write_or_token("fill:read"))]
+# PUT one answer: cookie + CSRF, or the extension's fill:write token ("Save this answer?" click).
+AnswerWriter = Annotated[Principal, Depends(signed_in_write_or_token("fill:write"))]
 AnswerKey = Annotated[str, Path(max_length=56, pattern=r"^[a-z][a-z0-9_]*$")]
 
 
@@ -204,14 +206,15 @@ async def list_answers(
 
 @router.put("/profiles/{profile_id}/answers/{key}", operation_id="putAnswer")
 async def put_answer(
-    profile_id: UUID, key: AnswerKey, body: AnswerIn, request: Request, who: Writer
+    profile_id: UUID, key: AnswerKey, body: AnswerIn, request: Request, who: AnswerWriter
 ) -> AnswerOut:
     """Saves the person's own answer for one key. Keys: authorized_to_work (in the United States),
     sponsorship (now or in the future), sponsorship_now, sponsorship_future, us_citizen, over_18,
     relocate (yes_no); years_with_<skill> (number, e.g. years_with_python, years_with_c_plus_plus);
     security_clearance, eeo_gender, eeo_race, eeo_hispanic, eeo_veteran, eeo_protected_veteran,
     eeo_disability, notice_period, start_date, salary_expectation, desired_rate (text). Any other
-    key is 422. Cookie + CSRF only."""
+    key is 422. Cookie + CSRF, or `Authorization: Bearer` with scope fill:write (the extension, on
+    the person's "Save this answer?" click); the same limits and refusals either way."""
     return await service.put_answer(
         request.app.state.pool, request.app.state.kek, who, profile_id, key, body
     )
