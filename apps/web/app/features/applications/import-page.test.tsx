@@ -73,9 +73,12 @@ function api(status = 200, answer: ApplicationImportPreviewOut = PREVIEW) {
 
 function pick(file = new File(["Company,Role\n"], "tracker.csv", { type: "text/csv" })) {
   renderScreens({ "/applications/import": ImportPage }, "/applications/import");
-  fireEvent.change(screen.getByLabelText("Spreadsheet (.csv or .xlsx, up to 2 MB)"), {
-    target: { files: [file] },
-  });
+  fireEvent.change(
+    screen.getByLabelText("Spreadsheet (.csv or .xlsx, up to 2 MB) or LinkedIn .zip"),
+    {
+      target: { files: [file] },
+    },
+  );
 }
 
 describe("Import from a spreadsheet", () => {
@@ -152,15 +155,22 @@ describe("Import from a spreadsheet", () => {
   it("explains a file it cannot read, or one that is too big", async () => {
     const { previews } = api(415);
     pick();
-    expect(await screen.findByText("Choose a .csv or .xlsx file.")).toBeTruthy();
+    expect(
+      await screen.findByText("Choose a .csv or .xlsx file, or the LinkedIn data .zip."),
+    ).toBeTruthy();
 
     const big = new File(["x"], "big.csv", { type: "text/csv" });
     Object.defineProperty(big, "size", { value: 2_000_001 });
-    fireEvent.change(screen.getByLabelText("Spreadsheet (.csv or .xlsx, up to 2 MB)"), {
-      target: { files: [big] },
-    });
+    fireEvent.change(
+      screen.getByLabelText("Spreadsheet (.csv or .xlsx, up to 2 MB) or LinkedIn .zip"),
+      {
+        target: { files: [big] },
+      },
+    );
     expect(
-      await screen.findByText("The file is over 2 MB or has more than 2,000 rows. Split it first."),
+      await screen.findByText(
+        "The file is over 2 MB (a LinkedIn .zip over 50 MB) or has more than 2,000 rows. Split it first.",
+      ),
     ).toBeTruthy();
     expect(previews).toHaveLength(1);
   });

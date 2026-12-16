@@ -251,6 +251,48 @@ async def test_co_prof_06_linkedin_job_applications_file_is_read(world: World) -
     )
 
 
+async def test_co_prof_06_the_whole_linkedin_archive_is_read_applications_and_saved_jobs(
+    world: World,
+) -> None:
+    m = marker()
+    applications = "\n".join(
+        [
+            LINKEDIN_HEAD,
+            f'"12/5/24, 10:31 AM",ravi@example.com,555-0100,Example Bank {m},Backend Engineer,'
+            f"https://www.linkedin.com/jobs/view/{m[2:]}1/,Ravi resume.pdf,",
+        ]
+    )
+    saved = "\n".join(
+        [
+            "Job Url,Job Title,Company Name,Saved Date",
+            f"https://www.linkedin.com/jobs/view/{m[2:]}2/,Data Analyst,Example Health {m},"
+            '"11/7/26, 1:02 PM"',
+        ]
+    )
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("Jobs/Job Applications.csv", applications)
+        archive.writestr("Jobs/Saved Jobs.csv", saved)
+        archive.writestr("messages.csv", "FROM,TO,CONTENT\nrecruiter@example.com,ravi,call me")
+    with signed_in_client("ravi@example.com") as client:
+        body = client.post(
+            PREVIEW,
+            files={"file": ("Basic_LinkedInDataExport.zip", buffer.getvalue(), "application/zip")},
+        ).json()
+        other = client.post(PREVIEW, files={"file": ("x.zip", xlsx_with(), "application/zip")})
+    assert body["format"] == "linkedin"
+    assert body["mapping"]["stage"] == "Status"
+    assert "recruiter@example.com" not in str(body)  # only the two job files are read
+    assert [
+        (r["action"], r["company"], r["title"], r["stage"], r["applied_on"]) for r in body["rows"]
+    ] == [
+        ("create", f"Example Bank {m}", "Backend Engineer", "applied", "2024-12-05"),
+        ("create", f"Example Health {m}", "Data Analyst", "saved", None),
+    ]
+    # A zip without the two job files (here a workbook renamed) is not a LinkedIn archive.
+    assert other.status_code == 415
+
+
 async def test_co_trk_01_preview_says_when_dates_were_read_month_first(world: World) -> None:
     with signed_in_client("ravi@example.com") as client:
         slashes = preview(client, "Title,Company,Applied\nRole,Example Bank,11/3/2026\n")
