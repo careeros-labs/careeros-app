@@ -97,6 +97,10 @@ function accuracyText({ mails, categories }: MailAccuracyOut): string[] {
   return lines;
 }
 
+// A full read or a quick check: whichever happened last is the check the person sees (one line).
+const newest = (a: string | null, b: string | null): string =>
+  a && b ? (Date.parse(a) > Date.parse(b) ? a : b) : (a ?? b)!;
+
 // "Last checked: 5 min ago · next check in 10 min" (the next check is the last one plus the wait).
 function checkedText(lastSyncAt: string, every: number, now: Date): string {
   const left = Math.max(
@@ -175,6 +179,7 @@ export function MailSection() {
       address,
       connected_at,
       last_sync_at,
+      last_checked_at,
       needs_reconnect,
       counts,
       paused,
@@ -206,8 +211,8 @@ export function MailSection() {
         ) : (
           <>
             <p>
-              {last_sync_at
-                ? `${checkedText(last_sync_at, check_every_minutes, now)} `
+              {last_sync_at || last_checked_at
+                ? `${checkedText(newest(last_sync_at, last_checked_at), check_every_minutes, now)} `
                 : "Not read yet: the first read takes a few minutes. "}
               {`${counts.jobs} job${counts.jobs === 1 ? "" : "s"} from ${counts.messages} job mail${counts.messages === 1 ? "" : "s"} so far.`}
             </p>

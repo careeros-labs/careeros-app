@@ -22,6 +22,10 @@ at once while ids are left over. Paused mailboxes are skipped. A sync:
    like job mail; it is kept, with no text at all, when the rules agree, and it never makes jobs.
    A mail that cannot be read or parsed is skipped and counted (its id only). The history id moves
    once no new mail is left, while older mail may still be left.
+Between full syncs a quick check (task kind "mail.check", every mail_quick_check_seconds) asks
+only Gmail's history since the last sync. New mail there (or history too old) queues the full
+sync at once; otherwise only the check time moves. A busy Gmail rests the quick checks for that
+mailbox for a while; the full sync keeps its own schedule either way.
 No network call happens inside a database transaction, and no link in a mail is ever opened.
 Kept job mail stays until the person deletes it. Someone who chose a keep time (90 days or 1
 year) has older mail deleted by the scheduler (mail_forget_by_keep_time()): the rows, their
@@ -33,7 +37,7 @@ import logging
 import re
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import anyio
 import httpx2
@@ -62,9 +66,20 @@ from careeros_api.platform.worker.runner import task_tx
 from careeros_api.profile import service as profile_service
 from careeros_api.settings import Settings
 
-__all__ = ["TASK_KIND", "GmailBusyError", "enqueue_due_syncs", "forget_old", "make_sync_mail"]
+__all__ = [
+    "CHECK_KIND",
+    "TASK_KIND",
+    "GmailBusyError",
+    "enqueue_due_checks",
+    "enqueue_due_syncs",
+    "forget_old",
+    "make_check_mail",
+    "make_sync_mail",
+]
 
 TASK_KIND = "mail.sync"
+CHECK_KIND = "mail.check"
+CHECK_REST = timedelta(minutes=10)
 MAX_MESSAGES = 200
 HOTLIST_NAME = (
     "Your name is on this vendor's hotlist. Vendors mass-mail hotlists to clients. "
@@ -84,9 +99,30 @@ async def enqueue_due_syncs(queue_pool: AsyncConnectionPool, every_minutes: int)
         )
         queued = 0
         for workspace_id, user_id in await cur.fetchall():
-            task = NewTask(TASK_KIND, f"mail:{workspace_id}:{user_id}", {}, workspace_id, user_id)
+            queued += (
+                await queue.enqueue(conn, _sync_task(Scope(workspace_id, user_id))) is not None
+            )
+    return queued
+
+
+async def enqueue_due_checks(queue_pool: AsyncConnectionPool, every_seconds: int) -> int:
+    """One quick check per due mailbox; its own (kind, key) means never two for one mailbox."""
+    async with queue_pool.connection() as conn:
+        cur = await conn.execute(
+            "SELECT workspace_id, user_id FROM mail_checks_due(%s)", (every_seconds,)
+        )
+        queued = 0
+        for workspace_id, user_id in await cur.fetchall():
+            key = f"mail-check:{workspace_id}:{user_id}"
+            task = NewTask(CHECK_KIND, key, {}, workspace_id, user_id)
             queued += await queue.enqueue(conn, task) is not None
     return queued
+
+
+def _sync_task(who: Scope) -> NewTask:
+    return NewTask(
+        TASK_KIND, f"mail:{who.workspace_id}:{who.user_id}", {}, who.workspace_id, who.user_id
+    )
 
 
 async def forget_old(queue_pool: AsyncConnectionPool) -> int:
@@ -182,6 +218,50 @@ def make_sync_mail(
             raise run.stopped  # what was read is kept; the queue tries the rest again later
 
     return sync_mail
+
+
+def make_check_mail(
+    app_pool: AsyncConnectionPool,
+    queue_pool: AsyncConnectionPool,
+    kek: Kek,
+    settings: Settings,
+    http: httpx2.AsyncClient,
+) -> Callable[[Task], Awaitable[None]]:
+    """The quick check: a token and one history call (two Gmail quota units), nothing read."""
+
+    async def check_mail(task: Task) -> None:
+        if task.workspace_id is None or task.user_id is None:
+            return
+        who = Scope(task.workspace_id, task.user_id)
+        async with task_tx(app_pool, task) as conn:
+            account = await repo.account(conn, kek, who)
+        if account is None or account.history_id is None:
+            return
+        try:
+            token = await access_token(settings, http, account.refresh_token)
+            found = await Gmail(http, token, _busy_now).added_since(account.history_id)
+        except ReconnectNeededError:
+            async with task_tx(app_pool, task) as conn:
+                await repo.needs_reconnect(
+                    conn, who, {"result": "reconnect", "at": datetime.now(UTC).isoformat()}
+                )
+            return
+        except GmailBusyError:
+            async with task_tx(app_pool, task) as conn:
+                await repo.rest_quick_checks(conn, who, datetime.now(UTC) + CHECK_REST)
+            return
+        if found is None or found[0]:
+            async with queue_pool.connection() as conn:
+                await queue.enqueue(conn, _sync_task(who))
+        async with task_tx(app_pool, task) as conn:
+            await repo.quick_checked(conn, who)
+
+    return check_mail
+
+
+async def _busy_now(_: float) -> None:
+    """A quick check never waits out a busy Gmail: it rests until a later round instead."""
+    raise GmailBusyError
 
 
 def _alert_on_repeated_skips(run: Run, who: Scope, streak: int, threshold: int) -> None:

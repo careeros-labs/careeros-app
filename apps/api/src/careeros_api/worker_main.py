@@ -101,6 +101,9 @@ async def run_worker() -> None:
             **account_tasks.handlers(app_pool, crypto.load_kek(settings), google_http),
             re_enrich.TASK_KIND: re_enrich.make_handler(ingest_pool, queue_pool),
             mail_sync.TASK_KIND: sync_mail,
+            mail_sync.CHECK_KIND: mail_sync.make_check_mail(
+                app_pool, queue_pool, crypto.load_kek(settings), settings, google_http
+            ),
             alert_pages.TASK_KIND: alert_pages.make_read_alert_pages(app_pool),
             award_reading.TASK_KIND: award_reading.make_read_awards(ingest_pool),
             **today_digest.handlers(app_pool, crypto.load_kek(settings)),
@@ -163,6 +166,9 @@ async def run_scheduler() -> None:
                     await account_tasks.enqueue_due(queue_pool)
                     await today_digest.enqueue_due(queue_pool)
                     await mail_sync.enqueue_due_syncs(queue_pool, settings.mail_sync_minutes)
+                    await mail_sync.enqueue_due_checks(
+                        queue_pool, settings.mail_quick_check_seconds
+                    )
                     # Kept job mail stays until the person deletes it (owner rule 9 Dec). This
                     # deletes only for a person who chose a keep time, and only their own mail.
                     await mail_sync.forget_old(queue_pool)
