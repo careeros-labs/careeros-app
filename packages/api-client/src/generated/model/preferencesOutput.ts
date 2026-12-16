@@ -10,6 +10,7 @@ import type { PreferencesOutputLevelFloor } from './preferencesOutputLevelFloor'
 import type { PreferencesOutputTaxTermsItem } from './preferencesOutputTaxTermsItem';
 import type { PreferencesOutputWorkplace } from './preferencesOutputWorkplace';
 import type { PreferencesOutputWorkStatus } from './preferencesOutputWorkStatus';
+import type { PreferencesOutputWorkStatusDetail } from './preferencesOutputWorkStatusDetail';
 import type { RateFloorOutput } from './rateFloorOutput';
 
 export interface PreferencesOutput {
@@ -43,5 +44,6 @@ export interface PreferencesOutput {
   titles?: string[];
   work_status?: PreferencesOutputWorkStatus;
   work_status_consent?: boolean;
+  work_status_detail?: PreferencesOutputWorkStatusDetail;
   workplace?: PreferencesOutputWorkplace;
 }

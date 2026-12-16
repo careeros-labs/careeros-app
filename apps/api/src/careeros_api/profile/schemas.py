@@ -13,7 +13,7 @@ from pydantic import (
 )
 
 from careeros_api.jobs.schemas import EmploymentType, PayPeriod, TaxTerm
-from careeros_api.matching.eligibility import WorkStatus
+from careeros_api.matching.eligibility import WorkStatus, WorkStatusDetail
 from careeros_api.matching.fit import LADDER, LadderLevel
 from careeros_api.platform.sensitive import NoSensitive
 
@@ -76,7 +76,9 @@ class Preferences(BaseModel):
     # request, and never sent to an AI step.
     work_status: WorkStatus | None = None
     work_status_consent: bool = False
-    # H-1B grace period inputs (sealed like the work status); used by the clock in /me/status.
+    # Only with work_status "other": TN or E-3 (their 60-day grace clock); sealed like the status.
+    work_status_detail: WorkStatusDetail | None = None
+    # Grace period inputs (H-1B, TN, E-3; sealed like the work status), used by /me/status.
     h1b_last_work_day: date | None = None
     h1b_i94_end: date | None = None
     # Level range on the ladder (internship .. principal); either end may stay open.

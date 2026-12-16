@@ -54,6 +54,11 @@ export const STUDENT_JOB_TYPES: EmploymentType[] = [
 ];
 const TAX_PILLS = ["c2c", "w2", "1099"] as const;
 
+const TN_E3 = [
+  ["tn", "TN visa"],
+  ["e3", "E-3 visa"],
+] as const;
+
 function toggle<T>(list: T[] | undefined, value: T): T[] {
   return list?.includes(value) ? list.filter((v) => v !== value) : [...(list ?? []), value];
 }
@@ -292,10 +297,12 @@ export function WorkStatusField({
                   ? {
                       work_status: status,
                       ...(status === "h1b" ? {} : { h1b_last_work_day: null, h1b_i94_end: null }),
+                      ...(status === "other" ? {} : { work_status_detail: null }),
                     }
                   : {
                       work_status: null,
                       work_status_consent: false,
+                      work_status_detail: null,
                       h1b_last_work_day: null,
                       h1b_i94_end: null,
                     },
@@ -312,7 +319,36 @@ export function WorkStatusField({
           </select>
         </label>
       )}
-      {draft.work_status === "h1b" && (
+      {draft.work_status === "other" && (
+        <label className="flex flex-col gap-1">
+          Is it a TN or E-3 visa? (optional)
+          <select
+            value={draft.work_status_detail ?? ""}
+            onChange={(e) => {
+              const detail = TN_E3.find(([value]) => value === e.target.value)?.[0] ?? null;
+              onChange(
+                detail
+                  ? { work_status_detail: detail }
+                  : {
+                      work_status_detail: null,
+                      h1b_last_work_day: null,
+                      h1b_i94_end: null,
+                    },
+              );
+            }}
+            className="min-h-11 w-fit rounded-full border border-line-strong bg-surface px-3"
+          >
+            <option value="">No, or another visa</option>
+            {TN_E3.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {(draft.work_status === "h1b" ||
+        (draft.work_status === "other" && draft.work_status_detail)) && (
         <>
           <label className="flex flex-col gap-1">
             Your last day of work

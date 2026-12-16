@@ -14,6 +14,7 @@ from careeros_api.identity import Principal
 from careeros_api.platform import crypto
 from careeros_api.settings import Settings
 from tests.conftest import DATA_KEY, World
+from tests.profile.test_contact import new_profile
 from tests.support.client import signed_in_client
 
 KEK = crypto.load_kek(Settings(data_key=DATA_KEY))
@@ -140,6 +141,27 @@ async def test_l1_export_holds_the_permit_dates_opened(
     data = json.loads(await build_export(app_pool, KEK, who, datetime.now(UTC)))
     clocks = {c["kind"]: c["ends_on"] for c in data["work_permits"]["clocks"]}
     assert clocks["ead_end"] == "2027-06-30"
+
+
+@pytest.mark.anyio
+async def test_co_usr_06_export_names_tn_e3_next_to_the_shared_grace_date_keys(
+    app_pool: AsyncConnectionPool, world: World
+) -> None:
+    with signed_in_client("ravi@example.com") as client:
+        pid = new_profile(client)
+        body = {
+            "work_status": "other",
+            "work_status_consent": True,
+            "work_status_detail": "e3",
+            "h1b_last_work_day": "2026-12-01",
+        }
+        assert client.put(f"/api/v1/profiles/{pid}/preferences", json=body).status_code == 200
+    who = Principal(world.ravi.user_id, world.ravi.workspace_id, b"")
+    data = json.loads(await build_export(app_pool, KEK, who, datetime.now(UTC)))
+    profile = next(p for p in data["profiles"] if p["id"] == pid)
+    assert profile["preferences"]["work_status_detail"] == "e3"
+    assert profile["preferences"]["h1b_last_work_day"] == "2026-12-01"
+    assert profile["grace_dates_note"].startswith("For a TN or E-3 status")
 
 
 @pytest.mark.anyio

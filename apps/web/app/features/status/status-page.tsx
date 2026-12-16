@@ -21,6 +21,7 @@ import { LoadError } from "../../lib/load-error";
 import { PageHeader } from "../../shell/page-header";
 import { dateText } from "../money/words";
 import { graceWords } from "./h1b-grace-line";
+import { CptCard, CptForm, VisaGraceCard } from "./cpt-clock";
 import { OptCounterCard, OptCounterForm } from "./opt-counter";
 
 const KINDS: Record<StatusClock["kind"], string> = {
@@ -361,6 +362,7 @@ export function StatusPage() {
         )}
         {data.deadline_offer && <DeadlineOffer offer={data.deadline_offer} />}
         {data.h1b_grace && <GraceCard grace={data.h1b_grace} />}
+        {data.visa_grace && <VisaGraceCard grace={data.visa_grace} />}
         {data.reporting?.map((reminder) => (
           <ReportingCard key={reminder.start_date} reminder={reminder} />
         ))}
@@ -380,8 +382,11 @@ export function StatusPage() {
         <h2 className="text-h2 font-semibold">Days without a job on OPT</h2>
         {data.unemployment && <OptCounterCard counter={data.unemployment} />}
         <OptCounterForm key={data.unemployment?.version ?? 0} counter={data.unemployment} />
+        <h2 className="text-h2 font-semibold">Months of full-time CPT</h2>
+        {data.cpt && <CptCard cpt={data.cpt} />}
+        <CptForm key={`${data.cpt?.cpt_start}${data.cpt?.cpt_end}`} cpt={data.cpt} />
         {/* Delete all goes away with the dates, so the focus starts the form to add one again. */}
-        {(data.clocks.length > 0 || data.unemployment) && (
+        {(data.clocks.length > 0 || data.unemployment || data.cpt) && (
           <DeleteAll onDeleted={() => addFirst.current?.focus()} />
         )}
       </>

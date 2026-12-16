@@ -4,7 +4,7 @@ rules/status_clocks.json. General information, never a decision about anyone's c
 
 import json
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID, uuid7
 
 from psycopg import AsyncConnection
@@ -18,17 +18,22 @@ from careeros_api.platform.db import scoped_tx
 from careeros_api.platform.errors import ConsentRequiredError, NotFoundError
 from careeros_api.platform.rules_release import NOT_REVIEWED, reviewed
 from careeros_api.profile import own_preferences, work_status_trusted_at
-from careeros_api.status.grace import grace
+from careeros_api.status.cpt import cpt_clock
+from careeros_api.status.grace import grace, warning_for
 from careeros_api.status.rule_changes import last_change, last_change_for
 from careeros_api.status.rules_file import RULES_FILE, rules
 from careeros_api.status.schemas import (
+    CPT_KINDS,
     StatusClock,
+    StatusCptIn,
+    StatusCptOut,
     StatusDateIn,
     StatusDeadlineOffer,
     StatusKind,
     StatusOut,
     StatusReportingReminder,
     StatusRuleNotice,
+    StatusVisaGraceOut,
     UnemploymentIn,
     UnemploymentOut,
 )
@@ -41,7 +46,13 @@ STATES = frozenset({"in_force", "proposed", "final_not_in_force", "court_blocked
 def check_rules() -> None:
     """At start-up: the file is the released one and each number has exactly one rule in force,
     so a bad deploy fails before it serves, not on someone's status page."""
-    for name in ("h1b_grace_days", "opt_unemployment_days", "stem_unemployment_days"):
+    for name in (
+        "h1b_grace_days",
+        "tn_e3_grace_days",
+        "cpt_full_time_limit_months",
+        "opt_unemployment_days",
+        "stem_unemployment_days",
+    ):
         in_force_value(rules()["rules"], name)
 
 
@@ -70,14 +81,6 @@ def rule_notices(entries: list[dict[str, Any]]) -> list[StatusRuleNotice]:
         for r in entries
         if r["state"] in ("proposed", "final_not_in_force", "court_blocked")
     ]
-
-
-def warning_for(days_left: int, warn_at: list[int]) -> str | None:
-    """Our own reminder, once inside the closest warn_at mark; none after the date has passed."""
-    marks = [m for m in warn_at if days_left <= m]
-    if days_left < 0 or not marks:
-        return None
-    return f"{min(marks)} days or fewer left (a CareerOS reminder, not a legal deadline)."
 
 
 def deadline_offer(
@@ -181,30 +184,53 @@ async def _rows(
         return await cur.fetchall()
 
 
-async def _opened(
+async def _dates(
     conn: AsyncConnection, kek: Kek, who: Principal, rows: list[dict[str, Any]]
-) -> list[StatusClock]:
+) -> list[tuple[dict[str, Any], date]]:
     if not rows:
         return []
     dek = await crypto.data_key(conn, kek, who.user_id)
-    now = datetime.now(UTC)
-    out = [
-        _clock(
+    return [
+        (
             row,
             date.fromisoformat(
                 crypto.unseal(dek, row["ends_on_enc"], _ad(who, row["id"])).decode()
             ),
-            now.date(),
-            now,
         )
         for row in rows
+    ]
+
+
+async def _opened(
+    conn: AsyncConnection, kek: Kek, who: Principal, rows: list[dict[str, Any]]
+) -> list[StatusClock]:
+    """The permit end-date clocks; the CPT start and end dates are not clocks of their own."""
+    now = datetime.now(UTC)
+    out = [
+        _clock(row, ends_on, now.date(), now)
+        for row, ends_on in await _dates(conn, kek, who, rows)
+        if row["kind"] not in CPT_KINDS
     ]
     return sorted(out, key=lambda c: (c.ends_on, c.kind))
 
 
+async def _cpt(
+    conn: AsyncConnection, kek: Kek, who: Principal, rows: list[dict[str, Any]]
+) -> StatusCptOut | None:
+    saved = {row["kind"]: day for row, day in await _dates(conn, kek, who, rows)}
+    if "cpt_start" not in saved:
+        return None
+    limit = in_force_value(rules()["rules"], "cpt_full_time_limit_months")
+    return cpt_clock(
+        saved["cpt_start"], saved.get("cpt_end"), datetime.now(UTC).date(), limit, rules()["cpt"]
+    )
+
+
 async def status(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> StatusOut:
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
-        clocks = await _opened(conn, kek, who, await _rows(conn, who))
+        rows = await _rows(conn, who)
+        clocks = await _opened(conn, kek, who, rows)
+        cpt = await _cpt(conn, kek, who, rows)
         unemployment = await _unemployment(conn, kek, who, {c.kind: c.ends_on for c in clocks})
         prefs = await own_preferences(conn, kek, who)
         lawyer_checked = await reviewed(conn, RULES_FILE.name)
@@ -225,6 +251,9 @@ async def status(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> StatusO
                 [rule["source"], *not_in_force_notes(rules()["rules"], "h1b_grace_days")]
             )
             h1b = h1b.model_copy(update={"note": rule["note"], "source": source})
+    visa = None
+    if prefs and prefs.work_status == "other" and prefs.work_status_detail in ("tn", "e3"):
+        visa = _visa_grace(prefs.work_status_detail, prefs.h1b_last_work_day, prefs.h1b_i94_end)
     changed = last_change_for(prefs.work_status if prefs else None)
     ask_again = bool(trusted_at and changed and trusted_at.date() < changed)
     checked = date.fromisoformat(rules()["checked"])
@@ -233,6 +262,8 @@ async def status(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> StatusO
         running.append(("Days without a job on OPT", unemployment.days_left))
     if h1b and not h1b.ended:
         running.append(("H-1B grace period", h1b.days_left))
+    if visa and not visa.ended:
+        running.append((f"{visa.kind.upper()} grace period", visa.days_left))
     return StatusOut(
         clocks=clocks,
         checked=checked,
@@ -243,9 +274,59 @@ async def status(pool: AsyncConnectionPool, kek: Kek, who: Principal) -> StatusO
         reporting=reporting_reminders(starts, datetime.now(UTC).date(), rule),
         deadline_offer=deadline_offer(running, rules()["typical_search"]),
         h1b_grace=h1b,
+        visa_grace=visa,
+        cpt=cpt,
         work_status_needs_confirm=ask_again,
         work_status_rule_changed_on=changed if ask_again else None,
     )
+
+
+def _visa_grace(
+    kind: Literal["tn", "e3"], last: date | None, i94_end: date | None
+) -> StatusVisaGraceOut | None:
+    """The TN / E-3 grace clock; reuses the H-1B date math with the days the TN / E-3 rule sets."""
+    rule = rules()["tn_e3_grace"]
+    days = in_force_value(rules()["rules"], "tn_e3_grace_days")
+    found = grace(last, i94_end, datetime.now(UTC).date(), days) if last else None
+    if found is None:
+        return None
+    # A proposal to end the grace period covers TN and E-3 too; its dated sentence rides along.
+    notes = not_in_force_notes(rules()["rules"], "h1b_grace_days")
+    return StatusVisaGraceOut(
+        **found.model_dump(exclude={"note", "source"}),
+        note=rule["note"],
+        source=" ".join([rule["source"], *notes]),
+        kind=kind,
+        warning=warning_for(found.days_left, rule["warn_at"]) if not found.ended else None,
+        source_url=rule["source_url"],
+    )
+
+
+async def _upsert(
+    conn: AsyncConnection, kek: Kek, who: Principal, kind: str, ends_on: date
+) -> UUID:
+    cur = await conn.execute(
+        "SELECT id FROM status_dates WHERE workspace_id = %s AND user_id = %s AND kind = %s"
+        " FOR UPDATE",
+        (who.workspace_id, who.user_id, kind),
+    )
+    found = await cur.fetchone()
+    row_id = found[0] if found else uuid7()
+    dek = await crypto.data_key(conn, kek, who.user_id)
+    sealed = crypto.seal(dek, ends_on.isoformat().encode(), _ad(who, row_id))
+    if found:
+        await conn.execute(
+            "UPDATE status_dates SET ends_on_enc = %s, confirmed_at = now(),"
+            " version = version + 1 WHERE workspace_id = %s AND id = %s",
+            (sealed, who.workspace_id, row_id),
+        )
+    else:
+        await conn.execute(
+            "INSERT INTO status_dates (id, workspace_id, user_id, kind, ends_on_enc)"
+            " VALUES (%s, %s, %s, %s, %s)",
+            (row_id, who.workspace_id, who.user_id, kind, sealed),
+        )
+    return row_id
 
 
 async def put(
@@ -256,31 +337,51 @@ async def put(
         raise ConsentRequiredError(field="consent")
     async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
         had_any = bool(await _rows(conn, who))
-        cur = await conn.execute(
-            "SELECT id FROM status_dates WHERE workspace_id = %s AND user_id = %s AND kind = %s"
-            " FOR UPDATE",
-            (who.workspace_id, who.user_id, kind),
-        )
-        found = await cur.fetchone()
-        row_id = found[0] if found else uuid7()
-        dek = await crypto.data_key(conn, kek, who.user_id)
-        sealed = crypto.seal(dek, body.ends_on.isoformat().encode(), _ad(who, row_id))
-        if found:
-            await conn.execute(
-                "UPDATE status_dates SET ends_on_enc = %s, confirmed_at = now(),"
-                " version = version + 1 WHERE workspace_id = %s AND id = %s",
-                (sealed, who.workspace_id, row_id),
-            )
-        else:
-            await conn.execute(
-                "INSERT INTO status_dates (id, workspace_id, user_id, kind, ends_on_enc)"
-                " VALUES (%s, %s, %s, %s, %s)",
-                (row_id, who.workspace_id, who.user_id, kind, sealed),
-            )
+        row_id = await _upsert(conn, kek, who, kind, body.ends_on)
         clock = (await _opened(conn, kek, who, await _rows(conn, who, kind)))[0]
     if not had_any:
         await _log(who, "consent.given", row_id)
     return clock
+
+
+async def put_cpt(
+    pool: AsyncConnectionPool, kek: Kek, who: Principal, body: StatusCptIn
+) -> StatusCptOut:
+    """The CPT start (and end, or none = still going); saving again replaces both."""
+    if not body.consent:
+        raise ConsentRequiredError(field="consent")
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        had_any = bool(await _rows(conn, who))
+        row_id = await _upsert(conn, kek, who, "cpt_start", body.cpt_start)
+        if body.cpt_end is not None:
+            await _upsert(conn, kek, who, "cpt_end", body.cpt_end)
+        else:
+            await conn.execute(
+                "DELETE FROM status_dates WHERE workspace_id = %s AND user_id = %s"
+                " AND kind = 'cpt_end'",
+                (who.workspace_id, who.user_id),
+            )
+        out = await _cpt(conn, kek, who, await _rows(conn, who))
+    if out is None:
+        raise RuntimeError("the CPT start date vanished inside its own transaction")
+    if not had_any:
+        await _log(who, "consent.given", row_id)
+    return out
+
+
+async def delete_cpt(pool: AsyncConnectionPool, who: Principal) -> None:
+    async with scoped_tx(pool, user_id=who.user_id, workspace_id=who.workspace_id) as conn:
+        cur = await conn.execute(
+            "DELETE FROM status_dates WHERE workspace_id = %s AND user_id = %s"
+            " AND kind IN ('cpt_start', 'cpt_end') RETURNING id",
+            (who.workspace_id, who.user_id),
+        )
+        gone = await cur.fetchall()
+        left = await _rows(conn, who)
+    if not gone:
+        raise NotFoundError
+    if not left:
+        await _log(who, "consent.withdrawn", gone[0][0])
 
 
 async def delete(pool: AsyncConnectionPool, who: Principal, kind: StatusKind | None) -> None:

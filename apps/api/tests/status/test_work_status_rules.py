@@ -116,6 +116,9 @@ def test_co_usr_05_every_rule_says_which_statuses_it_touches() -> None:
         "h1b_grace_end_proposed": ["h1b"],
         "opt_unemployment_90": ["opt"],
         "stem_unemployment_150": ["stem_opt"],
+        # CPT and TN/E-3 have no status code of their own yet: "other".
+        "cpt_full_time_12": ["other"],
+        "tn_e3_grace_60": ["other"],
     }
     codes = {s["code"] for s in file()["statuses"]}
     for rule in [*shipped, *file()["rules"]]:

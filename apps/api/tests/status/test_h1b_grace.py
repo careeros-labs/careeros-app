@@ -119,3 +119,57 @@ def test_a_last_work_day_after_today_is_refused(world: World) -> None:
         assert "h1b_last_work_day" in refused.text
         body["h1b_last_work_day"] = datetime.now(UTC).date().isoformat()
         assert client.put(PREFS.format(pid), json=body).status_code == 200
+
+
+TN_E3 = "tn_e3_grace_days"
+
+
+def _save_detail(client: Any, detail: str | None, last: str | None, status: str = "other") -> Any:
+    have = client.get("/api/v1/profiles").json()
+    pid = have[0]["id"] if have else new_profile(client)
+    body = {
+        "work_status": status,
+        "work_status_consent": True,
+        "work_status_detail": detail,
+        "h1b_last_work_day": last,
+    }
+    return client.put(PREFS.format(pid), json=body)
+
+
+def test_co_usr_06_tn_and_e3_get_a_60_day_grace_clock_with_warn_at_warnings(world: World) -> None:
+    for detail, days_ago, left, warned in (("tn", 15, 45, False), ("e3", 40, 20, True)):
+        last = (datetime.now(UTC).date() - timedelta(days=days_ago)).isoformat()
+        with signed_in_client(f"tn-{uuid7().hex[-10:]}@example.com") as client:
+            assert _save_detail(client, detail, last).status_code == 200
+            body = client.get(URL).json()
+        g = body["visa_grace"]
+        assert (g["kind"], g["days_left"], g["total_days"]) == (detail, left, 60)
+        assert body["h1b_grace"] is None
+        assert (g["warning"] is not None) is warned
+        if warned:
+            assert "not a legal deadline" in g["warning"]
+        assert "uscis.gov" in g["source_url"]
+
+
+def test_co_usr_06_tn_e3_grace_needs_the_detail_and_is_private(world: World) -> None:
+    last = (datetime.now(UTC).date() - timedelta(days=5)).isoformat()
+    with signed_in_client(f"tn-{uuid7().hex[-10:]}@example.com") as client:
+        assert _save_detail(client, None, last).status_code == 200
+        assert client.get(URL).json()["visa_grace"] is None
+        _save_detail(client, "tn", last)
+        assert client.get("/api/v1/profiles").json()
+        _save_detail(client, "tn", last, status="opt")  # another status: the detail is dropped
+        pid = client.get("/api/v1/profiles").json()[0]["id"]
+        assert client.get(PREFS.format(pid)).json()["work_status_detail"] is None
+        assert client.get(URL).json()["visa_grace"] is None
+    with signed_in_client(f"tn-{uuid7().hex[-10:]}@example.com") as other:
+        assert other.get(URL).json()["visa_grace"] is None
+
+
+def test_co_usr_06_a_proposal_to_end_the_grace_never_changes_the_tn_e3_clock() -> None:
+    from careeros_api.status.clocks import in_force_value
+    from careeros_api.status.rules_file import rules
+
+    shipped = rules()["rules"]
+    proposal = {"id": "p", "state": "proposed", "sets": {TN_E3: 0}}
+    assert in_force_value([*shipped, proposal], TN_E3) == 60

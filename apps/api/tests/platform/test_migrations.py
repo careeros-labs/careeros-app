@@ -57,3 +57,14 @@ def test_constraints_added_not_valid_are_validated_later(admin_db: str) -> None:
             (list(names),),
         ).fetchall()
     assert sorted(rows) == sorted((name, True) for name in names)
+
+
+def test_status_dates_accept_cpt_kinds_and_refuse_others(admin_db: str) -> None:
+    with psycopg.connect(admin_db) as conn:
+        row = conn.execute(
+            "SELECT pg_get_constraintdef(oid), convalidated FROM pg_constraint"
+            " WHERE conname = 'status_dates_kind_check'"
+        ).fetchone()
+    assert row is not None
+    assert row[1] is True
+    assert all(kind in row[0] for kind in ("cpt_start", "cpt_end", "ead_end"))
