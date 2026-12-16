@@ -49650,7 +49650,7 @@
         ]
       },
       "put": {
-        "description": "Saves the person's own answer for one key. Keys: authorized_to_work (in the United States),\nsponsorship (now or in the future), sponsorship_now, sponsorship_future, us_citizen, over_18,\nrelocate (yes_no); years_with_<skill> (number, e.g. years_with_python, years_with_c_plus_plus);\nsecurity_clearance, eeo_gender, eeo_race, eeo_hispanic, eeo_veteran, eeo_protected_veteran,\neeo_disability, notice_period, start_date, salary_expectation, desired_rate (text). Any other\nkey is 422. Cookie + CSRF only.",
+        "description": "Saves the person's own answer for one key. Keys: authorized_to_work (in the United States),\nsponsorship (now or in the future), sponsorship_now, sponsorship_future, us_citizen, over_18,\nrelocate (yes_no); years_with_<skill> (number, e.g. years_with_python, years_with_c_plus_plus);\nsecurity_clearance, eeo_gender, eeo_race, eeo_hispanic, eeo_veteran, eeo_protected_veteran,\neeo_disability, notice_period, start_date, salary_expectation, desired_rate (text). Any other\nkey is 422. Cookie + CSRF, or `Authorization: Bearer` with scope fill:write (the extension, on\nthe person's \"Save this answer?\" click); the same limits and refusals either way.",
         "operationId": "putAnswer",
         "parameters": [
           {

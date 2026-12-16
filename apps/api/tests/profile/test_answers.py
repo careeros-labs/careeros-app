@@ -354,11 +354,41 @@ def test_co_app_02_fill_read_token_can_read_and_match_but_not_write(world: World
         wrong_scope = client.post(MATCH, json=body, headers=save_only)
     assert (listed.status_code, listed.json()["error"]["code"]) == (401, "unauthenticated")
     assert matched.json()["items"][0]["value"] == "Two weeks"
-    assert (write.status_code, delete.status_code) == (401, 401)
+    assert (write.status_code, write.json()["error"]["code"]) == (403, "insufficient_scope")
+    assert delete.status_code == 401  # cookie-only route: the token is not even looked at
     assert (wrong_scope.status_code, wrong_scope.json()["error"]["code"]) == (
         403,
         "insufficient_scope",
     )
+
+
+def test_co_prof_10_fill_write_token_saves_one_answer_and_nothing_else(world: World) -> None:
+    with person("ravi.fillwrite@example.com") as client:
+        profile_id = new_profile(client)
+        headers = bearer(client, "fill:write")
+        saved = client.put(
+            answers_url(profile_id, "notice_period"), json={"answer": "Two weeks"}, headers=headers
+        )
+        private = client.put(
+            answers_url(profile_id, "salary_history"),
+            json={"answer": "90k", "consent": True},
+            headers=headers,
+        )
+        too_long = client.put(
+            answers_url(profile_id, "notice_period"), json={"answer": "x" * 2001}, headers=headers
+        )
+        match = client.post(MATCH, json={"questions": [question("Notice period")]}, headers=headers)
+        delete = client.delete(answers_url(profile_id, "notice_period"), headers=headers)
+        prefs = client.put(
+            f"/api/v1/profiles/{profile_id}/preferences",
+            json={"titles": ["Data Engineer"]},
+            headers=headers,
+        )
+        profile = client.post("/api/v1/profiles", json={"name": "Other"}, headers=headers)
+    assert (saved.status_code, saved.json()["answer"]) == (200, "Two weeks")
+    assert (private.status_code, too_long.status_code) == (422, 422)  # same refusals as the web
+    assert (match.status_code, match.json()["error"]["code"]) == (403, "insufficient_scope")
+    assert (delete.status_code, prefs.status_code, profile.status_code) == (401, 401, 401)
 
 
 def test_co_adm_01_answers_need_sign_in_and_csrf(world: World) -> None:
