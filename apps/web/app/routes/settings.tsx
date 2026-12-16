@@ -127,6 +127,14 @@ export default function Settings() {
           <JobSourcesSection />
           <PayEstimatesSection />
           <AiUseSection />
+          <p>
+            <Link
+              to="/settings/memory"
+              className="inline-flex min-h-11 items-center font-medium text-primary underline"
+            >
+              What CareerOS remembers
+            </Link>
+          </p>
           <UsageLeftSection />
           <FillSharingSection />
         </Group>
