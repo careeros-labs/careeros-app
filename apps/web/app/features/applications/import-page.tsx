@@ -16,6 +16,7 @@ import { STAGE_LABELS } from "../../lib/stages";
 import { PageHeader } from "../../shell/page-header";
 
 const MAX_FILE = 2_000_000;
+const MAX_ZIP = 50_000_000;
 // The server reads "-" as "use no column for this field".
 const NO_COLUMN = "-";
 const FIELDS: [keyof ApplicationImportMapping, string][] = [
@@ -33,7 +34,8 @@ const REASONS: Record<NonNullable<ApplicationImportRowOut["reason"]>, string> = 
   already_tracked: "already in your applications",
   repeated_in_file: "the same job is higher up in the file",
 };
-const TOO_BIG = "The file is over 2 MB or has more than 2,000 rows. Split it first.";
+const TOO_BIG =
+  "The file is over 2 MB (a LinkedIn .zip over 50 MB) or has more than 2,000 rows. Split it first.";
 
 function applications(n: number) {
   return `${n} application${n === 1 ? "" : "s"}`;
@@ -56,7 +58,8 @@ export function ImportPage() {
   });
 
   function read(picked: File, mapping?: ApplicationImportMapping) {
-    if (picked.size > MAX_FILE) return setProblem(TOO_BIG);
+    const limit = picked.name.toLowerCase().endsWith(".zip") ? MAX_ZIP : MAX_FILE;
+    if (picked.size > limit) return setProblem(TOO_BIG);
     setProblem("");
     setFile(picked);
     save.reset();
@@ -71,7 +74,7 @@ export function ImportPage() {
     : preview.error instanceof ApiError && preview.error.status === 413
       ? TOO_BIG
       : preview.error instanceof ApiError && preview.error.status === 415
-        ? "Choose a .csv or .xlsx file."
+        ? "Choose a .csv or .xlsx file, or the LinkedIn data .zip."
         : "The file could not be read. Try again.";
   const result = preview.data;
   const adding = result?.rows.filter((row) => row.action === "create") ?? [];
@@ -80,13 +83,15 @@ export function ImportPage() {
     <>
       <PageHeader
         title="Import from a spreadsheet"
-        purpose="Bring in the applications you tracked in Excel or Google Sheets, or the Job Applications file from LinkedIn (Download your data). First you see what will happen to each row; nothing is saved until you click Import. Links are never opened."
+        purpose="Bring in the applications you tracked in Excel or Google Sheets, or the LinkedIn “Get a copy of your data” .zip as it is (its Job Applications and Saved Jobs; saved jobs come in as Saved). First you see what will happen to each row; nothing is saved until you click Import. Links are never opened."
       />
       <label className="flex max-w-2xl flex-col gap-2">
-        <span className="font-medium">Spreadsheet (.csv or .xlsx, up to 2 MB)</span>
+        <span className="font-medium">
+          Spreadsheet (.csv or .xlsx, up to 2 MB) or LinkedIn .zip
+        </span>
         <input
           type="file"
-          accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          accept=".csv,.xlsx,.zip,text/csv,application/zip,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
           disabled={preview.isPending || save.isPending}
           onChange={(event) => {
             const picked = event.target.files?.[0];

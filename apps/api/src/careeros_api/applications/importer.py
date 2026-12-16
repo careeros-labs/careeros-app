@@ -5,6 +5,8 @@ Ported from careeros careeros/applications/excel_import.py (preview first, heade
 
 import csv
 import io
+import zipfile
+import zlib
 from collections.abc import Iterable, Iterator, Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from hashlib import sha256
@@ -45,6 +47,9 @@ from careeros_api.platform.errors import (
 from careeros_api.platform.zipguard import checked_members
 
 MAX_FILE = 2_000_000
+# CO-PROF-06: the whole LinkedIn "Get a copy of your data" archive; only its two job files are
+# read, each within MAX_FILE. The rest (messages, connections) is never opened.
+MAX_ZIP = 50_000_000
 # A 2,000-row tracker unpacks to a few MB; more is a "zip bomb" and is refused unread.
 MAX_XLSX_UNPACKED, MAX_XLSX_MEMBER = 20_000_000, 10_000_000
 _XLSX_MAX_LINES, _XLSX_MAX_COLUMNS = IMPORT_MAX_ROWS + 50, 100
@@ -92,6 +97,12 @@ _DATE_FORMATS = (*_MONTH_FIRST, "%Y/%m/%d", "%b %d, %Y", "%B %d, %Y", "%d %b %Y"
 # LinkedIn's "Download your data" -> Job Applications. Its contact, resume and question columns
 # match no field, so they are never read.
 _LINKEDIN = {"application date", "company name", "job title", "job url"}
+_ZIP_HEAD = ["Application Date", "Company Name", "Job Title", "Job Url", "Status"]
+# (file name inside the archive, status for its rows, the name of its date column)
+_ZIP_FILES = (
+    ("job applications.csv", "applied", "application date"),
+    ("saved jobs.csv", "saved", ""),
+)
 
 
 def text(value: object, size: int = SHORT) -> str:
@@ -211,11 +222,13 @@ async def _create_imported(
 def read_rows(name: str, data: bytes) -> list[tuple[int, list[Any]]]:
     """(line, cells) for every row with a value; the first one is the header row. 415 for a file
     that is not a readable .csv or .xlsx, 413 when it is over 2 MB or has more than 2,000 rows."""
-    if len(data) > MAX_FILE:
-        raise PayloadTooLargeError(limit=MAX_FILE)
     kind = name.casefold().rsplit(".", 1)[-1]
-    if kind == "xlsx" and data.startswith(b"PK\x03\x04"):
-        rows: Iterable[Sequence[Any]] = _xlsx(data)
+    if len(data) > (MAX_ZIP if kind == "zip" else MAX_FILE):
+        raise PayloadTooLargeError(limit=MAX_ZIP if kind == "zip" else MAX_FILE)
+    if kind == "zip" and data.startswith(b"PK\x03\x04"):
+        rows: Iterable[Sequence[Any]] = _linkedin_zip(data)
+    elif kind == "xlsx" and data.startswith(b"PK\x03\x04"):
+        rows = _xlsx(data)
     elif kind == "csv" and b"\0" not in data:
         rows = _csv(data)
     else:
@@ -227,9 +240,36 @@ def read_rows(name: str, data: bytes) -> list[tuple[int, list[Any]]]:
                 out.append((line, list(cells)))
             if len(out) > IMPORT_MAX_ROWS + 1:
                 raise PayloadTooLargeError(limit=IMPORT_MAX_ROWS)
-    except csv.Error as err:
+    # The zip errors: a damaged, encrypted or oddly packed LinkedIn archive is not readable.
+    except (csv.Error, zipfile.BadZipFile, RuntimeError, NotImplementedError, zlib.error) as err:
         raise UnsupportedMediaTypeError from err
     return out
+
+
+def _linkedin_zip(data: bytes) -> Iterator[list[str]]:
+    """The LinkedIn archive's Job Applications and Saved Jobs files as one table (_ZIP_HEAD):
+    a saved job gets status "saved" and no date. 415 when neither file is in the archive."""
+    members = checked_members(data, MAX_ZIP)
+    if members is None:
+        raise UnsupportedMediaTypeError
+    by_name = {m.filename.rsplit("/", 1)[-1].casefold(): m for m in members}
+    found = [(by_name[f], status, when) for f, status, when in _ZIP_FILES if f in by_name]
+    if not found:
+        raise UnsupportedMediaTypeError(reason="no Job Applications or Saved Jobs file inside")
+    if any(m.file_size > MAX_FILE for m, _, _ in found):
+        raise PayloadTooLargeError(limit=MAX_FILE)
+    yield _ZIP_HEAD
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        for member, status, when in found:
+            rows = _csv(archive.read(member))
+            names = [_header_name(text(cell)) for cell in next(rows, [])]
+            wanted = (when, "company name", "job title", "job url")
+            where = [names.index(n) if n in names else None for n in wanted]
+            for cells in rows:
+                yield [
+                    *(cells[i] if i is not None and i < len(cells) else "" for i in where),
+                    status,
+                ]
 
 
 def _xlsx(data: bytes) -> Iterator[Sequence[Any]]:

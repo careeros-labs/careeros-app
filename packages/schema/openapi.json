@@ -606,7 +606,7 @@
         "type": "object"
       },
       "ApplicationImportPreviewOut": {
-        "description": "format: \"linkedin\" when the header row is LinkedIn's Job Applications file (from \"Download\nyour data\"); its contact, resume and question columns are never read. month_first_dates: dates\nwith slashes were read month first (11/3/2026 = 3 November).",
+        "description": "format: \"linkedin\" when the header row is LinkedIn's Job Applications file (from \"Download\nyour data\") or the file is that archive; its contact, resume and question columns are never\nread. month_first_dates: dates\nwith slashes were read month first (11/3/2026 = 3 November).",
         "properties": {
           "format": {
             "enum": [
@@ -27396,7 +27396,7 @@
     },
     "/api/v1/applications/import/preview": {
       "post": {
-        "description": "Your own spreadsheet (.csv or .xlsx, first sheet, header in the first row; at most 2 MB\nand 2,000 rows) read row by row: what would be created, or why a row is skipped. Saves\nnothing; no link is opened. Columns are guessed from the header names; send a field with a\nheader name to choose its column, or with \"-\" to use no column. 415 for other files.",
+        "description": "Your own spreadsheet (.csv or .xlsx, first sheet, header in the first row; at most 2 MB\nand 2,000 rows) read row by row: what would be created, or why a row is skipped. Saves\nnothing; no link is opened. Columns are guessed from the header names; send a field with a\nheader name to choose its column, or with \"-\" to use no column. A LinkedIn \"Get a copy of\nyour data\" .zip (at most 50 MB) is read too: only its Job Applications and Saved Jobs files,\nsaved jobs with stage saved and no date. 415 for other files.",
         "operationId": "previewApplicationImport",
         "requestBody": {
           "content": {

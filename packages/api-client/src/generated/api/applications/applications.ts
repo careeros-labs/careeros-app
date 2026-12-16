@@ -655,7 +655,9 @@ export const useImportApplications = <TError = ErrorOut,
  * Your own spreadsheet (.csv or .xlsx, first sheet, header in the first row; at most 2 MB
  * and 2,000 rows) read row by row: what would be created, or why a row is skipped. Saves
  * nothing; no link is opened. Columns are guessed from the header names; send a field with a
- * header name to choose its column, or with "-" to use no column. 415 for other files.
+ * header name to choose its column, or with "-" to use no column. A LinkedIn "Get a copy of
+ * your data" .zip (at most 50 MB) is read too: only its Job Applications and Saved Jobs files,
+ * saved jobs with stage saved and no date. 415 for other files.
  * @summary Preview Import
  */
 export const previewApplicationImport = async (bodyPreviewApplicationImport: BodyPreviewApplicationImport, options?: Parameters<typeof apiFetch>[1]): Promise<ApplicationImportPreviewOut> => {
@@ -731,7 +733,9 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * Your own spreadsheet (.csv or .xlsx, first sheet, header in the first row; at most 2 MB
  * and 2,000 rows) read row by row: what would be created, or why a row is skipped. Saves
  * nothing; no link is opened. Columns are guessed from the header names; send a field with a
- * header name to choose its column, or with "-" to use no column. 415 for other files.
+ * header name to choose its column, or with "-" to use no column. A LinkedIn "Get a copy of
+ * your data" .zip (at most 50 MB) is read too: only its Job Applications and Saved Jobs files,
+ * saved jobs with stage saved and no date. 415 for other files.
  * @summary Preview Import
  */
 export const usePreviewApplicationImport = <TError = ErrorOut,
