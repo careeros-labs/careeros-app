@@ -66,22 +66,6 @@ export function KeyboardSection() {
   );
 }
 
-const COMING: [title: string, words: string][] = [
-  [
-    "Notifications",
-    "Coming soon: choose which updates reach you, by email or on your phone, and when.",
-  ],
-];
-
-export function ComingSoonSections() {
-  return COMING.map(([title, words]) => (
-    <section key={title} aria-label={title} className="flex flex-col gap-1">
-      <h2 className="text-h2 font-semibold">{title}</h2>
-      <p className="text-muted">{words}</p>
-    </section>
-  ));
-}
-
 export function PayEstimatesSection() {
   const gap = useGap();
   const [texts, setTexts] = useState({ min: String(gap.min), max: String(gap.max) });
