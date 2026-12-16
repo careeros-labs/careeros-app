@@ -6,6 +6,7 @@ import { SecondaryButton } from "../../components/button";
 import { Checkbox } from "../../components/checkbox";
 import { Chip } from "../../components/chip";
 import { TagInput } from "../../components/tag-input";
+import { COMPANY_KIND_LABELS } from "../jobs/filters";
 import {
   EMPLOYMENT_LABELS,
   type EmploymentType,
@@ -53,6 +54,8 @@ export const STUDENT_JOB_TYPES: EmploymentType[] = [
   "contract",
 ];
 const TAX_PILLS = ["c2c", "w2", "1099"] as const;
+type CompanyType = NonNullable<Draft["company_types"]>[number];
+const COMPANY_TYPES = Object.keys(COMPANY_KIND_LABELS) as CompanyType[];
 
 function toggle<T>(list: T[] | undefined, value: T): T[] {
   return list?.includes(value) ? list.filter((v) => v !== value) : [...(list ?? []), value];
@@ -104,6 +107,36 @@ export function SkillsField({ draft, errors, onChange }: FieldProps) {
       error={errors.skills}
       onChange={(skills) => onChange({ skills })}
     />
+  );
+}
+
+export function IndustriesField({ draft, errors, onChange }: FieldProps) {
+  return (
+    <TagInput
+      label="Industries"
+      addLabel="Add an industry"
+      values={draft.industries ?? []}
+      max={20}
+      error={errors.industries}
+      onChange={(industries) => onChange({ industries })}
+    />
+  );
+}
+
+export function CompanyTypesField({ draft, errors, onChange }: FieldProps) {
+  return (
+    <Pills label="Company types" error={errors.company_types}>
+      {COMPANY_TYPES.map((kind) => (
+        <Chip
+          large
+          key={kind}
+          selected={draft.company_types?.includes(kind) ?? false}
+          onClick={() => onChange({ company_types: toggle(draft.company_types, kind) })}
+        >
+          {COMPANY_KIND_LABELS[kind]}
+        </Chip>
+      ))}
+    </Pills>
   );
 }
 

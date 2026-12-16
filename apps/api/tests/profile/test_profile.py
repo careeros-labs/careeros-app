@@ -29,6 +29,8 @@ PREFS = {
         {"tax_term": "w2", "amount": "60.00", "currency": "USD", "period": "hour"},
     ],
     "skills": ["Python", "Spark", "SQL"],
+    "industries": ["Banking", "Health care"],
+    "company_types": ["employer", "consulting"],
     "level_floor": "mid_level",
     "level_ceiling": "senior",
 }
@@ -72,6 +74,10 @@ def test_co_prof_05_preferences_round_trip_and_keep_history(world: World, admin_
     }
     assert read["workplace"] == "remote_preferred"
     assert (read["level_floor"], read["level_ceiling"]) == ("mid_level", "senior")
+    assert (read["industries"], read["company_types"]) == (
+        ["Banking", "Health care"],
+        ["employer", "consulting"],
+    )
     with psycopg.connect(admin_db) as conn:
         versions: dict[str, int] = dict(
             conn.execute(

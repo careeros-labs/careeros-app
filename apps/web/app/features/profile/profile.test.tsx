@@ -71,6 +71,14 @@ describe("Preferences", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "W2 lowest pay" }), {
       target: { value: "58.50" },
     });
+    const industry = screen.getByRole("textbox", { name: "Add an industry" });
+    fireEvent.change(industry, { target: { value: "Health care" } });
+    fireEvent.keyDown(industry, { key: "Enter" });
+    fireEvent.click(
+      within(screen.getByRole("group", { name: "Company types" })).getByRole("button", {
+        name: "Consulting firm",
+      }),
+    );
     save();
 
     expect(await screen.findByText("Saved. Jobs now show how well they fit you.")).toBeTruthy();
@@ -78,6 +86,8 @@ describe("Preferences", () => {
       titles: ["Analytics Engineer"],
       workplace: "remote_only",
       tax_terms: ["c2c", "w2"],
+      industries: ["Banking", "Health care"],
+      company_types: ["employer", "consulting"],
       rate_floors: [
         { tax_term: "c2c", amount: "65", currency: "USD", period: "hour" },
         { tax_term: "w2", amount: "58.50", currency: "USD", period: "hour" },

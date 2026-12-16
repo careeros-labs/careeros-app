@@ -1,0 +1,1 @@
+- Preferences: new lists `industries` (the person's words, up to 20) and `company_types` (employer, staffing_agency, prime_vendor, implementation_partner, consulting; up to 5). Both default to empty (CO-PROF-05).

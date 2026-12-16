@@ -4,6 +4,8 @@ import { type ReactNode, useState } from "react";
 import { PrimaryButton } from "../../components/button";
 import {
   CONTRACT_JOB_TYPES,
+  CompanyTypesField,
+  IndustriesField,
   JobTypesField,
   PlacesField,
   RateFloorsField,
@@ -75,6 +77,12 @@ export function PreferencesForm({ profileId, initial }: PreferencesFormProps) {
       </Part>
       <Part>
         <TaxTermsField {...fields} />
+      </Part>
+      <Part>
+        <IndustriesField {...fields} />
+      </Part>
+      <Part>
+        <CompanyTypesField {...fields} />
       </Part>
       <Part>
         <RateFloorsField {...fields} />

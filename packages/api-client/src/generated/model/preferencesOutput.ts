@@ -4,6 +4,7 @@
  * CareerOS API
  * OpenAPI spec version: 0.1.0
  */
+import type { PreferencesOutputCompanyTypesItem } from './preferencesOutputCompanyTypesItem';
 import type { PreferencesOutputEmploymentTypesItem } from './preferencesOutputEmploymentTypesItem';
 import type { PreferencesOutputLevelCeiling } from './preferencesOutputLevelCeiling';
 import type { PreferencesOutputLevelFloor } from './preferencesOutputLevelFloor';
@@ -13,10 +14,18 @@ import type { PreferencesOutputWorkStatus } from './preferencesOutputWorkStatus'
 import type { RateFloorOutput } from './rateFloorOutput';
 
 export interface PreferencesOutput {
+  /** @maxItems 5 */
+  company_types?: PreferencesOutputCompanyTypesItem[];
   /** @maxItems 6 */
   employment_types?: PreferencesOutputEmploymentTypesItem[];
   h1b_i94_end?: string | null;
   h1b_last_work_day?: string | null;
+  /**
+     * @maxItems 20
+     * @items.minLength 1
+     * @items.maxLength 100
+     */
+  industries?: string[];
   level_ceiling?: PreferencesOutputLevelCeiling;
   level_floor?: PreferencesOutputLevelFloor;
   /**
