@@ -1,4 +1,20 @@
-import type { CaseStudyOut, ContactDetails, PreferencesOutput } from "@careeros/api-client";
+import type {
+  AnswerOut,
+  CaseStudyOut,
+  ContactDetails,
+  EvidenceOut,
+  PreferencesOutput,
+  ResumeEngagementOut,
+} from "@careeros/api-client";
+
+/** What the standard schema has no field for, so it travels in an `x-careeros` block (CO-PROF-08). */
+export type CareerOsExtras = {
+  answers?: AnswerOut[];
+  engagements?: ResumeEngagementOut[];
+  evidence?: EvidenceOut[];
+};
+// Pay answers stay out of the file, like the pay floors; legal answers stay out with the work status.
+const PAY_KEYS = new Set(["salary_expectation", "desired_rate"]);
 
 /** Keeps only the keys that hold something, so the file has no empty fields. */
 function filled<T extends Record<string, unknown>>(value: T): Partial<T> {
@@ -16,6 +32,7 @@ export function toJsonResume(
   contact: ContactDetails | undefined,
   preferences: PreferencesOutput | undefined,
   caseStudies: CaseStudyOut[] = [],
+  extras: CareerOsExtras = {},
 ) {
   const name = [contact?.first_name, contact?.last_name].filter(Boolean).join(" ");
   const location = filled({ city: contact?.city, region: contact?.state });
@@ -46,7 +63,30 @@ export function toJsonResume(
       url: study.url,
     }),
   );
-  return filled({ basics, work, skills, projects });
+  const careeros = filled({
+    // Only the bank's own keys: a learned q_ answer is tied to one exact question and can hold pay
+    // the rules did not recognise ("What pay range are you looking for?").
+    answers: (extras.answers ?? [])
+      .filter((a) => !a.legal && !PAY_KEYS.has(a.key) && !a.key.startsWith("q_"))
+      .map((a) => ({ key: a.key, answer: a.answer })),
+    // Only what the person confirmed: the draft read from the resume is not theirs yet.
+    engagements: (extras.engagements ?? [])
+      .filter((e) => e.confirmed)
+      .map(({ line, confirmed }) => {
+        const { confirmed_at: _at, version: _v, ...fields } = confirmed!;
+        return filled({ line, ...fields });
+      }),
+    evidence: (extras.evidence ?? [])
+      .filter((e) => e.verified)
+      .map((e) => filled({ id: e.id, where: e.where, skills: e.skills })),
+  });
+  return filled({
+    basics,
+    work,
+    skills,
+    projects,
+    "x-careeros": Object.keys(careeros).length ? { version: 1, ...careeros } : undefined,
+  });
 }
 
 export function JsonResumeLink({
@@ -54,13 +94,19 @@ export function JsonResumeLink({
   contact,
   preferences,
   caseStudies = [],
+  extras = {},
 }: {
   email: string;
   contact: ContactDetails | undefined;
   preferences: PreferencesOutput | undefined;
   caseStudies?: CaseStudyOut[];
+  extras?: CareerOsExtras;
 }) {
-  const json = JSON.stringify(toJsonResume(email, contact, preferences, caseStudies), null, 2);
+  const json = JSON.stringify(
+    toJsonResume(email, contact, preferences, caseStudies, extras),
+    null,
+    2,
+  );
   return (
     // A data link: the browser saves the file; nothing is sent anywhere.
     <a

@@ -1,4 +1,12 @@
-import { useGetContact, useGetMe, useListCaseStudies } from "@careeros/api-client";
+import {
+  useGetContact,
+  useGetMe,
+  useGetResumeEngagements,
+  useListAnswers,
+  useListCaseStudies,
+  useListEvidence,
+  useListResumes,
+} from "@careeros/api-client";
 
 import { Link } from "react-router";
 
@@ -74,6 +82,12 @@ export function ProfilePage() {
   const { profiles, profile, preferences } = useDefaultProfile();
   const contact = useGetContact(profile?.id ?? "", { query: { enabled: !!profile } });
   const caseStudies = useListCaseStudies();
+  // For the x-careeros block of the JSON Resume file; the link shows as soon as the basics are in.
+  const answers = useListAnswers(profile?.id ?? "", { query: { enabled: !!profile } });
+  const evidence = useListEvidence();
+  const resumes = useListResumes();
+  const resumeId = resumes.data?.[0]?.id ?? "";
+  const engagements = useGetResumeEngagements(resumeId, { query: { enabled: !!resumeId } });
 
   if (account.data && !account.data.flags.profile) {
     return <PageHeader title={me.label} purpose="Your profile is not turned on yet." />;
@@ -131,10 +145,16 @@ export function ProfilePage() {
                   contact={contact.data}
                   preferences={preferences.data}
                   caseStudies={caseStudies.data?.items}
+                  extras={{
+                    answers: answers.data?.items,
+                    engagements: engagements.data?.items,
+                    evidence: evidence.data?.items,
+                  }}
                 />{" "}
                 <span className="text-muted">
-                  Your name, contact links, title and skills in a standard file; never your work
-                  status or pay.
+                  Your name, contact links, title and skills in a standard file, plus your confirmed
+                  contractor details, proven evidence and plain form answers in an x-careeros block;
+                  never your work status or pay.
                 </span>
               </p>
             )}
