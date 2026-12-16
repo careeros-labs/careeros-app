@@ -15,6 +15,7 @@ import { ContactForm } from "./contact-form";
 import { PreferencesForm } from "./preferences-form";
 import { EMPTY_PREFERENCES } from "./preferences";
 import { ResumesSection } from "./resumes-section";
+import { ImportsSection } from "./imports-section";
 import { BackgroundCheckSheet } from "./background-check-sheet";
 import { LinkedInCheck } from "../linkedin-check/linkedin-check";
 import { JsonResumeLink } from "../resume-export/json-resume";
@@ -166,6 +167,11 @@ export function ProfilePage() {
               </span>
             </p>
           </div>
+          {profile && (
+            <div className="mt-10">
+              <ImportsSection profileId={profile.id} />
+            </div>
+          )}
           <div className="mt-10">
             <BackgroundCheckSheet />
           </div>

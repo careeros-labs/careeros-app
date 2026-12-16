@@ -3,6 +3,7 @@ import type {
   AnswerIn,
   AnswerOut,
   ApplicationCreateIn,
+  ProfileImportsOut,
   ApplicationOut,
   ApplicationUpdateIn,
   ApplicationViewIn,
@@ -406,6 +407,26 @@ let contact: ContactDetails = { phone_consent: false };
 // Skills added with "I have this"; only in this page's memory.
 let mySkills: string[] = [];
 const answers = new Map<string, AnswerOut>();
+const imported: ProfileImportsOut = {
+  work: [
+    {
+      name: "Example Consulting Inc",
+      position: "Data Engineer",
+      summary: "Built data pipelines for a retail bank",
+      location: "Dallas, TX",
+      start_date: "Mar 2021",
+      end_date: "Jun 2024",
+      type: null,
+      status: "unverified",
+    },
+  ],
+  education: [],
+  skills: [
+    { name: "Python", status: "verified" },
+    { name: "Airflow", status: "unverified" },
+  ],
+  certifications: [],
+};
 const plan = planApi();
 // Journal entries, newest first; only in this page's memory.
 let journal: JournalEntryOut[] = [];
@@ -1700,6 +1721,15 @@ export const worker = setupWorker(
     }),
   ),
   ...tailorApi().handlers,
+  // CO-PROF-08 imports: a fixed demo list; Confirm flips one item in this page only.
+  http.get("/api/v1/profiles/:id/imports", () => HttpResponse.json(imported)),
+  http.post("/api/v1/profiles/:id/imports", () => HttpResponse.json({ ...imported, skipped: 0 })),
+  http.post("/api/v1/profiles/:id/imports/:kind/:index/confirm", ({ params }) => {
+    const kind = String(params.kind) as keyof typeof imported;
+    const item = imported[kind]?.[Number(params.index)];
+    if (item) item.status = "verified";
+    return HttpResponse.json(imported);
+  }),
   http.get("/api/v1/profiles/:id/answers", () =>
     HttpResponse.json({ items: [...answers.values()].sort((a, b) => a.key.localeCompare(b.key)) }),
   ),

@@ -12,7 +12,7 @@ from careeros_api.identity import (
 )
 from careeros_api.platform.errors import ErrorOut, PayloadTooLargeError
 from careeros_api.platform.versions import IfMatch, wanted_version
-from careeros_api.profile import background_check, honesty, service
+from careeros_api.profile import background_check, honesty, imports, service
 from careeros_api.profile.resume_text import MAX_UPLOAD
 from careeros_api.profile.schemas import (
     AnswerIn,
@@ -244,6 +244,49 @@ async def match_answers(
     return await service.match_answers(
         request.app.state.pool, request.app.state.kek, who, body.questions, body.job_id
     )
+
+
+@router.post(
+    "/profiles/{profile_id}/imports",
+    operation_id="importProfileFacts",
+    responses={413: {"model": ErrorOut}, 415: {"model": ErrorOut}},
+)
+async def import_profile_facts(
+    profile_id: UUID, file: UploadFile, request: Request, who: Writer
+) -> imports.ProfileImportResultOut:
+    """A LinkedIn data-export .zip (Positions, Education, Skills, Certifications) or a JSON Resume
+    .json file (also Reactive Resume's export), read through one mapping into unverified profile
+    facts, sealed with your key. Nothing is used until you confirm an item. An item holding a
+    private number (SSN, account...) is skipped; each list keeps its first 50 items. 415 for
+    other files, 413 over 50 MB."""
+    state = request.app.state
+    body = await file.read(imports.MAX_ZIP + 1)
+    return await imports.import_file(
+        state.pool, state.kek, who, profile_id, file.filename or "", body
+    )
+
+
+@router.get("/profiles/{profile_id}/imports", operation_id="listProfileImports")
+async def list_profile_imports(
+    profile_id: UUID, request: Request, who: Reader
+) -> imports.ProfileImportsOut:
+    state = request.app.state
+    return await imports.list_imports(state.pool, state.kek, who, profile_id)
+
+
+@router.post(
+    "/profiles/{profile_id}/imports/{kind}/{index}/confirm", operation_id="confirmProfileImport"
+)
+async def confirm_profile_import(
+    profile_id: UUID,
+    kind: imports.Kind,
+    index: Annotated[int, Path(ge=0, le=49)],
+    request: Request,
+    who: Writer,
+) -> imports.ProfileImportsOut:
+    """You checked this imported item: it becomes verified and may feed tailoring and export."""
+    state = request.app.state
+    return await imports.confirm_item(state.pool, state.kek, who, profile_id, kind, index)
 
 
 @router.post("/resumes", operation_id="uploadResume", status_code=201)
